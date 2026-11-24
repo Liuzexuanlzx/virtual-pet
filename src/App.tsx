@@ -1,0 +1,113 @@
+import { NavLink, Route, Routes } from 'react-router'
+import { BookOpen, CircleHelp, Home, Leaf, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
+import { Toaster } from 'sonner'
+import { PetProvider, usePet } from './lib/store'
+import DesktopPet from './components/DesktopPet'
+import Care from './pages/Care'
+import Customize from './pages/Customize'
+import Park from './pages/Park'
+import Memories from './pages/Memories'
+import SettingsPage from './pages/Settings'
+import Help from './pages/Help'
+
+const NAV = [
+  { to: '/', icon: Home, label: 'My room' },
+  { to: '/customize', icon: Palette, label: 'Customize' },
+  { to: '/park', icon: Leaf, label: 'Sunny Park' },
+  { to: '/memories', icon: BookOpen, label: 'Memories' },
+]
+
+function Shell() {
+  const { state, update, setDesktop } = usePet()
+  return (
+    <div className="flex min-h-dvh bg-background">
+      {/* ——— slim monochrome rail ——— */}
+      <aside className="fixed bottom-0 z-20 flex h-16 w-full flex-row items-center justify-around border-t border-border/70 bg-card/90 px-2 backdrop-blur md:sticky md:top-0 md:h-dvh md:w-[104px] md:flex-col md:justify-start md:border-r md:border-t-0 md:px-3 md:py-8">
+        <NavLink to="/" className="group mb-0 hidden flex-col items-center gap-1.5 md:flex" aria-label="Momo Studio home">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-200 group-hover:scale-105">
+            <PawPrint size={19} strokeWidth={1.8} />
+          </span>
+          <span className="font-display text-[17px] italic tracking-tight">momo.</span>
+        </NavLink>
+        <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-14 md:flex-col md:gap-2" aria-label="Main navigation">
+          {NAV.map(({ to, icon: Icon, label }) => (
+            <NavLink key={to} to={to} end={to === '/'}
+              className={({ isActive }) =>
+                `flex min-w-[52px] flex-col items-center gap-1 rounded-2xl px-3 py-2.5 text-[10px] tracking-wide transition-all duration-200 ${
+                  isActive ? 'bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)]' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                }`
+              }>
+              <Icon size={19} strokeWidth={1.7} />
+              <span className="hidden md:block">{label}</span>
+            </NavLink>
+          ))}
+        </nav>
+        <div className="mt-auto hidden flex-col gap-2 md:flex">
+          <NavLink to="/help" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label="Guide">
+            <CircleHelp size={17} strokeWidth={1.7} />
+          </NavLink>
+          <NavLink to="/settings" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label="Preferences">
+            <Settings size={17} strokeWidth={1.7} />
+          </NavLink>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1 pb-16 md:pb-0">
+        <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b border-border/60 bg-background/85 px-5 backdrop-blur-md md:px-10">
+          <p className="text-[12px] text-muted-foreground">
+            Your quiet corner <span className="mx-2 text-border">/</span> <span className="font-display text-[15px] italic text-foreground">{state.custom.name}</span>
+          </p>
+          <div className="flex items-center gap-3">
+            <span className="hidden items-center gap-2 text-[11px] tracking-wide text-muted-foreground sm:flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-neutral-800" /> A little company, at your pace
+            </span>
+            <button className={`icon-btn ${state.desktop ? 'border-clay text-clay' : ''}`} aria-pressed={state.desktop}
+              aria-label={state.desktop ? 'Hide desktop companion' : 'Keep on desktop'} title="Keep on desktop"
+              onClick={() => setDesktop(!state.desktop)}>
+              <Monitor size={16} strokeWidth={1.7} />
+            </button>
+            <button className="icon-btn" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}
+              onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
+              {state.quiet ? <VolumeX size={16} strokeWidth={1.7} /> : <Volume2 size={16} strokeWidth={1.7} />}
+            </button>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-neutral-200 font-display text-[16px] italic text-neutral-600">m</span>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-[1280px] px-5 pb-10 pt-8 md:px-10">
+          <Routes>
+            <Route path="/" element={<Care />} />
+            <Route path="/customize" element={<Customize />} />
+            <Route path="/park" element={<Park />} />
+            <Route path="/memories" element={<Memories />} />
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/help" element={<Help />} />
+          </Routes>
+          <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
+            <span>Saved on this device · No account needed</span>
+            <span>Momo Studio — a little company</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <PetProvider>
+      <ShellWithDesktop />
+      <Toaster position="bottom-center" toastOptions={{ style: { background: '#171717', color: '#f5f5f4', border: '1px solid #333', borderRadius: '14px' } }} />
+    </PetProvider>
+  )
+}
+
+function ShellWithDesktop() {
+  const { state } = usePet()
+  return (
+    <>
+      <Shell />
+      {state.desktop && <DesktopPet />}
+    </>
+  )
+}
