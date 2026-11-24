@@ -124,7 +124,6 @@ export default function World() {
   const [helpOpen, setHelpOpen] = useState(false)
   const [nearbyOpen, setNearbyOpen] = useState(false)
   const [photoMode, setPhotoMode] = useState(false)
-  const [speech, setSpeech] = useState<{ id: string; name: string; text: string } | null>(null)
   const worldRef = useRef<WorldCanvasHandle>(null)
   const snapshotRef = useRef(snapshot)
   const blockedRef = useRef(blockedNames)
@@ -188,9 +187,7 @@ export default function World() {
       onChat: message => {
         if (blockedRef.current.includes(message.fromName)) return
         setMessages(current => [...current.slice(-49), message])
-        if (!message.fromName.includes('Sunny Meadow')) {
-          setSpeech({ id: message.id, name: message.fromName, text: message.text })
-        }
+        worldRef.current?.speak(message.fromId, message.text)
       },
       onInteraction: interaction => {
         if (blockedRef.current.includes(interaction.fromName)) return
@@ -285,16 +282,10 @@ export default function World() {
         botEntity?.zoneId ?? current.zoneId,
       )
       setMessages(currentMessages => [...currentMessages.slice(-49), message])
-      setSpeech({ id: message.id, name: message.fromName, text: message.text })
+      worldRef.current?.speak(bot.id, message.text)
     }, 18_000)
     return () => window.clearInterval(timer)
   }, [entered])
-
-  useEffect(() => {
-    if (!speech) return
-    const timer = window.setTimeout(() => setSpeech(current => current?.id === speech.id ? null : current), 4200)
-    return () => window.clearTimeout(timer)
-  }, [speech])
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -368,6 +359,7 @@ export default function World() {
     lastChatSent.current = now
     const message = createChatMessage(sessionId, playerName, clean, chatTab, snapshot.zoneId)
     setMessages(current => [...current.slice(-49), message])
+    worldRef.current?.speak(sessionId, message.text)
     sendChat(message)
     setMessageText('')
   }
@@ -631,14 +623,6 @@ export default function World() {
             />
           )}
 
-          {speech && (
-            <div className="pointer-events-none absolute left-1/2 top-[184px] z-20 w-[min(520px,calc(100%-32px))] -translate-x-1/2 md:top-[132px]">
-              <div className="mx-auto w-fit rounded-2xl border border-white/50 bg-[#fffaf0]/92 px-4 py-2.5 text-center text-[11px] text-[#344b43] shadow-xl backdrop-blur">
-                <strong className="mr-2 text-[#1e4c41]">{speech.name}</strong>{speech.text}
-              </div>
-            </div>
-          )}
-
           <div className="absolute bottom-5 left-4 z-30 grid grid-cols-3 gap-1.5 md:hidden" aria-label="Movement controls">
             <span />
             <MobileControl label="Forward" code="KeyW"><ChevronDown size={18} className="rotate-180" /></MobileControl>
@@ -745,8 +729,8 @@ function EntryScreen({
           </p>
           <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-2.5">
             <EntryStat value="1" label="shared world" />
-            <EntryStat value="8" label="garden zones" />
-            <EntryStat value="8" label="resident pairs" />
+            <EntryStat value="12" label="garden zones" />
+            <EntryStat value="12" label="resident pairs" />
           </div>
           <div className="mt-8 rounded-[24px] border border-white/20 bg-[#f8f2e6] p-3 text-[#1d443a] shadow-2xl sm:flex sm:items-center sm:gap-3">
             <label className="flex-1 px-3 py-2">

@@ -18,6 +18,7 @@ export interface WorldCanvasHandle {
   throwBall: () => void
   capture: () => string
   setBlockedNames: (names: string[]) => void
+  speak: (entityId: string, text: string, duration?: number) => void
 }
 
 interface Props {
@@ -105,6 +106,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     throwBall: () => sceneRef.current?.throwBall(),
     capture: () => sceneRef.current?.capture() ?? '',
     setBlockedNames: names => sceneRef.current?.setBlockedNames(names),
+    speak: (entityId, text, duration) => sceneRef.current?.speak(entityId, text, duration),
   }), [])
 
   return (

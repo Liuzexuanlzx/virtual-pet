@@ -1,0 +1,167 @@
+# Production 3D Asset Pipeline
+
+## Why Blender is needed
+
+The current prototype deliberately uses code-generated geometry and a hierarchical procedural rig. That is enough to validate movement, social interaction and multiplayer co-presence, but it cannot reach market-level character quality.
+
+Market-quality characters require authored assets with:
+
+- skinned meshes and real bone weights;
+- facial shape keys or facial bones;
+- multiple animation clips and blend transitions;
+- PBR textures and garment/material masks;
+- LOD meshes and shadow proxies;
+- authored collision and attachment sockets;
+- animation retargeting across species and body variants.
+
+Blender is the appropriate DCC for the next stage. The pipeline should target glTF 2.0 / `.glb` because Three.js can load it directly.
+
+## Target character package
+
+### Player avatars
+
+Minimum vertical-slice package:
+
+| Item | Target |
+|---|---|
+| Body types | 3 silhouettes |
+| Base rig | 65–85 bones |
+| Face | 8–12 expression shape keys |
+| Hair | 6 modular styles |
+| Tops / bottoms | 6 + 5 modular meshes |
+| Accessories | scarf, bag, glasses, hat |
+| Locomotion | idle, walk, run, turn, stop |
+| Social | wave, pet, sit, cheer, photo pose |
+| Voice/speech | mouth open/close and subtle head nods |
+| LODs | LOD0, LOD1, LOD2 |
+| Materials | no more than 4 per outfit |
+
+### Pet avatars
+
+| Item | Target |
+|---|---|
+| Species package | at least 4 high-quality species |
+| Rig | 30–50 bones |
+| Face | eyes, eyelids, jaw and ear controls |
+| Secondary motion | tail, ears, scarf, fur tufts |
+| Locomotion | idle, walk, run, turn, sit, sleep |
+| Social | greet, sniff, paw, play, beg, shy |
+| Interaction | pet reaction, pick-up/held, recall |
+| LODs | LOD0, LOD1, LOD2 |
+| Outfit support | collar, hat, back item sockets |
+
+### World modular kit
+
+- curved stone and dirt path pieces;
+- grass, flowers, shrubs, stones and tree clusters;
+- benches, lamps, bins, signs, rope fences;
+- pergola, stage, bridge, picnic and play equipment;
+- facade modules for future pavilion/café shells;
+- collision meshes and environment sockets;
+- at least three LODs for trees and large props.
+
+## Blender conventions
+
+```text
+Unit scale: 1 Blender unit = 1 metre
+Origin: grounded at (0, 0, 0)
+Forward: +Z in the exported glTF runtime
+Export preset: glTF 2.0 Binary (.glb)
+Apply scale before export
+Remove animation from object transforms unless intentionally root motion
+```
+
+File naming:
+
+```text
+public/models/world/characters/player_body_a.glb
+public/models/world/characters/player_body_b.glb
+public/models/world/pets/pet_fox.glb
+public/models/world/pets/pet_rabbit.glb
+public/models/world/props/bench_lod.glb
+```
+
+Required animation clip names:
+
+```text
+Idle
+Walk
+Run
+TurnL
+TurnR
+Wave
+Pet
+Play
+Sit
+Sleep
+Speak
+PhotoPose
+```
+
+Required sockets / attachment bones:
+
+```text
+Socket_Head
+Socket_Back
+Socket_LeftHand
+Socket_RightHand
+Socket_Collar
+Socket_Tail
+```
+
+## Runtime integration contract
+
+- Load with `GLTFLoader`.
+- Clone skinned instances with `SkeletonUtils.clone`.
+- Use a separate `AnimationMixer` per character instance.
+- Blend states with 120–220 ms crossfades.
+- Procedural head look-at runs on top of the animation mixer.
+- Do not use root motion for ordinary locomotion in the shared world; movement stays server-driven.
+- Fade animation LOD by distance:
+  - near: full skeleton and facial animation;
+  - middle: locomotion only;
+  - far: no mixer updates, simplified mesh or static pose.
+- Pet material variants should reuse textures and use masks where possible.
+- Treat Blender filenames and clip names as a versioned asset contract.
+
+## Performance budgets
+
+Desktop target / course-capable machine:
+
+| Budget | Target |
+|---|---|
+| Visible full-detail avatars | 12 |
+| Visible full-detail pets | 12 |
+| Player LOD0 triangles | 20k–35k |
+| Player LOD1 triangles | 8k–12k |
+| Pet LOD0 triangles | 12k–25k |
+| Texture size | 1k or 2k |
+| Material count per character | ≤ 4 |
+| Animation update LOD | 20m full, 45m reduced, beyond 45m none |
+
+Mobile target:
+
+- player and pet LOD0 triangle count reduced by 50%;
+- max texture size 1k;
+- max 6 full animation mixers active;
+- bloom disabled;
+- render scale 0.8–1.0.
+
+## Validation requirements
+
+Every imported asset must pass:
+
+1. correct scale and floor contact;
+2. no inverted normals;
+3. no unweighted vertices;
+4. animation clip presence and naming check;
+5. duplicate socket check;
+6. material/texture budget check;
+7. LOD distance test;
+8. skinning deformation at elbows, knees, neck and tail;
+9. pet outfit clipping test in idle/walk/sit/sleep;
+10. browser screenshot regression.
+
+## Current limitation
+
+This repository currently contains **no Blender-authored character asset**. The existing world avatar is a code-generated hierarchical rig, and the pets use the existing Home companion assets with procedural whole-body animation. The next visual milestone should replace those assets rather than continue adding geometry in TypeScript.

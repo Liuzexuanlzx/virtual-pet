@@ -83,6 +83,200 @@ function addCylinder(
   return addMesh(parent, new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments), material, V3(x, y, z))
 }
 
+
+function addPathRibbon(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  points: Array<[number, number]>,
+  width: number,
+  y = 0.03,
+) {
+  const positions: number[] = []
+  const indices: number[] = []
+  for (let i = 0; i < points.length; i++) {
+    const previous = points[Math.max(0, i - 1)]
+    const next = points[Math.min(points.length - 1, i + 1)]
+    const dx = next[0] - previous[0]
+    const dz = next[1] - previous[1]
+    const length = Math.hypot(dx, dz) || 1
+    const nx = -dz / length
+    const nz = dx / length
+    const x = points[i][0]
+    const z = points[i][1]
+    positions.push(x + nx * width / 2, y, z + nz * width / 2)
+    positions.push(x - nx * width / 2, y, z - nz * width / 2)
+    if (i < points.length - 1) {
+      const index = i * 2
+      indices.push(index, index + 1, index + 2, index + 1, index + 3, index + 2)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const ribbon = new THREE.Mesh(geometry, material)
+  ribbon.receiveShadow = true
+  parent.add(ribbon)
+  for (const [x, z] of points) {
+    const joint = addCircle(parent, material, x, y + 0.001, z, width / 2, 24)
+    joint.castShadow = false
+  }
+  return ribbon
+}
+
+function pseudoRandom(seed: number) {
+  const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453
+  return value - Math.floor(value)
+}
+
+function addGroundDensity(root: THREE.Group) {
+  const grassGeometry = new THREE.ConeGeometry(0.045, 0.17, 4)
+  const grassMaterial = new THREE.MeshLambertMaterial({ color: '#a0bd84' })
+  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, 560)
+  grass.castShadow = false
+  grass.receiveShadow = false
+  const dummy = new THREE.Object3D()
+  const colors = [new THREE.Color('#9dbc82'), new THREE.Color('#b0c993'), new THREE.Color('#86aa75'), new THREE.Color('#c2d4a3')]
+  for (let i = 0; i < 560; i++) {
+    const angle = pseudoRandom(i + 1) * Math.PI * 2
+    const radius = 7 + Math.sqrt(pseudoRandom(i + 19)) * 27
+    const x = Math.cos(angle) * radius
+    const z = Math.sin(angle) * radius
+    dummy.position.set(x, 0.105, z)
+    dummy.rotation.y = pseudoRandom(i + 41) * Math.PI
+    const scale = 0.4 + pseudoRandom(i + 73) * 0.7
+    dummy.scale.set(0.75 + pseudoRandom(i + 97) * 0.5, scale, 0.75 + pseudoRandom(i + 113) * 0.5)
+    dummy.updateMatrix()
+    grass.setMatrixAt(i, dummy.matrix)
+    grass.setColorAt(i, colors[i % colors.length])
+  }
+  grass.instanceMatrix.needsUpdate = true
+  if (grass.instanceColor) grass.instanceColor.needsUpdate = true
+  root.add(grass)
+
+  const flowerGeometry = new THREE.IcosahedronGeometry(0.055, 0)
+  const flowerMaterial = new THREE.MeshStandardMaterial({ color: '#f1d58f', roughness: 0.9 })
+  const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, 180)
+  const flowerColors = [new THREE.Color('#f1d58f'), new THREE.Color('#dda0b4'), new THREE.Color('#f4ebd4'), new THREE.Color('#c5a4d3')]
+  for (let i = 0; i < 180; i++) {
+    const angle = pseudoRandom(i + 211) * Math.PI * 2
+    const radius = 8 + Math.sqrt(pseudoRandom(i + 233)) * 25
+    dummy.position.set(Math.cos(angle) * radius, 0.16 + pseudoRandom(i + 251) * 0.08, Math.sin(angle) * radius)
+    dummy.rotation.set(0, pseudoRandom(i + 271) * Math.PI, 0)
+    dummy.scale.setScalar(0.65 + pseudoRandom(i + 293) * 0.8)
+    dummy.updateMatrix()
+    flowers.setMatrixAt(i, dummy.matrix)
+    flowers.setColorAt(i, flowerColors[i % flowerColors.length])
+  }
+  flowers.instanceMatrix.needsUpdate = true
+  if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true
+  flowers.castShadow = false
+  root.add(flowers)
+}
+
+function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: number, phase: number) {
+  const cloud = new THREE.Group()
+  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.42, depthWrite: false })
+  const offsets = [[0, 0, 0, 1], [-1.1, -0.1, 0.15, 0.72], [1.15, -0.05, -0.1, 0.78], [-2.1, -0.2, 0.05, 0.55], [2.1, -0.22, 0, 0.58]] as const
+  for (const [ox, oy, oz, size] of offsets) {
+    const puff = addMesh(cloud, new THREE.SphereGeometry(1.2 * size, 16, 10), material, V3(ox, oy, oz), V3(1.55, 0.62, 0.9))
+    puff.castShadow = false
+    puff.receiveShadow = false
+  }
+  cloud.position.set(x, y, z)
+  cloud.scale.setScalar(scale)
+  cloud.userData.phase = phase
+  cloud.userData.homeX = x
+  root.add(cloud)
+  return cloud
+}
+
+function makeButterfly(root: THREE.Group, x: number, z: number, color: string, phase: number) {
+  const butterfly = new THREE.Group()
+  const wingMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  const bodyMaterial = standardMaterial('#493e36', 0.8)
+  addMesh(butterfly, new THREE.CapsuleGeometry(0.018, 0.08, 3, 6), bodyMaterial, V3(0, 0.84, 0))
+  const shape = new THREE.Shape()
+  shape.moveTo(0, 0)
+  shape.bezierCurveTo(0.12, -0.02, 0.2, 0.08, 0.16, 0.18)
+  shape.bezierCurveTo(0.1, 0.27, 0.02, 0.2, 0, 0.08)
+  shape.closePath()
+  const left = addMesh(butterfly, new THREE.ShapeGeometry(shape), wingMaterial, V3(-0.025, 0.95, 0))
+  left.rotation.y = Math.PI / 2
+  const right = addMesh(butterfly, new THREE.ShapeGeometry(shape), wingMaterial, V3(0.025, 0.95, 0))
+  right.scale.x = -1
+  right.rotation.y = Math.PI / 2
+  butterfly.position.set(x, 0, z)
+  butterfly.userData.phase = phase
+  butterfly.userData.homeX = x
+  butterfly.userData.homeZ = z
+  butterfly.userData.leftWing = left
+  butterfly.userData.rightWing = right
+  root.add(butterfly)
+  return butterfly
+}
+
+function makeGroundTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#a8c78b'
+  ctx.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 6200; i++) {
+    const x = pseudoRandom(i + 7) * 512
+    const y = pseudoRandom(i + 19) * 512
+    const length = 1 + pseudoRandom(i + 37) * 5
+    const light = i % 5 === 0
+    ctx.strokeStyle = light ? 'rgba(226,236,196,.18)' : 'rgba(74,119,70,.12)'
+    ctx.lineWidth = 0.7 + pseudoRandom(i + 53) * 1.1
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.lineTo(x + length, y - length * 0.55)
+    ctx.stroke()
+  }
+  for (let i = 0; i < 80; i++) {
+    const x = pseudoRandom(i + 83) * 512
+    const y = pseudoRandom(i + 101) * 512
+    ctx.fillStyle = i % 2 ? 'rgba(226,213,155,.22)' : 'rgba(223,166,177,.14)'
+    ctx.beginPath()
+    ctx.arc(x, y, 1.2 + pseudoRandom(i + 131) * 2.2, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(10, 10)
+  texture.anisotropy = 4
+  return texture
+}
+
+function makePathTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#d8c3a2'
+  ctx.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 2800; i++) {
+    const x = pseudoRandom(i + 191) * 512
+    const y = pseudoRandom(i + 211) * 512
+    const radius = 0.8 + pseudoRandom(i + 233) * 2.1
+    ctx.fillStyle = i % 4 === 0 ? 'rgba(255,248,224,.22)' : 'rgba(120,100,78,.09)'
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(14, 14)
+  texture.anisotropy = 4
+  return texture
+}
+
 function textTexture(text: string, background = '#163b36', foreground = '#fffaf0') {
   const canvas = document.createElement('canvas')
   canvas.width = 640
@@ -106,9 +300,9 @@ function textTexture(text: string, background = '#163b36', foreground = '#fffaf0
   return texture
 }
 
-export function createLabelSprite(text: string, background = '#163b36') {
+export function createLabelSprite(text: string, background = '#163b36', foreground = '#fffaf0') {
   const material = new THREE.SpriteMaterial({
-    map: textTexture(text, background),
+    map: textTexture(text, background, foreground),
     transparent: true,
     depthTest: false,
     depthWrite: false,
@@ -202,6 +396,9 @@ export interface WorldEnvironment {
   lampLights: THREE.PointLight[]
   poiRings: Map<string, THREE.Mesh>
   ball: THREE.Mesh
+  skyMaterial: THREE.ShaderMaterial
+  clouds: THREE.Group[]
+  butterflies: THREE.Group[]
 }
 
 export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
@@ -209,9 +406,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   root.name = 'world-environment'
   scene.add(root)
 
-  const grass = standardMaterial('#a9c88c', 1)
+  const grass = new THREE.MeshStandardMaterial({ map: makeGroundTexture(), color: '#c4d6a7', roughness: 1 })
   const grassDark = standardMaterial('#88ad79', 1)
-  const path = standardMaterial('#d8c3a2', 1)
+  const path = new THREE.MeshStandardMaterial({ map: makePathTexture(), color: '#ead9ba', roughness: 1 })
   const stone = standardMaterial('#c8c4b6', 0.95)
   const cream = standardMaterial('#f0e2c5', 0.92)
   const wood = standardMaterial('#a97c58', 0.95)
@@ -228,20 +425,59 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     clearcoat: 0.8,
   })
 
-  addCircle(root, grass, 0, 0, 0, 25, 96)
-  addCircle(root, grassDark, -14, 0.008, 9, 6.5, 48)
-  addCircle(root, grassDark, 14, 0.008, 8, 5.2, 48)
-  addCircle(root, grassDark, -10.7, 0.009, -2.2, 5.5, 48)
+  const skyMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      topColor: { value: new THREE.Color('#89b8bd') },
+      horizonColor: { value: new THREE.Color('#e3ead4') },
+      sunColor: { value: new THREE.Color('#fff1c5') },
+    },
+    vertexShader: `
+      varying vec3 vWorldPosition;
+      void main() {
+        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+        vWorldPosition = worldPosition.xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 horizonColor;
+      uniform vec3 sunColor;
+      varying vec3 vWorldPosition;
+      void main() {
+        float h = normalize(vWorldPosition).y;
+        float blend = smoothstep(-0.08, 0.72, h);
+        vec3 color = mix(horizonColor, topColor, blend);
+        float glow = pow(max(0.0, dot(normalize(vWorldPosition), normalize(vec3(-0.45, 0.35, 0.6)))), 12.0);
+        color += sunColor * glow * 0.22;
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `,
+    side: THREE.BackSide,
+    depthWrite: false,
+  })
+  const sky = addMesh(root, new THREE.SphereGeometry(88, 36, 22), skyMaterial, V3(0, 0, 0))
+  sky.castShadow = false
+  sky.receiveShadow = false
+  sky.renderOrder = -20
 
-  // Paths form a simple loop around the meadow, with small connectors to every zone.
-  addBox(root, path, 0, 0.025, 7.8, 4.1, 0.04, 16, 0)
-  addBox(root, path, 0, 0.026, -7.8, 4.1, 0.04, 12, 0)
-  addBox(root, path, -6.3, 0.026, -2.2, 10.2, 0.04, 2.5, 0)
-  addBox(root, path, 6.3, 0.026, -3.2, 10.2, 0.04, 2.5, 0)
-  addBox(root, path, 5.9, 0.027, 6.7, 8.8, 0.04, 2.2, -0.55)
-  addBox(root, path, -5.9, 0.027, 6.8, 8.8, 0.04, 2.2, 0.55)
-  addBox(root, path, 7.5, 0.028, 9.3, 9.4, 0.04, 2.1, -0.7)
-  addBox(root, path, -8.5, 0.028, 10.1, 9.4, 0.04, 2.1, 0.55)
+  addCircle(root, grass, 0, 0, 0, 37, 128)
+  addCircle(root, grassDark, -15, 0.008, 10, 7, 48)
+  addCircle(root, grassDark, 14, 0.008, 8, 6, 48)
+  addCircle(root, grassDark, -10.7, 0.009, -2.2, 6, 48)
+  addCircle(root, flatMaterial('#d9bac7', 0.26), -21, 0.012, 20, 6.2, 48)
+  addCircle(root, flatMaterial('#d9bb88', 0.22), 21, 0.012, -17, 6.1, 48)
+  addCircle(root, flatMaterial('#c3d2b5', 0.28), 20, 0.012, 19, 6.2, 48)
+  addCircle(root, flatMaterial('#b5d7d7', 0.3), -21, 0.012, -18, 6.2, 48)
+
+  // Wider, curved paths replace the old rectangular block layout.
+  addPathRibbon(root, path, [[0, 14], [0, 10], [0, 6], [0, 0], [0, -8], [0, -14]], 4.2)
+  addPathRibbon(root, path, [[0, 4], [-5, 3], [-11, -2], [-16, -8], [-21, -18]], 3.3)
+  addPathRibbon(root, path, [[0, 3], [6, 1], [12, -3], [17, -10], [21, -17]], 3.3)
+  addPathRibbon(root, path, [[6, 6], [10, 7], [15, 9], [20, 19]], 3.1)
+  addPathRibbon(root, path, [[-6, 8], [-11, 9], [-15, 10], [-21, 20]], 3.1)
+  addPathRibbon(root, path, [[0, 11], [0, 14]], 3.5)
+  addGroundDensity(root)
 
   // Welcome plaza.
   addCircle(root, stone, 0, 0.035, 6.5, 6.3, 64)
@@ -364,19 +600,112 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   photoFrame.scale.set(1.55, 0.39, 1)
   root.add(photoFrame)
 
+  // Wildflower Rise: layered beds, a small pergola and butterfly habitat.
+  for (let bed = 0; bed < 7; bed++) {
+    const angle = bed * Math.PI * 2 / 7
+    const bx = -21 + Math.cos(angle) * 3.4
+    const bz = 20 + Math.sin(angle) * 3.1
+    const bedMesh = addMesh(root, new THREE.CylinderGeometry(0.8, 0.95, 0.13, 24), standardMaterial('#8b6650', 0.95), V3(bx, 0.08, bz))
+    bedMesh.scale.z = 0.72
+    for (let f = 0; f < 9; f++) {
+      const a = f * 2.39996
+      const r = 0.15 + (f % 4) * 0.14
+      const bloom = addMesh(root, new THREE.IcosahedronGeometry(0.08 + (f % 3) * 0.018, 0), f % 2 ? pink : gold, V3(bx + Math.cos(a) * r, 0.2 + (f % 2) * 0.06, bz + Math.sin(a) * r))
+      bloom.castShadow = false
+    }
+  }
+  const pergolaMat = standardMaterial('#e9d9bd', 0.95)
+  for (const [x, z] of [[-24.2, 23.3], [-17.8, 23.3], [-24.2, 16.7], [-17.8, 16.7]]) addBox(root, pergolaMat, x, 1.45, z, 0.16, 2.9, 0.16)
+  addBox(root, pergolaMat, -21, 2.9, 23.3, 6.6, 0.16, 0.18)
+  addBox(root, pergolaMat, -21, 2.9, 16.7, 6.6, 0.16, 0.18)
+  for (let i = 0; i < 7; i++) addBox(root, pergolaMat, -24 + i, 3.02, 20, 0.08, 0.1, 6.7)
+  makeBench(root, -24.6, 19.4, Math.PI / 2)
+  makeBench(root, -17.4, 20.4, -Math.PI / 2)
+
+  // Sunset Orchard: fruit trees, picnic benches and a warm lantern deck.
+  for (const [x, z, scale] of [[18.2, -20.5, 1.1], [23.4, -19.1, 1.2], [17.5, -14.2, 0.95], [24.1, -14.8, 1.05]] as const) {
+    makeTree(root, x, z, scale, 1)
+    for (let f = 0; f < 5; f++) {
+      const a = f * 1.7 + x
+      addMesh(root, new THREE.SphereGeometry(0.09, 10, 8), f % 2 ? standardMaterial('#d58454', 0.75) : gold, V3(x + Math.cos(a) * scale * 0.72, 1.7 * scale + Math.sin(a) * 0.3, z + Math.sin(a) * scale * 0.55)).castShadow = false
+    }
+  }
+  addBox(root, wood, 21, 0.38, -17, 4.8, 0.16, 3.1)
+  addBox(root, wood, 21, 0.75, -18.15, 4.8, 0.55, 0.12)
+  for (const x of [19.1, 22.9]) addBox(root, standardMaterial('#48564f', 0.7), x, 0.16, -15.9, 0.12, 0.32, 0.12)
+  addBox(root, standardMaterial('#d6b46f', 0.8), 21, 0.51, -17, 1.2, 0.08, 0.7)
+  makeBench(root, 17.9, -16.4, 0.2)
+  makeBench(root, 24.1, -17.5, -0.2)
+
+  // Great Oak: a large old tree with a ring of stone and timber seats.
+  const oakTrunk = addCylinder(root, standardMaterial('#73533c', 1), 20, 3.1, 19, 1.35, 1.9, 6.2, 18)
+  oakTrunk.castShadow = true
+  for (const [angle, length] of [[0.2, 3.2], [1.7, 2.8], [3.1, 3.4], [4.5, 2.7], [5.7, 3.0]] as const) {
+    const branch = addMesh(root, new THREE.CylinderGeometry(0.28, 0.55, length, 12), standardMaterial('#75563f', 1), V3(20 + Math.cos(angle) * length * 0.25, 5.2 + Math.sin(angle) * 0.35, 19 + Math.sin(angle) * length * 0.25))
+    branch.rotation.z = Math.cos(angle) * 0.85
+    branch.rotation.x = Math.sin(angle) * 0.7
+  }
+  for (const [x, y, z, s] of [[18.5, 7.6, 19.6, 2.9], [21.8, 7.9, 18.4, 3.3], [20.1, 8.2, 21.3, 2.8], [22.7, 7.3, 20.8, 2.5], [17.4, 7.2, 17.9, 2.4]] as const) {
+    const crown = addMesh(root, new THREE.IcosahedronGeometry(s, 2), standardMaterial('#5f8a5d', 1), V3(x, y, z))
+    crown.scale.set(1.1, 0.8, 1)
+  }
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI * 2 / 10
+    makeBench(root, 20 + Math.cos(angle) * 4.6, 19 + Math.sin(angle) * 4.6, -angle + Math.PI / 2)
+  }
+  for (let i = 0; i < 18; i++) {
+    const angle = i * 2.3
+    addMesh(root, new THREE.DodecahedronGeometry(0.24 + (i % 3) * 0.06, 0), stone, V3(20 + Math.cos(angle) * 3.8, 0.12, 19 + Math.sin(angle) * 3.8)).castShadow = false
+  }
+
+  // Willow Creek: a curved stream crossed by a small timber bridge.
+  const creekMat = new THREE.MeshPhysicalMaterial({ color: '#72adb4', roughness: 0.12, metalness: 0.04, transparent: true, opacity: 0.83, clearcoat: 1 })
+  addPathRibbon(root, creekMat, [[-31, -11], [-28, -14], [-25, -15.5], [-21, -18], [-17, -20.5], [-13, -22], [-10, -23]], 2.5, 0.042)
+  const bridge = new THREE.Group()
+  bridge.position.set(-21, 0, -18)
+  bridge.rotation.y = 0.42
+  root.add(bridge)
+  for (let i = 0; i < 11; i++) {
+    const plank = addBox(bridge, wood, 0, 0.16 + Math.sin((i / 10) * Math.PI) * 0.035, -2.1 + i * 0.42, 2.15, 0.1, 0.34)
+    plank.castShadow = true
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-2, 0, 2]) addBox(bridge, wood, side * 1.03, 0.45 + Math.sin(((z + 2) / 4) * Math.PI) * 0.12, z, 0.09, 0.72, 0.09)
+    const rail = addBox(bridge, wood, side * 1.03, 0.8, 0, 0.08, 0.08, 4.25)
+    rail.castShadow = true
+  }
+  for (const [x, z, scale] of [[-27.8, -18.8, 1.3], [-15.6, -20.7, 1.2], [-25.6, -12.5, 1.0], [-13.2, -17.7, 0.95]] as const) {
+    const trunk = addCylinder(root, standardMaterial('#6f5a45', 1), x, 1.5 * scale, z, 0.16 * scale, 0.28 * scale, 3 * scale, 10)
+    trunk.rotation.z = 0.08
+    for (let i = 0; i < 7; i++) {
+      const angle = i * 2.39996
+      const stem = addCylinder(root, darkLeaf, x + Math.cos(angle) * (1 + i * 0.05), (2.9 + (i % 3) * 0.4) * scale, z + Math.sin(angle) * (0.8 + i * 0.04), 0.025, 0.04, 2.2 * scale, 6)
+      stem.rotation.z = Math.cos(angle) * 0.18
+    }
+  }
+  for (let i = 0; i < 25; i++) {
+    const x = -28 + (i % 10) * 1.2
+    const z = -16.2 + Math.floor(i / 10) * 1.7 + (i % 2) * 0.2
+    addCylinder(root, standardMaterial(i % 3 ? '#7ea16c' : '#a8b786', 1), x, 0.5, z, 0.018, 0.035, 1, 5)
+  }
+  makeBench(root, -24.8, -20.8, 0.3)
+  makeBench(root, -16.6, -15.7, -0.4)
+
   // Grove and background trees.
-  addCircle(root, flatMaterial('#adc59d', 0.4), -14, 0.048, 9, 4.8, 48)
+  addCircle(root, flatMaterial('#adc59d', 0.4), -15, 0.048, 10, 4.8, 48)
   for (const [x, z, scale, tone] of [
     [-17, 12, 1.05, 0], [-12, 12.5, 0.92, 1], [-16, 6.5, 0.85, 2], [-10.5, 7.8, 1.1, 0], [-19, 16.5, 1.2, 1],
     [-20, 2, 1.2, 0], [-18, -5, 0.9, 2], [-16, -11, 1.2, 1], [-10, -16, 1.0, 0],
     [19, -14, 1.1, 2], [16, -17, 1.0, 0], [20, 1, 1.2, 1], [18, 15, 1.0, 0],
     [6, 17, 1.1, 2], [-5, 18, 1.0, 1], [7, -19, 1.0, 0], [-7, -18, 1.1, 2], [21, 9, 1.1, 1], [-21, 11, 1, 0],
+    [-29, 18, 1.35, 1], [-25, 25, 1.1, 2], [-17, 27, 1.2, 0], [-30, 3, 1.25, 2], [-31, -5, 1.15, 0],
+    [28, 15, 1.25, 1], [27, 23, 1.2, 0], [30, -7, 1.3, 2], [29, -20, 1.1, 0], [9, 26, 1.1, 1], [-8, 27, 1.2, 2],
   ] as const) makeTree(root, x, z, scale, tone)
 
   // Benches, lamps and signage.
   for (const [x, z, yaw] of [[-3, 7.8, 0], [3, 4.7, Math.PI], [-4, 2.7, Math.PI], [4.8, 0.8, 0]]) makeBench(root, x, z, yaw)
   const lampLights: THREE.PointLight[] = []
-  for (const [x, z] of [[-6, 8], [6.2, 7.8], [-8.5, -6], [8.7, -6.7], [-14, 12.8], [15.5, 8.3], [0, -7.7], [0, 14.8]]) {
+  for (const [x, z] of [[-6, 8], [6.2, 7.8], [-8.5, -6], [8.7, -6.7], [-14, 12.8], [15.5, 8.3], [0, -7.7], [0, 14.8], [-18, 16.8], [25, 22], [-17, -21], [25, -21], [-24, 15]]) {
     lampLights.push(makeLamp(root, x, z))
   }
   for (const [label, x, z, yaw] of [
@@ -387,6 +716,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ['LITTLE STAGE', 4.8, 13.2, 0],
     ['MEMORY CORNER', 18.1, 6.5, 0],
     ['WHISPER GROVE', -18.2, 5.4, 0],
+    ['WILDFLOWER RISE', -15.8, 18.2, 0],
+    ['SUNSET ORCHARD', 16.1, -19.2, 0],
+    ['GREAT OAK', 15.4, 21.8, 0],
+    ['WILLOW CREEK', -25.5, -14.7, 0],
   ] as const) makeSign(root, label, x, z, yaw)
 
   // POI rings are intentionally subtle; they are mostly guide markers for the map and demo.
@@ -405,9 +738,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   }
 
   // Small decorative flowers and stones.
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 190; i++) {
     const angle = i * 2.39996
-    const radius = 6 + (i % 17) * 0.92
+    const radius = 6 + (i % 30) * 0.93
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius - 1
     if (Math.abs(x) < 3.2 || Math.abs(z) < 3.1) continue
@@ -429,15 +762,15 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const rainPositions = new Float32Array(840 * 3)
   for (let i = 0; i < 840; i++) {
     const t = i / 840
-    rainPositions[i * 3] = Math.sin(i * 7.31) * 25
+    rainPositions[i * 3] = Math.sin(i * 7.31) * 36
     rainPositions[i * 3 + 1] = 4 + (i % 24) * 0.72
-    rainPositions[i * 3 + 2] = Math.cos(i * 5.17) * 25 + (t - 0.5) * 2
+    rainPositions[i * 3 + 2] = Math.cos(i * 5.17) * 36 + (t - 0.5) * 2
   }
   const rainGeometry = new THREE.BufferGeometry()
   rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3))
   const rain = new THREE.Points(
     rainGeometry,
-    new THREE.PointsMaterial({ color: '#dce8eb', size: 0.045, transparent: true, opacity: 0.72, depthWrite: false }),
+    new THREE.PointsMaterial({ color: '#dce8eb', size: 0.045, transparent: true, opacity: 0.42, depthWrite: false }),
   )
   rain.visible = false
   root.add(rain)
@@ -445,7 +778,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const fireflyPositions = new Float32Array(52 * 3)
   for (let i = 0; i < 52; i++) {
     const angle = i * 2.37
-    const radius = 6 + (i % 12) * 1.1
+    const radius = 8 + (i % 24) * 1.15
     fireflyPositions[i * 3] = Math.cos(angle) * radius
     fireflyPositions[i * 3 + 1] = 0.7 + (i % 7) * 0.16
     fireflyPositions[i * 3 + 2] = Math.sin(angle) * radius - 2
@@ -465,10 +798,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   sun.position.set(-14, 22, 10)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.camera.left = -24
-  sun.shadow.camera.right = 24
-  sun.shadow.camera.top = 24
-  sun.shadow.camera.bottom = -24
+  sun.shadow.camera.left = -38
+  sun.shadow.camera.right = 38
+  sun.shadow.camera.top = 38
+  sun.shadow.camera.bottom = -38
   sun.shadow.camera.near = 0.5
   sun.shadow.camera.far = 70
   sun.shadow.bias = -0.0004
@@ -479,8 +812,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   // Faint backdrop hills keep the horizon from feeling like an empty plane.
   for (const [x, z, scale, color] of [
-    [-28, -22, 5.8, '#8eaa85'], [0, -29, 7.2, '#9ab58e'], [27, -21, 5.8, '#87a57f'],
-    [-30, 6, 5.2, '#9ab48a'], [30, 8, 5.2, '#8eaa85'],
+    [-42, -33, 8.8, '#8eaa85'], [-16, -42, 10.2, '#9ab58e'], [17, -43, 9.2, '#87a57f'], [42, -29, 8.4, '#8eaa85'],
+    [-43, 7, 8.2, '#9ab48a'], [43, 10, 8.4, '#8eaa85'], [-34, 39, 8.8, '#8faa86'], [32, 40, 9.1, '#91ad87'],
   ] as const) {
     const hill = addMesh(
       root,
@@ -493,58 +826,255 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     hill.receiveShadow = false
   }
 
-  return { root, sun, hemi, water: pond, rain, fireflies, lampLights, poiRings, ball }
+  const clouds: THREE.Group[] = []
+  for (const [x, y, z, scale, phase] of [
+    [-24, 20, -10, 1.5, 0.1], [4, 23, -28, 1.8, 1.2], [27, 19, 4, 1.35, 2.4],
+    [-7, 24, 26, 1.65, 3.2], [34, 21, -18, 1.4, 4.7], [-36, 22, 18, 1.55, 5.4],
+  ] as const) clouds.push(makeCloud(root, x, y, z, scale, phase))
+
+  const butterflyColors = ['#f1c76f', '#d987a2', '#8ac4ca', '#e5a36b', '#c0a6d7']
+  const butterflies: THREE.Group[] = []
+  for (let i = 0; i < 14; i++) {
+    const angle = i * 2.39996
+    const radius = 1.4 + (i % 5) * 0.65
+    butterflies.push(makeButterfly(
+      root,
+      -21 + Math.cos(angle) * radius,
+      20 + Math.sin(angle) * radius,
+      butterflyColors[i % butterflyColors.length],
+      i * 0.73,
+    ))
+  }
+
+  return { root, sun, hemi, water: pond, rain, fireflies, lampLights, poiRings, ball, skyMaterial, clouds, butterflies }
+}
+
+export interface LimbRig {
+  upper: THREE.Group
+  lower: THREE.Group
+  end: THREE.Object3D
 }
 
 export interface PlayerAvatarParts {
   group: THREE.Group
-  legs: THREE.Group[]
-  arms: THREE.Group[]
+  legs: LimbRig[]
+  arms: LimbRig[]
+  torso: THREE.Group
   body: THREE.Mesh
-  head: THREE.Mesh
+  head: THREE.Group
+  headMesh: THREE.Mesh
+  eyes: THREE.Group[]
+  mouth: THREE.Mesh
+  shadow: THREE.Mesh
+  accent: string
 }
 
-export function createPlayerAvatar(color: string): PlayerAvatarParts {
-  const group = new THREE.Group()
-  const skin = standardMaterial('#d7a884', 0.9)
-  const cloth = standardMaterial(color, 0.85)
-  const hair = standardMaterial('#44362f', 0.95)
-  const shoe = standardMaterial('#3c3a36', 0.9)
+function hashString(value: string) {
+  let hash = 0
+  for (let i = 0; i < value.length; i++) hash = (hash * 31 + value.charCodeAt(i)) >>> 0
+  return hash
+}
 
-  const body = addMesh(group, new THREE.CapsuleGeometry(0.3, 0.5, 10, 20), cloth, V3(0, 1.0, 0))
-  const head = addMesh(group, new THREE.SphereGeometry(0.27, 24, 18), skin, V3(0, 1.62, 0))
-  const hairCap = addMesh(
-    group,
-    new THREE.SphereGeometry(0.285, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.54),
-    hair,
-    V3(0, 1.68, 0),
+function makeSoftShadow(width = 1.45, depth = 0.82, opacity = 0.26) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 160
+  canvas.height = 96
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(80, 48, 4, 80, 48, 76)
+  gradient.addColorStop(0, `rgba(33,48,39,${opacity})`)
+  gradient.addColorStop(0.55, `rgba(33,48,39,${opacity * 0.55})`)
+  gradient.addColorStop(1, 'rgba(33,48,39,0)')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 160, 96)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, depth),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, opacity: 0.85 }),
   )
-  hairCap.rotation.x = 0.02
-  addMesh(group, new THREE.SphereGeometry(0.025, 10, 8), standardMaterial('#2c2522', 0.5), V3(-0.09, 1.64, 0.24))
-  addMesh(group, new THREE.SphereGeometry(0.025, 10, 8), standardMaterial('#2c2522', 0.5), V3(0.09, 1.64, 0.24))
-  addMesh(group, new THREE.SphereGeometry(0.02, 10, 8), standardMaterial('#a16e62', 0.6), V3(0, 1.58, 0.255))
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = 0.018
+  mesh.renderOrder = 1
+  return mesh
+}
 
-  const legs: THREE.Group[] = []
-  const arms: THREE.Group[] = []
-  for (const side of [-1, 1]) {
-    const leg = new THREE.Group()
-    leg.position.set(side * 0.14, 0.62, 0)
-    const legMesh = addCylinder(leg, cloth, 0, -0.26, 0, 0.09, 0.11, 0.52, 12)
-    legMesh.castShadow = true
-    addBox(leg, shoe, 0, -0.54, 0.05, 0.2, 0.12, 0.32)
-    group.add(leg)
-    legs.push(leg)
+export function createPlayerAvatar(color: string, seed = color): PlayerAvatarParts {
+  const group = new THREE.Group()
+  const hash = hashString(seed)
+  const skinTones = ['#f1c6a6', '#dca784', '#b87b58', '#8c5b43', '#e6b18d']
+  const hairTones = ['#2f2928', '#49342c', '#6d4a31', '#b17a45', '#202b33', '#7d4b63']
+  const pantsTones = ['#344d58', '#48584d', '#6a5e53', '#33393f', '#6f7864']
+  const shoeTones = ['#2d302f', '#493d36', '#5c534b', '#1f2930']
+  const skin = standardMaterial(skinTones[hash % skinTones.length], 0.95)
+  const hair = standardMaterial(hairTones[(hash >>> 3) % hairTones.length], 0.95)
+  const cloth = standardMaterial(color, 0.82)
+  const trousers = standardMaterial(pantsTones[(hash >>> 6) % pantsTones.length], 0.92)
+  const shoes = standardMaterial(shoeTones[(hash >>> 8) % shoeTones.length], 0.88)
+  const accentColor = '#' + new THREE.Color(color).offsetHSL(((hash % 9) - 4) * 0.012, -0.06, 0.22).getHexString()
+  const accent = standardMaterial(accentColor, 0.78)
+  const dark = standardMaterial('#332a27', 0.7)
+  const white = new THREE.MeshBasicMaterial({ color: '#fffaf2' })
 
-    const arm = new THREE.Group()
-    arm.position.set(side * 0.36, 1.2, 0)
-    const armMesh = addCylinder(arm, skin, 0, -0.23, 0, 0.07, 0.08, 0.44, 12)
-    armMesh.castShadow = true
-    arm.rotation.z = side * -0.08
-    group.add(arm)
-    arms.push(arm)
+  const shadow = makeSoftShadow(1.55, 0.92, 0.25)
+  group.add(shadow)
+
+  const torso = new THREE.Group()
+  torso.position.y = 0.88
+  group.add(torso)
+  const body = addMesh(torso, new THREE.CapsuleGeometry(0.31, 0.45, 12, 20), cloth, V3(0, 0.33, 0), V3(1.08, 1, 0.82))
+  body.castShadow = true
+  addMesh(torso, new THREE.CylinderGeometry(0.16, 0.2, 0.16, 16), cloth, V3(0, 0.68, 0))
+  addBox(torso, accent, 0, 0.12, 0.245, 0.36, 0.08, 0.05)
+  addBox(torso, dark, 0, -0.02, 0.245, 0.1, 0.1, 0.04)
+  addBox(torso, white, 0, 0.56, 0.245, 0.18, 0.12, 0.035)
+  addMesh(torso, new THREE.TorusGeometry(0.22, 0.018, 8, 28), accent, V3(0, 0.56, 0.14), V3(1, 1.2, 1), new THREE.Euler(0.25, 0, 0))
+  if (hash % 3 === 0) {
+    addBox(torso, accent, 0, 0.25, -0.27, 0.42, 0.42, 0.14)
+    addMesh(torso, new THREE.TorusGeometry(0.28, 0.025, 8, 28, Math.PI), dark, V3(0, 0.46, 0.03), V3(1, 1, 1), new THREE.Euler(0, 0.3, Math.PI))
   }
-  group.userData.avatarParts = { group, legs, arms, body, head }
-  return { group, legs, arms, body, head }
+
+  const head = new THREE.Group()
+  head.position.y = 1.67
+  group.add(head)
+  addCylinder(head, skin, 0, -0.2, 0, 0.11, 0.13, 0.22, 12)
+  const headMesh = addMesh(head, new THREE.SphereGeometry(0.28, 28, 20), skin, V3(0, 0.02, 0), V3(0.94, 1.04, 0.9))
+  headMesh.castShadow = true
+  for (const side of [-1, 1]) {
+    const ear = addMesh(head, new THREE.SphereGeometry(0.055, 12, 8), skin, V3(side * 0.27, 0.02, 0), V3(0.45, 1, 0.5))
+    ear.castShadow = false
+  }
+  addMesh(head, new THREE.SphereGeometry(0.032, 12, 8), dark, V3(0, -0.04, 0.28), V3(0.72, 0.72, 0.55))
+
+  const eyes: THREE.Group[] = []
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Group()
+    eye.position.set(side * 0.095, 0.07, 0.253)
+    addMesh(eye, new THREE.SphereGeometry(0.052, 16, 10), white, V3(0, 0, 0), V3(0.9, 1.15, 0.35)).castShadow = false
+    addMesh(eye, new THREE.SphereGeometry(0.026, 12, 8), dark, V3(side * 0.006, -0.004, 0.028), V3(0.75, 1, 0.35)).castShadow = false
+    addMesh(eye, new THREE.SphereGeometry(0.008, 8, 6), white, V3(0.012, 0.013, 0.05)).castShadow = false
+    head.add(eye)
+    eyes.push(eye)
+    addMesh(head, new THREE.CapsuleGeometry(0.009, 0.07, 3, 6), dark, V3(side * 0.095, 0.18, 0.25), V3(1, 1, 0.5), new THREE.Euler(0, 0, side * 0.08)).castShadow = false
+  }
+  const mouth = addMesh(head, new THREE.CapsuleGeometry(0.012, 0.075, 4, 8), dark, V3(0, -0.13, 0.255), V3(1, 0.5, 0.45), new THREE.Euler(0, 0, Math.PI / 2))
+  mouth.castShadow = false
+
+  // Hair style varies by player identity, while keeping the same low-poly language.
+  const hairStyle = (hash >>> 11) % 4
+  const hairCap = addMesh(head, new THREE.SphereGeometry(0.292, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hair, V3(0, 0.045, -0.006), V3(0.98, 1, 1.02))
+  hairCap.rotation.x = 0.04
+  if (hairStyle === 0 || hairStyle === 2) {
+    for (const side of [-1, 1]) addMesh(head, new THREE.SphereGeometry(0.13, 14, 10), hair, V3(side * 0.21, -0.04, -0.04), V3(0.52, 1.15, 0.7))
+  }
+  if (hairStyle === 1) {
+    addMesh(head, new THREE.SphereGeometry(0.16, 16, 10), hair, V3(0, 0.15, -0.23), V3(1.1, 0.9, 0.8))
+  } else if (hairStyle === 2) {
+    for (const side of [-1, 1]) addMesh(head, new THREE.SphereGeometry(0.12, 14, 10), hair, V3(side * 0.18, 0.23, -0.12), V3(0.9, 1, 0.9))
+  } else if (hairStyle === 3) {
+    addMesh(head, new THREE.ConeGeometry(0.15, 0.5, 10), hair, V3(0, 0.03, -0.27), undefined, new THREE.Euler(-0.75, 0, 0))
+  }
+
+  const legs: LimbRig[] = []
+  const arms: LimbRig[] = []
+  for (const side of [-1, 1]) {
+    const upperLeg = new THREE.Group()
+    upperLeg.position.set(side * 0.15, 0.84, 0)
+    addCylinder(upperLeg, trousers, 0, -0.22, 0, 0.095, 0.12, 0.46, 12)
+    const knee = new THREE.Group()
+    knee.position.y = -0.44
+    upperLeg.add(knee)
+    addCylinder(knee, trousers, 0, -0.18, 0, 0.075, 0.095, 0.38, 12)
+    const ankle = new THREE.Group()
+    ankle.position.y = -0.38
+    knee.add(ankle)
+    addBox(ankle, shoes, 0, -0.045, 0.075, 0.2, 0.12, 0.34)
+    group.add(upperLeg)
+    legs.push({ upper: upperLeg, lower: knee, end: ankle })
+
+    const upperArm = new THREE.Group()
+    upperArm.position.set(side * 0.37, 1.25, 0)
+    addCylinder(upperArm, cloth, 0, -0.18, 0, 0.075, 0.095, 0.36, 10)
+    const elbow = new THREE.Group()
+    elbow.position.y = -0.35
+    upperArm.add(elbow)
+    addCylinder(elbow, skin, 0, -0.17, 0, 0.055, 0.072, 0.32, 10)
+    const hand = new THREE.Group()
+    hand.position.y = -0.35
+    elbow.add(hand)
+    addMesh(hand, new THREE.SphereGeometry(0.07, 12, 8), skin, V3(0, 0, 0), V3(0.8, 1.15, 0.7))
+    upperArm.rotation.z = side * -0.06
+    group.add(upperArm)
+    arms.push({ upper: upperArm, lower: elbow, end: hand })
+  }
+
+  group.userData.avatarParts = { group, legs, arms, torso, body, head, headMesh, eyes, mouth, shadow, accent: accentColor }
+  return { group, legs, arms, torso, body, head, headMesh, eyes, mouth, shadow, accent: accentColor }
+}
+
+export function createSoftParticleSprite(color: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 96
+  canvas.height = 96
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(48, 48, 2, 48, 48, 44)
+  gradient.addColorStop(0, color)
+  gradient.addColorStop(0.42, color)
+  gradient.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = gradient
+  ctx.beginPath()
+  ctx.arc(48, 48, 44, 0, Math.PI * 2)
+  ctx.fill()
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
+}
+
+export function createSpeechBubbleSprite(text: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 640
+  canvas.height = 260
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, 640, 260)
+  ctx.fillStyle = 'rgba(255,250,240,.96)'
+  ctx.strokeStyle = 'rgba(54,78,67,.25)'
+  ctx.lineWidth = 4
+  ctx.beginPath()
+  ctx.roundRect(14, 12, 612, 208, 38)
+  ctx.fill()
+  ctx.stroke()
+  ctx.beginPath()
+  ctx.moveTo(294, 218)
+  ctx.lineTo(322, 252)
+  ctx.lineTo(350, 218)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  const words = text.split(/\s+/)
+  const lines: string[] = []
+  let line = ''
+  for (const word of words) {
+    const next = line ? `${line} ${word}` : word
+    if (next.length > 38 && line) {
+      lines.push(line)
+      line = word
+    } else {
+      line = next
+    }
+  }
+  if (line) lines.push(line)
+  ctx.fillStyle = '#29493f'
+  ctx.font = '600 27px system-ui, -apple-system, BlinkMacSystemFont, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  lines.slice(0, 4).forEach((value, index) => {
+    ctx.fillText(value, 320, 94 + index * 40 - (Math.min(lines.length, 4) - 1) * 20)
+  })
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false, depthWrite: false }))
+  sprite.scale.set(2.4, 0.98, 1)
+  sprite.renderOrder = 30
+  return sprite
 }
 
 export function createHeartSprite() {
@@ -565,4 +1095,4 @@ export function createHeartSprite() {
   return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
 }
 
-export { addBox, addCircle, addCylinder, addMesh, flatMaterial, makeTree }
+export { addBox, addCircle, addCylinder, addMesh, flatMaterial, makeSoftShadow, makeTree }

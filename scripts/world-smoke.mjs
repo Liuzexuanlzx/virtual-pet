@@ -48,7 +48,7 @@ watch(pageB, 'B')
 await enter(pageB, 'Noah')
 await pageA.waitForTimeout(1200)
 const onlineText = await pageA.locator('body').innerText()
-if (!onlineText.includes('10 online')) throw new Error(`Expected two live tabs to show 10 online. Body: ${onlineText.slice(0, 500)}`)
+if (!onlineText.includes('14 online')) throw new Error(`Expected two live tabs to show 14 online. Body: ${onlineText.slice(0, 500)}`)
 
 // Move one client to the activity hub, then interact with the closest companion.
 await pageA.getByTitle('Open map (M)').click()
@@ -56,12 +56,29 @@ await pageA.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ sta
 await pageA.screenshot({ path: path.join(outputDir, '03-map.png'), fullPage: true })
 await pageA.getByRole('button', { name: 'Set destination to Fetch field' }).click()
 await pageA.getByRole('button', { name: 'Demo travel' }).click()
-await pageA.waitForTimeout(1600)
+await pageA.waitForTimeout(900)
+await pageB.getByTitle('Open map (M)').click()
+await pageB.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible' })
+await pageB.getByRole('button', { name: 'Set destination to Fetch field' }).click()
+await pageB.getByRole('button', { name: 'Demo travel' }).click()
+await pageB.waitForTimeout(1200)
+await pageA.bringToFront()
+await pageA.waitForTimeout(1800)
+await pageA.waitForFunction(() => {
+  const scene = window.__virtualPetWorldScene
+  if (!scene) return false
+  const state = scene.debugState()
+  const local = state.players.find(player => player.local)
+  if (!local) return false
+  return state.pets.some(pet => pet.remote && Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) < 4.8)
+}, null, { timeout: 7000 })
 await pageA.screenshot({ path: path.join(outputDir, '04-play-garden.png'), fullPage: true })
 
 await pageA.getByRole('button', { name: /Nearby/ }).first().click()
 const nearbyPanel = pageA.locator('aside').filter({ hasText: 'Nearby souls' })
-await nearbyPanel.getByRole('button').nth(1).click()
+const remotePet = nearbyPanel.getByRole('button').filter({ hasText: 'Momo' }).first()
+if (!(await remotePet.count())) throw new Error('The remote player pet did not appear in the nearby list.')
+await remotePet.click()
 await pageA.waitForTimeout(350)
 const selectedCard = pageA.locator('aside').filter({ hasText: 'Nearby companion' })
 const selectedText = await selectedCard.innerText()
@@ -82,6 +99,8 @@ await pageB.getByRole('button', { name: 'World', exact: true }).click()
 await pageB.waitForTimeout(1000)
 const chatTextB = await pageB.locator('body').innerText()
 if (!chatTextB.includes('Mia') || !chatTextB.includes('Hello!')) throw new Error('Cross-tab world chat did not arrive in the second world tab.')
+const speechState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().speeches)
+if (!speechState.length) throw new Error('The 3D speech bubble was not created for the speaking player.')
 await pageB.screenshot({ path: path.join(outputDir, '07-chat.png'), fullPage: true })
 
 // Cross-tab weather update.

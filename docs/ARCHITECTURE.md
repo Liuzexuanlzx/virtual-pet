@@ -64,7 +64,7 @@ The entity and packet types are intentionally explicit so the transport can be r
 
 `src/world/worldData.ts` owns:
 
-- eight world zones;
+- twelve world zones;
 - POIs and map coordinates;
 - resident player/pet definitions;
 - player and pet presence payloads;
@@ -76,12 +76,12 @@ Adding a new zone or POI should not require changes inside the map UI or the 3D 
 
 ## 3D scene organization
 
-`src/three/worldBuilders.ts` constructs a code-generated environment:
+`src/three/worldBuilders.ts` constructs a code-generated environment with curved paths, twelve zones and instanced ground detail:
 
-- ground, paths, plaza and fountain;
+- ground, curved paths, plaza, fountain, Wildflower Rise, Sunset Orchard, Great Oak and Willow Creek;
 - play garden, rest canopy, pond, stage, photo zone and grove;
 - trees, lamps, signs, benches and decorative props;
-- rain particles and night fireflies;
+- rain particles, clouds, butterflies and night fireflies;
 - a reusable player-avatar generator.
 
 `src/three/world.ts` owns dynamic behavior:
@@ -92,7 +92,7 @@ Adding a new zone or POI should not require changes inside the map UI or the 3D 
 - deterministic resident patrols;
 - selection raycasting and highlight ring;
 - interaction locks, heart effects and action state;
-- weather transitions;
+- weather transitions, procedural ground textures and adaptive postprocessing;
 - map snapshot emission;
 - PNG capture for photo mode.
 
