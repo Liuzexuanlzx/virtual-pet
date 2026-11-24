@@ -17,7 +17,7 @@
 
 ## 0:40–1:20 — Enter the shared world
 
-- Show the entry screen: one world, eight zones and resident pairs.
+- Show the entry screen: one world, twelve zones and resident pairs.
 - Enter with a nickname.
 - Point out that the companion appearance is the one from Home.
 - Show the HUD: zone, online count, weather, FPS, map, chat and photo tools.
@@ -43,7 +43,7 @@
 ## 3:00–3:50 — World map
 
 - Open `M`.
-- Point out the eight zones, POI icons, live player/pet markers and activity hotspots.
+- Point out the twelve zones, POI icons, live player/pet markers and activity hotspots.
 - Set a waypoint to **Fetch field** and show the route line.
 - Use **Demo travel** to jump to the play garden for the rest of the presentation.
 
@@ -75,7 +75,7 @@
 ## 6:10–7:00 — Requirements and limitations
 
 - Show `docs/REQUIREMENTS.md`.
-- Report the current counts: 191 requirement-level items, 126 implemented, 31 partial, 34 planned.
+- Report the current counts: 202 requirement-level items, 136 implemented, 32 partial, 34 planned.
 - Be explicit about the prototype boundary:
   - same-browser tabs, not a production server;
   - simplified pet navigation;

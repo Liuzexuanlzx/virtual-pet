@@ -1,4 +1,8 @@
 import * as THREE from 'three'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import {
   BOT_PLAYERS,
   WORLD_BOUNDS,
@@ -23,6 +27,9 @@ import {
   createHeartSprite,
   createLabelSprite,
   createPlayerAvatar,
+  createSoftParticleSprite,
+  createSpeechBubbleSprite,
+  makeSoftShadow,
   standardMaterial,
   type PlayerAvatarParts,
   type WorldEnvironment,
@@ -53,6 +60,8 @@ interface PlayerEntity {
   isRemote: boolean
   waveUntil: number
   walkPhase: number
+  footstepAt: number
+  lookPhase: number
 }
 
 interface PetEntity {
@@ -76,12 +85,17 @@ interface PetEntity {
   wanderAt: number
   wanderTarget: THREE.Vector3
   customKey: string
+  footstepAt: number
+  moodParticleAt: number
+  aura: THREE.Mesh
 }
 
-interface HeartEffect {
+interface SpriteEffect {
   sprite: THREE.Sprite
   velocity: THREE.Vector3
   life: number
+  ttl: number
+  gravity: number
 }
 
 interface BallFlight {
@@ -116,6 +130,12 @@ function angleLerp(current: number, target: number, alpha: number) {
   return current + delta * alpha
 }
 
+function hashId(value: string) {
+  let hash = 0
+  for (let i = 0; i < value.length; i++) hash = (hash * 31 + value.charCodeAt(i)) >>> 0
+  return hash
+}
+
 function petKey(custom: PetCustom) {
   return JSON.stringify([custom.name, custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts])
 }
@@ -148,8 +168,25 @@ function disposeObject(root: THREE.Object3D) {
   textures.forEach(item => item.dispose())
 }
 
+const POI_TRAVEL_POINTS: Record<string, Vec3> = {
+  'map-board': { x: 0, y: 0, z: 4.2 },
+  fountain: { x: 0, y: 0, z: -5.2 },
+  'fetch-field': { x: -11, y: 0, z: -5.8 },
+  'rest-canopy': { x: 11, y: 0, z: -7.1 },
+  pond: { x: 0, y: 0, z: -18.5 },
+  stage: { x: 0, y: 0, z: 5.8 },
+  'photo-corner': { x: 14, y: 0, z: 3.8 },
+  grove: { x: -15, y: 0, z: 4.5 },
+  'wildflower-rise': { x: -21, y: 0, z: 14.8 },
+  'sunset-orchard': { x: 21, y: 0, z: -22 },
+  'great-oak': { x: 20, y: 0, z: 13.5 },
+  'willow-creek': { x: -21, y: 0, z: -23 },
+}
+
 export class WorldScene {
   private renderer: THREE.WebGLRenderer
+  private composer: EffectComposer
+  private bloom: UnrealBloomPass
   private scene = new THREE.Scene()
   private camera: THREE.PerspectiveCamera
   private clock = new THREE.Clock()
@@ -163,14 +200,15 @@ export class WorldScene {
   private remoteSessions = new Set<string>()
   private selectionRing: THREE.Mesh
   private waypointRing: THREE.Mesh
-  private effects: HeartEffect[] = []
+  private effects: SpriteEffect[] = []
+  private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
   private ballFlight: BallFlight | null = null
   private selectedId: string | null = null
   private lastZoneId = ''
   private keys = new Set<string>()
   private cameraYaw = Math.PI
-  private cameraPitch = 0.47
-  private cameraDistance = 11.5
+  private cameraPitch = 0.42
+  private cameraDistance = 10.2
   private pointerId: number | null = null
   private pointerMoved = 0
   private pointerLastX = 0
@@ -185,6 +223,9 @@ export class WorldScene {
   private snapshotAt = 0
   private reduced: boolean
   private blockedNames = new Set<string>()
+  private qualityReduced = false
+  private viewWidth = 1
+  private viewHeight = 1
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
@@ -199,13 +240,21 @@ export class WorldScene {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.06
+    this.renderer.toneMappingExposure = 1.02
 
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 90)
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 120)
     this.camera.position.set(0, 8, 18)
     this.scene.background = new THREE.Color('#cfe4de')
-    this.scene.fog = new THREE.Fog('#cfe4de', 28, 54)
+    this.scene.fog = new THREE.Fog('#cfe4de', 38, 92)
     this.environment = buildWorldEnvironment(this.scene)
+
+    this.composer = new EffectComposer(this.renderer)
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25))
+    this.composer.addPass(new RenderPass(this.scene, this.camera))
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced ? 0.06 : 0.2, 0.34, 0.9)
+    this.composer.addPass(this.bloom)
+    this.composer.addPass(new OutputPass())
+    this.bloom.enabled = !options.reduced
 
     this.selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(0.58, 0.74, 40),
@@ -230,6 +279,7 @@ export class WorldScene {
     this.createBots()
     this.bindEvents()
     this.setWeather('day')
+    Object.defineProperty(window, '__virtualPetWorldScene', { value: this, configurable: true })
     this.loop()
   }
 
@@ -272,15 +322,15 @@ export class WorldScene {
     isRemote: boolean
     rotation: number
   }) {
-    const avatar = createPlayerAvatar(config.color)
+    const avatar = createPlayerAvatar(config.color, `${config.id}:${config.name}`)
     const group = avatar.group
     group.position.copy(config.position)
     group.rotation.y = config.rotation
     group.userData.entityId = config.id
     group.userData.entityType = 'player'
-    const label = createLabelSprite(config.name, config.isLocal ? '#194d43' : '#263f3b')
+    const label = createLabelSprite(config.name, 'rgba(29,67,58,.84)', '#fffaf0')
     label.position.set(0, 2.16, 0)
-    label.scale.set(1.38, 0.35, 1)
+    label.scale.set(1.2, 0.3, 1)
     group.add(label)
     this.scene.add(group)
     const entity: PlayerEntity = {
@@ -296,6 +346,8 @@ export class WorldScene {
       isRemote: config.isRemote,
       waveUntil: 0,
       walkPhase: 0,
+      footstepAt: 0,
+      lookPhase: (hashId(config.id) % 1000) / 1000 * Math.PI * 2,
     }
     this.players.set(config.id, entity)
     return entity
@@ -319,14 +371,25 @@ export class WorldScene {
     group.userData.entityType = 'pet'
     group.userData.ownerId = config.ownerId
     group.userData.allowPetting = config.allowPetting
+    const shadow = makeSoftShadow(1.05, 0.68, 0.2)
+    shadow.position.y = 0.015
+    group.add(shadow)
+    const aura = new THREE.Mesh(
+      new THREE.RingGeometry(0.43, 0.51, 40),
+      new THREE.MeshBasicMaterial({ color: config.custom.color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }),
+    )
+    aura.rotation.x = -Math.PI / 2
+    aura.position.y = 0.028
+    aura.renderOrder = 2
+    group.add(aura)
     const model = new THREE.Group()
     model.scale.setScalar(0.72)
     const rig = buildPetRig(config.custom)
     model.add(rig.root)
     group.add(model)
-    const label = createLabelSprite(`${config.custom.name} · ${config.ownerName}`, '#755a43')
+    const label = createLabelSprite(`${config.custom.name} · ${config.ownerName}`, 'rgba(102,73,52,.84)', '#fff8ed')
     label.position.set(0, 1.08, 0)
-    label.scale.set(1.28, 0.32, 1)
+    label.scale.set(1.05, 0.26, 1)
     group.add(label)
     this.scene.add(group)
     const entity: PetEntity = {
@@ -350,6 +413,9 @@ export class WorldScene {
       wanderAt: performance.now() + 2600 + Math.random() * 2600,
       wanderTarget: config.position.clone(),
       customKey: petKey(config.custom),
+      footstepAt: 0,
+      moodParticleAt: performance.now() + 1800 + (hashId(config.id) % 4200),
+      aura,
     }
     this.pets.set(config.id, entity)
     return entity
@@ -513,6 +579,8 @@ export class WorldScene {
     if (local.customKey === key) return
     this.scene.remove(local.group)
     disposeRig(local.rig.root)
+    disposeObject(local.group)
+    this.removeSpeech(local.id)
     const group = new THREE.Group()
     group.position.copy(local.group.position)
     group.rotation.copy(local.group.rotation)
@@ -520,14 +588,25 @@ export class WorldScene {
     group.userData.entityType = 'pet'
     group.userData.ownerId = local.ownerId
     group.userData.allowPetting = true
+    const shadow = makeSoftShadow(1.05, 0.68, 0.2)
+    shadow.position.y = 0.015
+    group.add(shadow)
+    const aura = new THREE.Mesh(
+      new THREE.RingGeometry(0.43, 0.51, 40),
+      new THREE.MeshBasicMaterial({ color: custom.color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }),
+    )
+    aura.rotation.x = -Math.PI / 2
+    aura.position.y = 0.028
+    aura.renderOrder = 2
+    group.add(aura)
     const model = new THREE.Group()
     model.scale.setScalar(0.72)
     const rig = buildPetRig(custom)
     model.add(rig.root)
     group.add(model)
-    const label = createLabelSprite(`${custom.name} · ${this.options.playerName}`, '#755a43')
+    const label = createLabelSprite(`${custom.name} · ${this.options.playerName}`, 'rgba(102,73,52,.84)', '#fff8ed')
     label.position.set(0, 1.08, 0)
-    label.scale.set(1.28, 0.32, 1)
+    label.scale.set(1.05, 0.26, 1)
     group.add(label)
     this.scene.add(group)
     local.group = group
@@ -536,10 +615,34 @@ export class WorldScene {
     local.name = custom.name
     local.custom = custom
     local.customKey = key
+    local.aura = aura
+  }
+
+  speak(entityId: string, text: string, duration = 3800) {
+    const entity = this.getEntity(entityId)
+    if (!entity || !text.trim()) return
+    this.removeSpeech(entityId)
+    const sprite = createSpeechBubbleSprite(text.trim().slice(0, 180))
+    const pet = this.isPet(entity)
+    sprite.position.set(0, pet ? 1.62 : 2.92, 0)
+    entity.group.add(sprite)
+    this.speech.set(entityId, { sprite, until: Date.now() + duration })
+  }
+
+  private removeSpeech(entityId: string) {
+    const current = this.speech.get(entityId)
+    if (!current) return
+    current.sprite.removeFromParent()
+    const material = current.sprite.material as THREE.SpriteMaterial
+    material.map?.dispose()
+    material.dispose()
+    this.speech.delete(entityId)
   }
 
   setReduced(reduced: boolean) {
     this.reduced = reduced
+    this.bloom.strength = reduced ? 0.06 : 0.2
+    this.bloom.enabled = !reduced && !this.qualityReduced
   }
 
   setBlockedNames(names: string[]) {
@@ -558,8 +661,40 @@ export class WorldScene {
     }
   }
 
+  debugState() {
+    return {
+      localPlayerId: this.localPlayerId,
+      localPetId: this.localPetId,
+      remoteSessions: [...this.remoteSessions],
+      players: [...this.players.values()].map(player => ({
+        id: player.id,
+        name: player.name,
+        remote: player.isRemote,
+        local: player.isLocal,
+        visible: player.group.visible,
+        position: plain(player.group.position),
+        action: player.action,
+      })),
+      pets: [...this.pets.values()].map(pet => ({
+        id: pet.id,
+        name: pet.name,
+        ownerId: pet.ownerId,
+        ownerName: pet.ownerName,
+        remote: pet.isRemote,
+        local: pet.isLocal,
+        visible: pet.group.visible,
+        position: plain(pet.group.position),
+        action: pet.action,
+        allowPetting: pet.allowPetting,
+      })),
+      fps: this.fps,
+      effects: this.effects.length,
+      speeches: [...this.speech.keys()],
+    }
+  }
+
   capture() {
-    this.renderer.render(this.scene, this.camera)
+    this.composer.render()
     return this.canvas.toDataURL('image/png')
   }
 
@@ -633,6 +768,7 @@ export class WorldScene {
     const player = this.players.get(id)
     if (!player) return
     this.scene.remove(player.group)
+    this.removeSpeech(id)
     disposeObject(player.group)
     this.players.delete(id)
     if (this.selectedId === id) this.setSelected(null)
@@ -642,6 +778,7 @@ export class WorldScene {
     const pet = this.pets.get(id)
     if (!pet) return
     this.scene.remove(pet.group)
+    this.removeSpeech(id)
     disposeRig(pet.rig.root)
     disposeObject(pet.group)
     this.pets.delete(id)
@@ -651,12 +788,22 @@ export class WorldScene {
   setWeather(weather: WeatherMode) {
     const daytime = weather === 'day' || weather === 'sunset'
     const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
-      day: { background: '#cfe4de', fog: '#cfe4de', hemiSky: '#f7f3dd', hemiGround: '#638560', sun: '#fff4d2', hemi: 2.1, sunIntensity: 2.3 },
-      sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe2bc', hemiGround: '#775f4a', sun: '#ffb876', hemi: 1.55, sunIntensity: 2.1 },
-      rain: { background: '#9eafb3', fog: '#aab9bb', hemiSky: '#dce7e8', hemiGround: '#566b5d', sun: '#dce7e8', hemi: 1.2, sunIntensity: 0.65 },
-      night: { background: '#1d2b36', fog: '#243440', hemiSky: '#b5d2dd', hemiGround: '#1c2d2a', sun: '#9fb6d9', hemi: 0.55, sunIntensity: 0.35 },
+      day: { background: '#cfe4de', fog: '#d4e2d9', hemiSky: '#f7f3dd', hemiGround: '#638560', sun: '#fff4d2', hemi: 1.65, sunIntensity: 2.8 },
+      sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe2bc', hemiGround: '#775f4a', sun: '#ffb876', hemi: 1.35, sunIntensity: 2.5 },
+      rain: { background: '#9eafb3', fog: '#aab9bb', hemiSky: '#dce7e8', hemiGround: '#566b5d', sun: '#dce7e8', hemi: 1.0, sunIntensity: 0.7 },
+      night: { background: '#1d2b36', fog: '#243440', hemiSky: '#b5d2dd', hemiGround: '#1c2d2a', sun: '#9fb6d9', hemi: 0.5, sunIntensity: 0.4 },
     }
     const palette = palettes[weather]
+    const skies: Record<WeatherMode, { top: string; horizon: string; sun: string }> = {
+      day: { top: '#79adb9', horizon: '#e7edda', sun: '#fff1be' },
+      sunset: { top: '#c9877f', horizon: '#f7c997', sun: '#ffd08a' },
+      rain: { top: '#677c85', horizon: '#b8c5c5', sun: '#c6d6d8' },
+      night: { top: '#0f2032', horizon: '#39515d', sun: '#9bb9e3' },
+    }
+    const sky = skies[weather]
+    this.environment.skyMaterial.uniforms.topColor.value.set(sky.top)
+    this.environment.skyMaterial.uniforms.horizonColor.value.set(sky.horizon)
+    this.environment.skyMaterial.uniforms.sunColor.value.set(sky.sun)
     this.scene.background = new THREE.Color(palette.background)
     if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.set(palette.fog)
     this.environment.hemi.color.set(palette.hemiSky)
@@ -684,7 +831,11 @@ export class WorldScene {
     if (!poi) return
     const player = this.players.get(this.localPlayerId)
     if (!player) return
-    const target = new THREE.Vector3(poi.position.x, 0, poi.position.z + 1.8)
+    const travel = POI_TRAVEL_POINTS[poi.id] ?? { x: poi.position.x, y: 0, z: poi.position.z - 5 }
+    const hash = hashId(this.localPlayerId)
+    const angle = (hash % 360) * Math.PI / 180
+    const offset = 0.45 + ((hash >>> 9) % 120) / 100
+    const target = new THREE.Vector3(travel.x + Math.cos(angle) * offset, 0, travel.z + Math.sin(angle) * offset)
     this.resolvePosition(target, 0.4)
     player.group.position.copy(target)
     player.target.copy(target)
@@ -727,6 +878,7 @@ export class WorldScene {
         target.mood = 'excited'
       }
       this.spawnHearts(targetPosition, 4)
+      this.spawnSparkles(targetPosition, '#f0b96b', 9)
     } else if (interaction.action === 'pet') {
       if (!this.isPet(source)) {
         source.action = 'pet'
@@ -738,6 +890,7 @@ export class WorldScene {
         target.mood = 'excited'
       }
       this.spawnHearts(targetPosition, 3)
+      this.spawnSparkles(targetPosition, '#e99c9f', 6)
     } else {
       if (!this.isPet(source)) {
         source.action = 'wave'
@@ -748,6 +901,7 @@ export class WorldScene {
         target.busyUntil = now + interaction.duration
       }
       this.spawnHearts(targetPosition, 1)
+      this.spawnSparkles(sourcePosition, '#e8d7a1', 5)
     }
     if (this.selectedId === target.id) this.setSelected(target.id)
   }
@@ -774,13 +928,50 @@ export class WorldScene {
   private spawnHearts(position: THREE.Vector3, count: number) {
     for (let i = 0; i < count; i++) {
       const sprite = createHeartSprite()
-      sprite.position.set(position.x + (Math.random() - 0.5) * 0.7, 0.75 + Math.random() * 0.4, position.z + (Math.random() - 0.5) * 0.7)
+      sprite.position.set(position.x + (Math.random() - 0.5) * 0.7, 0.85 + Math.random() * 0.4, position.z + (Math.random() - 0.5) * 0.7)
       sprite.scale.set(0.25, 0.25, 1)
+      sprite.userData.baseScale = 0.25
       this.scene.add(sprite)
       this.effects.push({
         sprite,
         velocity: new THREE.Vector3((Math.random() - 0.5) * 0.35, 0.8 + Math.random() * 0.35, (Math.random() - 0.5) * 0.35),
         life: 0,
+        ttl: 1.45,
+        gravity: 0.05,
+      })
+    }
+  }
+
+  private spawnSparkles(position: THREE.Vector3, color: string, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const sprite = createSoftParticleSprite(i % 2 ? color : '#fff5c8')
+      sprite.position.set(position.x + (Math.random() - 0.5) * 0.75, 0.8 + Math.random() * 0.8, position.z + (Math.random() - 0.5) * 0.75)
+      sprite.scale.setScalar(0.13 + Math.random() * 0.09)
+      sprite.userData.baseScale = sprite.scale.x
+      this.scene.add(sprite)
+      this.effects.push({
+        sprite,
+        velocity: new THREE.Vector3((Math.random() - 0.5) * 1.0, 0.6 + Math.random() * 0.6, (Math.random() - 0.5) * 1.0),
+        life: 0,
+        ttl: 0.9,
+        gravity: 0.15,
+      })
+    }
+  }
+
+  private spawnDust(position: THREE.Vector3, color = '#d8cbb3', count = 1) {
+    for (let i = 0; i < count; i++) {
+      const sprite = createSoftParticleSprite(color)
+      sprite.position.set(position.x + (Math.random() - 0.5) * 0.3, 0.1, position.z + (Math.random() - 0.5) * 0.3)
+      sprite.scale.setScalar(0.12 + Math.random() * 0.07)
+      sprite.userData.baseScale = sprite.scale.x
+      this.scene.add(sprite)
+      this.effects.push({
+        sprite,
+        velocity: new THREE.Vector3((Math.random() - 0.5) * 0.22, 0.18 + Math.random() * 0.15, (Math.random() - 0.5) * 0.22),
+        life: 0,
+        ttl: 0.62,
+        gravity: -0.04,
       })
     }
   }
@@ -801,6 +992,8 @@ export class WorldScene {
     }
     pushOut(0, 0, 2.45)
     pushOut(0, -13, 4.35)
+    pushOut(20, 19, 2.05)
+    pushOut(-11, -2, 0.9)
     return position
   }
 
@@ -878,20 +1071,84 @@ export class WorldScene {
   }
 
   private updatePlayerVisual(entity: PlayerEntity, dt: number) {
+    const now = Date.now()
     const speed = entity.group.position.distanceTo(entity.target)
     const moving = entity.action === 'walk' || entity.action === 'run'
     const multiplier = entity.action === 'run' ? 13 : 8
     if (moving || speed > 0.08) entity.walkPhase += dt * multiplier
-    const swing = moving ? Math.sin(entity.walkPhase) * 0.46 : 0
-    entity.avatar.legs[0].rotation.x = swing
-    entity.avatar.legs[1].rotation.x = -swing
-    entity.avatar.arms[0].rotation.x = -swing * 0.7
-    const isWaving = entity.action === 'wave' || (Date.now() < entity.waveUntil && entity.action !== 'pet')
-    const isPetting = entity.action === 'pet' && Date.now() < entity.waveUntil
-    entity.avatar.arms[1].rotation.x = isPetting ? -0.72 : swing * 0.7
-    entity.avatar.arms[1].rotation.z = isWaving ? -2.1 : isPetting ? -1.05 : 0.08
-    entity.avatar.body.position.y = 1.0 + (moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : 0)
-    entity.avatar.head.position.y = 1.62 + (moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.018 : 0)
+    const stride = moving ? Math.sin(entity.walkPhase) * 0.48 : 0
+    const bob = moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : Math.sin(this.clock.elapsedTime * 1.4 + entity.lookPhase) * 0.006
+    const movingParticleSpeed = entity.action === 'run' ? 170 : 280
+    if (moving && now > entity.footstepAt) {
+      entity.footstepAt = now + movingParticleSpeed
+      const side = Math.sin(entity.walkPhase) > 0 ? -1 : 1
+      const sideVector = new THREE.Vector3(Math.cos(entity.group.rotation.y), 0, -Math.sin(entity.group.rotation.y))
+      const foot = entity.group.position.clone().addScaledVector(sideVector, side * 0.16)
+      this.spawnDust(foot, '#d9cbb4', 1)
+    }
+
+    for (let i = 0; i < 2; i++) {
+      const leg = entity.avatar.legs[i]
+      const phase = i === 0 ? stride : -stride
+      leg.upper.rotation.x = phase
+      leg.upper.rotation.z = i === 0 ? -0.015 : 0.015
+      leg.lower.rotation.x = moving ? Math.max(0, -phase) * 0.72 : 0
+    }
+    entity.avatar.torso.position.y = 0.88 + bob
+    entity.avatar.torso.rotation.z = Math.sin(this.clock.elapsedTime * 0.75 + entity.lookPhase) * 0.014
+    entity.avatar.body.scale.y = 1 + Math.sin(this.clock.elapsedTime * 1.7 + entity.lookPhase) * 0.006
+    entity.avatar.head.position.y = 1.67 + bob * 0.6
+
+    const isWaving = entity.action === 'wave' || (now < entity.waveUntil && entity.action !== 'pet')
+    const isPetting = entity.action === 'pet' && now < entity.waveUntil
+    const speaking = this.speech.has(entity.id)
+    for (let i = 0; i < 2; i++) {
+      const arm = entity.avatar.arms[i]
+      const baseSwing = i === 0 ? -stride * 0.72 : stride * 0.72
+      arm.upper.rotation.x = baseSwing
+      arm.upper.rotation.z = i === 1 ? -0.06 : 0.06
+      arm.lower.rotation.x = moving ? Math.max(0, stride * (i === 0 ? 1 : -1)) * 0.28 : 0
+    }
+    const rightArm = entity.avatar.arms[1]
+    if (isWaving) {
+      rightArm.upper.rotation.x = -0.08
+      rightArm.upper.rotation.z = -2.18
+      rightArm.lower.rotation.x = -0.18
+      if (Math.sin(this.clock.elapsedTime * 9) > 0.92) this.spawnSparkles(entity.group.position.clone().add(new THREE.Vector3(-0.38, 1.8, 0)), '#f2d685', 1)
+    } else if (isPetting) {
+      rightArm.upper.rotation.x = -0.72
+      rightArm.upper.rotation.z = -0.78
+      rightArm.lower.rotation.x = -0.62
+    }
+
+    const gazeTarget = this.nearestGazeTarget(entity)
+    let gazeYaw = Math.sin(this.clock.elapsedTime * 0.48 + entity.lookPhase) * 0.12
+    if (gazeTarget) {
+      const desired = Math.atan2(gazeTarget.x - entity.group.position.x, gazeTarget.z - entity.group.position.z) - entity.group.rotation.y
+      const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
+      gazeYaw = THREE.MathUtils.clamp(wrapped, -0.52, 0.52)
+    }
+    entity.avatar.head.rotation.y = angleLerp(entity.avatar.head.rotation.y, gazeYaw, 0.08)
+    entity.avatar.head.rotation.x = speaking ? Math.sin(this.clock.elapsedTime * 7.5) * 0.03 : Math.sin(this.clock.elapsedTime * 0.8 + entity.lookPhase) * 0.015
+    const blink = ((this.clock.elapsedTime + entity.lookPhase) % 4.2) > 4.04
+    entity.avatar.eyes.forEach(eye => { eye.scale.y = blink ? 0.12 : 1 })
+    entity.avatar.mouth.scale.y = speaking ? 0.5 + Math.abs(Math.sin(this.clock.elapsedTime * 11)) * 1.5 : 0.5
+  }
+
+  private nearestGazeTarget(entity: PlayerEntity | PetEntity) {
+    let nearest: THREE.Vector3 | null = null
+    let best = 6.2
+    const ownPosition = entity.group.position
+    for (const candidate of [...this.players.values(), ...this.pets.values()]) {
+      if (candidate.id === entity.id) continue
+      if (!candidate.group.visible) continue
+      const distance = ownPosition.distanceTo(candidate.group.position)
+      if (distance < best) {
+        best = distance
+        nearest = candidate.group.position
+      }
+    }
+    return nearest
   }
 
   private updatePets(dt: number, nowMs: number) {
@@ -949,6 +1206,29 @@ export class WorldScene {
       }
       pet.zoneId = zoneAt(plain(pet.group.position)).id
       tickRig(pet.rig, pet.anim, this.clock.elapsedTime, dt, pet.mood, this.reduced)
+      const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
+      if (petMoving && nowMs > pet.footstepAt) {
+        pet.footstepAt = nowMs + (pet.action === 'fetch' ? 170 : 310)
+        const foot = pet.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.02, (Math.random() - 0.5) * 0.28))
+        this.spawnDust(foot, pet.custom.color, 1)
+      }
+      const petGaze = this.nearestGazeTarget(pet)
+      if (petGaze && pet.rig.head.children.length) {
+        const desired = Math.atan2(petGaze.x - pet.group.position.x, petGaze.z - pet.group.position.z) - pet.group.rotation.y
+        const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
+        pet.rig.head.rotation.y = angleLerp(pet.rig.head.rotation.y, THREE.MathUtils.clamp(wrapped, -0.5, 0.5), 0.07)
+        pet.rig.head.rotation.x = Math.sin(this.clock.elapsedTime * 1.25 + pet.wanderAt * 0.0001) * 0.025
+      }
+      const auraMaterial = pet.aura.material as THREE.MeshBasicMaterial
+      auraMaterial.opacity = 0.15 + Math.sin(this.clock.elapsedTime * 2.2 + pet.wanderAt * 0.0002) * 0.06 + (pet.mood === 'excited' ? 0.08 : 0)
+      const auraScale = 1 + Math.sin(this.clock.elapsedTime * 2.5 + pet.wanderAt * 0.0002) * 0.07
+      pet.aura.scale.setScalar(auraScale)
+      if (nowMs > pet.moodParticleAt && distance2D(plain(pet.group.position), plain(localPlayer!.group.position)) < 14) {
+        pet.moodParticleAt = nowMs + 4300 + Math.random() * 4200
+        const particleColor = pet.mood === 'excited' ? '#f2c66d' : pet.mood === 'sleepy' ? '#a9c3d0' : pet.custom.color
+        const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
+        this.spawnSparkles(particlePosition, particleColor, 1)
+      }
       pet.model.position.y = pet.action === 'play' || pet.action === 'pet' ? Math.abs(Math.sin(this.clock.elapsedTime * 4)) * 0.06 : 0
     }
   }
@@ -969,20 +1249,24 @@ export class WorldScene {
   private updateEffects(dt: number) {
     for (const effect of this.effects) {
       effect.life += dt
+      effect.velocity.y += effect.gravity * dt
+      effect.velocity.multiplyScalar(Math.max(0.2, 1 - dt * 1.4))
       effect.sprite.position.addScaledVector(effect.velocity, dt)
       const material = effect.sprite.material as THREE.SpriteMaterial
-      material.opacity = Math.max(0, 1 - effect.life / 1.45)
-      const scale = 0.25 + effect.life * 0.18
+      const progress = effect.life / effect.ttl
+      material.opacity = Math.max(0, 1 - progress)
+      const base = (effect.sprite.userData.baseScale as number | undefined) ?? 0.25
+      const scale = base * (1 + progress * 0.65)
       effect.sprite.scale.set(scale, scale, 1)
     }
-    const finished = this.effects.filter(effect => effect.life > 1.45)
+    const finished = this.effects.filter(effect => effect.life > effect.ttl)
     for (const effect of finished) {
       this.scene.remove(effect.sprite)
       const material = effect.sprite.material as THREE.SpriteMaterial
       material.map?.dispose()
       material.dispose()
     }
-    this.effects = this.effects.filter(effect => effect.life <= 1.45)
+    this.effects = this.effects.filter(effect => effect.life <= effect.ttl)
   }
 
   private updateEnvironment(dt: number) {
@@ -1004,6 +1288,26 @@ export class WorldScene {
       const material = ring.material as THREE.MeshBasicMaterial
       material.opacity = id === 'fetch-field' ? 0.32 + Math.sin(this.clock.elapsedTime * 2) * 0.12 : 0.32
     })
+    for (const cloud of this.environment.clouds) {
+      const phase = cloud.userData.phase as number
+      const homeX = cloud.userData.homeX as number
+      cloud.position.x = homeX + Math.sin(this.clock.elapsedTime * 0.035 + phase) * 5.5
+      cloud.position.y += Math.sin(this.clock.elapsedTime * 0.22 + phase) * 0.0008
+    }
+    for (const butterfly of this.environment.butterflies) {
+      const phase = butterfly.userData.phase as number
+      const homeX = butterfly.userData.homeX as number
+      const homeZ = butterfly.userData.homeZ as number
+      butterfly.position.x = homeX + Math.sin(this.clock.elapsedTime * 0.55 + phase) * 1.4
+      butterfly.position.z = homeZ + Math.cos(this.clock.elapsedTime * 0.42 + phase * 1.4) * 0.9
+      butterfly.position.y = 0.18 + Math.sin(this.clock.elapsedTime * 1.8 + phase) * 0.12
+      butterfly.rotation.y = this.clock.elapsedTime * 0.35 + phase
+      const left = butterfly.userData.leftWing as THREE.Mesh
+      const right = butterfly.userData.rightWing as THREE.Mesh
+      const flap = Math.sin(this.clock.elapsedTime * 13 + phase) * 0.7
+      left.rotation.z = flap
+      right.rotation.z = -flap
+    }
   }
 
   private updateCamera(dt: number) {
@@ -1045,10 +1349,19 @@ export class WorldScene {
     const localPosition = local.group.position
     const all = [...this.players.values(), ...this.pets.values()]
     for (const entity of all) {
-      const label = entity.group.children.find(child => child instanceof THREE.Sprite)
-      if (!label) continue
+      const labels = entity.group.children.filter(child => child instanceof THREE.Sprite)
       const distance = distance2D(plain(localPosition), plain(entity.group.position))
-      label.visible = distance < 24
+      labels.forEach(label => { label.visible = distance < 27 })
+    }
+    const now = Date.now()
+    for (const [id, speech] of this.speech) {
+      if (now >= speech.until) {
+        this.removeSpeech(id)
+      } else {
+        const material = speech.sprite.material as THREE.SpriteMaterial
+        material.opacity = Math.min(1, Math.max(0, (speech.until - now) / 550))
+        speech.sprite.position.y += Math.sin(this.clock.elapsedTime * 3) * 0.0008
+      }
     }
   }
 
@@ -1117,6 +1430,14 @@ export class WorldScene {
       this.fps = (this.fpsFrames * 1000) / (now - this.fpsStartedAt)
       this.fpsFrames = 0
       this.fpsStartedAt = now
+      if (document.visibilityState === 'visible' && this.fps < 34 && !this.qualityReduced && !this.reduced) {
+        this.qualityReduced = true
+        this.bloom.enabled = false
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.2))
+        this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.05))
+        this.composer.setSize(this.viewWidth, this.viewHeight)
+        this.renderer.setSize(this.viewWidth, this.viewHeight, false)
+      }
     }
     this.updateLocalPlayer(dt)
     for (const player of this.players.values()) {
@@ -1131,13 +1452,17 @@ export class WorldScene {
     this.updateSelectionRing()
     this.updateLabels()
     this.emitSnapshot(now)
-    this.renderer.render(this.scene, this.camera)
+    this.composer.render()
   }
 
   resize(width: number, height: number) {
+    this.viewWidth = width
+    this.viewHeight = height
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
     this.renderer.setSize(width, height, false)
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    this.composer.setSize(width, height)
   }
 
   dispose() {
@@ -1152,7 +1477,9 @@ export class WorldScene {
     window.removeEventListener('keyup', this.onKeyUp)
     for (const pet of this.pets.values()) disposeRig(pet.rig.root)
     disposeObject(this.scene)
+    this.composer.dispose()
     this.renderer.dispose()
+    delete (window as typeof window & { __virtualPetWorldScene?: WorldScene }).__virtualPetWorldScene
   }
 }
 

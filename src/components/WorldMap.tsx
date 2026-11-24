@@ -1,6 +1,8 @@
 import {
+  Apple,
   Camera,
   CircleDot,
+  Flower2,
   Footprints,
   MapPin,
   Moon,
@@ -30,6 +32,8 @@ const POI_ICONS = {
   star: Star,
   camera: Camera,
   tree: Trees,
+  flower: Flower2,
+  fruit: Apple,
 } as const
 
 const ZONE_ICONS = {
@@ -41,6 +45,10 @@ const ZONE_ICONS = {
   stage: Star,
   photo: Camera,
   woodland: Trees,
+  wildflower: Flower2,
+  orchard: Apple,
+  'great-oak': Trees,
+  'willow-creek': Waves,
 } as const
 
 interface WorldMapProps {
@@ -251,6 +259,11 @@ export function WorldMiniMap({
         <circle cx="50" cy="25" r="7" fill="#8dc3ca" />
         <rect x="77" y="64" width="12" height="8" rx="2" fill="#e7c4d7" />
         <circle cx="22" cy="71" r="7" fill="#a8c39a" />
+        <circle cx="18" cy="76" r="6" fill="#e1b7ca" />
+        <circle cx="82" cy="25" r="6" fill="#e3c28a" />
+        <circle cx="81" cy="75" r="6" fill="#b9cdaa" />
+        <circle cx="19" cy="24" r="6" fill="#8fc3c7" />
+        <path d="M16 49 L19 24 M73 46 L81 25 M63 65 L79 78 M39 69 L19 79" stroke="#eadcc4" strokeWidth="3" strokeLinecap="round" />
       </svg>
       {entities.filter(entity => entity.type === 'player').map(entity => {
         const point = worldToMap(entity.position, 10)
@@ -283,7 +296,7 @@ function MapArtwork() {
       {Array.from({ length: 16 }).map((_, index) => (
         <circle key={index} cx={7 + (index * 17) % 88} cy={10 + (index * 29) % 82} r={3 + (index % 3)} fill="#84a783" opacity=".28" />
       ))}
-      <path d="M50 13 L50 90 M14 49 L90 52 M26 47 L76 46 M28 70 L78 69" stroke="#efe2ca" strokeWidth="6" strokeLinecap="round" opacity=".95" />
+      <path d="M50 13 L50 90 M14 49 L90 52 M26 47 L76 46 M28 70 L78 69 M15 49 L19 24 M73 46 L81 25 M63 65 L79 78 M39 67 L19 79" stroke="#efe2ca" strokeWidth="5" strokeLinecap="round" opacity=".95" />
       <circle cx="50" cy="72" r="13" fill="#ead8ba" stroke="#d1bd9e" strokeWidth=".8" filter="url(#mapShadow)" />
       <circle cx="50" cy="50" r="9" fill="#84ad7b" stroke="#6e9968" strokeWidth=".8" />
       <circle cx="26" cy="47" r="10" fill="#e8c59e" stroke="#d0a777" strokeWidth=".8" />
@@ -292,6 +305,10 @@ function MapArtwork() {
       <rect x="38" y="70" width="24" height="10" rx="3" fill="#e8c5bf" stroke="#c89c94" strokeWidth=".8" />
       <rect x="75" y="63" width="12" height="10" rx="3" fill="#ead1e0" stroke="#c59bb0" strokeWidth=".8" />
       <circle cx="22" cy="71" r="8" fill="#a9c39a" stroke="#83a579" strokeWidth=".8" />
+      <circle cx="19" cy="24" r="8" fill="#9bc6c9" stroke="#72a7ac" strokeWidth=".8" />
+      <circle cx="81" cy="25" r="8" fill="#e2c28c" stroke="#b8975f" strokeWidth=".8" />
+      <circle cx="79" cy="78" r="8" fill="#b9cdae" stroke="#8dad83" strokeWidth=".8" />
+      <circle cx="19" cy="79" r="8" fill="#e7bfd0" stroke="#bd8ba3" strokeWidth=".8" />
       <path d="M16 12 Q25 5 34 12 T52 11 T70 12 T88 9" fill="none" stroke="#9abda0" strokeWidth="2" opacity=".6" />
       <path d="M8 31 Q16 26 23 32 T40 31 M61 32 Q72 26 82 33 T96 30" fill="none" stroke="#a9c9b3" strokeWidth="1.2" opacity=".55" />
       <path d="M12 87 Q20 81 30 86 T48 85 M59 86 Q69 81 79 87 T94 84" fill="none" stroke="#86ab91" strokeWidth="1.3" opacity=".55" />

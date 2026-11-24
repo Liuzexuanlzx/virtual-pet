@@ -36,7 +36,7 @@ Priority legend:
 |---|---|---|---|---|
 | MAP-01 | A full-screen world map opens without listing rooms or instances. | P0 | ✅ | `src/components/WorldMap.tsx` |
 | MAP-02 | The map artwork matches the physical meadow layout. | P0 | ✅ | SVG map + same coordinates as 3D world |
-| MAP-03 | All eight functional zones appear on the map. | P0 | ✅ | `WORLD_ZONES` |
+| MAP-03 | All twelve functional zones appear on the map. | P0 | ✅ | `WORLD_ZONES` |
 | MAP-04 | POIs have type icons, names and descriptions. | P0 | ✅ | `WORLD_POIS` |
 | MAP-05 | The player marker updates its position from the live world snapshot. | P0 | ✅ | `worldToMap()` |
 | MAP-06 | The player marker rotates to match the avatar heading. | P0 | ✅ | `playerRotation` |
@@ -77,6 +77,10 @@ Priority legend:
 | SC-21 | Scene data exposes POIs, spawn points and interactable anchors. | P0 | ✅ | `WORLD_POIS`, zone metadata |
 | SC-22 | An automated asset validation pass checks missing materials and invalid IDs. | P2 | ⬜ | Future pipeline work |
 | SC-23 | The scene meets an explicit memory, draw-call and load-time budget. | P1 | 🟡 | FPS shown; no automated budget |
+| SC-24 | Wildflower Rise has flower beds, a pergola, seating and moving butterflies. | P1 | ✅ | New authored-in-code zone |
+| SC-25 | Sunset Orchard has fruit trees, picnic furniture and warm lantern light. | P1 | ✅ | New authored-in-code zone |
+| SC-26 | Great Oak has a large tree, branch structure, ring seating and stone details. | P1 | ✅ | New authored-in-code zone |
+| SC-27 | Willow Creek has a curved stream, reeds and a walkable timber bridge. | P1 | ✅ | New authored-in-code zone |
 
 ## 4. Player avatar and control
 
@@ -93,6 +97,9 @@ Priority legend:
 | PL-09 | Players can select a custom avatar outfit or colour. | P2 | ⬜ | Only a generated display colour exists |
 | PL-10 | Touch-screen movement controls are available. | P1 | ✅ | Mobile D-pad |
 | PL-11 | Players cannot permanently block paths or crowd other players. | P1 | 🟡 | No hard player collision, but no spawn protection yet |
+| PL-12 | Each player receives a distinct procedural skin, hair, clothing and accessory palette from their identity. | P1 | ✅ | `createPlayerAvatar(color, seed)` |
+| PL-13 | Player heads turn toward the nearest nearby entity. | P1 | ✅ | Procedural gaze tracking |
+| PL-14 | Players blink, breathe, swing limbs and animate their mouth while speaking. | P1 | ✅ | Hierarchical limb and face rig |
 
 ## 5. Pet presence and behaviour
 
@@ -116,6 +123,8 @@ Priority legend:
 | PET-16 | A pet despawns safely when its owner disconnects. | P0 | ✅ | Stale-presence removal |
 | PET-17 | Pet-to-pet relationships persist between sessions. | P2 | ⬜ | No social graph storage |
 | PET-18 | Distant pets use lower animation and render detail. | P1 | 🟡 | Label culling only |
+| PET-19 | Pet head/eye attention follows nearby people and companions and blinks over time. | P1 | 🟡 | Supported by procedural pet rigs and shared eye animation |
+| PET-20 | Each pet has its own aura, footprint dust and occasional mood particle effect. | P1 | ✅ | Per-pet aura and effect timers |
 
 ## 6. Interactions
 
@@ -147,7 +156,7 @@ Priority legend:
 |---|---|---|---|---|
 | CHAT-01 | Near-distance chat sends messages to other connected tabs. | P0 | ✅ | BroadcastChannel chat packet |
 | CHAT-02 | A world channel is available separately from nearby chat. | P1 | ✅ | `World` chat tab |
-| CHAT-03 | Incoming messages appear as a transient speech bubble. | P1 | ✅ | Top-centre speech overlay |
+| CHAT-03 | Incoming messages appear as a transient speech bubble above the speaking character. | P1 | ✅ | 3D speech bubble sprite |
 | CHAT-04 | Quick phrases reduce typing burden. | P0 | ✅ | Four quick phrases |
 | CHAT-05 | System messages announce joins, interactions, weather and activities. | P0 | ✅ | Chat system messages |
 | CHAT-06 | Empty messages are rejected. | P0 | ✅ | Send validation |
@@ -249,13 +258,15 @@ Priority legend:
 | QA-05 | Weather changes propagate to the second tab. | P1 | ✅ | Automated smoke test |
 | QA-06 | Petting a nearby companion produces synchronized feedback. | P0 | ✅ | Automated smoke test |
 | QA-07 | Fetch score propagates to the second tab. | P1 | ✅ | Automated smoke test |
-| QA-08 | A 10-client / 10-pet stress test is automated. | P1 | ⬜ | Current test uses 2 tabs + 8 residents |
+| QA-08 | A 10-client / 10-pet stress test is automated. | P1 | ⬜ | Current test uses 2 tabs + 12 residents |
 | QA-09 | A frame-rate target is defined for target hardware. | P1 | 🟡 | FPS is measured; no formal threshold |
 | QA-10 | Automated pet path, collision and clipping regression tests exist. | P2 | ⬜ | No navigation mesh yet |
 | QA-11 | A reconnect and disconnected-player cleanup test exists. | P1 | 🟡 | Presence cleanup is automatic; no reconnect identity |
 | QA-12 | The world remains stable for a continuous 10-minute demo. | P0 | 🟡 | Short automated sessions pass; 10-minute soak pending |
 | QA-13 | Collected test screenshots and results are checked into the repo. | P0 | ✅ | `docs/screenshots` |
 | QA-14 | A known-limitations and future-scaling report is included. | P0 | ✅ | README, this document |
+| QA-15 | The renderer reduces post-processing quality when FPS remains below the target. | P1 | ✅ | Visible-tab adaptive quality |
+| QA-16 | The smoke test explicitly selects and pets another tab's pet. | P0 | ✅ | Remote pet Playwright assertion |
 
 ## 13. Course deliverables
 
@@ -276,7 +287,7 @@ The course demo is intentionally **not** a production MMO. It demonstrates:
 
 1. one logical public world;
 2. local same-origin multiplayer;
-3. a complete 3D social hub with eight named zones;
+3. a complete 3D social hub with twelve named zones;
 4. player and pet presence;
 5. cross-player/pet interactions with permissions and locks;
 6. world chat and nearby discovery;
