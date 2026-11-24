@@ -4,9 +4,9 @@ This document is deliberately critical. Adding systems does not automatically ma
 
 ## Comparison
 
-| v1 — shared world MVP | v2 — expanded social world |
+| v1 — shared world MVP | v3 — Blender skinned characters |
 |---|---|
-| ![World v1](screenshots/world-v1.jpg) | ![World v2](screenshots/world-v2.jpg) |
+| ![World v1](screenshots/world-v1.jpg) | ![World v3](screenshots/world-v3.jpg) |
 
 ## What improved in v2
 
@@ -21,16 +21,27 @@ This document is deliberately critical. Adding systems does not automatically ma
 - Chat now produces a 3D speech bubble above the character rather than only a UI toast.
 - Added post-processing and adaptive quality for lower frame rates.
 - Added dedicated camera approach points for every landmark.
+- Added three Blender skinned player variants with 10 clips each.
+- Added four Blender skinned pet species with 9 clips each.
+- Added runtime AnimationMixer crossfades, material tinting, head look-at, blink and animation LOD.
+- Added automated GLB validation and animation-state regression tests.
+
+## Resolved from the previous audit
+
+- Real skinned Blender assets now exist.
+- Player locomotion and social actions are clip-driven rather than only procedural.
+- Four pet species now use rigged quadruped meshes.
+- A repeatable Blender generation and validation pipeline is checked into the repo.
 
 ## Still not market quality
 
 ### Severity 1 — must replace before claiming premium quality
 
-1. **No Blender-authored skinned character assets.** The player rig is hierarchical rigid-body geometry, not a weighted skin with real bone deformation.
-2. **No professional animation clips.** Movement is procedural and readable, but lacks hand-authored walk cycles, facial acting, weight shifts and social micro-animations.
-3. **Existing pet sculpts are reused from Home.** Not all species have a face/tail/ear hierarchy that can support gaze, expressions or outfit deformation.
-4. **World art remains procedural.** Curved paths and new zones help, but props still repeat primitive silhouettes and lack authored texture storytelling.
-5. **No production navigation mesh.** Pet pathing is steering and teleport recovery, not navmesh/path graph with dynamic obstacles.
+1. **The Blender meshes are generated low-poly placeholders.** They have real skinning and clips, but lack hand-sculpted anatomy, clean topology, authored facial detail and production UVs.
+2. **The animation clips are programmatically authored.** They need a human animator for weight, foot planting, acting, transitions and social nuance.
+3. **Only four pet families exist.** Six Home species currently map to the nearest base family rather than having bespoke assets.
+4. **World art remains mostly procedural.** Curved paths and new zones help, but the modular environment kit is not yet production quality.
+5. **No production navigation mesh or IK.** Pet movement still uses steering, and feet/paws do not use authored IK.
 
 ### Severity 2 — visible quality gaps
 

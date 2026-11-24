@@ -162,6 +162,30 @@ Every imported asset must pass:
 9. pet outfit clipping test in idle/walk/sit/sleep;
 10. browser screenshot regression.
 
+## Current assets in this repository
+
+Blender 5.3 now generates and exports:
+
+| Asset family | Count | Rig | Clips |
+|---|---:|---|---|
+| Player variants | 3 | 21 bones | 10 |
+| Pet species | 4 | 24 bones | 9 |
+
+Current source and export locations:
+
+```text
+public/models/world/characters/player_a.glb
+public/models/world/characters/player_b.glb
+public/models/world/characters/player_c.glb
+public/models/world/pets/pet_fox.glb
+public/models/world/pets/pet_rabbit.glb
+public/models/world/pets/pet_bear.glb
+public/models/world/pets/pet_cat.glb
+public/models/world/source/*.blend
+```
+
 ## Current limitation
 
-This repository currently contains **no Blender-authored character asset**. The existing world avatar is a code-generated hierarchical rig, and the pets use the existing Home companion assets with procedural whole-body animation. The next visual milestone should replace those assets rather than continue adding geometry in TypeScript.
+The new assets are real skinned Blender assets, but they are still generated low-poly meshes. They do not yet include hand-sculpted facial detail, facial shape keys, textured fur/fabric, high-fidelity hair, cloth simulation, or per-species LOD meshes.
+
+The next milestone is therefore **asset refinement**, not another runtime-only visual pass.

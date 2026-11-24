@@ -20,6 +20,7 @@
 - Show the entry screen: one world, twelve zones and resident pairs.
 - Enter with a nickname.
 - Point out that the companion appearance is the one from Home.
+- Point out the Blender skinned characters and clip-driven idle/walk/social animations.
 - Show the HUD: zone, online count, weather, FPS, map, chat and photo tools.
 
 ## 1:20–2:10 — Movement and second player
@@ -75,7 +76,7 @@
 ## 6:10–7:00 — Requirements and limitations
 
 - Show `docs/REQUIREMENTS.md`.
-- Report the current counts: 202 requirement-level items, 136 implemented, 32 partial, 34 planned.
+- Report the current counts: 214 requirement-level items, 147 implemented, 32 partial, 35 planned.
 - Be explicit about the prototype boundary:
   - same-browser tabs, not a production server;
   - simplified pet navigation;

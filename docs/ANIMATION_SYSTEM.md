@@ -1,0 +1,79 @@
+# Blender Animation Runtime
+
+## Asset families
+
+| Family | Files | Rig | Clips |
+|---|---|---:|---|
+| Player | `player_a/b/c.glb` | 21 bones | 10 |
+| Pet | `pet_fox/rabbit/bear/cat.glb` | 24 bones | 9 |
+
+The runtime loader lives in `src/three/worldAssets.ts`.
+
+## Loading
+
+- `GLTFLoader` loads each asset once and caches the parsed glTF.
+- `SkeletonUtils.clone` creates independent skinned instances.
+- Materials are cloned per instance so each player and pet can receive a unique tint.
+- If loading fails, `WorldScene` keeps the existing procedural fallback.
+
+## Player clip mapping
+
+| World state | Blender clip |
+|---|---|
+| Idle | `Idle` |
+| Walk | `Walk` |
+| Run | `Run` |
+| Wave | `Wave` |
+| Pet target | `Pet` |
+| Play target | `Play` |
+| Sleep | `Sleep` |
+| Chatting while idle | `Speak` |
+| Photo pose | `PhotoPose` |
+
+## Pet clip mapping
+
+| World state | Blender clip |
+|---|---|
+| Idle | `Idle` |
+| Follow / walk | `Walk` |
+| Run / fetch | `Run` |
+| Sit | `Sit` |
+| Sleepy | `Sleep` |
+| Greeting / excited | `Greet` |
+| Play | `Play` |
+| Being petted | `Pet` |
+| Speak | `Speak` |
+
+## Overlay layer
+
+After `AnimationMixer.update()`, the runtime adds:
+
+- head look-at toward the nearest nearby entity;
+- eye-bone blink on a per-character phase;
+- speech state via the `Speak` clip and 3D speech bubble;
+- movement dust and mood particles.
+
+The head and eye adjustments are applied after the mixer update so authored clips remain the base layer.
+
+## Animation LOD
+
+- Under 24m: every frame.
+- 24–38m: approximately 8 updates per second.
+- Over 38m: approximately 3 updates per second.
+
+This reduces the cost of 26 concurrent skinned characters while keeping nearby animation smooth.
+
+## Validation
+
+Run:
+
+```bash
+npm run validate:assets
+npm run smoke:world
+```
+
+The validator checks the glTF Skin, bone count, material list, required clips and source `.blend` presence. The Playwright test checks that `Walk`, `Pet` and `Speak` become active in the real browser.
+
+## Next quality step
+
+Replace generated meshes with hand-authored Blender sculpts while preserving these file, clip and runtime contracts. Add shape keys, sockets, textured PBR materials and mesh LODs before calling the character pipeline production-ready.
