@@ -1,0 +1,11 @@
+Imported assets supplied by the project owner:
+
+- cute_cat.glb — converted from the supplied cute-cat.zip
+- cute_ghost.glb — converted from the supplied cute-ghost.zip
+- cute_rabbit.glb — converted from the supplied cute-rabbit.zip
+- cute_spooky_cat.glb — converted from the supplied cute-spooky-cat.zip
+- pink_axolotl.fbx — copied from the supplied minecraft-pink-axolotl-w-tilted-tophat.zip
+- red_bow_tie.glb — converted from the supplied red-bow-tie.zip
+- top_hat.glb — converted from the supplied top-hat.zip
+
+Check the original download pages and archives for the exact creator attribution and license before distributing or using these assets commercially.

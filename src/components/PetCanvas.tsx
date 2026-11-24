@@ -1,0 +1,62 @@
+import { useEffect, useRef } from 'react'
+import { PetScene, type Mood } from '../three/pet'
+import type { AccessoryPos, PetCustom } from '../types/pet'
+
+interface Props {
+  custom: PetCustom
+  mood?: Mood
+  reduced?: boolean
+  /** still: display only · pet: click to pet + drag to rotate · spin: drag to rotate · accessory: drag moves the accessory */
+  mode?: 'still' | 'pet' | 'spin' | 'accessory'
+  onPet?: () => void
+  onAccessoryMove?: (pos: AccessoryPos) => void
+  cameraZoom?: number
+  groundShadow?: boolean
+  onCameraZoomChange?: (zoom: number) => void
+  className?: string
+  label?: string
+}
+
+/** A live 3D pet viewport. Rebuilds the model when its custom profile changes. */
+export default function PetCanvas({ custom, mood = 'happy', reduced = false, mode = 'pet', onPet, onAccessoryMove, cameraZoom = 1, groundShadow = true, onCameraZoomChange, className, label }: Props) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const scene = useRef<PetScene | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const interactive = mode !== 'still'
+
+  useEffect(() => {
+    const canvas = ref.current!
+    const s = new PetScene(canvas, interactive, groundShadow)
+    scene.current = s
+    const ro = new ResizeObserver(() => {
+      const r = box.current!.getBoundingClientRect()
+      if (r.width > 2 && r.height > 2) s.resize(Math.round(r.width), Math.round(r.height))
+    })
+    ro.observe(box.current!)
+    return () => { ro.disconnect(); s.dispose(); scene.current = null }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => { scene.current?.setCustom(custom) }, [custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts])
+  useEffect(() => { scene.current?.setAccessoryPosition(custom.accessoryPos) }, [custom.accessoryPos])
+  useEffect(() => { scene.current?.setMood(mood) }, [mood])
+  useEffect(() => { scene.current?.setReduced(reduced) }, [reduced])
+  useEffect(() => { if (scene.current) scene.current.mode = mode }, [mode])
+  useEffect(() => { if (scene.current) scene.current.onPet = onPet ?? null }, [onPet])
+  useEffect(() => { if (scene.current) scene.current.onAccessoryMove = onAccessoryMove ?? null }, [onAccessoryMove])
+  useEffect(() => { scene.current?.setCameraZoom(cameraZoom) }, [cameraZoom])
+
+  const zoomWheel = onCameraZoomChange ? (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const next = cameraZoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1)
+    onCameraZoomChange(Math.max(0.65, Math.min(2, next)))
+  } : undefined
+
+  return (
+    <div ref={box} className={className} role={mode === 'pet' ? 'button' : 'img'} aria-label={label ?? `${custom.name}, a ${custom.species.toLowerCase()} companion`} tabIndex={mode === 'pet' ? 0 : -1}
+      onWheel={zoomWheel}
+      onKeyDown={mode === 'pet' ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scene.current?.pet() } } : undefined}>
+      <canvas ref={ref} className="h-full w-full outline-none" />
+    </div>
+  )
+}

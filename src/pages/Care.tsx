@@ -1,0 +1,264 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { Apple, ArrowUpRight, Bone, Cookie, Fish, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
+import { toast } from 'sonner'
+import RoomCanvas from '../components/RoomCanvas'
+import { usePet } from '../lib/store'
+import { isHungry } from '../lib/hunger'
+import { DECOR_CATALOG, FOODS } from '../types/pet'
+import type { DecorItem, DecorType } from '../types/pet'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+
+const FOOD_ICON = { fish: Fish, apple: Apple, biscuit: Cookie }
+const FOOD_TINT = { fish: 'bg-mist-soft text-mist', apple: 'bg-clay-soft text-clay', biscuit: 'bg-butter-soft text-butter' } as const
+type Food = (typeof FOODS)[number]
+
+export default function Care() {
+  const { state, update, feed, addDecor, moveDecor, removeDecor } = usePet()
+  const [, refreshHunger] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => refreshHunger(value => value + 1), 15_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const hungry = isHungry(state.lastFedAt)
+  const sleeping = state.sleeping
+  const toggleRest = () => {
+    if (feedingBusy.current) return
+    setDecorating(false)
+    setSelectedDecor(null)
+    setHearts([])
+    update(s => {
+      if (s.sleeping) { s.sleeping = false; s.energy = Math.min(100, s.energy + 20) }
+      else s.sleeping = true
+      return s
+    })
+    toast(sleeping ? `${state.custom.name} is awake. Good morning!` : `${state.custom.name} is settling down. Sleep well.`)
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+  const [foodOpen, setFoodOpen] = useState(false)
+  const [eating, setEating] = useState<Food | null>(null)
+  const feedingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const feedingBusy = useRef(false)
+  useEffect(() => () => {
+    if (feedingTimer.current) clearTimeout(feedingTimer.current)
+  }, [])
+
+  const startFeeding = (food: Food) => {
+    if (feedingBusy.current || sleeping) return
+    feedingBusy.current = true
+    const before = state.fullness
+    setFoodOpen(false)
+    setDecorating(false)
+    setEating(food)
+    // On narrow screens the Feed button is below the room. Bring the meal into view.
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    feedingTimer.current = setTimeout(() => {
+      feed(food.gain)
+      setEating(null)
+      feedingBusy.current = false
+      feedingTimer.current = null
+      toast(`${state.custom.name} enjoyed the ${food.name.toLowerCase()}. Fullness ${before}% → ${Math.min(100, before + food.gain)}%.`)
+    }, 3000)
+  }
+  const [decorating, setDecorating] = useState(false)
+  const [selectedDecor, setSelectedDecor] = useState<string | null>(null)
+  const [decorHistory, setDecorHistory] = useState<DecorItem[][]>([])
+  const rememberRoom = () => setDecorHistory(history => [...history, structuredClone(state.room)])
+  const addRoomItem = (type: DecorType) => { rememberRoom(); addDecor(type) }
+  const moveRoomItem = (id: string, x: number, y: number) => {
+    const item = state.room.find(item => item.id === id)
+    if (!item || (item.x === Math.max(2, Math.min(92, x)) && item.y === Math.max(2, Math.min(92, y)))) return
+    rememberRoom()
+    moveDecor(id, x, y)
+  }
+  const undoDecor = () => {
+    const previous = decorHistory.at(-1)
+    if (!previous) return
+    update(s => { s.room = structuredClone(previous); return s })
+    setDecorHistory(history => history.slice(0, -1))
+    setSelectedDecor(null)
+    toast('Last room change undone.')
+  }
+  const [hearts, setHearts] = useState<number[]>([])
+  const full = state.fullness >= 80
+
+  const petIt = useCallback(() => {
+    setHearts(h => [...h, Date.now()])
+    setTimeout(() => setHearts(h => h.slice(1)), 1200)
+    toast(`${state.custom.name} is happy to see you.`)
+  }, [state.custom.name])
+
+  const selectedItem = state.room.find(r => r.id === selectedDecor)
+  const selectedName = selectedItem ? DECOR_CATALOG.find(d => d.type === selectedItem.type)?.name ?? selectedItem.type : ''
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="kicker mb-3">The everyday, a little softer</p>
+          <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">A little pause.<br />A little {state.custom.name}.</h1>
+          <p className="mt-3 text-[13.5px] text-muted-foreground">A small moment of care can make the day feel different.</p>
+        </div>
+        <span className="hidden items-center gap-2 rounded-full border border-clay/30 bg-clay-soft px-4 py-2 text-[11px] text-clay sm:inline-flex">
+          <Sparkles size={13} /> Your companion is here
+        </span>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {/* ——— the room ——— */}
+        <section className="card-soft relative overflow-hidden" aria-label={`${state.custom.name}’s room`}>
+          <div className="relative h-[440px] bg-[#f4f1ea] md:h-[500px]">
+            <RoomCanvas custom={state.custom} room={state.room} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
+              sleeping={sleeping} feeding={eating?.type} decorating={decorating} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor}
+              className="absolute inset-0" label={`${state.custom.name}'s little room`} />
+            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-[#25334d]/20 transition-opacity duration-700 motion-reduce:transition-none ${sleeping ? 'opacity-100' : 'opacity-0'}`} />
+            {hungry && !sleeping && !eating && <div role="status" className="absolute left-1/2 top-[38%] z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-2xl border border-clay/30 bg-card/95 px-4 py-2.5 text-[12px] text-foreground shadow-lg"><span aria-hidden="true" className="text-lg">🍽</span><span>{state.custom.name}: I’m hungry… Could you feed me?</span><button className="rounded-full bg-clay px-3 py-1 text-white" onClick={() => setFoodOpen(true)}>Feed</button></div>}
+            {sleeping && <div className="pointer-events-none absolute left-1/2 top-[42%] z-20 -translate-x-1/2 rounded-full bg-[#25334d]/65 px-3 py-1 text-sm tracking-[.3em] text-white">z z Z</div>}
+            {sleeping && <button onClick={toggleRest} className="absolute bottom-7 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/40 bg-card/95 px-5 py-2.5 text-xs shadow-lg"><Sun size={14} /> Wake up {state.custom.name}</button>}
+            {hearts.map(id => (
+              <span key={id} className="pointer-events-none absolute left-1/2 top-[24%] z-30 -translate-x-1/2 animate-[heartup_1.2s_ease-out_both] text-clay">
+                <Heart size={30} fill="currentColor" strokeWidth={0} />
+              </span>
+            ))}
+            {/* room chrome */}
+            <div className="pointer-events-none absolute left-0 right-0 top-0 z-30 flex items-start justify-between p-5 md:p-6">
+              <div>
+                <h2 className={`font-display text-[21px] italic ${sleeping ? 'text-white' : ''}`}>{state.custom.name}’s little room</h2>
+                <p className={`mt-1 max-w-[200px] text-[11px] ${sleeping ? 'text-white/75' : 'text-muted-foreground'}`}>{sleeping ? 'Lights down. A little time to dream.' : hungry ? `A little tummy rumble. ${state.custom.name} is ready for a snack.` : decorating ? 'Drag pieces into place. Tap one to put it away.' : 'A sunlit corner, just for you.'}</p>
+              </div>
+              <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-2">
+              <button disabled={!!eating || sleeping} onClick={() => { setDecorating(d => !d); setSelectedDecor(null); setDecorHistory([]) }}
+                className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[11px] backdrop-blur transition-colors ${decorating ? 'border-clay bg-clay text-white' : 'border-border bg-card/80 text-muted-foreground hover:border-neutral-400 hover:text-foreground'}`}>
+                <Pencil size={11} /> {decorating ? 'Done' : 'Decorate'}
+              </button>
+              {decorating && (
+                <button onClick={undoDecor} disabled={decorHistory.length === 0}
+                  title={decorHistory.length ? 'Undo the last room change' : 'No changes to undo'}
+                  className="flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-4 py-1.5 text-[11px] text-foreground backdrop-blur transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-40">
+                  <Undo2 size={12} /> Undo
+                </button>
+              )}
+              </div>
+            </div>
+            {/* decor catalog */}
+            {decorating && (
+              <div className="absolute bottom-3 left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur">
+                {selectedItem && (
+                  <button onClick={() => { rememberRoom(); removeDecor(selectedItem.id); setSelectedDecor(null) }}
+                    className="flex shrink-0 items-center gap-1 rounded-full bg-clay px-3 py-1.5 text-[11px] text-white transition-colors hover:bg-[#b35f3c]">
+                    <X size={11} /> Put away the {selectedName.toLowerCase()}
+                  </button>
+                )}
+                {DECOR_CATALOG.map(d => (
+                  <button key={d.type} onClick={() => addRoomItem(d.type)}
+                    className="shrink-0 rounded-full px-3 py-1.5 text-[11px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+                    + {d.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div role="status" aria-live="polite" className="sr-only">{sleeping ? `${state.custom.name} is sleeping. Use Wake up to wake your companion.` : eating ? `${state.custom.name} is eating ${eating.name.toLowerCase()}.` : ''}</div>
+          {eating && (
+            <div className="pointer-events-none absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-[12px] shadow-lg">
+              {(() => { const FoodIcon = FOOD_ICON[eating.type]; return <FoodIcon size={20} className={FOOD_TINT[eating.type].split(' ')[1]} /> })()}
+              {state.custom.name} is enjoying {eating.name.toLowerCase()}…
+            </div>
+          )}
+          <div className="relative z-10 flex h-12 items-center justify-between border-t border-border/60 bg-card/70 px-5 text-[11px] text-muted-foreground backdrop-blur">
+            <span className="flex items-center gap-2"><Sparkles size={13} /> {sleeping ? 'Resting · a little time to recharge' : hungry ? 'A little tummy rumble' : state.quiet ? 'Quiet mode · a little less motion' : 'A warm, unhurried afternoon'}</span>
+            <span className="hidden items-center gap-2 sm:flex">{sleeping ? 'Sweet dreams' : `Click ${state.custom.name} to say hello`} <Heart size={12} /></span>
+          </div>
+        </section>
+
+        {/* ——— wellbeing ——— */}
+        <aside className="card-soft flex flex-col gap-5 p-6" aria-label="Companion wellbeing">
+          <div className="flex items-center justify-between">
+            <h3 className="text-[13px] font-semibold tracking-wide">A little check-in</h3>
+            <Sparkles size={15} className="text-butter" />
+          </div>
+          <div className="rounded-2xl bg-secondary/70 p-5">
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+              <span>Fullness</span><span>{hungry ? 'Time for a snack' : full ? 'Comfortably full' : 'Ready for a snack'}</span>
+            </div>
+            <div className="font-display mt-2 text-[40px] leading-none">
+              {state.fullness}<span className="ml-1 align-top text-[12px] text-muted-foreground">%</span>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-300/60" role="progressbar" aria-label="Fullness" aria-valuenow={state.fullness} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-gradient-to-r from-clay to-butter transition-all duration-500" style={{ width: `${state.fullness}%` }} />
+            </div>
+            <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">{full ? 'You can still try another food. Fullness tops out at 100%.' : 'A fish adds 60 points of fullness.'}</p>
+          </div>
+          <div className="flex items-center justify-between text-[12px]">
+            <span className="flex items-center gap-2 text-muted-foreground"><Bone size={14} /> Energy</span>
+            <strong className="font-display text-[18px]">{state.energy}%</strong>
+          </div>
+          <div className="h-px bg-border/70" />
+          <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+            {sleeping ? `${state.custom.name} is sleeping peacefully. Wake up when you’re ready · +20 energy, up to 100%.` : hungry ? `${state.custom.name} has not eaten for 30 minutes and is asking for food.` : full ? 'A happy tummy can still enjoy a little taste. Pick any food to share another moment.' : 'Choose a snack and see exactly how it helps.'}
+          </p>
+          <button className="btn-ink w-full" disabled={!!eating || sleeping} onClick={() => setFoodOpen(true)}>
+            <Fish size={15} /> {sleeping ? 'Sleeping…' : eating ? 'Eating…' : `Feed ${state.custom.name}`}
+          </button>
+          <button className="btn-ghost w-full" disabled={!!eating} onClick={toggleRest}>
+            {sleeping ? <Sun size={15} /> : <Moon size={15} />} {sleeping ? 'Wake up' : 'Take a quiet rest'}
+          </button>
+        </aside>
+      </div>
+
+      {/* ——— moments ——— */}
+      <div>
+        <div className="mb-4 flex items-end justify-between">
+          <h2 className="font-display text-[24px] italic">Make a little moment.</h2>
+          <span className="text-[11px] text-muted-foreground">Something small, something good.</span>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            { to: '/customize', icon: Sparkles, tint: 'bg-clay-soft text-clay', title: 'A look that feels like you', sub: 'Colors, companions & little details' },
+            { to: '/park', icon: Heart, tint: 'bg-sage-soft text-sage', title: 'A friend in the sunshine', sub: 'Visit Sunny Park together' },
+            { to: '/memories', icon: Moon, tint: 'bg-mist-soft text-mist', title: 'Keep the good bits', sub: 'A little book of shared moments' },
+          ].map(c => (
+            <Link key={c.to} to={c.to}
+              className="card-soft group flex min-h-[104px] items-center gap-4 p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-[0_20px_40px_-20px_rgba(0,0,0,0.18)]">
+              <span className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl ${c.tint}`}>
+                <c.icon size={20} strokeWidth={1.6} />
+              </span>
+              <span>
+                <span className="block text-[13.5px] font-semibold">{c.title}</span>
+                <span className="mt-1 block text-[11px] text-muted-foreground">{c.sub}</span>
+              </span>
+              <ArrowUpRight size={16} className="ml-auto text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      {/* ——— food dialog ——— */}
+      <Dialog open={foodOpen} onOpenChange={setFoodOpen}>
+        <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle className="font-display text-[24px] italic">A little something to eat.</DialogTitle>
+          </DialogHeader>
+          <DialogDescription className="text-[12.5px] text-muted-foreground">Fullness is {state.fullness}%. Choose a food — food is free in this little world.</DialogDescription>
+          <div className="mt-3 space-y-2.5">
+            {FOODS.map(f => {
+              const Icon = FOOD_ICON[f.type]
+              return (
+                <button key={f.type}
+                  className="flex w-full items-center gap-4 rounded-2xl border border-border bg-card p-4 text-left transition-all duration-150 hover:border-neutral-400 hover:bg-secondary/60 active:scale-[0.99]"
+                  onClick={() => startFeeding(f)}>
+                  <span className={`grid h-12 w-12 place-items-center rounded-xl ${FOOD_TINT[f.type]}`}><Icon size={20} strokeWidth={1.6} /></span>
+                  <span>
+                    <strong className="block text-[13.5px]">{f.name}</strong>
+                    <span className="text-[11.5px] text-muted-foreground">Fullness {state.fullness}% → {Math.min(100, state.fullness + f.gain)}%</span>
+                  </span>
+                  <em className="ml-auto rounded-full bg-primary px-3 py-1 text-[11px] not-italic text-primary-foreground">{state.fullness >= 100 ? 'Just for fun' : `+${Math.min(f.gain, 100 - state.fullness)}`}</em>
+                </button>
+              )
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
