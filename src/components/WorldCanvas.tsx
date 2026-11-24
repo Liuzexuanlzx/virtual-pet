@@ -4,6 +4,7 @@ import type { PetCustom } from '../types/pet'
 import type {
   InteractionEvent,
   PeerPresence,
+  PetWellbeing,
   SelectedEntity,
   WeatherMode,
   WorldSnapshot,
@@ -26,6 +27,7 @@ interface Props {
   playerName: string
   playerColor: string
   petCustom: PetCustom
+  petWellbeing: PetWellbeing
   reduced: boolean
   remotePeers: PeerPresence[]
   blockedNames: string[]
@@ -41,6 +43,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   playerName,
   playerColor,
   petCustom,
+  petWellbeing,
   reduced,
   remotePeers,
   blockedNames,
@@ -68,6 +71,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
       playerName,
       playerColor,
       petCustom,
+      petWellbeing,
       reduced,
       onSnapshot: snapshot => snapshotRef.current(snapshot),
       onSelect: entity => selectRef.current(entity),
@@ -91,6 +95,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   }, [sessionId])
 
   useEffect(() => { sceneRef.current?.setPetCustom(petCustom) }, [petCustom])
+  useEffect(() => { sceneRef.current?.setPetWellbeing(petWellbeing) }, [petWellbeing])
   useEffect(() => { sceneRef.current?.setReduced(reduced) }, [reduced])
   useEffect(() => { sceneRef.current?.syncRemotePeers(remotePeers) }, [remotePeers])
   useEffect(() => { sceneRef.current?.setWeather(weather) }, [weather])

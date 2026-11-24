@@ -64,7 +64,7 @@ The entity and packet types are intentionally explicit so the transport can be r
 
 `src/world/worldData.ts` owns:
 
-- twelve world zones;
+- sixteen world zones;
 - POIs and map coordinates;
 - resident player/pet definitions;
 - player and pet presence payloads;
@@ -85,7 +85,7 @@ Adding a new zone or POI should not require changes inside the map UI or the 3D 
 
 Each instance is cloned with `SkeletonUtils`, receives independent materials for tinting, and owns an `AnimationMixer`. The world remains compatible with the earlier procedural avatar fallback.
 
-`src/three/worldBuilders.ts` constructs a code-generated environment with curved paths, twelve zones and instanced ground detail:
+`src/three/worldBuilders.ts` constructs a code-generated environment with curved paths, sixteen zones and instanced ground detail:
 
 - ground, curved paths, plaza, fountain, Wildflower Rise, Sunset Orchard, Great Oak and Willow Creek;
 - play garden, rest canopy, pond, stage, photo zone and grove;

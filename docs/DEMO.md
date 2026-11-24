@@ -17,7 +17,7 @@
 
 ## 0:40–1:20 — Enter the shared world
 
-- Show the entry screen: one world, twelve zones and resident pairs.
+- Show the entry screen: one world, sixteen zones and resident pairs.
 - Enter with a nickname.
 - Point out that the companion appearance is the one from Home.
 - Point out the Blender skinned characters and clip-driven idle/walk/social animations.
@@ -44,7 +44,7 @@
 ## 3:00–3:50 — World map
 
 - Open `M`.
-- Point out the twelve zones, POI icons, live player/pet markers and activity hotspots.
+- Point out the sixteen zones, POI icons, live player/pet markers and activity hotspots.
 - Set a waypoint to **Fetch field** and show the route line.
 - Use **Demo travel** to jump to the play garden for the rest of the presentation.
 

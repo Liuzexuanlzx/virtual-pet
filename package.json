@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:world": "node scripts/dev-all.mjs",
+    "server:world": "node server/world-server.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "assets:build": "blender --background --factory-startup --python scripts/blender/generate_player_assets.py && blender --background --factory-startup --python scripts/blender/generate_pet_assets.py",
     "validate:assets": "node scripts/validate-world-assets.mjs",
-    "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs"
+    "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs",
+    "smoke:ws": "node scripts/ws-smoke.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -61,6 +64,7 @@
     "tailwind-merge": "^3.4.0",
     "three": "^0.187.0",
     "vaul": "^1.1.2",
+    "ws": "^8.23.0",
     "zod": "^4.3.5"
   },
   "devDependencies": {

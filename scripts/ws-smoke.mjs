@@ -1,0 +1,57 @@
+import { createRequire } from 'node:module'
+import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright-core')
+const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
+const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-ws-check'
+await mkdir(outputDir, { recursive: true })
+
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  args: ['--ignore-gpu-blocklist', '--enable-webgl'],
+})
+const contextA = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+const contextB = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+const errors = []
+
+async function enter(context, name, label) {
+  const page = await context.newPage()
+  page.on('console', message => {
+    if (message.type() === 'error') errors.push(`${label} console: ${message.text()}`)
+  })
+  page.on('pageerror', error => errors.push(`${label} page: ${error.message}`))
+  await page.goto(baseUrl, { waitUntil: 'networkidle' })
+  await page.getByLabel('Your meadow name').fill(name)
+  await page.getByRole('button', { name: /Enter the meadow/i }).click()
+  await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible' })
+  await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent === 'websocket', null, { timeout: 10000 })
+  await page.waitForTimeout(1500)
+  return page
+}
+
+const pageA = await enter(contextA, 'Mia', 'A')
+const pageB = await enter(contextB, 'Noah', 'B')
+
+await pageA.waitForFunction(() => window.__virtualPetWorldScene?.debugState().remoteSessions.length === 1, null, { timeout: 8000 })
+await pageB.waitForFunction(() => window.__virtualPetWorldScene?.debugState().remoteSessions.length === 1, null, { timeout: 8000 })
+
+const bodyA = await pageA.locator('body').innerText()
+if (!bodyA.includes('14 online')) throw new Error('WebSocket clients did not see the expected shared world population.')
+
+await pageA.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
+await pageA.getByRole('button', { name: 'World', exact: true }).click()
+await pageA.getByRole('button', { name: 'Hello!' }).click()
+await pageB.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
+await pageB.getByRole('button', { name: 'World', exact: true }).click()
+await pageB.waitForTimeout(1000)
+const chatB = await pageB.locator('body').innerText()
+if (!chatB.includes('Mia') || !chatB.includes('Hello!')) throw new Error('Chat did not cross two isolated browser contexts through the world server.')
+
+await pageA.bringToFront()
+await pageA.screenshot({ path: path.join(outputDir, 'websocket-world.png'), fullPage: true })
+if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
+console.log(JSON.stringify({ ok: true, transport: 'websocket', contexts: 2, outputDir }, null, 2))
+await browser.close()

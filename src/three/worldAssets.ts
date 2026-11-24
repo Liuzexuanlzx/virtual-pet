@@ -96,6 +96,10 @@ export class AnimatedWorldRig {
     this.currentName = name
   }
 
+  headWorldPosition(target = new THREE.Vector3()) {
+    return this.headBone ? this.headBone.getWorldPosition(target) : this.root.getWorldPosition(target)
+  }
+
   update(dt: number, options: { lookYaw?: number; lookPitch?: number; blink?: boolean } = {}) {
     this.mixer.update(dt)
     if (this.currentName !== 'Sleep') {
@@ -153,6 +157,92 @@ export async function loadAnimatedPet(custom: PetCustom) {
   })
   root.scale.setScalar(0.82)
   return new AnimatedWorldRig(root, gltf.animations)
+}
+
+export function createPetAccessory(custom: PetCustom): THREE.Group | null {
+  if (custom.accessory === 'None') return null
+  const group = new THREE.Group()
+  group.name = 'PetAccessory'
+  const color = custom.accessoryColor ?? customColor(custom.accessory)
+  const material = new THREE.MeshStandardMaterial({ color, roughness: 0.52, metalness: custom.accessory === 'Star clip' ? 0.45 : 0.08 })
+  const dark = new THREE.MeshStandardMaterial({ color: '#41332e', roughness: 0.58 })
+  const shine = new THREE.MeshStandardMaterial({ color: '#fff4d8', roughness: 0.3, metalness: 0.2 })
+
+  if (custom.accessory === 'Knit hat') {
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.16, 18), material)
+    crown.position.y = 0.07
+    const brim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 22), material)
+    brim.rotation.x = Math.PI / 2
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 8), shine)
+    pom.position.y = 0.19
+    group.add(crown, brim, pom)
+    group.userData.offsetY = 0.2
+  } else if (custom.accessory === 'Bow') {
+    for (const side of [-1, 1]) {
+      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8), material)
+      lobe.scale.set(1.1, 0.55, 0.28)
+      lobe.position.x = side * 0.085
+      lobe.rotation.z = side * 0.35
+      group.add(lobe)
+    }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), shine)
+    group.add(knot)
+    group.userData.offsetY = 0.23
+  } else if (custom.accessory === 'Round glasses') {
+    for (const side of [-1, 1]) {
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 22), dark)
+      rim.position.x = side * 0.085
+      rim.position.z = 0.12
+      group.add(rim)
+    }
+    const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.09, 8), dark)
+    bridge.rotation.z = Math.PI / 2
+    bridge.position.z = 0.12
+    group.add(bridge)
+    group.userData.offsetY = 0.13
+  } else if (custom.accessory === 'Soft scarf' || custom.accessory === 'Red scarf') {
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 24), material)
+    scarf.rotation.x = Math.PI / 2
+    group.add(scarf)
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.22, 0.035), material)
+    tail.position.set(0.1, -0.15, 0.12)
+    tail.rotation.z = -0.2
+    group.add(tail)
+    group.userData.offsetY = -0.03
+  } else {
+    const shape = new THREE.Shape()
+    for (let i = 0; i < 10; i++) {
+      const angle = Math.PI / 2 + i * Math.PI / 5
+      const radius = i % 2 === 0 ? 0.075 : 0.034
+      const x = Math.cos(angle) * radius
+      const y = Math.sin(angle) * radius
+      if (i === 0) shape.moveTo(x, y)
+      else shape.lineTo(x, y)
+    }
+    shape.closePath()
+    const star = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2 }), material)
+    star.position.z = -0.018
+    group.add(star)
+    group.userData.offsetY = 0.2
+  }
+
+  group.traverse(object => {
+    const mesh = object as THREE.Mesh
+    if (mesh.isMesh) mesh.castShadow = true
+  })
+  return group
+}
+
+function customColor(accessory: PetCustom['accessory']) {
+  const colors: Record<Exclude<PetCustom['accessory'], 'None'>, string> = {
+    'Knit hat': '#57575e',
+    Bow: '#c96f4a',
+    'Round glasses': '#2e2e33',
+    'Soft scarf': '#7d9168',
+    'Red scarf': '#d4604e',
+    'Star clip': '#d9a94a',
+  }
+  return colors[accessory as Exclude<PetCustom['accessory'], 'None'>]
 }
 
 function parseHex(hex: string) {

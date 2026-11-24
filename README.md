@@ -15,7 +15,7 @@ Players care for a companion in a private Home, then take the same pet into **Su
 - **Home → World carry-over**: pet species, colours, outfit and saved care profile appear in the world.
 - **One shared world**: no room list or private-room flow.
 - **Local live multiplayer**: open the same `/world` URL in two tabs to join as two players.
-- **Twelve-zone, roughly 70m 3D meadow**: Welcome Plaza, Sunny Meadow, Play Garden, Quiet Rest, Ripple Pond, Little Stage, Memory Corner, Whisper Grove, Wildflower Rise, Sunset Orchard, Great Oak and Willow Creek.
+- **Sixteen-zone, roughly 104m 3D meadow**: Welcome Plaza, Sunny Meadow, Play Garden, Quiet Rest, Ripple Pond, Little Stage, Memory Corner, Whisper Grove, Wildflower Rise, Sunset Orchard, Great Oak, Willow Creek, Moon Lake, Sunset Hill, Market Lane and Moss Gate.
 - **Twelve deterministic resident pairs**: world residents follow clock-based patrol routes so tabs do not invent different versions of the same NPCs.
 - **Player movement**: WASD / arrows, Shift to run, drag to orbit, wheel to zoom.
 - **Blender-authored player assets**: three skinned player variants with 21-bone Armatures, 10 named clips, fused smooth surfaces and about 28k triangles each.
@@ -25,7 +25,7 @@ Players care for a companion in a private Home, then take the same pet into **Su
 - **Atmosphere and post-processing**: procedural sky, clouds, drifting butterflies, instanced grass/flowers, soft bloom, adaptive quality and reduced-motion support.
 - **Pet behaviour**: follow, recall, autonomous wandering, mood animation and remote appearance synchronization.
 - **Social interaction**: select nearby players and pets, pet, wave, play, permit/deny petting, block/report and interaction locks.
-- **World map**: live player/pet markers, twelve zones, landmark icons, descriptions, waypoints and prototype travel.
+- **World map**: live player/pet markers, sixteen zones, landmark icons, descriptions, waypoints and prototype travel.
 - **Chat**: nearby and world channels, quick phrases, 3D speech bubbles above the speaker, character limit, rate limit and local blocking.
 - **Activities and environment**: shared fetch challenge, four weather/time states, rain particles and lantern-night fireflies.
 - **Photo mode**: hide HUD clutter and download the current 3D frame as PNG.

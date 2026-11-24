@@ -35,6 +35,7 @@ import WorldCanvas, { type WorldCanvasHandle } from '../components/WorldCanvas'
 import WorldMap, { WorldMiniMap } from '../components/WorldMap'
 import { usePet } from '../lib/store'
 import type { Memory, PetCustom } from '../types/pet'
+import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldPresence } from '../world/useWorldPresence'
 import {
   BOT_PLAYERS,
@@ -50,6 +51,7 @@ import {
   type InteractionEvent,
   type MapEntity,
   type PeerPresence,
+  type PetWellbeing,
   type SelectedEntity,
   type WeatherMode,
   type WorldActivity,
@@ -99,7 +101,8 @@ function readBlocked(): string[] {
 
 export default function World() {
   const nav = useNavigate()
-  const { state, addMemory } = usePet()
+  const { state, addMemory, update } = usePet()
+  const wellbeing = derivePetWellbeing(state)
   const [sessionId] = useState(() => crypto.randomUUID())
   const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
   const [draftName, setDraftName] = useState(playerName)
@@ -170,16 +173,17 @@ export default function World() {
         position: snapshot.pet,
         rotation: snapshot.playerRotation,
         zoneId: snapshot.zoneId,
-        mood: 'happy',
-        action: localPetEntity?.action ?? 'idle',
+        mood: wellbeing.mood,
+        action: localPetEntity?.action ?? (wellbeing.sleeping ? 'sleep' : 'idle'),
         allowPetting,
+        wellbeing,
       },
       weather,
       sentAt: Date.now(),
     }
-  }, [allowPetting, entered, localPetEntity?.action, localPlayerEntity?.action, playerName, selectedPetId, sessionId, snapshot, state.custom, weather])
+  }, [allowPetting, entered, localPetEntity?.action, localPlayerEntity?.action, playerName, selectedPetId, sessionId, snapshot, state.custom, weather, wellbeing])
 
-  const { peers, sendChat, sendInteraction, sendWeather, sendActivity } = useWorldPresence(
+  const { peers, transport, sendChat, sendInteraction, sendWeather, sendActivity } = useWorldPresence(
     entered,
     sessionId,
     () => presenceRef.current,
@@ -205,12 +209,23 @@ export default function World() {
         setActivity(nextActivity)
         if (nextActivity.active) toast(`${nextActivity.startedBy} started a shared fetch challenge.`)
       },
+      onInteractionRejected: (reason, targetId) => {
+        locks.current.delete(targetId)
+        toast(reason || 'The world server rejected that interaction.')
+      },
     },
   )
 
   const remotePeers = Object.values(peers)
   const visiblePeers = remotePeers.filter(peer => !blockedNames.includes(peer.player.name))
   const onlineCount = 1 + BOT_PLAYERS.length + remotePeers.length
+  const transportLabel = transport === 'websocket'
+    ? 'World server live'
+    : transport === 'connecting'
+      ? 'Connecting to world server'
+      : transport === 'broadcast'
+        ? 'Browser live fallback'
+        : 'Offline'
   const nearbyEntities = useMemo(() => snapshot.entities
     .filter(entity => entity.id !== sessionId && entity.id !== selectedPetId)
     .filter(entity => !blockedNames.includes(entity.name) && !blockedNames.includes(entity.ownerName ?? ''))
@@ -370,6 +385,10 @@ export default function World() {
       toast('Move closer before interacting.')
       return
     }
+    if (action === 'play' && !wellbeing.canPlay) {
+      toast(wellbeing.sleeping ? `${state.custom.name} is asleep. Pet them gently to wake them.` : `${state.custom.name} is too hungry or tired to play. Return Home to feed or rest.`)
+      return
+    }
     if (selected.type === 'pet' && !canTouchPet) {
       toast(`${selected.ownerName ?? 'This owner'} has set this companion to “ask for space”.`)
       return
@@ -392,6 +411,16 @@ export default function World() {
     locks.current.set(selected.id, event.ts + duration)
     worldRef.current?.triggerInteraction(event)
     sendInteraction(event)
+    if (action === 'pet' && wellbeing.sleeping) {
+      update(current => { current.sleeping = false; return current })
+      toast(`${state.custom.name} wakes up slowly and leans into the touch.`)
+    }
+    if (action === 'play') {
+      update(current => {
+        current.energy = Math.max(0, current.energy - 4)
+        return current
+      })
+    }
     if (action === 'play' && selected.type === 'pet') {
       const memory: Memory = {
         id: crypto.randomUUID(),
@@ -427,6 +456,10 @@ export default function World() {
       toast('Walk to the Play Garden to start the fetch challenge.')
       return
     }
+    if (!wellbeing.canFetch) {
+      toast(wellbeing.sleeping ? `${state.custom.name} is resting. Wake them gently first.` : `${state.custom.name} is too hungry or tired to fetch. Return Home to feed or rest.`)
+      return
+    }
     const next: WorldActivity = {
       id: 'fetch',
       active: true,
@@ -442,7 +475,15 @@ export default function World() {
 
   function throwSharedBall() {
     if (!activity.active) return
+    if (!wellbeing.canFetch) {
+      toast('Your companion needs food or rest before fetching again.')
+      return
+    }
     worldRef.current?.throwBall()
+    update(current => {
+      current.energy = Math.max(0, current.energy - 1)
+      return current
+    })
     const next = { ...activity, score: activity.score + 1 }
     setActivity(next)
     sendActivity(next)
@@ -476,6 +517,7 @@ export default function World() {
       <EntryScreen
         custom={state.custom}
         name={draftName}
+        wellbeing={wellbeing}
         onName={setDraftName}
         onEnter={enterWorld}
         onHome={() => nav('/')}
@@ -484,13 +526,15 @@ export default function World() {
   }
 
   return (
-    <div className="relative h-dvh min-h-[620px] overflow-hidden bg-[#bcd3c3] text-[#173b34]">
+    <div className="relative h-dvh min-h-[620px] overflow-hidden bg-[#bcd3c3] text-[#173b34]" data-transport={transport}>
+      <span className="sr-only" data-testid="world-transport">{transport}</span>
       <WorldCanvas
         ref={worldRef}
         sessionId={sessionId}
         playerName={playerName}
         playerColor={playerColor(playerName)}
         petCustom={state.custom}
+        petWellbeing={wellbeing}
         reduced={state.motion || state.quiet}
         remotePeers={visiblePeers}
         blockedNames={blockedNames}
@@ -513,16 +557,18 @@ export default function World() {
                 <p className="text-[9px] font-semibold uppercase tracking-[0.23em] text-[#758179]">Virtual Pet · one shared world</p>
                 <div className="mt-0.5 flex items-center gap-2">
                   <h1 className="font-display text-[21px] italic leading-none">Sunny Meadow</h1>
-                  <span className="flex items-center gap-1 rounded-full bg-[#e7ecdf] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#426252]">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#5b9b69]" /> live
+                  <span className="flex items-center gap-1 rounded-full bg-[#e7ecdf] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#426252]" title={transportLabel}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#4d9760]' : transport === 'broadcast' ? 'bg-[#c39a55]' : 'animate-pulse bg-[#9b8a70]'}`} /> {transport === 'websocket' ? 'server' : transport === 'broadcast' ? 'local' : 'linking'}
                   </span>
                 </div>
               </div>
             </div>
 
             <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
-              <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex">
+              <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex" title={transportLabel}>
                 <Users size={13} /> {onlineCount} online
+                <span className="text-[#a4aca6]">·</span>
+                <span>{transport === 'websocket' ? 'WS' : transport === 'broadcast' ? 'Local' : '…'}</span>
                 <span className="text-[#a4aca6]">·</span>
                 <span>{Math.round(snapshot.fps)} fps</span>
               </div>
@@ -554,6 +600,17 @@ export default function World() {
               <span className="font-semibold">{currentZone.name}</span>
               <span className="text-white/45">·</span>
               <span className="text-white/75">{WEATHER_LABELS[weather]}</span>
+            </div>
+          </div>
+
+          <div className="pointer-events-none absolute left-1/2 top-[184px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 md:top-[132px]">
+            <div className="flex items-center gap-3 rounded-full border border-white/45 bg-[#fbf7ed]/88 px-4 py-2 text-[10px] text-[#40564e] shadow-lg backdrop-blur">
+              <span className="flex items-center gap-1.5 font-semibold"><Heart size={12} className="text-[#bd7569]" /> {wellbeing.mood === 'sleepy' ? 'Sleepy' : wellbeing.mood === 'excited' ? 'Excited' : 'Happy'}</span>
+              <span className="h-3 w-px bg-[#c9c2b5]" />
+              <span>Fullness <strong>{wellbeing.fullness}%</strong></span>
+              <span className="h-3 w-px bg-[#c9c2b5]" />
+              <span>Energy <strong>{wellbeing.energy}%</strong></span>
+              <span className="hidden sm:inline text-[#87928a]">· readiness {wellbeing.readiness}</span>
             </div>
           </div>
 
@@ -591,6 +648,8 @@ export default function World() {
               canReach={canReach}
               canTouchPet={canTouchPet}
               busy={selectedBusy}
+              canPlay={wellbeing.canPlay}
+              wellbeing={wellbeing}
               onClose={() => setSelected(null)}
               onAction={performInteraction}
               onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is back at your side.`) }}
@@ -701,12 +760,14 @@ export default function World() {
 function EntryScreen({
   custom,
   name,
+  wellbeing,
   onName,
   onEnter,
   onHome,
 }: {
   custom: PetCustom
   name: string
+  wellbeing: PetWellbeing
   onName: (name: string) => void
   onEnter: () => void
   onHome: () => void
@@ -729,8 +790,21 @@ function EntryScreen({
           </p>
           <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-2.5">
             <EntryStat value="1" label="shared world" />
-            <EntryStat value="12" label="garden zones" />
+            <EntryStat value="16" label="garden zones" />
             <EntryStat value="12" label="resident pairs" />
+          </div>
+          <div className="mt-3 max-w-[500px] rounded-[20px] border border-white/20 bg-[#f8f2e6]/10 px-4 py-3 text-[10.5px] text-white/75 backdrop-blur">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-semibold uppercase tracking-[0.18em] text-white/45">State carried from Home</span>
+              <span className={wellbeing.readiness >= 55 ? 'text-[#f0c57d]' : 'text-[#f0a58d]'}>{wellbeing.readiness}% ready</span>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <span className="rounded-xl bg-white/8 px-2.5 py-2"><span className="block text-[8px] uppercase tracking-[0.16em] text-white/35">Fullness</span><strong className="text-[13px] text-white/90">{wellbeing.fullness}%</strong></span>
+              <span className="rounded-xl bg-white/8 px-2.5 py-2"><span className="block text-[8px] uppercase tracking-[0.16em] text-white/35">Energy</span><strong className="text-[13px] text-white/90">{wellbeing.energy}%</strong></span>
+            </div>
+            <p className="mt-2 leading-relaxed text-white/55">
+              {wellbeing.canFetch ? 'Your companion is ready for play and fetch.' : 'Your companion may need food or rest before active play.'}
+            </p>
           </div>
           <div className="mt-8 rounded-[24px] border border-white/20 bg-[#f8f2e6] p-3 text-[#1d443a] shadow-2xl sm:flex sm:items-center sm:gap-3">
             <label className="flex-1 px-3 py-2">
@@ -796,6 +870,8 @@ function SelectionPanel({
   canReach,
   canTouchPet,
   busy,
+  canPlay,
+  wellbeing,
   onClose,
   onAction,
   onRecall,
@@ -808,6 +884,8 @@ function SelectionPanel({
   canReach: boolean
   canTouchPet: boolean
   busy: boolean
+  canPlay: boolean
+  wellbeing: PetWellbeing
   onClose: () => void
   onAction: (action: InteractionAction) => void
   onRecall: () => void
@@ -815,7 +893,6 @@ function SelectionPanel({
   onReport: () => void
 }) {
   const pet = selected.type === 'pet'
-  const disabled = !canReach || busy || (pet && !canTouchPet)
   return (
     <aside className="absolute right-4 top-[94px] z-30 w-[min(310px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/94 p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:right-6 md:top-[100px]">
       <div className="flex items-start justify-between gap-3">
@@ -834,17 +911,17 @@ function SelectionPanel({
 
       <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#edf0e6] px-3 py-2 text-[10px] text-[#53675d]">
         <Shield size={13} className={canReach ? 'text-[#568462]' : 'text-[#a28055]'} />
-        {!canReach ? 'Move closer to unlock interactions.' : pet && !canTouchPet ? 'This owner asked for a quiet hello only.' : busy ? 'Currently sharing a moment with someone else.' : 'Ready to say hello.'}
+        {!canReach ? 'Move closer to unlock interactions.' : pet && !canTouchPet ? 'This owner asked for a quiet hello only.' : busy ? 'Currently sharing a moment with someone else.' : !canPlay ? 'Your companion needs food or rest before active play.' : `Ready to say hello · fullness ${wellbeing.fullness}% · energy ${wellbeing.energy}%`}
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
         {pet && (
-          <button className="selection-action" disabled={disabled} onClick={() => onAction('pet')}><Hand size={14} /> Pet</button>
+          <button className="selection-action" disabled={!canReach || busy || !canTouchPet} onClick={() => onAction('pet')}><Hand size={14} /> Pet</button>
         )}
         {pet && (
-          <button className="selection-action" disabled={disabled} onClick={() => onAction('play')}><Play size={14} /> Play</button>
+          <button className="selection-action" disabled={!canReach || busy || !canTouchPet || !canPlay} onClick={() => onAction('play')}><Play size={14} /> Play</button>
         )}
-        <button className="selection-action" disabled={disabled} onClick={() => onAction('wave')}><Sparkles size={14} /> Wave</button>
+        <button className="selection-action" disabled={!canReach || busy} onClick={() => onAction('wave')}><Sparkles size={14} /> Wave</button>
         {ownPet ? (
           <button className="selection-action" onClick={onRecall}><Footprints size={14} /> Recall</button>
         ) : ownPlayer ? (
@@ -1053,9 +1130,11 @@ function DebugPanel({
       </div>
       <p className="mt-3 text-[8.5px] uppercase tracking-[0.16em] text-white/40">Travel</p>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-        {WORLD_POIS.slice(0, 6).map(poi => (
-          <button key={poi.id} className="rounded-lg bg-white/10 px-2 py-1.5 text-left text-[9px] text-white/75 hover:bg-white/18" onClick={() => onTravel(poi.id)}>{poi.name}</button>
-        ))}
+        <div className="max-h-28 overflow-auto">
+          {WORLD_POIS.map(poi => (
+            <button key={poi.id} className="mb-1 w-full rounded-lg bg-white/10 px-2 py-1.5 text-left text-[9px] text-white/75 hover:bg-white/18" onClick={() => onTravel(poi.id)}>{poi.name}</button>
+          ))}
+        </div>
       </div>
       <p className="mt-3 text-[8.5px] uppercase tracking-[0.16em] text-white/40">Weather</p>
       <div className="mt-1.5 flex gap-1">

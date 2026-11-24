@@ -25,7 +25,7 @@ function watch(page, label) {
 }
 
 async function enter(page, name) {
-  await page.goto(baseUrl, { waitUntil: 'networkidle' })
+  if (!page.url().endsWith('/world')) await page.goto(baseUrl, { waitUntil: 'networkidle' })
   await page.getByLabel('Your meadow name').fill(name)
   await page.getByRole('button', { name: /Enter the meadow/i }).click()
   await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible' })
@@ -38,6 +38,14 @@ await pageA.goto(homeUrl, { waitUntil: 'networkidle' })
 const homeText = await pageA.locator('body').innerText()
 if (!/virtual pet/i.test(homeText)) throw new Error('Home route did not render Virtual Pet branding.')
 await pageA.screenshot({ path: path.join(outputDir, '00-home.png'), fullPage: true })
+const fullnessBefore = await pageA.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').fullness)
+await pageA.getByRole('button', { name: /Feed Momo/i }).click()
+await pageA.getByRole('button', { name: /Fresh fish/i }).click()
+await pageA.waitForTimeout(3300)
+const fullnessAfter = await pageA.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').fullness)
+if (typeof fullnessBefore !== 'number' || typeof fullnessAfter !== 'number' || fullnessAfter <= fullnessBefore) {
+  throw new Error(`Home feeding did not update fullness: ${fullnessBefore} -> ${fullnessAfter}`)
+}
 await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
 await pageA.screenshot({ path: path.join(outputDir, '01-entry.png'), fullPage: true })
 await enter(pageA, 'Mia')
@@ -47,8 +55,10 @@ await pageA.waitForFunction(() => {
   const state = scene.debugState()
   const player = state.players.find(item => item.local)
   const pet = state.pets.find(item => item.local)
-  return !!player?.animated && player.clips.includes('Idle') && player.clips.includes('Walk') && !!pet?.animated && pet.clips.includes('Idle')
+  return !!player?.animated && player.clips.includes('Idle') && player.clips.includes('Walk') && !!pet?.animated && pet.clips.includes('Idle') && pet.accessory === true
 }, null, { timeout: 10000 })
+const carriedWellbeing = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local)?.wellbeing)
+if (carriedWellbeing?.fullness !== fullnessAfter) throw new Error(`World did not receive Home fullness ${fullnessAfter}: ${JSON.stringify(carriedWellbeing)}`)
 await pageA.screenshot({ path: path.join(outputDir, '02-world.png'), fullPage: true })
 await pageA.keyboard.down('w')
 await pageA.waitForTimeout(650)
