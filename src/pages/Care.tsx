@@ -7,6 +7,8 @@ import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
 import { DECOR_CATALOG, FOODS } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
+import { useWorldDiscovery } from '../world/useWorldDiscovery'
+import { WORLD_ZONES } from '../world/worldData'
 import type { DecorItem, DecorType } from '../types/pet'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -17,6 +19,7 @@ type Food = (typeof FOODS)[number]
 export default function Care() {
   const { state, update, feed, addDecor, moveDecor, removeDecor } = usePet()
   const wellbeing = derivePetWellbeing(state)
+  const { discovered, nextZone, progress } = useWorldDiscovery()
   const [, refreshHunger] = useState(0)
   useEffect(() => {
     const timer = window.setInterval(() => refreshHunger(value => value + 1), 15_000)
@@ -102,13 +105,14 @@ export default function Care() {
           <p className="mt-3 text-[13.5px] text-muted-foreground">A small moment of care can make the day feel different.</p>
         </div>
         <span className="hidden items-center gap-2 rounded-full border border-clay/30 bg-clay-soft px-4 py-2 text-[11px] text-clay sm:inline-flex">
-          <Sparkles size={13} /> Your companion is here
+          <Sparkles size={13} /> {discovered.length}/{WORLD_ZONES.length} field notes · companion ready
         </span>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-8">
         {/* ——— the room ——— */}
-        <section className="card-soft relative overflow-hidden" aria-label={`${state.custom.name}’s room`}>
+        <section className="card-soft relative self-start overflow-hidden" aria-label={`${state.custom.name}’s room`}>
           <div className="relative h-[440px] bg-[#f4f1ea] md:h-[500px]">
             <RoomCanvas custom={state.custom} room={state.room} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
               sleeping={sleeping} feeding={eating?.type} decorating={decorating} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor}
@@ -173,6 +177,34 @@ export default function Care() {
           </div>
         </section>
 
+        {/* ——— moments ——— */}
+        <div>
+          <div className="mb-4 flex items-end justify-between">
+            <h2 className="font-display text-[24px] italic">Make a little moment.</h2>
+            <span className="text-[11px] text-muted-foreground">Something small, something good.</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {[
+              { to: '/customize', icon: Sparkles, tint: 'bg-clay-soft text-clay', title: 'A look that feels like you', sub: 'Colors, companions & details' },
+              { to: '/world', icon: Globe2, tint: 'bg-sage-soft text-sage', title: 'Take your companion outside', sub: 'Enter the shared Sunny Meadow' },
+              { to: '/memories', icon: Moon, tint: 'bg-mist-soft text-mist', title: 'Keep the good bits', sub: 'A little book of shared moments' },
+            ].map(c => (
+              <Link key={c.to} to={c.to}
+                className="card-soft group flex min-h-[112px] items-center gap-4 p-4 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-[0_20px_40px_-20px_rgba(0,0,0,0.18)]">
+                <span className={`grid h-[46px] w-[46px] shrink-0 place-items-center rounded-2xl ${c.tint}`}>
+                  <c.icon size={19} strokeWidth={1.6} />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[12.5px] font-semibold leading-snug">{c.title}</span>
+                  <span className="mt-1 block text-[10.5px] leading-snug text-muted-foreground">{c.sub}</span>
+                </span>
+                <ArrowUpRight size={15} className="ml-auto shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
+            ))}
+          </div>
+        </div>
+        </div>
+
         {/* ——— wellbeing ——— */}
         <aside className="card-soft flex flex-col gap-5 p-6" aria-label="Companion wellbeing">
           <div className="flex items-center justify-between">
@@ -227,38 +259,23 @@ export default function Care() {
             <p className="mt-3 text-[10.5px] leading-relaxed text-muted-foreground">
               {wellbeing.canFetch ? 'Ready for active play, fetch and social interactions.' : 'Feed or rest before active play. Gentle petting is still available.'}
             </p>
-            <Link to="/world" className="btn-ink mt-4 w-full">
+            <div className="mt-3 rounded-xl border border-border/70 bg-secondary/35 px-3 py-2.5">
+              <div className="flex items-center justify-between text-[9.5px] uppercase tracking-[0.14em] text-muted-foreground">
+                <span>Field notes</span>
+                <span>{discovered.length}/{WORLD_ZONES.length}</span>
+              </div>
+              <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-300/60">
+                <div className="h-full rounded-full bg-[#718f77] transition-all duration-500" style={{ width: `${progress}%` }} />
+              </div>
+              <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
+                {nextZone ? <>Next blank page: <strong className="font-medium text-foreground">{nextZone.name}</strong></> : 'Every zone has a field note.'}
+              </p>
+            </div>
+            <Link to="/world" className="btn-ink mt-3 w-full">
               Take {state.custom.name} outside <ArrowUpRight size={15} />
             </Link>
           </div>
         </aside>
-      </div>
-
-      {/* ——— moments ——— */}
-      <div>
-        <div className="mb-4 flex items-end justify-between">
-          <h2 className="font-display text-[24px] italic">Make a little moment.</h2>
-          <span className="text-[11px] text-muted-foreground">Something small, something good.</span>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            { to: '/customize', icon: Sparkles, tint: 'bg-clay-soft text-clay', title: 'A look that feels like you', sub: 'Colors, companions & little details' },
-            { to: '/world', icon: Globe2, tint: 'bg-sage-soft text-sage', title: 'Take your companion outside', sub: 'Enter the shared Sunny Meadow' },
-            { to: '/memories', icon: Moon, tint: 'bg-mist-soft text-mist', title: 'Keep the good bits', sub: 'A little book of shared moments' },
-          ].map(c => (
-            <Link key={c.to} to={c.to}
-              className="card-soft group flex min-h-[104px] items-center gap-4 p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-[0_20px_40px_-20px_rgba(0,0,0,0.18)]">
-              <span className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl ${c.tint}`}>
-                <c.icon size={20} strokeWidth={1.6} />
-              </span>
-              <span>
-                <span className="block text-[13.5px] font-semibold">{c.title}</span>
-                <span className="mt-1 block text-[11px] text-muted-foreground">{c.sub}</span>
-              </span>
-              <ArrowUpRight size={16} className="ml-auto text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </Link>
-          ))}
-        </div>
       </div>
 
       {/* ——— food dialog ——— */}

@@ -65,29 +65,39 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   zoneRef.current = onZoneChange
 
   useEffect(() => {
-    const canvas = canvasRef.current!
-    const scene = new WorldScene(canvas, {
-      sessionId,
-      playerName,
-      playerColor,
-      petCustom,
-      petWellbeing,
-      reduced,
-      onSnapshot: snapshot => snapshotRef.current(snapshot),
-      onSelect: entity => selectRef.current(entity),
-      onZoneChange: zoneId => zoneRef.current(zoneId),
-    })
-    sceneRef.current = scene
-    const observer = new ResizeObserver(() => {
-      const box = boxRef.current
-      if (!box) return
-      const rect = box.getBoundingClientRect()
-      if (rect.width > 2 && rect.height > 2) scene.resize(Math.round(rect.width), Math.round(rect.height))
-    })
-    observer.observe(boxRef.current!)
+    const canvas = canvasRef.current
+    const box = boxRef.current
+    if (!canvas || !box) return
+    let scene: WorldScene | null = null
+    let observer: ResizeObserver | null = null
+    let stopped = false
+    const timer = window.setTimeout(() => {
+      if (stopped) return
+      scene = new WorldScene(canvas, {
+        sessionId,
+        playerName,
+        playerColor,
+        petCustom,
+        petWellbeing,
+        reduced,
+        onSnapshot: snapshot => snapshotRef.current(snapshot),
+        onSelect: entity => selectRef.current(entity),
+        onZoneChange: zoneId => zoneRef.current(zoneId),
+      })
+      sceneRef.current = scene
+      observer = new ResizeObserver(() => {
+        const element = boxRef.current
+        if (!element || !scene) return
+        const rect = element.getBoundingClientRect()
+        if (rect.width > 2 && rect.height > 2) scene.resize(Math.round(rect.width), Math.round(rect.height))
+      })
+      observer.observe(box)
+    }, 24)
     return () => {
-      observer.disconnect()
-      scene.dispose()
+      stopped = true
+      window.clearTimeout(timer)
+      observer?.disconnect()
+      scene?.dispose()
       sceneRef.current = null
     }
     // The scene owns a single session. Player identity changes remount the page.

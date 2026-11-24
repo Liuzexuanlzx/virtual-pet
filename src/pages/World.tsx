@@ -8,6 +8,7 @@ import {
   ChevronDown,
   CircleDot,
   CloudRain,
+  Compass,
   Crosshair,
   Flag,
   Footprints,
@@ -26,6 +27,8 @@ import {
   Sparkles,
   Sun,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -36,6 +39,8 @@ import WorldMap, { WorldMiniMap } from '../components/WorldMap'
 import { usePet } from '../lib/store'
 import type { Memory, PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
+import { useWorldDiscovery } from '../world/useWorldDiscovery'
+import { WorldAudio } from '../world/worldAudio'
 import { useWorldPresence } from '../world/useWorldPresence'
 import {
   BOT_PLAYERS,
@@ -103,6 +108,7 @@ export default function World() {
   const nav = useNavigate()
   const { state, addMemory, update } = usePet()
   const wellbeing = derivePetWellbeing(state)
+  const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
   const [sessionId] = useState(() => crypto.randomUUID())
   const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
   const [draftName, setDraftName] = useState(playerName)
@@ -135,6 +141,8 @@ export default function World() {
   const locks = useRef(new Map<string, number>())
   const activityRef = useRef(activity)
   const chatEndRef = useRef<HTMLDivElement>(null)
+  const lastRecordedZone = useRef('')
+  const audioRef = useRef<WorldAudio | null>(null)
 
   const localPlayerEntity = snapshot.entities.find(entity => entity.id === sessionId)
   const localPetEntity = snapshot.entities.find(entity => entity.id === selectedPetId)
@@ -183,7 +191,7 @@ export default function World() {
     }
   }, [allowPetting, entered, localPetEntity?.action, localPlayerEntity?.action, playerName, selectedPetId, sessionId, snapshot, state.custom, weather, wellbeing])
 
-  const { peers, transport, sendChat, sendInteraction, sendWeather, sendActivity } = useWorldPresence(
+  const { peers, transport, worldMeta, sendChat, sendInteraction, sendWeather, sendActivity } = useWorldPresence(
     entered,
     sessionId,
     () => presenceRef.current,
@@ -191,7 +199,7 @@ export default function World() {
       onChat: message => {
         if (blockedRef.current.includes(message.fromName)) return
         setMessages(current => [...current.slice(-49), message])
-        worldRef.current?.speak(message.fromId, message.text)
+        worldRef.current?.speak(message.fromId, message.text, 6200)
       },
       onInteraction: interaction => {
         if (blockedRef.current.includes(interaction.fromName)) return
@@ -218,14 +226,16 @@ export default function World() {
 
   const remotePeers = Object.values(peers)
   const visiblePeers = remotePeers.filter(peer => !blockedNames.includes(peer.player.name))
-  const onlineCount = 1 + BOT_PLAYERS.length + remotePeers.length
+  const onlineCount = BOT_PLAYERS.length + Math.max(1, worldMeta?.totalPlayers ?? 1 + remotePeers.length)
   const transportLabel = transport === 'websocket'
     ? 'World server live'
     : transport === 'connecting'
       ? 'Connecting to world server'
-      : transport === 'broadcast'
-        ? 'Browser live fallback'
-        : 'Offline'
+      : transport === 'reconnecting'
+        ? 'Reconnecting to world server; browser fallback is active'
+        : transport === 'broadcast'
+          ? 'Browser live fallback'
+          : 'Offline'
   const nearbyEntities = useMemo(() => snapshot.entities
     .filter(entity => entity.id !== sessionId && entity.id !== selectedPetId)
     .filter(entity => !blockedNames.includes(entity.name) && !blockedNames.includes(entity.ownerName ?? ''))
@@ -249,6 +259,19 @@ export default function World() {
   const canReach = !!selected && selected.distance <= 4.8
   const canTouchPet = !!selected && selected.type === 'pet' && (selectedIsOwnPet || selected.allowPetting !== false)
 
+  useEffect(() => () => {
+    audioRef.current?.dispose()
+    audioRef.current = null
+  }, [])
+
+  useEffect(() => {
+    audioRef.current?.setMuted(state.quiet)
+  }, [state.quiet])
+
+  useEffect(() => {
+    audioRef.current?.setWeather(weather)
+  }, [weather])
+
   useEffect(() => {
     localStorage.setItem(NAME_KEY, playerName)
   }, [playerName])
@@ -264,6 +287,16 @@ export default function World() {
   useEffect(() => {
     activityRef.current = activity
   }, [activity])
+
+  useEffect(() => {
+    if (!entered || !snapshot.zoneId || lastRecordedZone.current === snapshot.zoneId) return
+    lastRecordedZone.current = snapshot.zoneId
+    if (!recordZone(snapshot.zoneId)) return
+    const zone = WORLD_ZONES.find(item => item.id === snapshot.zoneId)
+    if (!zone) return
+    toast(`Field note added: ${zone.name}.`, { icon: '✦' })
+    queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(`A new field note was added for ${zone.name}.`)]))
+  }, [entered, recordZone, snapshot.zoneId])
 
   useEffect(() => {
     if (!entered) return
@@ -334,6 +367,7 @@ export default function World() {
       return
     }
     setPlayerName(cleanName)
+    audioRef.current = new WorldAudio(state.quiet)
     setEntered(true)
     setNowTick(Date.now())
     setMessages(current => [...current, systemMessage(`${cleanName} entered the shared meadow.`)])
@@ -374,7 +408,7 @@ export default function World() {
     lastChatSent.current = now
     const message = createChatMessage(sessionId, playerName, clean, chatTab, snapshot.zoneId)
     setMessages(current => [...current.slice(-49), message])
-    worldRef.current?.speak(sessionId, message.text)
+    worldRef.current?.speak(sessionId, message.text, 7000)
     sendChat(message)
     setMessageText('')
   }
@@ -518,6 +552,8 @@ export default function World() {
         custom={state.custom}
         name={draftName}
         wellbeing={wellbeing}
+        discoveredCount={discovered.length}
+        nextZoneName={nextZone?.name}
         onName={setDraftName}
         onEnter={enterWorld}
         onHome={() => nav('/')}
@@ -544,6 +580,15 @@ export default function World() {
         onSelect={setSelected}
         onZoneChange={() => { /* The snapshot already carries the live zone. */ }}
       />
+      {snapshot.fps === 0 && (
+        <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-[radial-gradient(circle_at_50%_45%,rgba(255,250,239,.45),rgba(24,62,53,.24))]">
+          <div className="rounded-2xl border border-white/35 bg-[#fbf7ed]/82 px-5 py-4 text-center shadow-xl backdrop-blur-xl">
+            <span className="mx-auto block h-2 w-2 animate-pulse rounded-full bg-[#507d66]" />
+            <p className="font-display mt-2 text-[18px] italic text-[#24483f]">Opening Sunny Meadow…</p>
+            <p className="mt-1 text-[9px] uppercase tracking-[0.18em] text-[#6f7f76]">Placing residents and nearby players</p>
+          </div>
+        </div>
+      )}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,transparent_30%,rgba(18,47,40,.18)_100%)]" />
 
       {!photoMode && (
@@ -558,7 +603,7 @@ export default function World() {
                 <div className="mt-0.5 flex items-center gap-2">
                   <h1 className="font-display text-[21px] italic leading-none">Sunny Meadow</h1>
                   <span className="flex items-center gap-1 rounded-full bg-[#e7ecdf] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#426252]" title={transportLabel}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#4d9760]' : transport === 'broadcast' ? 'bg-[#c39a55]' : 'animate-pulse bg-[#9b8a70]'}`} /> {transport === 'websocket' ? 'server' : transport === 'broadcast' ? 'local' : 'linking'}
+                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#4d9760]' : transport === 'broadcast' ? 'bg-[#c39a55]' : 'animate-pulse bg-[#9b8a70]'}`} /> {transport === 'websocket' ? 'server' : transport === 'reconnecting' ? 'syncing' : transport === 'broadcast' ? 'local' : 'linking'}
                   </span>
                 </div>
               </div>
@@ -568,12 +613,15 @@ export default function World() {
               <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex" title={transportLabel}>
                 <Users size={13} /> {onlineCount} online
                 <span className="text-[#a4aca6]">·</span>
-                <span>{transport === 'websocket' ? 'WS' : transport === 'broadcast' ? 'Local' : '…'}</span>
+                <span>{transport === 'websocket' ? 'WS' : transport === 'reconnecting' ? 'Retry' : transport === 'broadcast' ? 'Local' : '…'}</span>
                 <span className="text-[#a4aca6]">·</span>
                 <span>{Math.round(snapshot.fps)} fps</span>
               </div>
               <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
                 <WeatherIcon size={17} />
+              </button>
+              <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
+                {state.quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
               </button>
               <button className="world-icon-button" onClick={() => setMapOpen(true)} title="Open map (M)">
                 <MapIcon size={17} />
@@ -610,12 +658,13 @@ export default function World() {
               <span>Fullness <strong>{wellbeing.fullness}%</strong></span>
               <span className="h-3 w-px bg-[#c9c2b5]" />
               <span>Energy <strong>{wellbeing.energy}%</strong></span>
-              <span className="hidden sm:inline text-[#87928a]">· readiness {wellbeing.readiness}</span>
+              <span className="hidden h-3 w-px bg-[#c9c2b5] sm:block" />
+              <span className="hidden items-center gap-1 sm:flex text-[#60766b]"><Compass size={12} /> {discovered.length}/{WORLD_ZONES.length} notes</span>
             </div>
           </div>
 
           <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden flex-col items-start gap-3 md:flex">
-            <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} onClick={() => setMapOpen(true)} />
+            <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => setMapOpen(true)} />
             <div className="rounded-2xl border border-white/35 bg-[#183e35]/80 px-3.5 py-2.5 text-[10px] text-white/80 shadow-lg backdrop-blur">
               <span className="font-semibold text-white">WASD</span> move · <span className="font-semibold text-white">Shift</span> run · drag to look · click a pet to interact
             </div>
@@ -748,6 +797,7 @@ export default function World() {
           onlineCount={onlineCount}
           waypointId={waypointId}
           blockedNames={blockedNames}
+          discoveredZoneIds={discoveredIds}
           onClose={() => setMapOpen(false)}
           onWaypoint={chooseWaypoint}
           onTravel={travelToWaypoint}
@@ -761,6 +811,8 @@ function EntryScreen({
   custom,
   name,
   wellbeing,
+  discoveredCount,
+  nextZoneName,
   onName,
   onEnter,
   onHome,
@@ -768,6 +820,8 @@ function EntryScreen({
   custom: PetCustom
   name: string
   wellbeing: PetWellbeing
+  discoveredCount: number
+  nextZoneName?: string
   onName: (name: string) => void
   onEnter: () => void
   onHome: () => void
@@ -778,11 +832,11 @@ function EntryScreen({
       <div className="absolute inset-0 bg-[linear-gradient(110deg,rgba(18,52,44,.97)_0%,rgba(18,52,44,.84)_46%,rgba(18,52,44,.24)_100%)]" />
       <div className="relative mx-auto grid min-h-dvh max-w-[1280px] items-center gap-10 px-6 py-12 lg:grid-cols-[1.05fr_.95fr] lg:px-12">
         <div className="max-w-[560px]">
-          <button className="mb-10 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-white/65 transition hover:text-white" onClick={onHome}>
+          <button className="mb-8 flex w-fit items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-white/65 transition hover:text-white" onClick={onHome}>
             <ArrowLeft size={14} /> Back to your quiet room
           </button>
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] backdrop-blur">
-            <Globe2 size={13} /> One shared world · local live prototype
+            <Globe2 size={13} /> One shared world · live prototype
           </span>
           <h1 className="font-display mt-6 text-[54px] leading-[0.95] tracking-[-0.04em] md:text-[76px]">Virtual Pet<br /><em className="text-[#f0c57d]">Sunny Meadow.</em></h1>
           <p className="mt-6 max-w-[480px] text-[14px] leading-relaxed text-white/72">
@@ -790,13 +844,13 @@ function EntryScreen({
           </p>
           <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-2.5">
             <EntryStat value="1" label="shared world" />
-            <EntryStat value="16" label="garden zones" />
-            <EntryStat value="12" label="resident pairs" />
+            <EntryStat value={String(WORLD_ZONES.length)} label="garden zones" />
+            <EntryStat value={String(BOT_PLAYERS.length)} label="resident pairs" />
           </div>
           <div className="mt-3 max-w-[500px] rounded-[20px] border border-white/20 bg-[#f8f2e6]/10 px-4 py-3 text-[10.5px] text-white/75 backdrop-blur">
             <div className="flex items-center justify-between gap-3">
               <span className="font-semibold uppercase tracking-[0.18em] text-white/45">State carried from Home</span>
-              <span className={wellbeing.readiness >= 55 ? 'text-[#f0c57d]' : 'text-[#f0a58d]'}>{wellbeing.readiness}% ready</span>
+              <span className={wellbeing.readiness >= 55 ? 'text-[#f0c57d]' : 'text-[#f0a58d]'}>{wellbeing.readiness}% ready · {discoveredCount}/{WORLD_ZONES.length} notes</span>
             </div>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <span className="rounded-xl bg-white/8 px-2.5 py-2"><span className="block text-[8px] uppercase tracking-[0.16em] text-white/35">Fullness</span><strong className="text-[13px] text-white/90">{wellbeing.fullness}%</strong></span>
@@ -804,6 +858,7 @@ function EntryScreen({
             </div>
             <p className="mt-2 leading-relaxed text-white/55">
               {wellbeing.canFetch ? 'Your companion is ready for play and fetch.' : 'Your companion may need food or rest before active play.'}
+              {nextZoneName && <span className="mt-1 block text-[#f0c57d]/75">Next blank page: {nextZoneName}</span>}
             </p>
           </div>
           <div className="mt-8 rounded-[24px] border border-white/20 bg-[#f8f2e6] p-3 text-[#1d443a] shadow-2xl sm:flex sm:items-center sm:gap-3">
@@ -824,7 +879,7 @@ function EntryScreen({
             </button>
           </div>
           <p className="mt-3 text-[10.5px] leading-relaxed text-white/50">
-            No account or external server. Open this page in a second browser tab to test another player. Your pet, outfit and care state carry over from Home.
+            Run <strong className="text-white/72">npm run dev:world</strong> for server-synced multiplayer; the browser fallback keeps the demo usable without it. Your pet, outfit and care state carry over from Home.
           </p>
         </div>
 
@@ -839,7 +894,7 @@ function EntryScreen({
               <div className="absolute inset-x-5 bottom-4 top-7"><PetCanvas custom={custom} mood="excited" mode="spin" className="h-full w-full" groundShadow={false} /></div>
               <div className="absolute left-5 top-5 rounded-full bg-[#fbf7ed]/85 px-3 py-1.5 text-[10px] font-semibold text-[#355447] shadow-sm">{custom.name} is ready</div>
               <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl border border-white/45 bg-[#fbf7ed]/80 px-3.5 py-3 backdrop-blur">
-                <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Carried from Home</p><p className="mt-0.5 text-[13px] font-semibold text-[#213f36]">{custom.species} · {custom.accessory === 'None' ? 'no accessory' : custom.accessory}</p></div>
+                <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Outfit + care synced</p><p className="mt-0.5 text-[13px] font-semibold text-[#213f36]">{custom.species} · {custom.accessory === 'None' ? 'no accessory' : custom.accessory}</p></div>
                 <PawPrint size={21} className="text-[#5f786b]" />
               </div>
             </div>
@@ -1084,7 +1139,7 @@ function HelpPanel({
       <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
         <p><strong className="text-[#2d4a40]">Walk close.</strong> Petting and play unlock at 4.8 metres.</p>
         <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
-        <p><strong className="text-[#2d4a40]">One world.</strong> Open another tab to test real same-browser co-presence.</p>
+        <p><strong className="text-[#2d4a40]">One world.</strong> The WebSocket server keeps nearby players in sync; the browser fallback still supports a two-tab demo.</p>
       </div>
       <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#e0d8ca] bg-white/60 px-3 py-2.5">
         <span><strong className="block text-[10.5px] text-[#334e44]">Allow other players to pet your companion</strong><span className="text-[9px] text-[#7e8982]">You can change this at any time.</span></span>

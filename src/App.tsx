@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
@@ -5,10 +6,11 @@ import { PetProvider, usePet } from './lib/store'
 import DesktopPet from './components/DesktopPet'
 import Care from './pages/Care'
 import Customize from './pages/Customize'
-import World from './pages/World'
 import Memories from './pages/Memories'
 import SettingsPage from './pages/Settings'
 import Help from './pages/Help'
+
+const World = lazy(() => import('./pages/World'))
 
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
@@ -97,7 +99,7 @@ export default function App() {
   return (
     <PetProvider>
       <Routes>
-        <Route path="/world" element={<World />} />
+        <Route path="/world" element={<Suspense fallback={<WorldLoading />}><World /></Suspense>} />
         <Route path="*" element={<ShellWithDesktop />} />
       </Routes>
       <Toaster position="bottom-center" toastOptions={{ style: { background: '#171717', color: '#f5f5f4', border: '1px solid #333', borderRadius: '14px' } }} />
@@ -112,5 +114,19 @@ function ShellWithDesktop() {
       <Shell />
       {state.desktop && <DesktopPet />}
     </>
+  )
+}
+
+function WorldLoading() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-[#173d34] text-[#f8f2e6]">
+      <div className="text-center">
+        <span className="mx-auto grid h-14 w-14 animate-pulse place-items-center rounded-2xl border border-white/20 bg-white/10">
+          <PawPrint size={24} strokeWidth={1.6} />
+        </span>
+        <p className="font-display mt-5 text-[24px] italic text-[#f0c57d]">Opening the meadow…</p>
+        <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-white/45">Preparing the shared world</p>
+      </div>
+    </div>
   )
 }

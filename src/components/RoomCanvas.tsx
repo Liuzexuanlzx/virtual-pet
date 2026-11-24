@@ -30,7 +30,9 @@ export default function RoomCanvas({ custom, room, mood = 'happy', reduced = fal
     const s = new RoomScene(canvas)
     scene.current = s
     const ro = new ResizeObserver(() => {
-      const r = box.current!.getBoundingClientRect()
+      const element = box.current
+      if (!element) return
+      const r = element.getBoundingClientRect()
       if (r.width > 2 && r.height > 2) s.resize(Math.round(r.width), Math.round(r.height))
     })
     ro.observe(box.current!)

@@ -24,11 +24,21 @@ async function enter(context, name, label) {
   })
   page.on('pageerror', error => errors.push(`${label} page: ${error.message}`))
   await page.goto(baseUrl, { waitUntil: 'networkidle' })
-  await page.getByLabel('Your meadow name').fill(name)
+  const nameInput = page.getByLabel('Your meadow name')
+  try {
+    await nameInput.waitFor({ state: 'visible', timeout: 30000 })
+  } catch (error) {
+    console.error(`${label} entry failure:`, (await page.locator('body').innerText().catch(() => '')).slice(0, 1000))
+    console.error(`${label} browser errors:`, errors)
+    await page.screenshot({ path: path.join(outputDir, `failure-${label}.png`), timeout: 15000 }).catch(() => undefined)
+    throw error
+  }
+  await nameInput.fill(name)
   await page.getByRole('button', { name: /Enter the meadow/i }).click()
   await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible' })
-  await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent === 'websocket', null, { timeout: 10000 })
-  await page.waitForTimeout(1500)
+  await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent === 'websocket', null, { timeout: 30000 })
+  await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: 30000 })
+  await page.waitForTimeout(1000)
   return page
 }
 
@@ -39,7 +49,7 @@ await pageA.waitForFunction(() => window.__virtualPetWorldScene?.debugState().re
 await pageB.waitForFunction(() => window.__virtualPetWorldScene?.debugState().remoteSessions.length === 1, null, { timeout: 8000 })
 
 const bodyA = await pageA.locator('body').innerText()
-if (!bodyA.includes('14 online')) throw new Error('WebSocket clients did not see the expected shared world population.')
+if (!bodyA.includes('18 online')) throw new Error('WebSocket clients did not see the expected shared world population.')
 
 await pageA.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
 await pageA.getByRole('button', { name: 'World', exact: true }).click()

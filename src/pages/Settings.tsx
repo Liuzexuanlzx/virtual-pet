@@ -46,7 +46,7 @@ export default function SettingsPage() {
           <h2 className="font-display text-[24px] italic">Your little corner.</h2>
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
             Your companion, fullness, friendships and memories are stored only in this browser.
-            Open the Sunny Meadow in a second tab to share a live local world; no external server is used.
+            Open the Sunny Meadow in a second tab to share a live world. The WebSocket server is used when available, with a same-browser fallback.
           </p>
           <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
             Virtual Pet · 3D edition — home care, customization and a shared browser-world prototype. No sign-in, payments or external network service.

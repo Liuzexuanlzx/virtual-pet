@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { WORLD_POIS } from '../world/worldData'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
@@ -83,6 +84,26 @@ function addCylinder(
   return addMesh(parent, new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments), material, V3(x, y, z))
 }
 
+function addBeamBetween(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  radius = 0.025,
+  segments = 8,
+) {
+  const direction = new THREE.Vector3().subVectors(to, from)
+  const length = direction.length()
+  const beam = addMesh(
+    parent,
+    new THREE.CylinderGeometry(radius, radius, length, segments),
+    material,
+    new THREE.Vector3().addVectors(from, to).multiplyScalar(0.5),
+  )
+  beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize())
+  return beam
+}
+
 
 function addPathRibbon(
   parent: THREE.Object3D,
@@ -132,14 +153,14 @@ function pseudoRandom(seed: number) {
 function addGroundDensity(root: THREE.Group) {
   const grassGeometry = new THREE.ConeGeometry(0.045, 0.17, 4)
   const grassMaterial = new THREE.MeshLambertMaterial({ color: '#a0bd84' })
-  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, 560)
+  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, 900)
   grass.castShadow = false
   grass.receiveShadow = false
   const dummy = new THREE.Object3D()
   const colors = [new THREE.Color('#9dbc82'), new THREE.Color('#b0c993'), new THREE.Color('#86aa75'), new THREE.Color('#c2d4a3')]
-  for (let i = 0; i < 560; i++) {
+  for (let i = 0; i < 900; i++) {
     const angle = pseudoRandom(i + 1) * Math.PI * 2
-    const radius = 7 + Math.sqrt(pseudoRandom(i + 19)) * 47
+    const radius = 7 + Math.sqrt(pseudoRandom(i + 19)) * 64
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     dummy.position.set(x, 0.105, z)
@@ -156,11 +177,11 @@ function addGroundDensity(root: THREE.Group) {
 
   const flowerGeometry = new THREE.IcosahedronGeometry(0.055, 0)
   const flowerMaterial = new THREE.MeshStandardMaterial({ color: '#f1d58f', roughness: 0.9 })
-  const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, 260)
+  const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, 420)
   const flowerColors = [new THREE.Color('#f1d58f'), new THREE.Color('#dda0b4'), new THREE.Color('#f4ebd4'), new THREE.Color('#c5a4d3')]
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 420; i++) {
     const angle = pseudoRandom(i + 211) * Math.PI * 2
-    const radius = 8 + Math.sqrt(pseudoRandom(i + 233)) * 46
+    const radius = 8 + Math.sqrt(pseudoRandom(i + 233)) * 63
     dummy.position.set(Math.cos(angle) * radius, 0.16 + pseudoRandom(i + 251) * 0.08, Math.sin(angle) * radius)
     dummy.rotation.set(0, pseudoRandom(i + 271) * Math.PI, 0)
     dummy.scale.setScalar(0.65 + pseudoRandom(i + 293) * 0.8)
@@ -187,6 +208,7 @@ function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: nu
   cloud.scale.setScalar(scale)
   cloud.userData.phase = phase
   cloud.userData.homeX = x
+  cloud.userData.keepDynamic = true
   root.add(cloud)
   return cloud
 }
@@ -212,6 +234,7 @@ function makeButterfly(root: THREE.Group, x: number, z: number, color: string, p
   butterfly.userData.homeZ = z
   butterfly.userData.leftWing = left
   butterfly.userData.rightWing = right
+  butterfly.userData.keepDynamic = true
   root.add(butterfly)
   return butterfly
 }
@@ -328,20 +351,26 @@ function makeSign(root: THREE.Group, label: string, x: number, z: number, rotati
 function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) {
   const trunkMat = standardMaterial('#7d6046', 1)
   const leafColors = ['#5f8d61', '#6f9b69', '#7aa472']
+  const highlightColors = ['#82a878', '#8db37f', '#96bd8b']
   const leafMat = standardMaterial(leafColors[tone % leafColors.length], 1)
+  const highlightMat = standardMaterial(highlightColors[tone % highlightColors.length], 1)
   const trunk = addCylinder(root, trunkMat, x, 0.74 * scale, z, 0.14 * scale, 0.22 * scale, 1.48 * scale, 10)
   trunk.castShadow = true
+  addBeamBetween(root, trunkMat, V3(x, 0.8 * scale, z), V3(x - 0.35 * scale, 1.72 * scale, z + 0.1 * scale), 0.065 * scale, 7)
+  addBeamBetween(root, trunkMat, V3(x, 0.95 * scale, z), V3(x + 0.38 * scale, 1.75 * scale, z - 0.08 * scale), 0.055 * scale, 7)
   const offsets = [
-    [0, 1.72, 0, 0.8],
-    [-0.45, 1.58, 0.08, 0.56],
-    [0.48, 1.56, -0.1, 0.6],
-    [0.07, 2.04, 0.18, 0.52],
+    [0, 1.78, 0, 0.82, 0],
+    [-0.48, 1.61, 0.08, 0.56, 0],
+    [0.5, 1.59, -0.1, 0.61, 0],
+    [0.07, 2.16, 0.16, 0.54, 1],
+    [-0.18, 1.92, -0.36, 0.47, 1],
+    [0.42, 1.92, 0.25, 0.42, 1],
   ] as const
-  for (const [ox, oy, oz, radius] of offsets) {
+  for (const [ox, oy, oz, radius, highlight] of offsets) {
     const leaf = addMesh(
       root,
       new THREE.IcosahedronGeometry(radius * scale, 1),
-      leafMat,
+      highlight ? highlightMat : leafMat,
       V3(x + ox * scale, oy * scale, z + oz * scale),
     )
     leaf.rotation.set(ox + tone, oy, oz)
@@ -400,6 +429,94 @@ export interface WorldEnvironment {
   skyMaterial: THREE.ShaderMaterial
   clouds: THREE.Group[]
   butterflies: THREE.Group[]
+  signs: THREE.Sprite[]
+}
+
+function materialBatchKey(material: THREE.Material) {
+  const standard = material as THREE.MeshStandardMaterial
+  const physical = material as THREE.MeshPhysicalMaterial
+  return [
+    material.type,
+    standard.color?.getHexString() ?? '',
+    standard.roughness ?? '',
+    standard.metalness ?? '',
+    standard.emissive?.getHexString() ?? '',
+    standard.emissiveIntensity ?? '',
+    physical.clearcoat ?? '',
+    material.opacity,
+    material.transparent ? 1 : 0,
+    material.depthWrite ? 1 : 0,
+    material.side,
+    standard.map?.uuid ?? '',
+    standard.alphaMap?.uuid ?? '',
+  ].join('|')
+}
+
+function hasDynamicAncestor(object: THREE.Object3D) {
+  let current: THREE.Object3D | null = object
+  while (current) {
+    if (current.userData.keepDynamic) return true
+    current = current.parent
+  }
+  return false
+}
+
+function mergeStaticWorldGeometry(root: THREE.Group) {
+  root.updateMatrixWorld(true)
+  const batches = new Map<string, {
+    material: THREE.Material
+    geometries: THREE.BufferGeometry[]
+    meshes: THREE.Mesh[]
+    castShadow: boolean
+    receiveShadow: boolean
+  }>()
+  root.traverse(object => {
+    if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return
+    if (Array.isArray(object.material) || object.material.transparent || object.material.opacity < 1) return
+    if (hasDynamicAncestor(object)) return
+    const attributes = Object.keys(object.geometry.attributes)
+      .sort()
+      .map(name => `${name}:${object.geometry.getAttribute(name).itemSize}`)
+      .join(',')
+    const key = [
+      materialBatchKey(object.material),
+      object.geometry.index ? 'indexed' : 'plain',
+      attributes,
+      object.castShadow ? 1 : 0,
+      object.receiveShadow ? 1 : 0,
+    ].join('::')
+    let batch = batches.get(key)
+    if (!batch) {
+      batch = {
+        material: object.material,
+        geometries: [],
+        meshes: [],
+        castShadow: object.castShadow,
+        receiveShadow: object.receiveShadow,
+      }
+      batches.set(key, batch)
+    }
+    const geometry = object.geometry.clone()
+    geometry.applyMatrix4(object.matrixWorld)
+    batch.geometries.push(geometry)
+    batch.meshes.push(object)
+  })
+
+  for (const batch of batches.values()) {
+    if (batch.meshes.length < 2) {
+      batch.geometries.forEach(geometry => geometry.dispose())
+      continue
+    }
+    const merged = mergeGeometries(batch.geometries, false)
+    batch.geometries.forEach(geometry => geometry.dispose())
+    if (!merged) continue
+    const mesh = new THREE.Mesh(merged, batch.material)
+    mesh.name = `static-batch-${batch.meshes.length}`
+    mesh.castShadow = batch.castShadow
+    mesh.receiveShadow = batch.receiveShadow
+    root.add(mesh)
+    batch.meshes.forEach(original => original.removeFromParent())
+  }
 }
 
 export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
@@ -457,12 +574,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     side: THREE.BackSide,
     depthWrite: false,
   })
-  const sky = addMesh(root, new THREE.SphereGeometry(145, 36, 22), skyMaterial, V3(0, 0, 0))
+  const sky = addMesh(root, new THREE.SphereGeometry(198, 42, 26), skyMaterial, V3(0, 0, 0))
   sky.castShadow = false
   sky.receiveShadow = false
   sky.renderOrder = -20
 
-  addCircle(root, grass, 0, 0, 0, 55, 160)
+  addCircle(root, grass, 0, 0, 0, 72, 192)
   addCircle(root, grassDark, -15, 0.008, 10, 7, 48)
   addCircle(root, grassDark, 14, 0.008, 8, 6, 48)
   addCircle(root, grassDark, -10.7, 0.009, -2.2, 6, 48)
@@ -470,6 +587,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addCircle(root, flatMaterial('#d9bb88', 0.22), 21, 0.012, -17, 6.1, 48)
   addCircle(root, flatMaterial('#c3d2b5', 0.28), 20, 0.012, 19, 6.2, 48)
   addCircle(root, flatMaterial('#b5d7d7', 0.3), -21, 0.012, -18, 6.2, 48)
+  addCircle(root, flatMaterial('#d7dda9', 0.24), 2, 0.01, 56, 9.5, 64)
+  addCircle(root, flatMaterial('#cbb8d4', 0.25), -56, 0.01, 4, 9.2, 64)
+  addCircle(root, flatMaterial('#d9c7a7', 0.25), 56, 0.01, 8, 9.1, 64)
+  addCircle(root, flatMaterial('#b6d9dc', 0.24), 24, 0.01, -58, 9.7, 64)
 
   // Wider, curved paths replace the old rectangular block layout.
   addPathRibbon(root, path, [[0, 14], [0, 10], [0, 6], [0, 0], [0, -8], [0, -14]], 4.2)
@@ -482,6 +603,14 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addPathRibbon(root, path, [[-15, 10], [-25, 20], [-38, 36]], 3.2)
   addPathRibbon(root, path, [[15, 9], [25, 20], [39, 35]], 3.2)
   addPathRibbon(root, path, [[-21, -18], [-28, -27], [-38, -36]], 3.2)
+  addPathRibbon(root, path, [[0, 14], [0, 28], [2, 43], [2, 56]], 3.8)
+  addPathRibbon(root, path, [[-21, 20], [-34, 16], [-47, 9], [-56, 4]], 3.4)
+  addPathRibbon(root, path, [[20, 19], [33, 18], [46, 13], [56, 8]], 3.4)
+  addPathRibbon(root, path, [[0, -43], [8, -48], [17, -54], [24, -58]], 3.5)
+  addPathRibbon(root, path, [[-38, 36], [-44, 24], [-52, 12], [-56, 4]], 3.1)
+  addPathRibbon(root, path, [[39, 35], [48, 25], [54, 16], [56, 8]], 3.1)
+  addPathRibbon(root, path, [[-38, -36], [-15, -45], [5, -51], [24, -58]], 3.0)
+  addPathRibbon(root, path, [[2, 56], [18, 48], [30, 40], [39, 35]], 3.0)
   addGroundDensity(root)
 
   // Welcome plaza.
@@ -697,6 +826,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   makeBench(root, -16.6, -15.7, -0.4)
 
   const lampLights: THREE.PointLight[] = []
+  const signs: THREE.Sprite[] = []
 
   // Moon Lake: a broad lake, timber dock and lantern reflections.
   addCircle(root, waterMat, 0, 0.055, -43, 10.2, 96)
@@ -786,6 +916,165 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   makeBench(root, -35.5, -33.2, 0.4)
   makeBench(root, -40.5, -38.8, -0.6)
 
+  // Festival Green: a softer, more authored social lawn at the northern edge.
+  addCircle(root, flatMaterial('#dbe4ad', 0.32), 2, 0.045, 56, 9.7, 72)
+  addCircle(root, path, 2, 0.058, 56, 6.9, 72)
+  addBox(root, standardMaterial('#d8c09b', 0.9), 2, 0.13, 56, 5.4, 0.2, 3.4)
+  const picnicCream = flatMaterial('#f1e6ce', 0.94)
+  const picnicRose = flatMaterial('#d9b3aa', 0.94)
+  const picnicSage = flatMaterial('#b8c7a5', 0.94)
+  for (const [x, z, tone, turn] of [
+    [-3.2, 51.2, picnicRose, 0.12], [7.2, 52.8, picnicSage, -0.28], [-2.1, 61.7, picnicCream, 0.4], [8.1, 60.1, picnicRose, -0.1],
+  ] as const) {
+    addBox(root, tone as THREE.Material, x, 0.09, z, 2.6, 0.045, 1.8, turn)
+    addBox(root, standardMaterial('#9a7456', 0.9), x + 0.72, 0.24, z - 0.45, 0.54, 0.3, 0.38, turn)
+    addMesh(root, new THREE.TorusGeometry(0.24, 0.055, 8, 18, Math.PI), standardMaterial('#a8815e', 0.9), V3(x + 0.72, 0.45, z - 0.45), undefined, new THREE.Euler(0, turn, 0)).castShadow = true
+    addMesh(root, new THREE.SphereGeometry(0.18, 10, 8), standardMaterial('#d7aa72', 0.9), V3(x - 0.86, 0.2, z + 0.52)).castShadow = true
+  }
+  addCylinder(root, standardMaterial('#d7c88f', 0.9), 2, 2.25, 56, 0.09, 0.12, 4.5, 14)
+  for (let i = 0; i < 8; i++) {
+    const angle = i / 8 * Math.PI * 2
+    const ribbon = addBox(root, standardMaterial(i % 2 ? '#c98783' : '#8da079', 0.92), 2 + Math.cos(angle) * 1.85, 2.1, 56 + Math.sin(angle) * 1.85, 0.055, 3.2, 0.018, -angle)
+    ribbon.rotation.z = Math.cos(angle) * 0.22
+  }
+  addMesh(root, new THREE.TorusGeometry(0.48, 0.055, 8, 24), gold, V3(2, 4.5, 56), undefined, new THREE.Euler(Math.PI / 2, 0, 0)).castShadow = true
+  for (const [x, z] of [[-6.2, 53.5], [10.4, 53.2], [-6.2, 59.5], [10.4, 59.7]]) {
+    addCylinder(root, wood, x, 1.5, z, 0.045, 0.065, 3, 10)
+    addMesh(root, new THREE.SphereGeometry(0.075, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffe1a0', emissive: '#ffbe64', emissiveIntensity: 0.9 }), V3(x, 2.98, z)).castShadow = false
+  }
+  for (const [a, b] of [
+    [[-6.2, 3, 53.5], [10.4, 2.7, 53.2]],
+    [[-6.2, 2.7, 59.5], [10.4, 3, 59.7]],
+    [[-6.2, 3, 53.5], [-6.2, 2.7, 59.5]],
+    [[10.4, 2.7, 53.2], [10.4, 3, 59.7]],
+  ] as const) {
+    addBeamBetween(root, standardMaterial('#66564b', 0.7), V3(a[0], a[1], a[2]), V3(b[0], b[1], b[2]), 0.018, 6).castShadow = false
+    for (let i = 1; i < 12; i++) {
+      const t = i / 12
+      const x = a[0] + (b[0] - a[0]) * t
+      const y = a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * 0.18
+      const z = a[2] + (b[2] - a[2]) * t
+      addMesh(root, new THREE.ConeGeometry(0.075, 0.18, 4), i % 3 === 0 ? pink : i % 2 ? gold : cream, V3(x, y - 0.08, z)).castShadow = false
+    }
+  }
+  makeBench(root, -5.7, 56.1, Math.PI / 2)
+  makeBench(root, 9.8, 56.1, -Math.PI / 2)
+  for (const [x, z] of [[-5.4, 49.1], [9.1, 49.4], [-5.5, 63.2], [9.5, 63.4]]) lampLights.push(makeLamp(root, x, z))
+  for (const [x, z, scale] of [[-12, 51, 1.05], [16, 62, 1.1], [-12, 64, 1.0], [15, 48, 0.95]] as const) makeTree(root, x, z, scale, Math.abs(x + z) % 3 | 0)
+
+  // Lavender Farm: tilled rows, greenhouse and a working windmill silhouette.
+  addCircle(root, flatMaterial('#c6bed0', 0.3), -56, 0.045, 4, 9.4, 64)
+  addCircle(root, path, -56, 0.057, 4, 3.4, 56)
+  const soil = standardMaterial('#826b55', 1)
+  const lavenderStem = standardMaterial('#778f66', 1)
+  const lavenderBloom = standardMaterial('#8d6da4', 0.95)
+  for (let row = -2; row <= 2; row++) {
+    const z = 5.1 + row * 1.65
+    addBox(root, soil, -55.2, 0.075, z, 6.7, 0.08, 0.78)
+    for (let i = 0; i < 9; i++) {
+      const x = -58.1 + i * 0.73
+      addCylinder(root, lavenderStem, x, 0.33, z + Math.sin(i * 1.7) * 0.12, 0.018, 0.025, 0.58, 5)
+      addMesh(root, new THREE.ConeGeometry(0.13, 0.34, 7), lavenderBloom, V3(x, 0.75, z + Math.sin(i * 1.7) * 0.12)).castShadow = false
+    }
+  }
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#cde3df', roughness: 0.16, metalness: 0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+  for (const x of [-61.5, -56.5]) for (const z of [0.5, 5.8]) addBox(root, wood, x, 1.15, z, 0.1, 2.3, 0.1)
+  addBox(root, glass, -59, 1.1, 0.5, 5.2, 1.85, 0.04)
+  addBox(root, glass, -59, 1.1, 5.8, 5.2, 1.85, 0.04)
+  addBox(root, glass, -61.5, 1.1, 3.15, 0.04, 1.85, 5.3)
+  addBox(root, glass, -56.5, 1.1, 3.15, 0.04, 1.85, 5.3)
+  const greenhouseRoof = addMesh(root, new THREE.ConeGeometry(3.65, 1.3, 4), glass, V3(-59, 2.62, 3.15), undefined, new THREE.Euler(0, Math.PI / 4, 0))
+  greenhouseRoof.rotation.z = 0
+  makeBench(root, -59, 7.4, 0)
+  addCylinder(root, standardMaterial('#e5d8bf', 1), -63.4, 2.1, 8.4, 0.9, 1.35, 4.2, 24)
+  addMesh(root, new THREE.ConeGeometry(1.48, 1.15, 24), standardMaterial('#8f6f5a', 0.95), V3(-63.4, 4.75, 8.4)).castShadow = true
+  const windHub = addCylinder(root, gold, -63.4, 4.45, 7.6, 0.12, 0.12, 0.35, 12)
+  windHub.rotation.x = Math.PI / 2
+  for (let i = 0; i < 4; i++) {
+    const blade = new THREE.Group()
+    blade.position.set(-63.4, 4.45, 7.38)
+    blade.rotation.z = i * Math.PI / 2 + 0.25
+    addBox(blade, standardMaterial('#efe2c9', 0.85), 0, 1.05, 0, 0.16, 2.05, 0.055)
+    addBox(blade, standardMaterial('#b58e69', 0.9), 0.27, 0.75, 0, 0.12, 1.35, 0.06)
+    root.add(blade)
+  }
+  for (let i = 0; i < 30; i++) {
+    const angle = i * 2.39996
+    const radius = 8.2 + (i % 3) * 0.35
+    addMesh(root, new THREE.IcosahedronGeometry(0.07 + (i % 4) * 0.01, 0), i % 2 ? lavenderBloom : cream, V3(-56 + Math.cos(angle) * radius, 0.14, 4 + Math.sin(angle) * radius)).castShadow = false
+  }
+  for (const [x, z] of [[-49, 0.3], [-48.8, 9.2], [-62.5, -1]]) lampLights.push(makeLamp(root, x, z))
+  for (const [x, z, scale] of [[-66, -5, 1.25], [-48, -3, 1.1], [-66, 15, 1.15], [-48, 14, 1.2]] as const) makeTree(root, x, z, scale, Math.abs(x + z) % 3 | 0)
+
+  // Sunrise Terrace: layered stone lookout, sundial and brass telescope.
+  addCircle(root, flatMaterial('#ddcdb1', 0.32), 56, 0.045, 8, 9.4, 64)
+  addCylinder(root, stone, 56, 0.18, 8, 7.6, 8.5, 0.28, 64)
+  addCylinder(root, flatMaterial('#eadbc2', 0.7), 56, 0.34, 8, 5.7, 6.3, 0.12, 64)
+  addCircle(root, path, 56, 0.43, 8, 4.9, 64)
+  for (let i = 0; i < 12; i++) {
+    const angle = i / 12 * Math.PI * 2
+    addCylinder(root, stone, 56 + Math.cos(angle) * 6.6, 0.75, 8 + Math.sin(angle) * 6.6, 0.16, 0.22, 1.1, 8)
+  }
+  const brass = standardMaterial('#b89552', 0.38, 0.55)
+  for (let i = 0; i < 3; i++) {
+    const angle = i / 3 * Math.PI * 2
+    addBeamBetween(root, brass, V3(56, 0.55, 8), V3(56 + Math.cos(angle) * 0.72, 1.45, 8 + Math.sin(angle) * 0.72), 0.045, 8)
+  }
+  const telescope = addCylinder(root, brass, 56, 1.75, 8, 0.11, 0.18, 2.5, 16)
+  telescope.rotation.z = Math.PI / 2.7
+  telescope.rotation.y = -0.55
+  addMesh(root, new THREE.TorusGeometry(0.2, 0.035, 8, 22), gold, V3(56.95, 2.35, 8.65), undefined, new THREE.Euler(0, -0.55, 0.65)).castShadow = true
+  addCylinder(root, stone, 56, 0.82, 8, 0.22, 0.35, 0.7, 16)
+  addBox(root, brass, 56, 1.25, 8, 0.12, 0.5, 0.12)
+  addCylinder(root, stone, 52.1, 0.8, 7.2, 0.42, 0.53, 0.74, 20)
+  addMesh(root, new THREE.TorusGeometry(0.42, 0.035, 8, 28), gold, V3(52.1, 1.17, 7.2), undefined, new THREE.Euler(-Math.PI / 2, 0, 0)).castShadow = false
+  addBeamBetween(root, brass, V3(52.1, 1.2, 7.2), V3(52.72, 1.75, 7.5), 0.03, 7)
+  for (const [x, z, yaw] of [[51.8, 12, 0.4], [60.1, 11.4, -0.5], [60.4, 4.2, -2.2]]) makeBench(root, x, z, yaw)
+  for (const [x, z] of [[50.5, 4.2], [61.2, 4.4], [50.5, 11.8], [61.4, 11.8]]) lampLights.push(makeLamp(root, x, z))
+  for (const [x, z, scale] of [[64, 1, 1.2], [64, 17, 1.15], [47, 1, 1.05], [46.5, 16, 1.15]] as const) makeTree(root, x, z, scale, Math.abs(x + z) % 3 | 0)
+
+  // Crystal Falls: layered cliffs, animated-looking cascades and a clear pool.
+  addCircle(root, flatMaterial('#b9d1cc', 0.3), 24, 0.045, -58, 9.8, 64)
+  addCircle(root, stone, 24, 0.06, -58, 5.4, 64)
+  addCircle(root, waterMat, 23.6, 0.08, -57.4, 4.1, 64)
+  for (let i = 0; i < 15; i++) {
+    const angle = i * 1.73
+    const radius = 4.3 + (i % 4) * 0.24
+    addMesh(root, new THREE.IcosahedronGeometry(0.28 + (i % 4) * 0.06, 1), stone, V3(23.6 + Math.cos(angle) * radius, 0.2, -57.4 + Math.sin(angle) * radius))
+  }
+  const cliffRock = standardMaterial('#948e7d', 1)
+  for (const [x, z, sx, sy, sz] of [
+    [23.4, -63.6, 8.8, 3.2, 2.2], [18.2, -62.7, 3.4, 2.4, 1.8], [28.8, -62.5, 3.6, 2.7, 1.9],
+  ] as const) addBox(root, cliffRock, x, sy / 2, z, sx, sy, sz)
+  for (const [x, y, z, sx, sy, sz, turn] of [
+    [17.2, 1.3, -62.1, 1.2, 1.35, .72, .3], [19.9, 2.6, -62.25, .9, .8, .62, -.2],
+    [22.2, 2.9, -62.1, .7, .62, .55, .4], [25.1, 2.5, -62.15, .95, .9, .6, -.3],
+    [27.1, 1.5, -62.05, 1.15, 1.25, .7, .25], [29.4, 2.3, -62.25, .85, .9, .58, -.4],
+  ] as const) {
+    const boulder = addMesh(root, new THREE.DodecahedronGeometry(1, 1), cliffRock, V3(x, y, z), V3(sx, sy, sz), new THREE.Euler(0, turn, .08))
+    boulder.castShadow = true
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = 20.5 + (i % 6) * 1.2
+    const z = -62.25 + Math.floor(i / 6) * 0.35
+    addMesh(root, new THREE.IcosahedronGeometry(0.32 + (i % 3) * 0.08, 1), standardMaterial(i % 2 ? '#789d78' : '#8daa7d', 1), V3(x, 2.9 + (i % 2) * 0.25, z))
+  }
+  const waterSheet = new THREE.MeshBasicMaterial({ color: '#bce9ed', transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
+  addMesh(root, new THREE.PlaneGeometry(2.3, 3.35), waterSheet, V3(23.4, 1.7, -62.15)).castShadow = false
+  addMesh(root, new THREE.PlaneGeometry(1.3, 2.8), waterSheet, V3(25.1, 1.45, -62.05)).castShadow = false
+  for (let i = 0; i < 6; i++) {
+    addMesh(root, new THREE.RingGeometry(0.34 + i * 0.2, 0.38 + i * 0.2, 32), flatMaterial('#e5fbfa', 0.34 - i * 0.035), V3(23.6, 0.095, -56.2 + i * 0.12), undefined, new THREE.Euler(-Math.PI / 2, 0, 0)).castShadow = false
+  }
+  for (const [x, z] of [[18.6, -54.2], [19.1, -59.6], [28.8, -54.6], [29.1, -60.2], [16.4, -56.9]]) {
+    makeTree(root, x, z, 0.92, Math.abs(x + z) % 3 | 0)
+    for (let i = 0; i < 5; i++) {
+      addCylinder(root, standardMaterial('#547b5d', 1), x + (i - 2) * 0.22, 0.45, z + 0.8 + (i % 2) * 0.18, 0.018, 0.03, 0.9, 5)
+    }
+  }
+  for (const [x, z] of [[17.6, -47.2], [30.4, -48.8], [16.2, -64.2]]) lampLights.push(makeLamp(root, x, z))
+  makeBench(root, 30.6, -56.8, -1.2)
+  makeBench(root, 18.4, -50.4, 0.8)
+
   // Grove and background trees.
   addCircle(root, flatMaterial('#adc59d', 0.4), -15, 0.048, 10, 4.8, 48)
   for (const [x, z, scale, tone] of [
@@ -797,6 +1086,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     [28, 15, 1.25, 1], [27, 23, 1.2, 0], [30, -7, 1.3, 2], [29, -20, 1.1, 0], [9, 26, 1.1, 1], [-8, 27, 1.2, 2],
     [-48, 19, 1.35, 1], [-49, 42, 1.2, 2], [-33, 47, 1.15, 0], [-49, -18, 1.25, 2], [-44, -44, 1.1, 0], [-27, -48, 1.3, 1],
     [48, 20, 1.2, 1], [48, 43, 1.3, 0], [32, 47, 1.1, 2], [49, -17, 1.35, 1], [45, -44, 1.15, 2], [23, -49, 1.25, 0], [0, 49, 1.2, 1],
+    [-70, 2, 1.35, 2], [-68, 24, 1.25, 0], [-58, -20, 1.2, 1], [-45, 58, 1.3, 2], [-21, 66, 1.2, 0],
+    [7, 69, 1.25, 1], [28, 64, 1.2, 2], [50, 53, 1.3, 0], [69, 32, 1.25, 1], [70, -8, 1.2, 2],
+    [62, -43, 1.3, 0], [38, -68, 1.25, 1], [5, -67, 1.2, 2], [-23, -65, 1.3, 0], [-55, -51, 1.2, 1],
   ] as const) makeTree(root, x, z, scale, tone)
 
   // Benches, lamps and signage.
@@ -809,7 +1101,6 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ['PLAY GARDEN', -15.8, -5, 0],
     ['QUIET REST', 15.5, -5.4, 0],
     ['RIPPLE POND', 4.9, -9.4, 0],
-    ['LITTLE STAGE', 4.8, 13.2, 0],
     ['MEMORY CORNER', 18.1, 6.5, 0],
     ['WHISPER GROVE', -18.2, 5.4, 0],
     ['WILDFLOWER RISE', -15.8, 18.2, 0],
@@ -820,7 +1111,11 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ['SUNSET HILL', -29.4, 38.2, 0],
     ['MARKET LANE', 29.2, 38.2, 0],
     ['MOSS GATE', -28.8, -33.1, 0],
-  ] as const) makeSign(root, label, x, z, yaw)
+    ['FESTIVAL GREEN', -5.3, 49.2, 0],
+    ['LAVENDER FARM', -48.1, 7.9, 0],
+    ['SUNRISE TERRACE', 47.9, 12.3, 0],
+    ['CRYSTAL FALLS', 16.1, -50.8, 0],
+  ] as const) signs.push(makeSign(root, label, x, z, yaw))
 
   // POI rings are intentionally subtle; they are mostly guide markers for the map and demo.
   const poiRings = new Map<string, THREE.Mesh>()
@@ -862,9 +1157,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const rainPositions = new Float32Array(840 * 3)
   for (let i = 0; i < 840; i++) {
     const t = i / 840
-    rainPositions[i * 3] = Math.sin(i * 7.31) * 55
+    rainPositions[i * 3] = Math.sin(i * 7.31) * 68
     rainPositions[i * 3 + 1] = 4 + (i % 24) * 0.72
-    rainPositions[i * 3 + 2] = Math.cos(i * 5.17) * 55 + (t - 0.5) * 2
+    rainPositions[i * 3 + 2] = Math.cos(i * 5.17) * 68 + (t - 0.5) * 2
   }
   const rainGeometry = new THREE.BufferGeometry()
   rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3))
@@ -875,10 +1170,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   rain.visible = false
   root.add(rain)
 
-  const fireflyPositions = new Float32Array(52 * 3)
-  for (let i = 0; i < 52; i++) {
+  const fireflyPositions = new Float32Array(84 * 3)
+  for (let i = 0; i < 84; i++) {
     const angle = i * 2.37
-    const radius = 8 + (i % 34) * 1.25
+    const radius = 8 + (i % 52) * 1.25
     fireflyPositions[i * 3] = Math.cos(angle) * radius
     fireflyPositions[i * 3 + 1] = 0.7 + (i % 7) * 0.16
     fireflyPositions[i * 3 + 2] = Math.sin(angle) * radius - 2
@@ -898,14 +1193,15 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   sun.position.set(-14, 22, 10)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.camera.left = -58
-  sun.shadow.camera.right = 58
-  sun.shadow.camera.top = 58
-  sun.shadow.camera.bottom = -58
+  sun.shadow.camera.left = -44
+  sun.shadow.camera.right = 44
+  sun.shadow.camera.top = 44
+  sun.shadow.camera.bottom = -44
   sun.shadow.camera.near = 0.5
-  sun.shadow.camera.far = 120
+  sun.shadow.camera.far = 105
   sun.shadow.bias = -0.0004
   scene.add(sun)
+  scene.add(sun.target)
   const fill = new THREE.DirectionalLight('#dce9ff', 0.4)
   fill.position.set(12, 12, -12)
   scene.add(fill)
@@ -915,8 +1211,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   // Faint backdrop hills keep the horizon from feeling like an empty plane.
   for (const [x, z, scale, color] of [
-    [-65, -48, 12.5, '#8eaa85'], [-22, -62, 14.2, '#9ab58e'], [24, -64, 13.2, '#87a57f'], [64, -43, 12.4, '#8eaa85'],
-    [-66, 12, 12.2, '#9ab48a'], [65, 14, 12.4, '#8eaa85'], [-52, 58, 12.8, '#8faa86'], [51, 59, 13.1, '#91ad87'], [0, 66, 13.5, '#8fa88a'],
+    [-84, -56, 15.5, '#8eaa85'], [-34, -82, 17.2, '#9ab58e'], [24, -86, 16.2, '#87a57f'], [82, -54, 15.4, '#8eaa85'],
+    [-88, 10, 15.2, '#9ab48a'], [87, 14, 15.4, '#8eaa85'], [-64, 74, 15.8, '#8faa86'], [63, 77, 16.1, '#91ad87'], [0, 88, 16.5, '#8fa88a'],
+    [-45, -78, 11.8, '#a4ba94'], [62, -72, 12.2, '#9ab28c'], [72, 43, 12.5, '#9eb691'],
   ] as const) {
     const hill = addMesh(
       root,
@@ -931,8 +1228,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   const clouds: THREE.Group[] = []
   for (const [x, y, z, scale, phase] of [
-    [-42, 22, -20, 1.8, 0.1], [8, 25, -48, 2.0, 1.2], [48, 21, 6, 1.6, 2.4],
-    [-12, 26, 45, 1.9, 3.2], [54, 23, -28, 1.7, 4.7], [-56, 24, 28, 1.9, 5.4],
+    [-62, 24, -20, 1.9, 0.1], [8, 28, -64, 2.2, 1.2], [66, 23, 6, 1.8, 2.4],
+    [-12, 28, 65, 2.0, 3.2], [62, 25, -42, 1.8, 4.7], [-68, 26, 32, 2.0, 5.4],
+    [28, 27, 17, 1.7, 6.1], [-30, 30, -31, 1.8, 2.8],
   ] as const) clouds.push(makeCloud(root, x, y, z, scale, phase))
 
   const butterflyColors = ['#f1c76f', '#d987a2', '#8ac4ca', '#e5a36b', '#c0a6d7']
@@ -949,7 +1247,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ))
   }
 
-  return { root, sun, hemi, rim, water: pond, rain, fireflies, lampLights, poiRings, ball, skyMaterial, clouds, butterflies }
+  ball.userData.keepDynamic = true
+  poiRings.forEach(ring => { ring.userData.keepDynamic = true })
+  mergeStaticWorldGeometry(root)
+  return { root, sun, hemi, rim, water: pond, rain, fireflies, lampLights, poiRings, ball, skyMaterial, clouds, butterflies, signs }
 }
 
 export interface LimbRig {
