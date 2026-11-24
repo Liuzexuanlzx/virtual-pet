@@ -1,11 +1,11 @@
-import { NavLink, Route, Routes } from 'react-router'
-import { BookOpen, CircleHelp, Home, Leaf, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
+import { Navigate, NavLink, Route, Routes } from 'react-router'
+import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
 import DesktopPet from './components/DesktopPet'
 import Care from './pages/Care'
 import Customize from './pages/Customize'
-import Park from './pages/Park'
+import World from './pages/World'
 import Memories from './pages/Memories'
 import SettingsPage from './pages/Settings'
 import Help from './pages/Help'
@@ -13,7 +13,7 @@ import Help from './pages/Help'
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
   { to: '/customize', icon: Palette, label: 'Customize' },
-  { to: '/park', icon: Leaf, label: 'Sunny Park' },
+  { to: '/world', icon: Globe2, label: 'Shared meadow' },
   { to: '/memories', icon: BookOpen, label: 'Memories' },
 ]
 
@@ -23,11 +23,11 @@ function Shell() {
     <div className="flex min-h-dvh bg-background">
       {/* ——— slim monochrome rail ——— */}
       <aside className="fixed bottom-0 z-20 flex h-16 w-full flex-row items-center justify-around border-t border-border/70 bg-card/90 px-2 backdrop-blur md:sticky md:top-0 md:h-dvh md:w-[104px] md:flex-col md:justify-start md:border-r md:border-t-0 md:px-3 md:py-8">
-        <NavLink to="/" className="group mb-0 hidden flex-col items-center gap-1.5 md:flex" aria-label="Momo Studio home">
+        <NavLink to="/" className="group mb-0 hidden flex-col items-center gap-1.5 md:flex" aria-label="Virtual Pet home">
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-200 group-hover:scale-105">
             <PawPrint size={19} strokeWidth={1.8} />
           </span>
-          <span className="font-display text-[17px] italic tracking-tight">momo.</span>
+          <span className="font-display whitespace-nowrap text-[13px] italic tracking-tight">virtual pet.</span>
         </NavLink>
         <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-14 md:flex-col md:gap-2" aria-label="Main navigation">
           {NAV.map(({ to, icon: Icon, label }) => (
@@ -59,7 +59,7 @@ function Shell() {
           </p>
           <div className="flex items-center gap-3">
             <span className="hidden items-center gap-2 text-[11px] tracking-wide text-muted-foreground sm:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-neutral-800" /> A little company, at your pace
+              <span className="h-1.5 w-1.5 rounded-full bg-neutral-800" /> A little company, out in the world
             </span>
             <button className={`icon-btn ${state.desktop ? 'border-clay text-clay' : ''}`} aria-pressed={state.desktop}
               aria-label={state.desktop ? 'Hide desktop companion' : 'Keep on desktop'} title="Keep on desktop"
@@ -70,7 +70,7 @@ function Shell() {
               onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
               {state.quiet ? <VolumeX size={16} strokeWidth={1.7} /> : <Volume2 size={16} strokeWidth={1.7} />}
             </button>
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-neutral-200 font-display text-[16px] italic text-neutral-600">m</span>
+            <span className="grid h-9 w-9 place-items-center rounded-full bg-neutral-200 font-display text-[16px] italic text-neutral-600">v</span>
           </div>
         </header>
 
@@ -78,14 +78,14 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Care />} />
             <Route path="/customize" element={<Customize />} />
-            <Route path="/park" element={<Park />} />
+            <Route path="/park" element={<Navigate to="/world" replace />} />
             <Route path="/memories" element={<Memories />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/help" element={<Help />} />
           </Routes>
           <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
             <span>Saved on this device · No account needed</span>
-            <span>Momo Studio — a little company</span>
+            <span>Virtual Pet — care, play and a shared meadow</span>
           </footer>
         </main>
       </div>
@@ -96,7 +96,10 @@ function Shell() {
 export default function App() {
   return (
     <PetProvider>
-      <ShellWithDesktop />
+      <Routes>
+        <Route path="/world" element={<World />} />
+        <Route path="*" element={<ShellWithDesktop />} />
+      </Routes>
       <Toaster position="bottom-center" toastOptions={{ style: { background: '#171717', color: '#f5f5f4', border: '1px solid #333', borderRadius: '14px' } }} />
     </PetProvider>
   )

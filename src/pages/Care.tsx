@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Apple, ArrowUpRight, Bone, Cookie, Fish, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
+import { Apple, ArrowUpRight, Bone, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import RoomCanvas from '../components/RoomCanvas'
 import { usePet } from '../lib/store'
@@ -82,11 +82,11 @@ export default function Care() {
   const [hearts, setHearts] = useState<number[]>([])
   const full = state.fullness >= 80
 
-  const petIt = useCallback(() => {
+  const petIt = () => {
     setHearts(h => [...h, Date.now()])
     setTimeout(() => setHearts(h => h.slice(1)), 1200)
     toast(`${state.custom.name} is happy to see you.`)
-  }, [state.custom.name])
+  }
 
   const selectedItem = state.room.find(r => r.id === selectedDecor)
   const selectedName = selectedItem ? DECOR_CATALOG.find(d => d.type === selectedItem.type)?.name ?? selectedItem.type : ''
@@ -215,7 +215,7 @@ export default function Care() {
         <div className="grid gap-4 sm:grid-cols-3">
           {[
             { to: '/customize', icon: Sparkles, tint: 'bg-clay-soft text-clay', title: 'A look that feels like you', sub: 'Colors, companions & little details' },
-            { to: '/park', icon: Heart, tint: 'bg-sage-soft text-sage', title: 'A friend in the sunshine', sub: 'Visit Sunny Park together' },
+            { to: '/world', icon: Globe2, tint: 'bg-sage-soft text-sage', title: 'Take your companion outside', sub: 'Enter the shared Sunny Meadow' },
             { to: '/memories', icon: Moon, tint: 'bg-mist-soft text-mist', title: 'Keep the good bits', sub: 'A little book of shared moments' },
           ].map(c => (
             <Link key={c.to} to={c.to}

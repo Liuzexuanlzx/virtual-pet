@@ -1,0 +1,287 @@
+# Virtual Pet — Shared World Requirements
+
+This document turns the shared-world product concept into testable requirement-level work. It is intentionally broader than what a course prototype can finish.
+
+Status legend:
+
+- ✅ Implemented in this prototype
+- 🟡 Partial, simulated, or limited implementation
+- ⬜ Planned / design-only
+
+Priority legend:
+
+- **P0** — required for the course demo
+- **P1** — useful if there is time
+- **P2** — full product / future work
+
+## 1. World and session
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| W-01 | Entering the world from Home places every player in one public world; no room list or room code. | P0 | ✅ | `/world`, single BroadcastChannel world |
+| W-02 | Each browser tab receives a temporary unique player session ID. | P0 | ✅ | `crypto.randomUUID()` in `src/pages/World.tsx` |
+| W-03 | The HUD shows current online count and updates when a second tab joins or leaves. | P0 | ✅ | Two-tab smoke test |
+| W-04 | New players spawn in distributed safe positions instead of overlapping. | P0 | ✅ | `spawnPointFor()` in `src/three/world.ts` |
+| W-05 | A new client receives the current nearby player and pet state shortly after joining. | P0 | ✅ | Presence packets; two-tab smoke test |
+| W-06 | A leaving client is removed and its pet is cleaned up. | P0 | ✅ | `leave` packet + 1.8s stale presence pruning |
+| W-07 | World capacity has an explicit maximum and an overflow/queue state. | P1 | ⬜ | No server capacity limit yet |
+| W-08 | Reconnecting restores the same persistent player identity and safe position. | P1 | 🟡 | Page reload creates a new session ID |
+| W-09 | The world has a shared clock for patrols and events. | P1 | 🟡 | Bot patrol uses wall-clock time; no protocol clock |
+| W-10 | World reset is a global, auditable action rather than a local debug action. | P2 | 🟡 | Debug reset only affects the current client |
+| W-11 | Friends can locate one another and meet in the same public world. | P2 | ⬜ | Needs a persistent social graph |
+
+## 2. World map and navigation
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| MAP-01 | A full-screen world map opens without listing rooms or instances. | P0 | ✅ | `src/components/WorldMap.tsx` |
+| MAP-02 | The map artwork matches the physical meadow layout. | P0 | ✅ | SVG map + same coordinates as 3D world |
+| MAP-03 | All eight functional zones appear on the map. | P0 | ✅ | `WORLD_ZONES` |
+| MAP-04 | POIs have type icons, names and descriptions. | P0 | ✅ | `WORLD_POIS` |
+| MAP-05 | The player marker updates its position from the live world snapshot. | P0 | ✅ | `worldToMap()` |
+| MAP-06 | The player marker rotates to match the avatar heading. | P0 | ✅ | `playerRotation` |
+| MAP-07 | The player's pet is displayed as a separate map marker. | P0 | ✅ | Pet snapshot marker |
+| MAP-08 | Selecting a POI sets a destination and draws a route hint. | P0 | ✅ | Waypoint line + 3D destination ring |
+| MAP-09 | A prototype travel shortcut can move the player to a POI for demo purposes. | P0 | ✅ | `teleportToPoi()` |
+| MAP-10 | A minimap is available inside the world HUD. | P1 | ✅ | `WorldMiniMap` |
+| MAP-11 | The map can zoom and pan. | P1 | ⬜ | Current map is fixed-fit |
+| MAP-12 | Active events appear on the map. | P1 | 🟡 | POIs exist; live activity markers do not |
+| MAP-13 | Friend, party and blocked-player visibility rules are represented on the map. | P2 | 🟡 | Blocked entities are hidden; no friend layer |
+| MAP-14 | Map labels remain readable at small screen sizes. | P1 | 🟡 | Desktop reviewed; mobile needs more testing |
+| MAP-15 | Map metadata is data-driven rather than hard-coded into the SVG. | P1 | ✅ | Zone/POI configuration in `worldData.ts` |
+
+## 3. 3D scene and environment construction
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| SC-01 | Use a consistent stylised scale and material language across all assets. | P0 | ✅ | `worldBuilders.ts` |
+| SC-02 | Use reusable modular primitives for paths, trees, signs, benches and lamps. | P0 | ✅ | Builder functions |
+| SC-03 | Build a continuous ground plane with a safe world boundary. | P0 | ✅ | 50m grass plane + clamped bounds |
+| SC-04 | Build a Welcome Plaza with a map board, benches and spawn area. | P0 | ✅ | Plaza geometry |
+| SC-05 | Build a central meadow and fountain social area. | P0 | ✅ | Fountain + meeting ring |
+| SC-06 | Build a Play Garden with hoops, a tunnel and fences. | P0 | ✅ | Play Garden geometry |
+| SC-07 | Build a Quiet Rest area with canopy, beds and benches. | P1 | ✅ | Rest geometry and props |
+| SC-08 | Build a Ripple Pond with water material, stones and lily pads. | P1 | ✅ | Pond geometry |
+| SC-09 | Build a Little Stage with platform, steps, lights and banner. | P1 | ✅ | Stage geometry |
+| SC-10 | Build a Memory Corner with a large photo backdrop and lights. | P1 | ✅ | Photo-corner geometry |
+| SC-11 | Build a Whisper Grove with trees, lamps and a looping path. | P1 | ✅ | Grove geometry |
+| SC-12 | Provide readable 3D signs for major zones. | P0 | ✅ | `makeSign()` |
+| SC-13 | Ensure main paths connect the plaza and all functional zones. | P0 | ✅ | Path geometry |
+| SC-14 | Collision blocks the world boundary, fountain and deep pond. | P0 | 🟡 | Simplified circular colliders |
+| SC-15 | Collision covers trees, benches, fences and stage edges. | P1 | ⬜ | Not yet complete |
+| SC-16 | A navigation mesh or equivalent path graph covers all walkable areas. | P1 | 🟡 | Steering-only pet movement |
+| SC-17 | Lighting supports a clear daytime baseline. | P0 | ✅ | Hemisphere + directional lighting |
+| SC-18 | Weather supports clear, sunset, rain and lantern night. | P1 | ✅ | `setWeather()` + rain particles + fireflies |
+| SC-19 | Zone ambience and spatial audio are present. | P1 | ⬜ | No audio pass yet |
+| SC-20 | Distant objects use LODs and aggressive culling. | P1 | 🟡 | Label distance culling only |
+| SC-21 | Scene data exposes POIs, spawn points and interactable anchors. | P0 | ✅ | `WORLD_POIS`, zone metadata |
+| SC-22 | An automated asset validation pass checks missing materials and invalid IDs. | P2 | ⬜ | Future pipeline work |
+| SC-23 | The scene meets an explicit memory, draw-call and load-time budget. | P1 | 🟡 | FPS shown; no automated budget |
+
+## 4. Player avatar and control
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| PL-01 | Every player has a visible 3D avatar and nameplate. | P0 | ✅ | `createPlayerAvatar()` |
+| PL-02 | WASD / arrow keys move the avatar relative to the camera. | P0 | ✅ | `WorldScene.updateLocalPlayer()` |
+| PL-03 | Shift increases movement speed. | P0 | ✅ | Run state |
+| PL-04 | A camera follows the player, supports drag orbit and wheel zoom. | P0 | ✅ | `updateCamera()` |
+| PL-05 | The camera cannot clip through the ground or major boundaries. | P1 | 🟡 | Camera height is clamped indirectly; no full camera collision |
+| PL-06 | Player walk and run animations respond to movement. | P0 | ✅ | Procedural limb swing |
+| PL-07 | Remote player positions and rotations are smoothed across clients. | P0 | ✅ | Two-tab test |
+| PL-08 | Remote player animation states such as wave and petting are shown. | P1 | ✅ | `triggerInteraction()` |
+| PL-09 | Players can select a custom avatar outfit or colour. | P2 | ⬜ | Only a generated display colour exists |
+| PL-10 | Touch-screen movement controls are available. | P1 | ✅ | Mobile D-pad |
+| PL-11 | Players cannot permanently block paths or crowd other players. | P1 | 🟡 | No hard player collision, but no spawn protection yet |
+
+## 5. Pet presence and behaviour
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| PET-01 | Every player carries one pet into the world. | P0 | ✅ | Local + remote pet presence |
+| PET-02 | Each pet is bound to exactly one owner. | P0 | ✅ | `ownerId` |
+| PET-03 | Pet name, species, colour and outfit persist from Home. | P0 | ✅ | Existing `PetCustom` sent over presence |
+| PET-04 | Pet follows the owner at a reasonable distance. | P0 | ✅ | Follow target |
+| PET-05 | Pet can be recalled to the owner. | P0 | ✅ | `recallPet()` |
+| PET-06 | Pet performs autonomous idle, wander and stop behaviour. | P0 | ✅ | Wander target timer |
+| PET-07 | Pet avoids the fountain and deep water. | P0 | 🟡 | Position push-out only |
+| PET-08 | Pet pathfinding handles trees, benches, fences and stairs. | P1 | ⬜ | No navmesh path graph yet |
+| PET-09 | A stuck pet automatically recovers or teleports to its owner. | P0 | ✅ | Distance-based recovery |
+| PET-10 | Pet express mood through movement and body animation. | P1 | ✅ | `tickRig` + excited/happy/sleepy |
+| PET-11 | Pet can receive sit, stay and trick commands. | P1 | 🟡 | Recall only |
+| PET-12 | Pet clothing has sockets, compatibility rules and clipping checks. | P1 | 🟡 | Existing Home outfit system reused; no automated clipping test |
+| PET-13 | Pet can use beds, tunnels, hoops, toys and the shared ball. | P1 | 🟡 | Ball/fetch only |
+| PET-14 | Pet has a social battery and can become overwhelmed by crowds. | P2 | ⬜ | Not implemented |
+| PET-15 | Pet ownership and appearance are synchronized to all clients. | P0 | ✅ | Presence broadcast |
+| PET-16 | A pet despawns safely when its owner disconnects. | P0 | ✅ | Stale-presence removal |
+| PET-17 | Pet-to-pet relationships persist between sessions. | P2 | ⬜ | No social graph storage |
+| PET-18 | Distant pets use lower animation and render detail. | P1 | 🟡 | Label culling only |
+
+## 6. Interactions
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| INT-01 | Clicking a pet or player selects it and shows a highlight ring. | P0 | ✅ | Raycast + selection ring |
+| INT-02 | Nearby entities can also be selected from a proximity list. | P0 | ✅ | Nearby panel |
+| INT-03 | Interaction buttons disable when the target is beyond 4.8m. | P0 | ✅ | `canReach` |
+| INT-04 | The player can pet their own companion. | P0 | 🟡 | Own pet is selectable in 3D; nearby list excludes it |
+| INT-05 | The player can pet another player's or resident's pet. | P0 | ✅ | Pet action + screenshots |
+| INT-06 | Pet owners can allow or disallow touching. | P0 | ✅ | `allowPetting` setting |
+| INT-07 | A pet owner can require an explicit request and accept/decline it. | P2 | ⬜ | Only pre-set permission exists |
+| INT-08 | The player can wave at another player or pet. | P0 | ✅ | Wave action |
+| INT-09 | Two pets can play together using a synchronized action. | P0 | ✅ | `play` event |
+| INT-10 | Paired interactions face both actors toward each other. | P1 | ✅ | Rotation alignment |
+| INT-11 | One pet can participate in only one major interaction at a time. | P0 | ✅ | Lock map + remote event |
+| INT-12 | A busy target returns a clear “currently sharing a moment” message. | P0 | ✅ | Selection card + toast |
+| INT-13 | Interaction starts, completions and cancellations are synchronized. | P1 | 🟡 | Start and duration synchronize; explicit completion packet is absent |
+| INT-14 | Interactions cancel when a participant leaves. | P1 | 🟡 | Entity cleanup and timer expiry approximate this |
+| INT-15 | Repeated clicks cannot create duplicate animations or rewards. | P0 | ✅ | Lock + disabled state |
+| INT-16 | Successful interactions create hearts and visible feedback. | P0 | ✅ | Heart sprites |
+| INT-17 | Playing with a pet creates a memory entry. | P1 | ✅ | `addMemory()` |
+| INT-18 | Group interactions support three or more participants. | P2 | ⬜ | Only pair interactions implemented |
+| INT-19 | Other players cannot feed, equip or take ownership of a pet. | P0 | ✅ | No such action exists |
+
+## 7. Chat and social discovery
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| CHAT-01 | Near-distance chat sends messages to other connected tabs. | P0 | ✅ | BroadcastChannel chat packet |
+| CHAT-02 | A world channel is available separately from nearby chat. | P1 | ✅ | `World` chat tab |
+| CHAT-03 | Incoming messages appear as a transient speech bubble. | P1 | ✅ | Top-centre speech overlay |
+| CHAT-04 | Quick phrases reduce typing burden. | P0 | ✅ | Four quick phrases |
+| CHAT-05 | System messages announce joins, interactions, weather and activities. | P0 | ✅ | Chat system messages |
+| CHAT-06 | Empty messages are rejected. | P0 | ✅ | Send validation |
+| CHAT-07 | Messages are capped at 100 characters. | P0 | ✅ | `maxLength` + slice |
+| CHAT-08 | Message spam is rate-limited. | P0 | ✅ | 800ms client rate limit |
+| CHAT-09 | Sensitive-word and link filtering exists. | P1 | ⬜ | No word filter yet |
+| CHAT-10 | Players can block another player's messages and world presence. | P0 | ✅ | Blocked names hide peer/pet and chat |
+| CHAT-11 | A report creates a local evidence record for the course demo. | P1 | 🟡 | Local system message only |
+| CHAT-12 | Nearby players and pets appear in a social list. | P0 | ✅ | Nearby panel |
+| CHAT-13 | Friend requests, direct messages and parties exist. | P2 | ⬜ | Future social layer |
+| CHAT-14 | Voice chat and voice moderation exist. | P2 | ⬜ | Explicitly out of scope for the course prototype |
+
+## 8. Shared objects, activities and world events
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| ACT-01 | A shared ball exists in the Play Garden. | P0 | ✅ | Environment ball |
+| ACT-02 | Throwing the ball launches a visible arc. | P0 | ✅ | `throwBall()` |
+| ACT-03 | The player's pet reacts to the fetch action. | P0 | ✅ | Fetch mode |
+| ACT-04 | A timed fetch challenge can be started from the Play Garden. | P0 | ✅ | `startFetchChallenge()` |
+| ACT-05 | Fetch score synchronizes between tabs. | P0 | ✅ | Two-tab smoke test |
+| ACT-06 | The timer can end or stop accepting throws. | P1 | 🟡 | Timer UI ends activity locally |
+| ACT-07 | Shared objects enforce hotel-style occupancy / one owner. | P1 | 🟡 | Only one activity context exists; no full object lock service |
+| ACT-08 | Multiple shared toys and group activities exist. | P2 | ⬜ | One activity prototype |
+| ACT-09 | A group photo activity supports poses and snapshots. | P2 | ⬜ | Photo mode captures the scene but no group pose flow |
+| ACT-10 | Weather changes synchronize to every tab. | P1 | ✅ | Weather packet |
+| ACT-11 | Rain and night modes include visible environment effects. | P1 | ✅ | Rain particles / fireflies |
+| ACT-12 | A world event has a globally synchronized countdown. | P1 | 🟡 | Activity countdown is replicated in coarse state only |
+| ACT-13 | The world can be reset to a safe demo state. | P0 | ✅ | Debug panel |
+| ACT-14 | Object ownership is released on timeout/disconnect. | P1 | 🟡 | Activity/UI cleanup only |
+
+## 9. Networking, data and persistence
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| NET-01 | Same-origin browser tabs can exchange player presence. | P0 | ✅ | `useWorldPresence.ts` |
+| NET-02 | Player transform and rotation synchronize between tabs. | P0 | ✅ | Two-tab presence |
+| NET-03 | Pet transform, name, appearance and owner synchronize. | P0 | ✅ | Pet presence payload |
+| NET-04 | Pet and player action states synchronize. | P1 | 🟡 | Pet/player actions partially mirrored |
+| NET-05 | Interaction events synchronize to all clients. | P0 | ✅ | Interaction packet |
+| NET-06 | Weather synchronizes to all clients. | P1 | ✅ | Weather packet |
+| NET-07 | Activity score synchronizes to all clients. | P1 | ✅ | Activity packet |
+| NET-08 | Late join sees the current state. | P0 | ✅ | Periodic presence state |
+| NET-09 | Disconnected clients are pruned. | P0 | ✅ | 1.8s stale timeout |
+| NET-10 | Reconnect restores a stable identity. | P1 | ⬜ | New tab/reload gets a new ID |
+| NET-11 | A real authoritative server owns movement and interaction decisions. | P2 | ⬜ | BroadcastChannel is client-to-client |
+| NET-12 | A spatial index supports large player counts. | P2 | ⬜ | Current prototype is small-room scale |
+| NET-13 | Interest management limits replicated entities to nearby players/pets. | P2 | ⬜ | All peers are sent currently |
+| NET-14 | World sharding and seamless handoff are supported. | P2 | ⬜ | Documented future work |
+| NET-15 | Requests are idempotent and protected against replay. | P2 | ⬜ | No server authority |
+| NET-16 | Pet care/social state is persisted across world sessions. | P1 | 🟡 | Home state persists; some world outcomes are local only |
+| NET-17 | FPS and peer counts are exposed for debugging. | P0 | ✅ | HUD and debug console |
+| NET-18 | Network errors and reconnect states have a UI. | P1 | ⬜ | Presence pruning only; no reconnect UI |
+
+## 10. UI and onboarding
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| UI-01 | A world-entry screen explains the single shared world concept. | P0 | ✅ | Entry screen |
+| UI-02 | The player chooses a nickname before entering. | P0 | ✅ | Nickname field |
+| UI-03 | Home pet appearance is previewed before entering. | P0 | ✅ | PetCanvas on entry |
+| UI-04 | HUD shows current zone, weather, online count and FPS. | P0 | ✅ | Header/HUD |
+| UI-05 | HUD provides map, chat, photo, help and debug controls. | P0 | ✅ | Top toolbar |
+| UI-06 | A selected-target card explains distance and available actions. | P0 | ✅ | Selection panel |
+| UI-07 | Nearby entities are discoverable in a list. | P0 | ✅ | Nearby panel |
+| UI-08 | Chat has tabs, quick phrases, timestamps and block controls. | P0 | ✅ | Chat panel |
+| UI-09 | Activity status and countdown are visible. | P1 | ✅ | Activity panel |
+| UI-10 | Photo mode hides HUD clutter and exports a PNG. | P1 | ✅ | `capture()` + download |
+| UI-11 | Help explains controls, pet permissions and two-tab testing. | P0 | ✅ | Help panel |
+| UI-12 | Debug tools support travel, weather, recall and reset. | P0 | ✅ | World console |
+| UI-13 | Mobile movement and map/chat controls exist. | P1 | ✅ | Touch D-pad |
+| UI-14 | All controls have keyboard focus and screen-reader labels. | P1 | 🟡 | Many labels exist; full audit pending |
+| UI-15 | Localisation and text scaling are supported. | P2 | ⬜ | English-only prototype |
+| UI-16 | Persistent connection-error and reconnect screens exist. | P1 | ⬜ | No reconnect flow yet |
+
+## 11. Safety and moderation
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| SAFE-01 | Players can toggle whether others may pet their companion. | P0 | ✅ | Help panel |
+| SAFE-02 | Blocking hides the other player's chat and 3D presence on the local client. | P0 | ✅ | `setBlockedNames()` |
+| SAFE-03 | Blocking survives a page reload. | P1 | ✅ | `localStorage` |
+| SAFE-04 | A local report action exists for the course demo. | P1 | ✅ | Report message |
+| SAFE-05 | Chat has a profanity/link filter. | P1 | ⬜ | Rate/length only |
+| SAFE-06 | Reserved spawn protection prevents trapping new players. | P1 | ⬜ | Distributed spawns help, but no timed protection |
+| SAFE-07 | An admin can mute, kick or ban a persistent public-world user. | P2 | ⬜ | No server moderation tools |
+| SAFE-08 | Player names and pet names are filtered before display. | P2 | ⬜ | Local names only |
+| SAFE-09 | No external personal data is collected by the prototype. | P0 | ✅ | Browser-local storage only |
+| SAFE-10 | Third-party 3D assets retain license/credit records. | P0 | ✅ | Existing model credits retained |
+
+## 12. Performance, QA and reliability
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| QA-01 | TypeScript production build passes. | P0 | ✅ | `npm run build` |
+| QA-02 | Browser console produces no runtime errors on entry/world load. | P0 | ✅ | `world-smoke.mjs` |
+| QA-03 | Two tabs join the same world and online count updates. | P0 | ✅ | Automated smoke test |
+| QA-04 | Two tabs exchange world chat. | P0 | ✅ | Automated smoke test |
+| QA-05 | Weather changes propagate to the second tab. | P1 | ✅ | Automated smoke test |
+| QA-06 | Petting a nearby companion produces synchronized feedback. | P0 | ✅ | Automated smoke test |
+| QA-07 | Fetch score propagates to the second tab. | P1 | ✅ | Automated smoke test |
+| QA-08 | A 10-client / 10-pet stress test is automated. | P1 | ⬜ | Current test uses 2 tabs + 8 residents |
+| QA-09 | A frame-rate target is defined for target hardware. | P1 | 🟡 | FPS is measured; no formal threshold |
+| QA-10 | Automated pet path, collision and clipping regression tests exist. | P2 | ⬜ | No navigation mesh yet |
+| QA-11 | A reconnect and disconnected-player cleanup test exists. | P1 | 🟡 | Presence cleanup is automatic; no reconnect identity |
+| QA-12 | The world remains stable for a continuous 10-minute demo. | P0 | 🟡 | Short automated sessions pass; 10-minute soak pending |
+| QA-13 | Collected test screenshots and results are checked into the repo. | P0 | ✅ | `docs/screenshots` |
+| QA-14 | A known-limitations and future-scaling report is included. | P0 | ✅ | README, this document |
+
+## 13. Course deliverables
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| CRS-01 | Repository is renamed to `virtual-pet`. | P0 | ✅ | GitHub repository |
+| CRS-02 | README explains setup, controls and the two-tab demo. | P0 | ✅ | `README.md` |
+| CRS-03 | Requirement matrix is maintained in the repository. | P0 | ✅ | This document |
+| CRS-04 | Architecture note explains the prototype boundaries. | P0 | ✅ | `docs/ARCHITECTURE.md` |
+| CRS-05 | A 5–10 minute demo script exists. | P0 | ✅ | `docs/DEMO.md` |
+| CRS-06 | Screenshots or videos provide visual evidence. | P0 | ✅ | `docs/screenshots` |
+| CRS-07 | Final report PDF is produced. | P0 | ⬜ | Outside this repository change |
+| CRS-08 | Final presentation video is produced. | P0 | ⬜ | Outside this repository change |
+
+## Course MVP boundary
+
+The course demo is intentionally **not** a production MMO. It demonstrates:
+
+1. one logical public world;
+2. local same-origin multiplayer;
+3. a complete 3D social hub with eight named zones;
+4. player and pet presence;
+5. cross-player/pet interactions with permissions and locks;
+6. world chat and nearby discovery;
+7. a data-driven map with POIs and waypoint travel;
+8. weather and activity state;
+9. a reusable visual smoke test.
+
+The biggest missing production systems are an authoritative backend, interest management, transparent sharding, full moderation, persistent social relationships, true navigation meshes and large-scale load testing.

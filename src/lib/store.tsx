@@ -3,7 +3,8 @@ import type { AppState, DecorItem, DecorType, Memory, PetCustom } from '../types
 import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
 
-const KEY = 'momo-studio-v2'
+const KEY = 'virtual-pet-v1'
+const LEGACY_KEY = 'momo-studio-v2'
 const ACTIVE_SPECIES: PetCustom['species'][] = ['Rabbit', 'Fox', 'Bear', 'Chubby', 'Calico', 'Boo', 'Wisp', 'Bunny', 'Axolotl', 'Bitsy']
 const savedSpecies = (value: unknown): PetCustom['species'] =>
   ACTIVE_SPECIES.includes(value as PetCustom['species']) ? value as PetCustom['species'] : 'Chubby'
@@ -36,7 +37,7 @@ const initial = (): AppState => ({
 
 function load(): AppState {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null')
+    const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || 'null')
     if (!saved) return initial()
     saved.lastFedAt = normalizeLastFedAt(saved.lastFedAt)
     if (saved.version === 4) return { ...initial(), ...saved, custom: { ...initial().custom, ...(saved.custom ?? {}), species: savedSpecies(saved.custom?.species) } }

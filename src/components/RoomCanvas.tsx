@@ -35,7 +35,6 @@ export default function RoomCanvas({ custom, room, mood = 'happy', reduced = fal
     })
     ro.observe(box.current!)
     return () => { ro.disconnect(); s.dispose(); scene.current = null }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => { scene.current?.setCustom(custom) }, [custom])

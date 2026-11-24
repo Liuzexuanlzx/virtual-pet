@@ -1,0 +1,123 @@
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { WorldScene } from '../three/world'
+import type { PetCustom } from '../types/pet'
+import type {
+  InteractionEvent,
+  PeerPresence,
+  SelectedEntity,
+  WeatherMode,
+  WorldSnapshot,
+} from '../world/worldData'
+
+export interface WorldCanvasHandle {
+  teleportToPoi: (poiId: string) => void
+  setWaypoint: (poiId: string | null) => void
+  selectEntity: (id: string | null) => void
+  recallPet: () => void
+  triggerInteraction: (interaction: InteractionEvent) => void
+  throwBall: () => void
+  capture: () => string
+  setBlockedNames: (names: string[]) => void
+}
+
+interface Props {
+  sessionId: string
+  playerName: string
+  playerColor: string
+  petCustom: PetCustom
+  reduced: boolean
+  remotePeers: PeerPresence[]
+  blockedNames: string[]
+  weather: WeatherMode
+  selectedId: string | null
+  onSnapshot: (snapshot: WorldSnapshot) => void
+  onSelect: (entity: SelectedEntity | null) => void
+  onZoneChange: (zoneId: string) => void
+}
+
+const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
+  sessionId,
+  playerName,
+  playerColor,
+  petCustom,
+  reduced,
+  remotePeers,
+  blockedNames,
+  weather,
+  selectedId,
+  onSnapshot,
+  onSelect,
+  onZoneChange,
+}, ref) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const sceneRef = useRef<WorldScene | null>(null)
+  const snapshotRef = useRef(onSnapshot)
+  const selectRef = useRef(onSelect)
+  const zoneRef = useRef(onZoneChange)
+
+  snapshotRef.current = onSnapshot
+  selectRef.current = onSelect
+  zoneRef.current = onZoneChange
+
+  useEffect(() => {
+    const canvas = canvasRef.current!
+    const scene = new WorldScene(canvas, {
+      sessionId,
+      playerName,
+      playerColor,
+      petCustom,
+      reduced,
+      onSnapshot: snapshot => snapshotRef.current(snapshot),
+      onSelect: entity => selectRef.current(entity),
+      onZoneChange: zoneId => zoneRef.current(zoneId),
+    })
+    sceneRef.current = scene
+    const observer = new ResizeObserver(() => {
+      const box = boxRef.current
+      if (!box) return
+      const rect = box.getBoundingClientRect()
+      if (rect.width > 2 && rect.height > 2) scene.resize(Math.round(rect.width), Math.round(rect.height))
+    })
+    observer.observe(boxRef.current!)
+    return () => {
+      observer.disconnect()
+      scene.dispose()
+      sceneRef.current = null
+    }
+    // The scene owns a single session. Player identity changes remount the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId])
+
+  useEffect(() => { sceneRef.current?.setPetCustom(petCustom) }, [petCustom])
+  useEffect(() => { sceneRef.current?.setReduced(reduced) }, [reduced])
+  useEffect(() => { sceneRef.current?.syncRemotePeers(remotePeers) }, [remotePeers])
+  useEffect(() => { sceneRef.current?.setWeather(weather) }, [weather])
+  useEffect(() => { sceneRef.current?.setBlockedNames(blockedNames) }, [blockedNames])
+  useEffect(() => { sceneRef.current?.setSelected(selectedId) }, [selectedId])
+
+  useImperativeHandle(ref, () => ({
+    teleportToPoi: poiId => sceneRef.current?.teleportToPoi(poiId),
+    setWaypoint: poiId => sceneRef.current?.setWaypoint(poiId),
+    selectEntity: id => sceneRef.current?.setSelected(id),
+    recallPet: () => sceneRef.current?.recallPet(),
+    triggerInteraction: interaction => sceneRef.current?.triggerInteraction(interaction),
+    throwBall: () => sceneRef.current?.throwBall(),
+    capture: () => sceneRef.current?.capture() ?? '',
+    setBlockedNames: names => sceneRef.current?.setBlockedNames(names),
+  }), [])
+
+  return (
+    <div ref={boxRef} className="absolute inset-0">
+      <canvas
+        ref={canvasRef}
+        tabIndex={0}
+        aria-label={`${playerName} exploring the shared Virtual Pet meadow with ${petCustom.name}`}
+        className="h-full w-full cursor-crosshair outline-none"
+        data-testid="world-canvas"
+      />
+    </div>
+  )
+})
+
+export default WorldCanvas

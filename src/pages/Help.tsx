@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router'
 const JOURNEYS = [
   ['Care for your companion', 'In My room, choose Feed, pick a food, and watch the fullness update. Feeding stops at 80% or more. Try a rest, or switch to Desktop view and open the room again.'],
   ['Make it yours', 'Choose a species, mix a color on the palette, add an accessory and set four personality levels. Preview freely, then Save companion. Cancel keeps your previous look; Undo restores the last saved profile.'],
-  ['Visit Sunny Park', 'Invite Luna. If she is shy, offer a treat and invite her again. Choose an activity, finish it, then write a diary note or skip the note while keeping friendship.'],
+  ['Visit Sunny Meadow', 'Use WASD or the on-screen pad to walk, Shift to run, drag to look around, and click a nearby player or pet to open interactions.'],
+  ['Share the world', 'Open the meadow in a second browser tab to test another player. Nearby chat, world chat, weather changes and the fetch challenge synchronize between tabs.'],
 ] as const
 
 const DETAILS = [

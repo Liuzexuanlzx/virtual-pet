@@ -26,7 +26,7 @@ export default function Memories() {
   const openFor = (id: string) => {
     const m = state.memories.find(x => x.id === id)
     if (!m) return
-    setNote(m.note || `${m.petName} and ${m.friend} ${m.activity === 'Play ball' ? 'played ball in the sunshine' : 'sang a little song together'} at Sunny Park. A small moment, a little closer.`)
+    setNote(m.note || `${m.petName} and ${m.friend} ${m.activity === 'Play ball' ? 'played ball in the sunshine' : 'sang a little song together'} in Sunny Meadow. A small moment, a little closer.`)
     setErr('')
     setEditId(id)
   }
@@ -55,8 +55,8 @@ export default function Memories() {
         <div className="card-soft grid place-items-center px-6 py-20 text-center">
           <span className="grid h-16 w-16 place-items-center rounded-3xl bg-secondary text-neutral-600"><BookOpen size={26} strokeWidth={1.5} /></span>
           <h2 className="font-display mt-6 text-[26px] italic">A few blank pages, for now.</h2>
-          <p className="mx-auto mt-3 max-w-[360px] text-[13px] text-muted-foreground">Head to Sunny Park, share an activity, and bring a little memory home.</p>
-          <button className="btn-ink mt-7" onClick={() => nav('/park')}>Find a friend <ArrowUpRight size={15} /></button>
+          <p className="mx-auto mt-3 max-w-[360px] text-[13px] text-muted-foreground">Head to Sunny Meadow, meet another companion, and bring a little memory home.</p>
+          <button className="btn-ink mt-7" onClick={() => nav('/world')}>Visit the meadow <ArrowUpRight size={15} /></button>
         </div>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
@@ -67,7 +67,7 @@ export default function Memories() {
                   {m.activity === 'Play ball' ? <Volleyball size={24} strokeWidth={1.5} /> : <Music size={24} strokeWidth={1.5} />}
                 </span>
                 <div>
-                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{fmt(m.when)} · Sunny Park</p>
+                  <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{fmt(m.when)} · Sunny Meadow</p>
                   <h2 className="font-display mt-1 text-[20px] italic leading-tight">{m.activity === 'Play ball' ? 'A ball, a friend, a good afternoon.' : 'Our very own little duet.'}</h2>
                 </div>
               </div>

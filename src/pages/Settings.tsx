@@ -46,10 +46,10 @@ export default function SettingsPage() {
           <h2 className="font-display text-[24px] italic">Your little corner.</h2>
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
             Your companion, fullness, friendships and memories are stored only in this browser.
-            Social interactions are simulated; no other person is contacted.
+            Open the Sunny Meadow in a second tab to share a live local world; no external server is used.
           </p>
           <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
-            Momo Studio · 3D edition — built for the care, customization and social task flows. No sign-in, payments or network calls.
+            Virtual Pet · 3D edition — home care, customization and a shared browser-world prototype. No sign-in, payments or external network service.
           </p>
           <div className="my-6 h-px bg-border/70" />
           <h3 className="text-[13.5px] font-semibold">Start the demo again</h3>
@@ -63,7 +63,7 @@ export default function SettingsPage() {
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
           <DialogHeader><DialogTitle className="font-display text-[22px] italic">Start a fresh little chapter?</DialogTitle></DialogHeader>
-          <p className="text-[12.5px] text-muted-foreground">This clears only Momo Studio’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</p>
+          <p className="text-[12.5px] text-muted-foreground">This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</p>
           <div className="mt-5 flex justify-end gap-2.5">
             <button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my progress</button>
             <button className="btn-ink" onClick={() => { reset(); setConfirm(false); toast('Fresh start. Momo is ready for a little company.') }}>Reset this demo</button>
