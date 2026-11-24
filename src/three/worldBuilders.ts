@@ -390,6 +390,7 @@ export interface WorldEnvironment {
   root: THREE.Group
   sun: THREE.DirectionalLight
   hemi: THREE.HemisphereLight
+  rim: THREE.DirectionalLight
   water: THREE.Mesh
   rain: THREE.Points
   fireflies: THREE.Points
@@ -806,9 +807,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   sun.shadow.camera.far = 70
   sun.shadow.bias = -0.0004
   scene.add(sun)
-  const fill = new THREE.DirectionalLight('#dce9ff', 0.45)
+  const fill = new THREE.DirectionalLight('#dce9ff', 0.4)
   fill.position.set(12, 12, -12)
   scene.add(fill)
+  const rim = new THREE.DirectionalLight('#e8f2ff', 0.62)
+  rim.position.set(-10, 8, -16)
+  scene.add(rim)
 
   // Faint backdrop hills keep the horizon from feeling like an empty plane.
   for (const [x, z, scale, color] of [
@@ -846,7 +850,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ))
   }
 
-  return { root, sun, hemi, water: pond, rain, fireflies, lampLights, poiRings, ball, skyMaterial, clouds, butterflies }
+  return { root, sun, hemi, rim, water: pond, rain, fireflies, lampLights, poiRings, ball, skyMaterial, clouds, butterflies }
 }
 
 export interface LimbRig {

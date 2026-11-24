@@ -12,6 +12,7 @@ os.makedirs(OUT_SOURCE, exist_ok=True)
 
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
     scene.render.fps = 30
     scene.frame_start = 1
@@ -38,8 +39,9 @@ def prepare_mesh(obj, mat, bone, name):
     obj.name = name
     obj.data.name = name + 'Mesh'
     obj.data.materials.append(mat)
-    group = obj.vertex_groups.new(name=bone)
-    group.add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
+    if bone:
+        group = obj.vertex_groups.new(name=bone)
+        group.add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
     for poly in obj.data.polygons:
         poly.use_smooth = True
     return obj
@@ -48,7 +50,7 @@ def prepare_mesh(obj, mat, bone, name):
 def apply_scale(obj):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     obj.select_set(False)
 
 
@@ -87,6 +89,14 @@ def cylinder_between(name, start, end, radius, mat, bone, vertices=12, radius2=N
     obj = bpy.context.object
     obj.rotation_mode = 'QUATERNION'
     obj.rotation_quaternion = direction.to_track_quat('Z', 'Y')
+    apply_scale(obj)
+    return prepare_mesh(obj, mat, bone, name)
+
+
+def torus(name, location, major_radius, minor_radius, mat, bone, rotation=(0, 0, 0)):
+    bpy.ops.mesh.primitive_torus_add(location=location, rotation=rotation, major_radius=major_radius, minor_radius=minor_radius, major_segments=24, minor_segments=8)
+    obj = bpy.context.object
+    obj.name = name
     apply_scale(obj)
     return prepare_mesh(obj, mat, bone, name)
 
@@ -144,9 +154,90 @@ def species_palette(species):
     return palettes[species]
 
 
+def join_objects(parts, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    obj = bpy.context.object
+    obj.name = name
+    obj.data.name = name + 'Mesh'
+    return obj
+
+
+def smooth_union(obj, voxel_size=0.014, smooth_iterations=3, target_triangles=15000):
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    remesh = obj.modifiers.new('VoxelUnion', 'REMESH')
+    remesh.mode = 'VOXEL'
+    remesh.voxel_size = voxel_size
+    remesh.use_smooth_shade = True
+    remesh.use_remove_disconnected = False
+    bpy.ops.object.modifier_apply(modifier=remesh.name)
+    smooth_mod = obj.modifiers.new('SurfaceSmooth', 'SMOOTH')
+    smooth_mod.factor = 0.5
+    smooth_mod.iterations = smooth_iterations + 3
+    bpy.ops.object.modifier_apply(modifier=smooth_mod.name)
+    subdivision = obj.modifiers.new('SurfaceRefine', 'SUBSURF')
+    subdivision.subdivision_type = 'CATMULL_CLARK'
+    subdivision.levels = 1
+    subdivision.render_levels = 1
+    bpy.ops.object.modifier_apply(modifier=subdivision.name)
+    obj.data.calc_loop_triangles()
+    current_triangles = max(1, len(obj.data.loop_triangles))
+    decimate = obj.modifiers.new('GameBudget', 'DECIMATE')
+    decimate.ratio = min(1.0, target_triangles / current_triangles)
+    if hasattr(decimate, 'use_collapse_triangulate'):
+        decimate.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=decimate.name)
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def point_segment_distance(point, start, end):
+    line = end - start
+    length_sq = line.length_squared
+    if length_sq < 1e-8:
+        return (point - start).length
+    t = max(0.0, min(1.0, (point - start).dot(line) / length_sq))
+    return (point - (start + line * t)).length
+
+
+def assign_soft_weights(obj, rig, allowed_bones):
+    segments = []
+    for name in allowed_bones:
+        bone = rig.data.bones.get(name)
+        if bone:
+            segments.append((name, bone.head_local.copy(), bone.tail_local.copy()))
+    for name, _, _ in segments:
+        if obj.vertex_groups.get(name) is None:
+            obj.vertex_groups.new(name=name)
+    for vertex in obj.data.vertices:
+        ranked = sorted(((point_segment_distance(vertex.co, start, end), name) for name, start, end in segments), key=lambda item: item[0])
+        selected = ranked[:2]
+        raw = [(name, 1.0 / ((distance + 0.025) ** 3)) for distance, name in selected]
+        total = sum(weight for _, weight in raw) or 1.0
+        for name, weight in raw:
+            obj.vertex_groups[name].add([vertex.index], weight / total, 'REPLACE')
+
+
+def weighted_group(name, parts, rig, allowed_bones, voxel=False):
+    obj = join_objects(parts, name)
+    if voxel:
+        smooth_union(obj)
+    assign_soft_weights(obj, rig, allowed_bones)
+    return obj
+
+
 def add_pet_geometry(rig, species):
     palette = species_palette(species)
-    body = material('PetBody', palette['body'], 0.78)
+    body_mat = material('PetBody', palette['body'], 0.78)
     accent = material('PetAccent', palette['accent'], 0.82)
     ear_inner = material('PetInnerEar', palette['ear'], 0.72)
     collar = material('PetCollar', palette['collar'], 0.6)
@@ -155,80 +246,91 @@ def add_pet_geometry(rig, species):
     nose = material('PetNose', '#6e4942', 0.55)
     blush = material('PetBlush', '#d88f86', 0.7)
 
-    parts = []
-    body_scale = {
-        'fox': (0.27, 0.46, 0.25),
-        'rabbit': (0.25, 0.38, 0.27),
-        'bear': (0.32, 0.46, 0.3),
-        'cat': (0.24, 0.4, 0.24),
-    }[species]
-    head_scale = {
-        'fox': (0.3, 0.28, 0.27),
-        'rabbit': (0.26, 0.25, 0.24),
-        'bear': (0.3, 0.28, 0.27),
-        'cat': (0.27, 0.25, 0.25),
-    }[species]
+    body_scale = {'fox': (0.27, 0.46, 0.25), 'rabbit': (0.25, 0.38, 0.27), 'bear': (0.32, 0.46, 0.3), 'cat': (0.24, 0.4, 0.24)}[species]
+    head_scale = {'fox': (0.3, 0.28, 0.27), 'rabbit': (0.26, 0.25, 0.24), 'bear': (0.3, 0.28, 0.27), 'cat': (0.27, 0.25, 0.25)}[species]
+    meshes = []
 
-    parts.append(sphere('Body', (0, 0.02, 0.36), body_scale, body, 'spine'))
-    parts.append(sphere('ChestPatch', (0, -0.28, 0.42), (0.23, 0.21, 0.25), accent, 'chest'))
-    parts.append(cylinder_between('Neck', (0, -0.42, 0.42), (0, -0.52, 0.51), 0.15, body, 'neck'))
-    parts.append(sphere('Head', (0, -0.57, 0.59), head_scale, body, 'head', 24, 18))
-    parts.append(sphere('Muzzle', (0, -0.78, 0.52), (0.16, 0.12, 0.11), accent, 'head'))
-    parts.append(sphere('Nose', (0, -0.885, 0.56), (0.055, 0.035, 0.04), nose, 'head'))
-    parts.append(sphere('Mouth', (0, -0.875, 0.49), (0.07, 0.022, 0.025), eye, 'jaw'))
-    parts.append(sphere('EyeWhite.L', (-0.105, -0.786, 0.62), (0.058, 0.025, 0.065), eye_white, 'eye.L'))
-    parts.append(sphere('Pupil.L', (-0.105, -0.807, 0.62), (0.028, 0.012, 0.035), eye, 'eye.L'))
-    parts.append(sphere('EyeWhite.R', (0.105, -0.786, 0.62), (0.058, 0.025, 0.065), eye_white, 'eye.R'))
-    parts.append(sphere('Pupil.R', (0.105, -0.807, 0.62), (0.028, 0.012, 0.035), eye, 'eye.R'))
-    parts.append(sphere('Cheek.L', (-0.2, -0.735, 0.52), (0.055, 0.012, 0.035), blush, 'head'))
-    parts.append(sphere('Cheek.R', (0.2, -0.735, 0.52), (0.055, 0.012, 0.035), blush, 'head'))
+    # One fused body/head/ears/legs/tail shell.
+    body_parts = [
+        sphere('Body', (0, 0.02, 0.36), body_scale, body_mat, None),
+        sphere('Chest', (0, -0.2, 0.39), (body_scale[0] * 0.92, body_scale[1] * 0.72, body_scale[2] * 1.04), body_mat, None),
+        cylinder_between('Neck', (0, -0.38, 0.4), (0, -0.52, 0.51), 0.16, body_mat, None, radius2=0.13),
+        sphere('Head', (0, -0.57, 0.59), head_scale, body_mat, None, 24, 18),
+    ]
 
     if species == 'fox':
         for side, suffix in [(-1, 'L'), (1, 'R')]:
-            cone = cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.56, 0.76), (side * 0.23, -0.54, 1.01), 0.14, body, f'ear.{suffix}', vertices=4, radius2=0.015)
-            inner = cylinder_between(f'InnerEar.{suffix}', (side * 0.13, -0.59, 0.78), (side * 0.215, -0.58, 0.96), 0.075, ear_inner, f'ear.{suffix}', vertices=4, radius2=0.008)
-        parts += [cone, inner]
-        parts.append(sphere('TailBush', (0, 0.63, 0.47), (0.16, 0.34, 0.16), body, 'tail.01'))
-        parts.append(sphere('TailTip', (0, 0.84, 0.55), (0.11, 0.17, 0.11), accent, 'tail.02'))
+            body_parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.56, 0.74), (side * 0.24, -0.54, 1.02), 0.14, body_mat, None, vertices=4, radius2=0.015))
+        body_parts.append(sphere('TailBase', (0, 0.56, 0.44), (0.16, 0.3, 0.16), body_mat, None))
+        body_parts.append(sphere('TailEnd', (0, 0.82, 0.54), (0.12, 0.2, 0.12), body_mat, None))
     elif species == 'rabbit':
         for side, suffix in [(-1, 'L'), (1, 'R')]:
-            parts.append(sphere(f'Ear.{suffix}', (side * 0.12, -0.57, 0.92), (0.085, 0.07, 0.31), body, f'ear.{suffix}'))
-            parts.append(sphere(f'InnerEar.{suffix}', (side * 0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, f'ear.{suffix}'))
-        parts.append(sphere('TailPuff', (0, 0.53, 0.4), (0.12, 0.12, 0.12), accent, 'tail.01'))
+            body_parts.append(sphere(f'Ear.{suffix}', (side * 0.12, -0.57, 0.91), (0.085, 0.07, 0.31), body_mat, None))
+        body_parts.append(sphere('TailPuff', (0, 0.54, 0.4), (0.12, 0.12, 0.12), body_mat, None))
     elif species == 'bear':
         for side, suffix in [(-1, 'L'), (1, 'R')]:
-            parts.append(sphere(f'Ear.{suffix}', (side * 0.2, -0.53, 0.79), (0.12, 0.08, 0.12), body, f'ear.{suffix}'))
-            parts.append(sphere(f'InnerEar.{suffix}', (side * 0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, f'ear.{suffix}'))
-        parts.append(sphere('TailStub', (0, 0.46, 0.37), (0.11, 0.11, 0.11), body, 'tail.01'))
+            body_parts.append(sphere(f'Ear.{suffix}', (side * 0.2, -0.53, 0.79), (0.12, 0.08, 0.12), body_mat, None))
+        body_parts.append(sphere('TailStub', (0, 0.46, 0.37), (0.11, 0.11, 0.11), body_mat, None))
     else:
         for side, suffix in [(-1, 'L'), (1, 'R')]:
-            parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.55, 0.77), (side * 0.2, -0.54, 0.94), 0.12, body, f'ear.{suffix}', vertices=4, radius2=0.018))
-            parts.append(cylinder_between(f'InnerEar.{suffix}', (side * 0.13, -0.58, 0.79), (side * 0.19, -0.57, 0.91), 0.06, ear_inner, f'ear.{suffix}', vertices=4, radius2=0.008))
-        parts.append(cylinder_between('Tail.01', (0, 0.43, 0.36), (0, 0.66, 0.48), 0.055, body, 'tail.01', radius2=0.045))
-        parts.append(cylinder_between('Tail.02', (0, 0.66, 0.48), (0.04, 0.83, 0.62), 0.045, body, 'tail.02', radius2=0.028))
-        parts.append(sphere('TailTip', (0.04, 0.84, 0.63), (0.04, 0.07, 0.04), accent, 'tail.02'))
-
-    parts.append(cylinder_between('Collar', (0, -0.42, 0.47), (0, -0.47, 0.5), 0.17, collar, 'neck', vertices=24))
+            body_parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.55, 0.76), (side * 0.21, -0.54, 0.95), 0.12, body_mat, None, vertices=4, radius2=0.016))
+        body_parts.append(cylinder_between('TailBase', (0, 0.42, 0.37), (0, 0.64, 0.48), 0.055, body_mat, None, radius2=0.042))
+        body_parts.append(cylinder_between('TailEnd', (0, 0.64, 0.48), (0.05, 0.83, 0.63), 0.043, body_mat, None, radius2=0.025))
 
     for suffix, x, y in [('FL', -0.18, -0.24), ('FR', 0.18, -0.24), ('BL', -0.18, 0.22), ('BR', 0.18, 0.22)]:
-        parts.append(cylinder_between(f'LegUpper.{suffix}', (x, y, 0.3), (x, y, 0.16), 0.075, body, f'leg.{suffix}.upper', radius2=0.065))
-        parts.append(sphere(f'Joint.{suffix}', (x, y, 0.16), (0.07, 0.07, 0.07), body, f'leg.{suffix}.lower'))
-        parts.append(cylinder_between(f'LegLower.{suffix}', (x, y, 0.16), (x, y, 0.075), 0.062, body, f'leg.{suffix}.lower', radius2=0.055))
-        parts.append(sphere(f'Paw.{suffix}', (x, y - 0.025, 0.055), (0.085, 0.105, 0.055), accent, f'foot.{suffix}'))
+        body_parts.append(cylinder_between(f'UpperLeg.{suffix}', (x, y, 0.32), (x, y, 0.18), 0.085, body_mat, None, radius2=0.065))
+        body_parts.append(sphere(f'Knee.{suffix}', (x, y, 0.18), (0.07, 0.07, 0.07), body_mat, None))
+        body_parts.append(cylinder_between(f'LowerLeg.{suffix}', (x, y, 0.18), (x, y, 0.075), 0.065, body_mat, None, radius2=0.052))
 
-    bpy.ops.object.select_all(action='DESELECT')
-    for part in parts:
-        part.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    mesh = bpy.context.object
-    mesh.name = 'PetSkinnedMesh'
-    mesh.data.name = 'PetSkinnedMesh'
-    mod = mesh.modifiers.new('Armature', 'ARMATURE')
+    body_obj = join_objects(body_parts, 'PetBodyShell')
+    body_obj = smooth_union(body_obj, voxel_size=0.012, smooth_iterations=4, target_triangles=14000)
+    assign_soft_weights(body_obj, rig, [
+        'spine', 'chest', 'neck', 'head', 'ear.L', 'ear.R', 'tail.01', 'tail.02',
+        'leg.FL.upper', 'leg.FL.lower', 'leg.FR.upper', 'leg.FR.lower',
+        'leg.BL.upper', 'leg.BL.lower', 'leg.BR.upper', 'leg.BR.lower',
+    ])
+    meshes.append(body_obj)
+
+    accent_parts = [
+        sphere('Muzzle', (0, -0.77, 0.52), (0.16, 0.12, 0.1), accent, None),
+        sphere('ChestPatch', (0, -0.43, 0.37), (0.16, 0.08, 0.2), accent, None),
+        sphere('EyeWhite.L', (-0.105, -0.786, 0.62), (0.058, 0.025, 0.065), eye_white, 'eye.L'),
+        sphere('Pupil.L', (-0.105, -0.807, 0.62), (0.028, 0.012, 0.035), eye, 'eye.L'),
+        sphere('EyeWhite.R', (0.105, -0.786, 0.62), (0.058, 0.025, 0.065), eye_white, 'eye.R'),
+        sphere('Pupil.R', (0.105, -0.807, 0.62), (0.028, 0.012, 0.035), eye, 'eye.R'),
+        sphere('Nose', (0, -0.888, 0.56), (0.055, 0.035, 0.04), nose, 'head'),
+        sphere('Mouth', (0, -0.875, 0.49), (0.07, 0.022, 0.025), eye, 'jaw'),
+        sphere('Cheek.L', (-0.2, -0.735, 0.52), (0.055, 0.012, 0.035), blush, 'head'),
+        sphere('Cheek.R', (0.2, -0.735, 0.52), (0.055, 0.012, 0.035), blush, 'head'),
+    ]
+    for suffix, x, y in [('FL', -0.18, -0.24), ('FR', 0.18, -0.24), ('BL', -0.18, 0.22), ('BR', 0.18, 0.22)]:
+        accent_parts.append(sphere(f'Paw.{suffix}', (x, y - 0.025, 0.06), (0.085, 0.105, 0.055), accent, f'foot.{suffix}'))
+    if species == 'fox':
+        accent_parts += [sphere('InnerEar.L', (-0.14, -0.59, 0.81), (0.07, 0.023, 0.2), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.14, -0.59, 0.81), (0.07, 0.023, 0.2), ear_inner, 'ear.R')]
+        accent_parts.append(sphere('TailTip', (0, 0.88, 0.57), (0.1, 0.14, 0.1), accent, 'tail.02'))
+    elif species == 'rabbit':
+        accent_parts += [sphere('InnerEar.L', (-0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, 'ear.R')]
+    elif species == 'bear':
+        accent_parts += [sphere('InnerEar.L', (-0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, 'ear.R')]
+    else:
+        accent_parts += [sphere('InnerEar.L', (-0.135, -0.58, 0.79), (0.06, 0.018, 0.14), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.135, -0.58, 0.79), (0.06, 0.018, 0.14), ear_inner, 'ear.R')]
+        accent_parts.append(sphere('TailTip', (0.05, 0.84, 0.64), (0.04, 0.07, 0.04), accent, 'tail.02'))
+    accent_obj = join_objects(accent_parts, 'PetAccentShell')
+    assign_soft_weights(accent_obj, rig, ['head', 'jaw', 'eye.L', 'eye.R', 'ear.L', 'ear.R', 'tail.02', 'foot.FL', 'foot.FR', 'foot.BL', 'foot.BR'])
+    meshes.append(accent_obj)
+
+    # Collar is deliberately a separate accessory rather than fused into fur.
+    meshes.append(torus('Collar', (0, -0.45, 0.49), 0.17, 0.03, collar, 'neck', rotation=(math.pi / 2, 0, 0)))
+
+    body = join_objects(meshes, 'PetSkinnedMesh')
+    body.data.name = 'PetSkinnedMesh'
+    mod = body.modifiers.new('Armature', 'ARMATURE')
     mod.object = rig
-    mesh.parent = rig
-    mesh.matrix_parent_inverse = rig.matrix_world.inverted()
-    return mesh
+    body.parent = rig
+    body.matrix_parent_inverse = rig.matrix_world.inverted()
+    body.data.validate()
+    body.data.update()
+    return body
 
 
 def reset_pose(rig):

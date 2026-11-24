@@ -19,3 +19,6 @@ coverage/
 playwright-report/
 test-results/
 tmp/
+
+# Blender backup files
+*.blend1

@@ -12,6 +12,7 @@ os.makedirs(OUT_SOURCE, exist_ok=True)
 
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
     scene.render.fps = 30
     scene.frame_start = 1
@@ -50,8 +51,9 @@ def prepare_mesh(obj, mat, bone, name=None):
     obj.data.name = (name or obj.name) + 'Mesh'
     if mat:
         assign_material(obj, mat)
-    group = obj.vertex_groups.new(name=bone)
-    group.add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
+    if bone:
+        group = obj.vertex_groups.new(name=bone)
+        group.add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
     smooth(obj)
     return obj
 
@@ -59,7 +61,7 @@ def prepare_mesh(obj, mat, bone, name=None):
 def apply_scale(obj):
     bpy.context.view_layer.objects.active = obj
     obj.select_set(True)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     obj.select_set(False)
 
 
@@ -142,9 +144,9 @@ def build_armature():
     bone('eye.R', (0.09, -0.2, 1.74), (0.09, -0.26, 1.74), 'head')
 
     for side, suffix in [(-1, 'L'), (1, 'R')]:
-        bone(f'upper_arm.{suffix}', (side * 0.31, 0, 1.4), (side * 0.49, 0, 1.18), 'chest')
-        bone(f'forearm.{suffix}', (side * 0.49, 0, 1.18), (side * 0.59, 0, 0.93), f'upper_arm.{suffix}', True)
-        bone(f'hand.{suffix}', (side * 0.59, 0, 0.93), (side * 0.62, -0.02, 0.79), f'forearm.{suffix}', True)
+        bone(f'upper_arm.{suffix}', (side * 0.28, 0, 1.4), (side * 0.36, 0, 1.16), 'chest')
+        bone(f'forearm.{suffix}', (side * 0.36, 0, 1.16), (side * 0.405, 0, 0.9), f'upper_arm.{suffix}', True)
+        bone(f'hand.{suffix}', (side * 0.405, 0, 0.9), (side * 0.42, -0.02, 0.78), f'forearm.{suffix}', True)
         bone(f'thigh.{suffix}', (side * 0.14, 0, 0.87), (side * 0.15, 0, 0.53), 'hips')
         bone(f'shin.{suffix}', (side * 0.15, 0, 0.53), (side * 0.15, 0, 0.18), f'thigh.{suffix}', True)
         bone(f'foot.{suffix}', (side * 0.15, 0, 0.18), (side * 0.15, -0.2, 0.08), f'shin.{suffix}', True)
@@ -153,6 +155,94 @@ def build_armature():
     arm_obj.show_in_front = True
     arm_data.display_type = 'OCTAHEDRAL'
     return arm_obj
+
+
+def join_objects(parts, name):
+    bpy.ops.object.select_all(action='DESELECT')
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    obj = bpy.context.object
+    obj.name = name
+    obj.data.name = name + 'Mesh'
+    return obj
+
+
+def smooth_union(obj, voxel_size=0.018, smooth_iterations=3, target_triangles=6000):
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    remesh = obj.modifiers.new('VoxelUnion', 'REMESH')
+    remesh.mode = 'VOXEL'
+    remesh.voxel_size = voxel_size
+    remesh.use_smooth_shade = True
+    remesh.use_remove_disconnected = False
+    bpy.ops.object.modifier_apply(modifier=remesh.name)
+
+    smooth_mod = obj.modifiers.new('SurfaceSmooth', 'SMOOTH')
+    smooth_mod.factor = 0.5
+    smooth_mod.iterations = smooth_iterations + 3
+    bpy.ops.object.modifier_apply(modifier=smooth_mod.name)
+
+    subdivision = obj.modifiers.new('SurfaceRefine', 'SUBSURF')
+    subdivision.subdivision_type = 'CATMULL_CLARK'
+    subdivision.levels = 1
+    subdivision.render_levels = 1
+    bpy.ops.object.modifier_apply(modifier=subdivision.name)
+
+    obj.data.calc_loop_triangles()
+    current_triangles = max(1, len(obj.data.loop_triangles))
+    decimate = obj.modifiers.new('GameBudget', 'DECIMATE')
+    decimate.ratio = min(1.0, target_triangles / current_triangles)
+    if hasattr(decimate, 'use_collapse_triangulate'):
+        decimate.use_collapse_triangulate = True
+    bpy.ops.object.modifier_apply(modifier=decimate.name)
+
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    smooth(obj)
+    return obj
+
+
+def point_segment_distance(point, start, end):
+    line = end - start
+    length_sq = line.length_squared
+    if length_sq < 1e-8:
+        return (point - start).length
+    t = max(0.0, min(1.0, (point - start).dot(line) / length_sq))
+    return (point - (start + line * t)).length
+
+
+def assign_soft_weights(obj, rig, allowed_bones):
+    bone_segments = []
+    for name in allowed_bones:
+        bone = rig.data.bones.get(name)
+        if bone:
+            bone_segments.append((name, bone.head_local.copy(), bone.tail_local.copy()))
+    for name, _, _ in bone_segments:
+        if obj.vertex_groups.get(name) is None:
+            obj.vertex_groups.new(name=name)
+    for vertex in obj.data.vertices:
+        point = vertex.co
+        ranked = sorted(
+            ((point_segment_distance(point, start, end), name) for name, start, end in bone_segments),
+            key=lambda item: item[0],
+        )
+        selected = ranked[:2]
+        raw = [(name, 1.0 / ((distance + 0.025) ** 3)) for distance, name in selected]
+        total = sum(weight for _, weight in raw) or 1.0
+        for name, weight in raw:
+            obj.vertex_groups[name].add([vertex.index], weight / total, 'REPLACE')
+
+
+def weighted_group(name, parts, rig, allowed_bones, voxel=False):
+    obj = join_objects(parts, name)
+    if voxel:
+        smooth_union(obj)
+    assign_soft_weights(obj, rig, allowed_bones)
+    return obj
 
 
 def add_player_geometry(rig, variant):
@@ -171,89 +261,142 @@ def add_player_geometry(rig, variant):
     white = material('PlayerEyeWhite', '#fff9ef', 0.38)
     blush = material('PlayerBlush', '#de9a91', 0.65)
 
-    parts = []
     head_scale = [(0.24, 0.23, 0.28), (0.27, 0.24, 0.27), (0.25, 0.22, 0.29)][variant]
-    shoulder = 0.29 + variant * 0.015
+    shoulder = 0.265 + variant * 0.012
+    meshes = []
 
-    # Hips, torso and chest keep the silhouette soft and toy-like.
-    parts.append(sphere('Hips', (0, 0, 0.91), (0.25, 0.18, 0.2), pants, 'hips'))
-    parts.append(sphere('Torso', (0, 0, 1.19), (0.29, 0.19, 0.39), shirt, 'spine'))
-    parts.append(sphere('Chest', (0, -0.005, 1.35), (0.3, 0.19, 0.24), shirt, 'chest'))
-    parts.append(cylinder_between('Neck', (0, 0, 1.44), (0, 0, 1.57), 0.105, skin, 'neck'))
-    parts.append(sphere('Head', (0, 0, 1.73), head_scale, skin, 'head', 24, 18))
-    parts.append(sphere('Ear.L', (-0.24, 0, 1.72), (0.045, 0.025, 0.07), skin, 'head'))
-    parts.append(sphere('Ear.R', (0.24, 0, 1.72), (0.045, 0.025, 0.07), skin, 'head'))
-    parts.append(sphere('Nose', (0, -0.226, 1.69), (0.026, 0.035, 0.03), skin, 'head'))
-    parts.append(sphere('Mouth', (0, -0.223, 1.62), (0.055, 0.018, 0.018), dark, 'jaw'))
-    parts.append(cube('Brow.L', (-0.095, -0.219, 1.82), (0.055, 0.012, 0.008), dark, 'head', rotation=(0, 0, -0.08), bevel=0.005))
-    parts.append(cube('Brow.R', (0.095, -0.219, 1.82), (0.055, 0.012, 0.008), dark, 'head', rotation=(0, 0, 0.08), bevel=0.005))
-
-    # Eyes are skinned to dedicated bones so runtime can blink them independently.
-    parts.append(sphere('EyeWhite.L', (-0.09, -0.218, 1.74), (0.055, 0.022, 0.06), white, 'eye.L'))
-    parts.append(sphere('Pupil.L', (-0.09, -0.238, 1.74), (0.026, 0.012, 0.032), dark, 'eye.L'))
-    parts.append(sphere('EyeWhite.R', (0.09, -0.218, 1.74), (0.055, 0.022, 0.06), white, 'eye.R'))
-    parts.append(sphere('Pupil.R', (0.09, -0.238, 1.74), (0.026, 0.012, 0.032), dark, 'eye.R'))
-    parts.append(sphere('Cheek.L', (-0.17, -0.205, 1.63), (0.045, 0.012, 0.025), blush, 'head'))
-    parts.append(sphere('Cheek.R', (0.17, -0.205, 1.63), (0.045, 0.012, 0.025), blush, 'head'))
-
-    # Hair silhouette varies by body variant.
-    parts.append(sphere('HairCap', (0, 0.015, 1.84), (0.275, 0.235, 0.19), hair, 'head'))
-    if variant == 0:
-        parts.append(sphere('HairBang.L', (-0.12, -0.18, 1.84), (0.11, 0.08, 0.2), hair, 'head'))
-        parts.append(sphere('HairBang.R', (0.1, -0.17, 1.85), (0.12, 0.075, 0.18), hair, 'head'))
-        parts.append(sphere('HairBack', (0, 0.16, 1.67), (0.22, 0.13, 0.34), hair, 'head'))
-    elif variant == 1:
-        parts.append(sphere('HairBang', (0, -0.17, 1.88), (0.22, 0.07, 0.13), hair, 'head'))
-        parts.append(sphere('HairBun', (0, 0.19, 1.96), (0.13, 0.13, 0.13), hair, 'head'))
-        parts.append(sphere('HairSide.L', (-0.2, 0.03, 1.68), (0.07, 0.12, 0.23), hair, 'head'))
-        parts.append(sphere('HairSide.R', (0.2, 0.03, 1.68), (0.07, 0.12, 0.23), hair, 'head'))
-    else:
-        parts.append(sphere('HairSweep', (0.04, -0.17, 1.86), (0.24, 0.08, 0.15), hair, 'head'))
-        parts.append(cube('HairTail', (0, 0.22, 1.58), (0.09, 0.11, 0.35), hair, 'head', rotation=(0.15, 0, 0), bevel=0.05))
-
-    # Scarf/accent creates a distinct identity even at gameplay distance.
-    parts.append(torus('Scarf', (0, 0, 1.49), 0.18, 0.035, accent, 'chest', rotation=(math.pi / 2, 0, 0)))
-    parts.append(cube('ScarfTail', (0.08, -0.2, 1.38), (0.08, 0.025, 0.18), accent, 'chest', rotation=(0.1, 0, 0.2), bevel=0.025))
-
-    # Arms and legs are separate rigid skin segments with overlapping joints.
+    # Shirt: a continuous fused torso + sleeves silhouette.
+    shirt_parts = [
+        sphere('Torso', (0, 0, 1.14), (0.29, 0.195, 0.38), shirt, None),
+        sphere('Chest', (0, -0.006, 1.36), (0.31, 0.195, 0.24), shirt, None),
+        sphere('Waist', (0, 0, 0.99), (0.255, 0.18, 0.17), shirt, None),
+        torus('Collar', (0, 0, 1.48), 0.16, 0.035, accent, 'chest', rotation=(math.pi / 2, 0, 0)),
+    ]
     for side, suffix in [(-1, 'L'), (1, 'R')]:
-        upper_start = (side * shoulder, 0, 1.39)
-        upper_end = (side * 0.48, 0, 1.19)
-        lower_end = (side * 0.59, 0, 0.94)
-        hand_pos = (side * 0.62, -0.01, 0.82)
-        parts.append(sphere(f'Shoulder.{suffix}', upper_start, (0.11, 0.12, 0.13), shirt, f'upper_arm.{suffix}'))
-        parts.append(cylinder_between(f'UpperArm.{suffix}', upper_start, upper_end, 0.085, shirt, f'upper_arm.{suffix}', radius2=0.075))
-        parts.append(sphere(f'Elbow.{suffix}', upper_end, (0.075, 0.08, 0.08), skin, f'forearm.{suffix}'))
-        parts.append(cylinder_between(f'Forearm.{suffix}', upper_end, lower_end, 0.07, skin, f'forearm.{suffix}', radius2=0.06))
-        parts.append(sphere(f'Hand.{suffix}', hand_pos, (0.075, 0.055, 0.095), skin, f'hand.{suffix}'))
+        shirt_parts.append(sphere(f'Shoulder.{suffix}', (side * shoulder, 0, 1.39), (0.12, 0.12, 0.13), shirt, None))
+        shirt_parts.append(cylinder_between(f'Sleeve.{suffix}', (side * shoulder, 0, 1.39), (side * 0.36, 0, 1.16), 0.09, shirt, None, radius2=0.075))
+    shirt_obj = join_objects(shirt_parts, 'ShirtShell')
+    # The collar keeps its accent material, so only fuse the same-material shell.
+    shirt_parts_only = [obj for obj in [shirt_obj] if obj.name != 'Collar']
+    shirt_obj = smooth_union(shirt_obj, voxel_size=0.016, smooth_iterations=4, target_triangles=6500)
+    assign_soft_weights(shirt_obj, rig, ['spine', 'chest', 'upper_arm.L', 'upper_arm.R'])
+    meshes.append(shirt_obj)
 
-        hip_pos = (side * 0.14, 0, 0.86)
+    # Pants: one continuous lower-body shell from hips to ankles.
+    pants_parts = [sphere('Hips', (0, 0, 0.89), (0.25, 0.18, 0.2), pants, None)]
+    for side, suffix in [(-1, 'L'), (1, 'R')]:
+        hip_pos = (side * 0.14, 0, 0.85)
         knee_pos = (side * 0.15, 0, 0.5)
         ankle_pos = (side * 0.15, 0, 0.2)
-        parts.append(cylinder_between(f'Thigh.{suffix}', hip_pos, knee_pos, 0.115, pants, f'thigh.{suffix}', radius2=0.095))
-        parts.append(sphere(f'Knee.{suffix}', knee_pos, (0.095, 0.1, 0.095), pants, f'shin.{suffix}'))
-        parts.append(cylinder_between(f'Shin.{suffix}', knee_pos, ankle_pos, 0.085, pants, f'shin.{suffix}', radius2=0.075))
-        parts.append(cube(f'Foot.{suffix}', (side * 0.15, -0.08, 0.09), (0.12, 0.22, 0.09), shoes, f'foot.{suffix}', bevel=0.045))
+        pants_parts.append(cylinder_between(f'Thigh.{suffix}', hip_pos, knee_pos, 0.12, pants, None, radius2=0.095))
+        pants_parts.append(sphere(f'Knee.{suffix}', knee_pos, (0.095, 0.1, 0.095), pants, None))
+        pants_parts.append(cylinder_between(f'Shin.{suffix}', knee_pos, ankle_pos, 0.085, pants, None, radius2=0.07))
+    pants_obj = join_objects(pants_parts, 'PantsShell')
+    pants_obj = smooth_union(pants_obj, voxel_size=0.016, smooth_iterations=4, target_triangles=5000)
+    assign_soft_weights(pants_obj, rig, ['hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'])
+    meshes.append(pants_obj)
 
-    # Small satchel for the third body variant.
+    # Head + neck skin as a fused organic shell.
+    head_parts = [
+        cylinder_between('Neck', (0, 0, 1.42), (0, 0, 1.58), 0.105, skin, None),
+        sphere('Head', (0, 0, 1.73), head_scale, skin, None, 24, 18),
+        sphere('Ear.L', (-0.24, 0, 1.72), (0.045, 0.025, 0.07), skin, None),
+        sphere('Ear.R', (0.24, 0, 1.72), (0.045, 0.025, 0.07), skin, None),
+        sphere('Nose', (0, -0.226, 1.69), (0.026, 0.035, 0.03), skin, None),
+    ]
+    head_obj = join_objects(head_parts, 'HeadSkin')
+    head_obj = smooth_union(head_obj, voxel_size=0.012, smooth_iterations=3, target_triangles=5000)
+    assign_soft_weights(head_obj, rig, ['neck', 'head'])
+    meshes.append(head_obj)
+
+    # Forearms and hands are fused per side, then smoothly weighted.
+    for side, suffix in [(-1, 'L'), (1, 'R')]:
+        upper_end = (side * 0.36, 0, 1.16)
+        lower_end = (side * 0.405, 0, 0.91)
+        hand_pos = (side * 0.42, -0.01, 0.81)
+        arm_parts = [
+            sphere(f'Elbow.{suffix}', upper_end, (0.075, 0.08, 0.08), skin, None),
+            cylinder_between(f'Forearm.{suffix}', upper_end, lower_end, 0.07, skin, None, radius2=0.06),
+            sphere(f'Palm.{suffix}', hand_pos, (0.075, 0.058, 0.095), skin, None),
+            sphere(f'Thumb.{suffix}', (side * 0.45, -0.055, 0.83), (0.028, 0.035, 0.045), skin, None),
+        ]
+        arm_obj = join_objects(arm_parts, f'ArmSkin.{suffix}')
+        arm_obj = smooth_union(arm_obj, voxel_size=0.01, smooth_iterations=2, target_triangles=1800)
+        assign_soft_weights(arm_obj, rig, [f'forearm.{suffix}', f'hand.{suffix}'])
+        meshes.append(arm_obj)
+
+    # Feet and soles.
+    for side, suffix in [(-1, 'L'), (1, 'R')]:
+        foot_parts = [
+            cube(f'Foot.{suffix}', (side * 0.15, -0.08, 0.09), (0.12, 0.22, 0.09), shoes, None, bevel=0.05),
+            cube(f'Sole.{suffix}', (side * 0.15, -0.09, 0.03), (0.115, 0.225, 0.025), shoes, None, bevel=0.025),
+        ]
+        foot_obj = join_objects(foot_parts, f'Shoe.{suffix}')
+        foot_obj.data.calc_loop_triangles()
+        if len(foot_obj.data.loop_triangles) > 700:
+            decimate = foot_obj.modifiers.new('ShoeBudget', 'DECIMATE')
+            decimate.ratio = 700 / len(foot_obj.data.loop_triangles)
+            bpy.context.view_layer.objects.active = foot_obj
+            bpy.ops.object.modifier_apply(modifier=decimate.name)
+        assign_soft_weights(foot_obj, rig, [f'foot.{suffix}'])
+        meshes.append(foot_obj)
+
+    # Hair pieces are fused per style to avoid helmet-like disconnected plates.
+    hair_parts = [sphere('HairCap', (0, 0.015, 1.84), (0.275, 0.235, 0.19), hair, None)]
+    if variant == 0:
+        hair_parts += [
+            sphere('HairBang.L', (-0.12, -0.18, 1.84), (0.11, 0.08, 0.2), hair, None),
+            sphere('HairBang.R', (0.1, -0.17, 1.85), (0.12, 0.075, 0.18), hair, None),
+            sphere('HairBack', (0, 0.16, 1.67), (0.22, 0.13, 0.34), hair, None),
+        ]
+    elif variant == 1:
+        hair_parts += [
+            sphere('HairBang', (0, -0.17, 1.88), (0.22, 0.07, 0.13), hair, None),
+            sphere('HairBun', (0, 0.19, 1.96), (0.13, 0.13, 0.13), hair, None),
+            sphere('HairSide.L', (-0.2, 0.03, 1.68), (0.07, 0.12, 0.23), hair, None),
+            sphere('HairSide.R', (0.2, 0.03, 1.68), (0.07, 0.12, 0.23), hair, None),
+        ]
+    else:
+        hair_parts += [
+            sphere('HairSweep', (0.04, -0.17, 1.86), (0.24, 0.08, 0.15), hair, None),
+            cube('HairTail', (0, 0.22, 1.58), (0.09, 0.11, 0.35), hair, None, rotation=(0.15, 0, 0), bevel=0.05),
+        ]
+    hair_obj = join_objects(hair_parts, 'HairShell')
+    hair_obj = smooth_union(hair_obj, voxel_size=0.012, smooth_iterations=3, target_triangles=3000)
+    assign_soft_weights(hair_obj, rig, ['head'])
+    meshes.append(hair_obj)
+
+    # Eyes, mouth and facial marks keep dedicated control bones.
+    face_parts = [
+        sphere('EyeWhite.L', (-0.09, -0.218, 1.74), (0.055, 0.022, 0.06), white, 'eye.L'),
+        sphere('Pupil.L', (-0.09, -0.238, 1.74), (0.026, 0.012, 0.032), dark, 'eye.L'),
+        sphere('EyeWhite.R', (0.09, -0.218, 1.74), (0.055, 0.022, 0.06), white, 'eye.R'),
+        sphere('Pupil.R', (0.09, -0.238, 1.74), (0.026, 0.012, 0.032), dark, 'eye.R'),
+        sphere('Mouth', (0, -0.223, 1.62), (0.055, 0.018, 0.018), dark, 'jaw'),
+        cube('Brow.L', (-0.095, -0.219, 1.82), (0.055, 0.012, 0.008), dark, 'head', rotation=(0, 0, -0.08), bevel=0.005),
+        cube('Brow.R', (0.095, -0.219, 1.82), (0.055, 0.012, 0.008), dark, 'head', rotation=(0, 0, 0.08), bevel=0.005),
+        sphere('Cheek.L', (-0.17, -0.205, 1.63), (0.045, 0.012, 0.025), blush, 'head'),
+        sphere('Cheek.R', (0.17, -0.205, 1.63), (0.045, 0.012, 0.025), blush, 'head'),
+    ]
+    meshes.extend(face_parts)
+
+    # Accent details.
+    meshes.append(torus('Scarf', (0, 0, 1.49), 0.18, 0.035, accent, 'chest', rotation=(math.pi / 2, 0, 0)))
+    meshes.append(cube('ScarfTail', (0.08, -0.2, 1.38), (0.08, 0.025, 0.18), accent, 'chest', rotation=(0.1, 0, 0.2), bevel=0.025))
+    meshes.append(cube('Belt', (0, 0, 0.98), (0.25, 0.19, 0.045), accent, 'hips', bevel=0.02))
     if variant == 2:
-        parts.append(cube('Satchel', (0.27, 0.08, 1.08), (0.15, 0.09, 0.17), accent, 'spine', rotation=(0, 0, -0.12), bevel=0.04))
-        parts.append(cylinder_between('SatchelStrap', (-0.2, -0.13, 1.41), (0.27, 0.03, 1.18), 0.018, accent, 'chest'))
+        meshes.append(cube('Satchel', (0.27, 0.08, 1.08), (0.15, 0.09, 0.17), accent, 'spine', rotation=(0, 0, -0.12), bevel=0.04))
+        meshes.append(cylinder_between('SatchelStrap', (-0.2, -0.13, 1.41), (0.27, 0.03, 1.18), 0.018, accent, 'chest'))
 
-    bpy.ops.object.select_all(action='DESELECT')
-    for part in parts:
-        part.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    body = bpy.context.object
-    body.name = 'PlayerSkinnedMesh'
+    body = join_objects(meshes, 'PlayerSkinnedMesh')
     body.data.name = 'PlayerSkinnedMesh'
-
     mod = body.modifiers.new('Armature', 'ARMATURE')
     mod.object = rig
     mod.use_vertex_groups = True
     body.parent = rig
     body.matrix_parent_inverse = rig.matrix_world.inverted()
+    body.data.validate()
+    body.data.update()
     return body
 
 

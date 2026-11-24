@@ -30,11 +30,29 @@ async function validateAsset(base, directory, requiredClips) {
   const animations = (json.animations || []).map(animation => animation.name)
   const skins = json.skins || []
   const materials = (json.materials || []).map(material => material.name)
+  let triangles = 0
+  for (const mesh of json.meshes || []) {
+    for (const primitive of mesh.primitives || []) {
+      const mode = primitive.mode ?? 4
+      const accessorIndex = primitive.indices ?? primitive.attributes?.POSITION
+      const count = accessorIndex !== undefined ? json.accessors?.[accessorIndex]?.count ?? 0 : 0
+      triangles += mode === 4 ? Math.floor(count / 3) : 0
+    }
+  }
   if (version !== 2) throw new Error(`${base}: expected glTF 2, got ${version}`)
+  const triangleBudget = base.startsWith('player_') ? 35000 : 25000
+  if (triangles > triangleBudget) throw new Error(`${base}: ${triangles} triangles exceeds budget ${triangleBudget}`)
   if (!skins.length) throw new Error(`${base}: missing skin`)
   const missing = requiredClips.filter(clip => !animations.includes(clip))
   if (missing.length) throw new Error(`${base}: missing clips ${missing.join(', ')}`)
   if (!materials.length) throw new Error(`${base}: missing materials`)
+  for (const mesh of json.meshes || []) {
+    for (const primitive of mesh.primitives || []) {
+      if (!primitive.attributes?.JOINTS_0 || !primitive.attributes?.WEIGHTS_0) {
+        throw new Error(`${base}: primitive missing skinning attributes`)
+      }
+    }
+  }
   return {
     asset: base,
     kilobytes: Math.round(bytes / 1024),
@@ -42,6 +60,7 @@ async function validateAsset(base, directory, requiredClips) {
     bones: skins[0]?.joints?.length ?? 0,
     clips: animations.length,
     materials: materials.length,
+    triangles,
     sourceBlend: path.relative(root, blend),
   }
 }

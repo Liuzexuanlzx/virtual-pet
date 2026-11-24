@@ -11,15 +11,16 @@ You are taking over the `virtual-pet` repository. The current project already ha
 - same-origin multi-tab presence via `BroadcastChannel`;
 - a 70m shared meadow with 12 zones;
 - player movement, pet follow, interactions, chat, weather, a world map and a fetch activity;
-- automated Playwright smoke tests and a 214-row requirements matrix.
+- automated Playwright smoke tests and a 217-row requirements matrix.
 
 The project now contains seven real Blender-generated skinned assets:
 
 - 3 player variants with 21-bone rigs and 10 clips;
 - 4 pet species with 24-bone rigs and 9 clips;
-- runtime AnimationMixer crossfades, head look-at, blinking, speech and animation LOD.
+- runtime AnimationMixer crossfades, head look-at, blinking, speech and animation LOD;
+- fused smooth surfaces with voxel remeshing, Catmull-Clark refinement and target decimation.
 
-These assets are technically real, but visually still generated low-poly placeholders compared with a commercial product. Your job is to refine them into a coherent premium vertical slice: hand-sculpted silhouettes, facial rigs, textured materials, authored secondary motion, LODs and stronger world art. Do not add more UI features.
+These assets are technically real, but visually still generated low-poly placeholders compared with a commercial product. Your job is to refine them into a coherent premium vertical slice: hand-sculpted silhouettes, facial shape keys, textured materials, authored secondary motion, LODs and stronger world art. Do not add more UI features.
 
 
 ## Hard scope

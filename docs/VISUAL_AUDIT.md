@@ -4,9 +4,9 @@ This document is deliberately critical. Adding systems does not automatically ma
 
 ## Comparison
 
-| v1 — shared world MVP | v3 — Blender skinned characters |
+| v1 — shared world MVP | v4 — fused Blender characters |
 |---|---|
-| ![World v1](screenshots/world-v1.jpg) | ![World v3](screenshots/world-v3.jpg) |
+| ![World v1](screenshots/world-v1.jpg) | ![World v4](screenshots/world-v4.jpg) |
 
 ## What improved in v2
 
@@ -25,6 +25,10 @@ This document is deliberately critical. Adding systems does not automatically ma
 - Added four Blender skinned pet species with 9 clips each.
 - Added runtime AnimationMixer crossfades, material tinting, head look-at, blink and animation LOD.
 - Added automated GLB validation and animation-state regression tests.
+- Rebuilt player and pet shells with voxel fusion, smoothing, Catmull-Clark refinement and target decimation.
+- Narrowed the rest-pose arm silhouette and replaced hard intersecting parts with distance-weighted two-bone deformation.
+- Added edge lighting and a final sharpening pass to reduce blurry silhouettes.
+- Raised butterflies above pet height to stop wing/mesh intersections.
 
 ## Resolved from the previous audit
 
@@ -37,7 +41,7 @@ This document is deliberately critical. Adding systems does not automatically ma
 
 ### Severity 1 — must replace before claiming premium quality
 
-1. **The Blender meshes are generated low-poly placeholders.** They have real skinning and clips, but lack hand-sculpted anatomy, clean topology, authored facial detail and production UVs.
+1. **The Blender meshes are generated low-poly stylised assets.** Fusion and soft weights remove most visible seams, but they still lack hand-sculpted anatomy, production UVs and authored facial detail.
 2. **The animation clips are programmatically authored.** They need a human animator for weight, foot planting, acting, transitions and social nuance.
 3. **Only four pet families exist.** Six Home species currently map to the nearest base family rather than having bespoke assets.
 4. **World art remains mostly procedural.** Curved paths and new zones help, but the modular environment kit is not yet production quality.

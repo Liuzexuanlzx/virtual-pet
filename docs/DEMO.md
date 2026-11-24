@@ -76,7 +76,7 @@
 ## 6:10–7:00 — Requirements and limitations
 
 - Show `docs/REQUIREMENTS.md`.
-- Report the current counts: 214 requirement-level items, 147 implemented, 32 partial, 35 planned.
+- Report the current counts: 217 requirement-level items, 150 implemented, 32 partial, 35 planned.
 - Be explicit about the prototype boundary:
   - same-browser tabs, not a production server;
   - simplified pet navigation;

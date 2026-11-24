@@ -18,8 +18,8 @@ Players care for a companion in a private Home, then take the same pet into **Su
 - **Twelve-zone, roughly 70m 3D meadow**: Welcome Plaza, Sunny Meadow, Play Garden, Quiet Rest, Ripple Pond, Little Stage, Memory Corner, Whisper Grove, Wildflower Rise, Sunset Orchard, Great Oak and Willow Creek.
 - **Twelve deterministic resident pairs**: world residents follow clock-based patrol routes so tabs do not invent different versions of the same NPCs.
 - **Player movement**: WASD / arrows, Shift to run, drag to orbit, wheel to zoom.
-- **Blender-authored player assets**: three skinned player variants with 21-bone Armatures, 10 named clips and per-instance material tinting.
-- **Blender-authored pet assets**: fox, rabbit, bear and cat quadrupeds with 24-bone Armatures and nine clips each.
+- **Blender-authored player assets**: three skinned player variants with 21-bone Armatures, 10 named clips, fused smooth surfaces and about 28k triangles each.
+- **Blender-authored pet assets**: fox, rabbit, bear and cat quadrupeds with 24-bone Armatures, fused body surfaces, nine clips each and about 23k triangles.
 - **Animated movement and social states**: runtime crossfades for Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep and Speak, with head look-at layered over the mixer.
 - **Pet personality pass**: gaze tracking where the pet rig supports it, soft shadows, coloured auras, motion dust and occasional mood particles.
 - **Atmosphere and post-processing**: procedural sky, clouds, drifting butterflies, instanced grass/flowers, soft bloom, adaptive quality and reduced-motion support.
@@ -135,7 +135,7 @@ src/
     world.ts                  Player, pet, camera, interaction and replication logic
     worldBuilders.ts          Code-generated meadow, props, weather and avatar assets
 docs/
-  REQUIREMENTS.md             214 tracked requirements
+  REQUIREMENTS.md             217 tracked requirements
   ARCHITECTURE.md             Prototype architecture and scaling path
   DEMO.md                     Suggested 7-minute course demonstration
   screenshots/                Generated validation screenshots
@@ -151,8 +151,8 @@ See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 Current requirement matrix snapshot:
 
-- **214** tracked requirement-level items
-- **147** implemented in the prototype
+- **217** tracked requirement-level items
+- **150** implemented in the prototype
 - **32** partial/simulated
 - **35** planned or design-only
 
@@ -196,7 +196,7 @@ The current client-to-client synchronization layer is deliberately small and rep
 ## Known limitations
 
 - No external WebSocket or authoritative game server.
-- Blender character assets are generated stylised meshes, not hand-sculpted production assets; materials and facial detail remain limited.
+- Blender character assets are generated and fused stylised meshes, not hand-sculpted production assets; materials and facial detail remain limited.
 - Only four skinned pet base species exist; the remaining Home species map to the nearest base family.
 - There are no authored facial shape keys or production-grade cloth/deformation rigs.
 - The world is expanded to roughly 70m for a stronger course demo, but it is not an MMO-scale open world.

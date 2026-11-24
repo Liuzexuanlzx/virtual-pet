@@ -105,6 +105,7 @@ Priority legend:
 | PL-17 | Runtime uses AnimationMixer crossfades between player locomotion and social actions. | P0 | ✅ | `AnimatedWorldRig` |
 | PL-18 | Per-player material tinting changes clothing and accents on cloned skinned instances. | P1 | ✅ | Runtime material clone/tint |
 | PL-19 | Player animation update rate drops with distance from the local player. | P1 | ✅ | Animation LOD |
+| PL-20 | Player skin, shirt, pants and hair use fused smooth surfaces instead of visibly intersecting primitives. | P1 | ✅ | Voxel remesh + Catmull-Clark + soft weights |
 
 ## 5. Pet presence and behaviour
 
@@ -134,6 +135,7 @@ Priority legend:
 | PET-22 | Pet assets include Idle, Walk, Run, Sit, Sleep, Greet, Play, Pet and Speak clips. | P0 | ✅ | Validated GLB clips |
 | PET-23 | Pet runtime selects actions from follow, fetch, mood, social and sleep state. | P0 | ✅ | Pet animation state mapping |
 | PET-24 | All ten Home pet species have bespoke skinned world assets rather than mapped species families. | P1 | ⬜ | Four species baseline currently |
+| PET-25 | Pet body, head, legs, ears and tail use a fused skinned surface with smooth joint weights. | P1 | ✅ | Voxel remesh + soft weights |
 
 ## 6. Interactions
 
@@ -279,6 +281,7 @@ Priority legend:
 | QA-17 | Asset validation fails when a GLB lacks a Skin, source `.blend`, required clip or material. | P0 | ✅ | `validate-world-assets.mjs` |
 | QA-18 | The browser test verifies Walk, Pet and Speak animation states activate. | P0 | ✅ | Extended Playwright smoke test |
 | QA-19 | Blender generation scripts are versioned and reproducible. | P0 | ✅ | `scripts/blender` + `npm run assets:build` |
+| QA-20 | Asset validation reports triangle counts and enforces project budgets. | P1 | ✅ | Player ≤35k / pet ≤25k targets |
 
 ## 13. Course deliverables
 
