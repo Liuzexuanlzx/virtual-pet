@@ -24,6 +24,7 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   const box = useRef<HTMLDivElement>(null)
   const interactive = mode !== 'still'
 
+  // The scene owns its initial interactive mode; later mode changes are handled below.
   useEffect(() => {
     const canvas = ref.current!
     const s = new PetScene(canvas, interactive, groundShadow)
@@ -37,7 +38,7 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => { scene.current?.setCustom(custom) }, [custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts])
+  useEffect(() => { scene.current?.setCustom(custom) }, [custom])
   useEffect(() => { scene.current?.setAccessoryPosition(custom.accessoryPos) }, [custom.accessoryPos])
   useEffect(() => { scene.current?.setMood(mood) }, [mood])
   useEffect(() => { scene.current?.setReduced(reduced) }, [reduced])

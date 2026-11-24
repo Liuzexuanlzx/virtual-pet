@@ -1,0 +1,1116 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useNavigate } from 'react-router'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Ban,
+  Camera,
+  ChevronDown,
+  CircleDot,
+  CloudRain,
+  Crosshair,
+  Flag,
+  Footprints,
+  Globe2,
+  Hand,
+  Heart,
+  HelpCircle,
+  Map as MapIcon,
+  MessageCircle,
+  Moon,
+  PawPrint,
+  Play,
+  Send,
+  Settings2,
+  Shield,
+  Sparkles,
+  Sun,
+  Users,
+  X,
+} from 'lucide-react'
+import { toast } from 'sonner'
+import PetCanvas from '../components/PetCanvas'
+import PlayBackdrop from '../components/PlayBackdrop'
+import WorldCanvas, { type WorldCanvasHandle } from '../components/WorldCanvas'
+import WorldMap, { WorldMiniMap } from '../components/WorldMap'
+import { usePet } from '../lib/store'
+import type { Memory, PetCustom } from '../types/pet'
+import { useWorldPresence } from '../world/useWorldPresence'
+import {
+  BOT_PLAYERS,
+  WEATHER_LABELS,
+  WORLD_POIS,
+  WORLD_ZONES,
+  createChatMessage,
+  distance2D,
+  playerColor,
+  type ChatChannel,
+  type ChatMessage,
+  type InteractionAction,
+  type InteractionEvent,
+  type MapEntity,
+  type PeerPresence,
+  type SelectedEntity,
+  type WeatherMode,
+  type WorldActivity,
+  type WorldPoi,
+  type WorldSnapshot,
+} from '../world/worldData'
+
+const NAME_KEY = 'virtual-pet-player-name'
+const BLOCK_KEY = 'virtual-pet-blocked-players'
+const PETTING_KEY = 'virtual-pet-allow-petting'
+
+const EMPTY_SNAPSHOT: WorldSnapshot = {
+  playerId: '',
+  petId: '',
+  player: { x: 0, y: 0, z: 8.8 },
+  playerRotation: Math.PI,
+  pet: { x: 0.9, y: 0, z: 9.4 },
+  zoneId: 'plaza',
+  entities: [],
+  fps: 0,
+  nearbyCount: 0,
+}
+
+const INITIAL_ACTIVITY: WorldActivity = {
+  id: 'fetch',
+  active: false,
+  score: 0,
+  endsAt: 0,
+  startedBy: '',
+}
+
+const WEATHER_ORDER: WeatherMode[] = ['day', 'sunset', 'rain', 'night']
+const WEATHER_ICONS = { day: Sun, sunset: Sparkles, rain: CloudRain, night: Moon } as const
+
+function systemMessage(text: string): ChatMessage {
+  return createChatMessage('world', 'Sunny Meadow', text, 'system', 'meadow')
+}
+
+function readBlocked(): string[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(BLOCK_KEY) || '[]')
+    return Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+export default function World() {
+  const nav = useNavigate()
+  const { state, addMemory } = usePet()
+  const [sessionId] = useState(() => crypto.randomUUID())
+  const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
+  const [draftName, setDraftName] = useState(playerName)
+  const [entered, setEntered] = useState(false)
+  const [snapshot, setSnapshot] = useState<WorldSnapshot>({ ...EMPTY_SNAPSHOT, playerId: sessionId, petId: `pet-${sessionId}` })
+  const [selected, setSelected] = useState<SelectedEntity | null>(null)
+  const [weather, setWeather] = useState<WeatherMode>('day')
+  const [mapOpen, setMapOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [chatTab, setChatTab] = useState<Exclude<ChatChannel, 'system'>>('nearby')
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+    systemMessage('Welcome to the shared Sunny Meadow. Walk close to a companion to interact.'),
+    createChatMessage('bot-aria', 'Aria', 'Pip says hello to everyone arriving at the plaza!', 'nearby', 'plaza'),
+  ])
+  const [messageText, setMessageText] = useState('')
+  const [activity, setActivity] = useState<WorldActivity>(INITIAL_ACTIVITY)
+  const [nowTick, setNowTick] = useState(() => Date.now())
+  const [blockedNames, setBlockedNames] = useState<string[]>(readBlocked)
+  const [allowPetting, setAllowPetting] = useState(() => localStorage.getItem(PETTING_KEY) !== 'false')
+  const [waypointId, setWaypointId] = useState<string | null>(null)
+  const [debugOpen, setDebugOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [nearbyOpen, setNearbyOpen] = useState(false)
+  const [photoMode, setPhotoMode] = useState(false)
+  const [speech, setSpeech] = useState<{ id: string; name: string; text: string } | null>(null)
+  const worldRef = useRef<WorldCanvasHandle>(null)
+  const snapshotRef = useRef(snapshot)
+  const blockedRef = useRef(blockedNames)
+  const selectedPetId = `pet-${sessionId}`
+  const lastChatSent = useRef(0)
+  const locks = useRef(new Map<string, number>())
+  const activityRef = useRef(activity)
+  const chatEndRef = useRef<HTMLDivElement>(null)
+
+  const localPlayerEntity = snapshot.entities.find(entity => entity.id === sessionId)
+  const localPetEntity = snapshot.entities.find(entity => entity.id === selectedPetId)
+  const currentZone = WORLD_ZONES.find(zone => zone.id === snapshot.zoneId) ?? WORLD_ZONES[0]
+  const presenceRef = useRef<PeerPresence | null>(null)
+
+  useEffect(() => {
+    snapshotRef.current = snapshot
+  }, [snapshot])
+
+  useEffect(() => {
+    blockedRef.current = blockedNames
+  }, [blockedNames])
+
+  useEffect(() => {
+    if (!entered) {
+      presenceRef.current = null
+      return
+    }
+    presenceRef.current = {
+      sessionId,
+      player: {
+        id: sessionId,
+        name: playerName,
+        color: playerColor(playerName),
+        position: snapshot.player,
+        rotation: snapshot.playerRotation,
+        zoneId: snapshot.zoneId,
+        action: localPlayerEntity?.action ?? 'idle',
+      },
+      pet: {
+        id: selectedPetId,
+        ownerId: sessionId,
+        ownerName: playerName,
+        custom: state.custom,
+        position: snapshot.pet,
+        rotation: snapshot.playerRotation,
+        zoneId: snapshot.zoneId,
+        mood: 'happy',
+        action: localPetEntity?.action ?? 'idle',
+        allowPetting,
+      },
+      weather,
+      sentAt: Date.now(),
+    }
+  }, [allowPetting, entered, localPetEntity?.action, localPlayerEntity?.action, playerName, selectedPetId, sessionId, snapshot, state.custom, weather])
+
+  const { peers, sendChat, sendInteraction, sendWeather, sendActivity } = useWorldPresence(
+    entered,
+    sessionId,
+    () => presenceRef.current,
+    {
+      onChat: message => {
+        if (blockedRef.current.includes(message.fromName)) return
+        setMessages(current => [...current.slice(-49), message])
+        if (!message.fromName.includes('Sunny Meadow')) {
+          setSpeech({ id: message.id, name: message.fromName, text: message.text })
+        }
+      },
+      onInteraction: interaction => {
+        if (blockedRef.current.includes(interaction.fromName)) return
+        locks.current.set(interaction.targetId, interaction.ts + interaction.duration)
+        worldRef.current?.triggerInteraction(interaction)
+        if (interaction.targetId === selectedPetId) {
+          toast(`${interaction.fromName} is showering ${state.custom.name} with attention.`)
+        }
+      },
+      onWeather: nextWeather => {
+        setWeather(nextWeather)
+        setMessages(current => [...current.slice(-49), systemMessage(`The world shifted to ${WEATHER_LABELS[nextWeather].toLowerCase()}.`)])
+      },
+      onActivity: nextActivity => {
+        setActivity(nextActivity)
+        if (nextActivity.active) toast(`${nextActivity.startedBy} started a shared fetch challenge.`)
+      },
+    },
+  )
+
+  const remotePeers = Object.values(peers)
+  const visiblePeers = remotePeers.filter(peer => !blockedNames.includes(peer.player.name))
+  const onlineCount = 1 + BOT_PLAYERS.length + remotePeers.length
+  const nearbyEntities = useMemo(() => snapshot.entities
+    .filter(entity => entity.id !== sessionId && entity.id !== selectedPetId)
+    .filter(entity => !blockedNames.includes(entity.name) && !blockedNames.includes(entity.ownerName ?? ''))
+    .map(entity => ({ ...entity, distance: distance2D(snapshot.player, entity.position) }))
+    .filter(entity => entity.distance < 12)
+    .sort((a, b) => a.distance - b.distance)
+    .slice(0, 10), [blockedNames, selectedPetId, sessionId, snapshot.entities, snapshot.player])
+
+  const visibleMessages = useMemo(() => messages.filter(message => {
+    if (blockedNames.includes(message.fromName)) return false
+    if (chatTab === 'world') return message.channel === 'world' || message.channel === 'system'
+    return message.channel === 'nearby' || message.channel === 'system'
+  }), [blockedNames, chatTab, messages])
+
+  const activityCountdown = activity.active ? Math.max(0, Math.ceil((activity.endsAt - nowTick) / 1000)) : 0
+  const weatherIcon = WEATHER_ICONS[weather]
+  const WeatherIcon = weatherIcon
+  const selectedIsOwnPet = selected?.id === selectedPetId
+  const selectedIsOwnPlayer = selected?.id === sessionId
+  const selectedBusy = selected?.type === 'pet' && (selected.action === 'pet' || selected.action === 'play')
+  const canReach = !!selected && selected.distance <= 4.8
+  const canTouchPet = !!selected && selected.type === 'pet' && (selectedIsOwnPet || selected.allowPetting !== false)
+
+  useEffect(() => {
+    localStorage.setItem(NAME_KEY, playerName)
+  }, [playerName])
+
+  useEffect(() => {
+    localStorage.setItem(BLOCK_KEY, JSON.stringify(blockedNames))
+  }, [blockedNames])
+
+  useEffect(() => {
+    localStorage.setItem(PETTING_KEY, String(allowPetting))
+  }, [allowPetting])
+
+  useEffect(() => {
+    activityRef.current = activity
+  }, [activity])
+
+  useEffect(() => {
+    if (!entered) return
+    const timer = window.setInterval(() => {
+      const now = Date.now()
+      setNowTick(now)
+      const current = activityRef.current
+      if (current.active && now >= current.endsAt) {
+        const finished = { ...current, active: false }
+        activityRef.current = finished
+        setActivity(finished)
+        setMessages(messages => [...messages.slice(-49), systemMessage(`Fetch challenge ended with ${current.score} successful throws.`)])
+      }
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [entered])
+
+  useEffect(() => {
+    if (!entered) return
+    const timer = window.setInterval(() => {
+      const current = snapshotRef.current
+      const availableBots = BOT_PLAYERS.filter(bot => !blockedRef.current.includes(bot.name))
+      if (!availableBots.length) return
+      const bot = availableBots[Math.floor(Math.random() * availableBots.length)]
+      const botEntity = current.entities.find(entity => entity.id === bot.id)
+      const message = createChatMessage(
+        bot.id,
+        bot.name,
+        bot.line,
+        'nearby',
+        botEntity?.zoneId ?? current.zoneId,
+      )
+      setMessages(currentMessages => [...currentMessages.slice(-49), message])
+      setSpeech({ id: message.id, name: message.fromName, text: message.text })
+    }, 18_000)
+    return () => window.clearInterval(timer)
+  }, [entered])
+
+  useEffect(() => {
+    if (!speech) return
+    const timer = window.setTimeout(() => setSpeech(current => current?.id === speech.id ? null : current), 4200)
+    return () => window.clearTimeout(timer)
+  }, [speech])
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [messages, chatOpen, chatTab])
+
+  useEffect(() => {
+    if (!entered) return
+    worldRef.current?.setBlockedNames(blockedNames)
+  }, [blockedNames, entered])
+
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      if (event.key.toLowerCase() === 'm') setMapOpen(open => !open)
+      if (event.key.toLowerCase() === 'c') setChatOpen(open => !open)
+      if (event.key === 'Escape') {
+        setMapOpen(false)
+        setChatOpen(false)
+        setPhotoMode(false)
+        setSelected(null)
+      }
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [])
+
+  function enterWorld() {
+    const cleanName = draftName.trim().slice(0, 18)
+    if (!cleanName) {
+      toast('Please choose a nickname before entering.')
+      return
+    }
+    setPlayerName(cleanName)
+    setEntered(true)
+    setNowTick(Date.now())
+    setMessages(current => [...current, systemMessage(`${cleanName} entered the shared meadow.`)])
+  }
+
+  function changeWeather(next: WeatherMode) {
+    setWeather(next)
+    sendWeather(next)
+    setMessages(current => [...current.slice(-49), systemMessage(`${playerName} changed the world to ${WEATHER_LABELS[next].toLowerCase()}.`)])
+  }
+
+  function cycleWeather() {
+    const next = WEATHER_ORDER[(WEATHER_ORDER.indexOf(weather) + 1) % WEATHER_ORDER.length]
+    changeWeather(next)
+  }
+
+  function chooseWaypoint(poi: WorldPoi | null) {
+    const id = poi?.id ?? null
+    setWaypointId(id)
+    worldRef.current?.setWaypoint(id)
+    if (poi) toast(`Destination set: ${poi.name}. Distance updates in the map.`)
+  }
+
+  function travelToWaypoint(poi: WorldPoi) {
+    worldRef.current?.teleportToPoi(poi.id)
+    setMapOpen(false)
+    toast(`Demo travel: moved to ${poi.name}.`)
+  }
+
+  function sendMessage(text = messageText) {
+    const clean = text.trim().slice(0, 100)
+    if (!clean) return
+    const now = Date.now()
+    if (now - lastChatSent.current < 800) {
+      toast('Give the chat a moment before sending again.')
+      return
+    }
+    lastChatSent.current = now
+    const message = createChatMessage(sessionId, playerName, clean, chatTab, snapshot.zoneId)
+    setMessages(current => [...current.slice(-49), message])
+    sendChat(message)
+    setMessageText('')
+  }
+
+  function performInteraction(action: InteractionAction) {
+    if (!selected) return
+    if (!canReach) {
+      toast('Move closer before interacting.')
+      return
+    }
+    if (selected.type === 'pet' && !canTouchPet) {
+      toast(`${selected.ownerName ?? 'This owner'} has set this companion to “ask for space”.`)
+      return
+    }
+    if (selectedBusy || (locks.current.get(selected.id) ?? 0) > Date.now()) {
+      toast('That companion is already sharing a moment with someone else.')
+      return
+    }
+    const duration = action === 'wave' ? 1200 : 2100
+    const event: InteractionEvent = {
+      id: crypto.randomUUID(),
+      fromId: action === 'play' ? selectedPetId : sessionId,
+      fromName: action === 'play' ? state.custom.name : playerName,
+      targetId: selected.id,
+      targetName: selected.name,
+      action,
+      duration,
+      ts: Date.now(),
+    }
+    locks.current.set(selected.id, event.ts + duration)
+    worldRef.current?.triggerInteraction(event)
+    sendInteraction(event)
+    if (action === 'play' && selected.type === 'pet') {
+      const memory: Memory = {
+        id: crypto.randomUUID(),
+        when: new Date().toISOString(),
+        activity: 'Shared play in Sunny Meadow',
+        friend: selected.ownerName ?? 'A meadow friend',
+        petName: state.custom.name,
+        gain: 5,
+        diary: false,
+        note: '',
+      }
+      addMemory(memory)
+    }
+    const phrase = action === 'pet' ? `You gently pet ${selected.name}.` : action === 'play' ? `${state.custom.name} and ${selected.name} play together.` : `You wave to ${selected.name}.`
+    setMessages(current => [...current.slice(-49), systemMessage(phrase)])
+    toast(phrase)
+  }
+
+  function blockPlayer(name: string) {
+    if (!name || name === playerName) return
+    setBlockedNames(current => current.includes(name) ? current : [...current, name])
+    setMessages(current => [...current.slice(-49), systemMessage(`${name} is now hidden on this device.`)])
+    if (selected?.ownerName === name || selected?.name === name) setSelected(null)
+  }
+
+  function reportPlayer(name: string) {
+    setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}. No external service is contacted in this prototype.`)])
+    toast('Report saved locally for the course demo.')
+  }
+
+  function startFetchChallenge() {
+    if (snapshot.zoneId !== 'play') {
+      toast('Walk to the Play Garden to start the fetch challenge.')
+      return
+    }
+    const next: WorldActivity = {
+      id: 'fetch',
+      active: true,
+      score: 0,
+      endsAt: Date.now() + 45_000,
+      startedBy: playerName,
+    }
+    setActivity(next)
+    setNowTick(Date.now())
+    sendActivity(next)
+    setMessages(current => [...current.slice(-49), systemMessage(`${playerName} started a 45-second fetch challenge.`)])
+  }
+
+  function throwSharedBall() {
+    if (!activity.active) return
+    worldRef.current?.throwBall()
+    const next = { ...activity, score: activity.score + 1 }
+    setActivity(next)
+    sendActivity(next)
+  }
+
+  function resetWorldDemo() {
+    setSelected(null)
+    setWaypointId(null)
+    setActivity(INITIAL_ACTIVITY)
+    setWeather('day')
+    worldRef.current?.setWaypoint(null)
+    worldRef.current?.teleportToPoi('map-board')
+    worldRef.current?.recallPet()
+    sendWeather('day')
+    setMessages(current => [...current.slice(-49), systemMessage('Demo world reset. Companions returned to the plaza.')])
+    toast('World reset to the plaza.')
+  }
+
+  function savePhoto() {
+    const data = worldRef.current?.capture()
+    if (!data) return
+    const link = document.createElement('a')
+    link.href = data
+    link.download = `virtual-pet-${Date.now()}.png`
+    link.click()
+    toast('Snapshot saved to your downloads.')
+  }
+
+  if (!entered) {
+    return (
+      <EntryScreen
+        custom={state.custom}
+        name={draftName}
+        onName={setDraftName}
+        onEnter={enterWorld}
+        onHome={() => nav('/')}
+      />
+    )
+  }
+
+  return (
+    <div className="relative h-dvh min-h-[620px] overflow-hidden bg-[#bcd3c3] text-[#173b34]">
+      <WorldCanvas
+        ref={worldRef}
+        sessionId={sessionId}
+        playerName={playerName}
+        playerColor={playerColor(playerName)}
+        petCustom={state.custom}
+        reduced={state.motion || state.quiet}
+        remotePeers={visiblePeers}
+        blockedNames={blockedNames}
+        weather={weather}
+        selectedId={selected?.id ?? null}
+        onSnapshot={setSnapshot}
+        onSelect={setSelected}
+        onZoneChange={() => { /* The snapshot already carries the live zone. */ }}
+      />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,transparent_30%,rgba(18,47,40,.18)_100%)]" />
+
+      {!photoMode && (
+        <>
+          <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-4 md:p-6">
+            <div className="pointer-events-auto flex items-center gap-3 rounded-[22px] border border-white/55 bg-[#fbf7ed]/90 p-2.5 pr-4 shadow-[0_14px_38px_-15px_rgba(15,49,40,.55)] backdrop-blur-xl">
+              <button className="grid h-11 w-11 place-items-center rounded-2xl bg-[#204d43] text-white transition hover:bg-[#173c34]" onClick={() => nav('/')} title="Return to Home" aria-label="Return to Home">
+                <ArrowLeft size={18} />
+              </button>
+              <div>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.23em] text-[#758179]">Virtual Pet · one shared world</p>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <h1 className="font-display text-[21px] italic leading-none">Sunny Meadow</h1>
+                  <span className="flex items-center gap-1 rounded-full bg-[#e7ecdf] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#426252]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#5b9b69]" /> live
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+              <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex">
+                <Users size={13} /> {onlineCount} online
+                <span className="text-[#a4aca6]">·</span>
+                <span>{Math.round(snapshot.fps)} fps</span>
+              </div>
+              <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
+                <WeatherIcon size={17} />
+              </button>
+              <button className="world-icon-button" onClick={() => setMapOpen(true)} title="Open map (M)">
+                <MapIcon size={17} />
+              </button>
+              <button className={`world-icon-button ${chatOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setChatOpen(open => !open)} title="Chat (C)">
+                <MessageCircle size={17} />
+              </button>
+              <button className="world-icon-button" onClick={() => setPhotoMode(true)} title="Photo mode">
+                <Camera size={17} />
+              </button>
+              <button className="world-icon-button" onClick={() => setHelpOpen(open => !open)} title="Help">
+                <HelpCircle size={17} />
+              </button>
+              <button className="world-icon-button hidden sm:grid" onClick={() => setDebugOpen(open => !open)} title="Debug tools">
+                <Settings2 size={17} />
+              </button>
+            </div>
+          </header>
+
+          <div className="pointer-events-none absolute left-1/2 top-[142px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 md:top-[91px]">
+            <div className="flex items-center gap-2 rounded-full border border-white/45 bg-[#183e35]/76 px-4 py-2 text-[10px] text-white shadow-lg backdrop-blur-md">
+              <Crosshair size={12} className="text-[#f2ce83]" />
+              <span className="sm:hidden">{onlineCount} online ·</span>
+              <span className="font-semibold">{currentZone.name}</span>
+              <span className="text-white/45">·</span>
+              <span className="text-white/75">{WEATHER_LABELS[weather]}</span>
+            </div>
+          </div>
+
+          <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden flex-col items-start gap-3 md:flex">
+            <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} onClick={() => setMapOpen(true)} />
+            <div className="rounded-2xl border border-white/35 bg-[#183e35]/80 px-3.5 py-2.5 text-[10px] text-white/80 shadow-lg backdrop-blur">
+              <span className="font-semibold text-white">WASD</span> move · <span className="font-semibold text-white">Shift</span> run · drag to look · click a pet to interact
+            </div>
+          </div>
+
+          <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 md:block">
+            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/35 bg-[#fbf7ed]/84 p-1.5 shadow-lg backdrop-blur-xl">
+              <button className="world-bottom-button" onClick={() => setNearbyOpen(open => !open)}><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
+              <button className="world-bottom-button" onClick={() => setChatOpen(open => !open)}><MessageCircle size={15} /> Chat</button>
+              <button className="world-bottom-button" onClick={() => setMapOpen(true)}><MapIcon size={15} /> Map</button>
+            </div>
+          </div>
+
+          <div className="absolute bottom-5 right-5 z-20 hidden items-end gap-3 md:flex">
+            {activity.active ? (
+              <ActivityPanel activity={activity} countdown={activityCountdown} onThrow={throwSharedBall} />
+            ) : snapshot.zoneId === 'play' ? (
+              <button className="pointer-events-auto rounded-[20px] border border-white/50 bg-[#fbf7ed]/92 p-3 text-left shadow-xl backdrop-blur" onClick={startFetchChallenge}>
+                <span className="flex items-center gap-2 text-[12px] font-semibold"><CircleDot size={15} /> Start fetch challenge</span>
+                <span className="mt-1 block text-[10px] text-[#6c796f]">45 seconds · shared score · click to play</span>
+              </button>
+            ) : null}
+          </div>
+
+          {selected && (
+            <SelectionPanel
+              selected={selected}
+              ownPet={selectedIsOwnPet}
+              ownPlayer={selectedIsOwnPlayer}
+              canReach={canReach}
+              canTouchPet={canTouchPet}
+              busy={selectedBusy}
+              onClose={() => setSelected(null)}
+              onAction={performInteraction}
+              onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is back at your side.`) }}
+              onBlock={() => blockPlayer(selected.ownerName ?? selected.name)}
+              onReport={() => reportPlayer(selected.ownerName ?? selected.name)}
+            />
+          )}
+
+          {nearbyOpen && (
+            <NearbyPanel
+              entities={nearbyEntities}
+              onSelect={id => { worldRef.current?.selectEntity(id); setNearbyOpen(false) }}
+              onClose={() => setNearbyOpen(false)}
+            />
+          )}
+
+          {chatOpen && (
+            <ChatPanel
+              messages={visibleMessages}
+              tab={chatTab}
+              zone={currentZone.name}
+              value={messageText}
+              endRef={chatEndRef}
+              onTab={setChatTab}
+              onValue={setMessageText}
+              onSend={() => sendMessage()}
+              onQuick={phrase => sendMessage(phrase)}
+              onBlock={blockPlayer}
+              onClose={() => setChatOpen(false)}
+            />
+          )}
+
+          {speech && (
+            <div className="pointer-events-none absolute left-1/2 top-[184px] z-20 w-[min(520px,calc(100%-32px))] -translate-x-1/2 md:top-[132px]">
+              <div className="mx-auto w-fit rounded-2xl border border-white/50 bg-[#fffaf0]/92 px-4 py-2.5 text-center text-[11px] text-[#344b43] shadow-xl backdrop-blur">
+                <strong className="mr-2 text-[#1e4c41]">{speech.name}</strong>{speech.text}
+              </div>
+            </div>
+          )}
+
+          <div className="absolute bottom-5 left-4 z-30 grid grid-cols-3 gap-1.5 md:hidden" aria-label="Movement controls">
+            <span />
+            <MobileControl label="Forward" code="KeyW"><ChevronDown size={18} className="rotate-180" /></MobileControl>
+            <span />
+            <MobileControl label="Left" code="KeyA"><ChevronDown size={18} className="rotate-90" /></MobileControl>
+            <MobileControl label="Back" code="KeyS"><ChevronDown size={18} /></MobileControl>
+            <MobileControl label="Right" code="KeyD"><ChevronDown size={18} className="-rotate-90" /></MobileControl>
+          </div>
+
+          <div className="absolute bottom-5 right-4 z-30 flex items-center gap-2 md:hidden">
+            <button className="grid h-11 w-11 place-items-center rounded-full border border-white/50 bg-[#fbf7ed]/92 text-[#31574b] shadow-lg backdrop-blur" onClick={() => setNearbyOpen(open => !open)} aria-label="Nearby companions"><Users size={18} /></button>
+            <button className="grid h-11 w-11 place-items-center rounded-full border border-white/50 bg-[#fbf7ed]/92 text-[#31574b] shadow-lg backdrop-blur" onClick={() => setMapOpen(true)} aria-label="Open map"><MapIcon size={18} /></button>
+            <button className="grid h-11 w-11 place-items-center rounded-full bg-[#204d43] text-white shadow-lg" onClick={() => setChatOpen(open => !open)} aria-label="Open chat"><MessageCircle size={18} /></button>
+          </div>
+
+          {activity.active && (
+            <div className="absolute bottom-[82px] right-4 z-20 md:hidden">
+              <ActivityPill activity={activity} countdown={activityCountdown} onThrow={throwSharedBall} />
+            </div>
+          )}
+
+          {helpOpen && (
+            <HelpPanel
+              allowPetting={allowPetting}
+              onAllowPetting={setAllowPetting}
+              onHome={() => nav('/')}
+              onOpenSecondWindow={() => window.open(window.location.href, '_blank', 'noopener,noreferrer')}
+              onClose={() => setHelpOpen(false)}
+            />
+          )}
+
+          {debugOpen && (
+            <DebugPanel
+              snapshot={snapshot}
+              peers={remotePeers.length}
+              weather={weather}
+              onWeather={changeWeather}
+              onTravel={poiId => { worldRef.current?.teleportToPoi(poiId); setDebugOpen(false) }}
+              onRecall={() => worldRef.current?.recallPet()}
+              onReset={resetWorldDemo}
+              onClose={() => setDebugOpen(false)}
+            />
+          )}
+        </>
+      )}
+
+      {photoMode && (
+        <>
+          <div className="absolute inset-0 z-20 border-[10px] border-white/20" />
+          <div className="absolute right-5 top-5 z-30 flex gap-2">
+            <button className="rounded-full bg-[#173d34]/90 px-4 py-2.5 text-[11px] font-semibold text-white shadow-xl backdrop-blur" onClick={savePhoto}><Camera size={14} className="mr-2 inline" /> Save snapshot</button>
+            <button className="grid h-10 w-10 place-items-center rounded-full bg-white/85 text-[#24483f] shadow-xl backdrop-blur" onClick={() => setPhotoMode(false)} aria-label="Exit photo mode"><X size={17} /></button>
+          </div>
+          <div className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full bg-[#173d34]/78 px-4 py-2 text-center text-[10px] text-white/80 backdrop-blur">
+            Drag to frame the moment · press Esc to exit
+          </div>
+        </>
+      )}
+
+      {mapOpen && (
+        <WorldMap
+          snapshot={snapshot}
+          weather={weather}
+          onlineCount={onlineCount}
+          waypointId={waypointId}
+          blockedNames={blockedNames}
+          onClose={() => setMapOpen(false)}
+          onWaypoint={chooseWaypoint}
+          onTravel={travelToWaypoint}
+        />
+      )}
+    </div>
+  )
+}
+
+function EntryScreen({
+  custom,
+  name,
+  onName,
+  onEnter,
+  onHome,
+}: {
+  custom: PetCustom
+  name: string
+  onName: (name: string) => void
+  onEnter: () => void
+  onHome: () => void
+}) {
+  return (
+    <div className="relative min-h-dvh overflow-hidden bg-[#173d34] text-[#f8f2e6]">
+      <div className="absolute inset-0 opacity-80"><PlayBackdrop place="garden" /></div>
+      <div className="absolute inset-0 bg-[linear-gradient(110deg,rgba(18,52,44,.97)_0%,rgba(18,52,44,.84)_46%,rgba(18,52,44,.24)_100%)]" />
+      <div className="relative mx-auto grid min-h-dvh max-w-[1280px] items-center gap-10 px-6 py-12 lg:grid-cols-[1.05fr_.95fr] lg:px-12">
+        <div className="max-w-[560px]">
+          <button className="mb-10 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-white/65 transition hover:text-white" onClick={onHome}>
+            <ArrowLeft size={14} /> Back to your quiet room
+          </button>
+          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] backdrop-blur">
+            <Globe2 size={13} /> One shared world · local live prototype
+          </span>
+          <h1 className="font-display mt-6 text-[54px] leading-[0.95] tracking-[-0.04em] md:text-[76px]">Virtual Pet<br /><em className="text-[#f0c57d]">Sunny Meadow.</em></h1>
+          <p className="mt-6 max-w-[480px] text-[14px] leading-relaxed text-white/72">
+            Bring your companion out of Home. Meet the meadow residents, walk up to their pets, share a wave, and join a public world where everyone stays in the same social space.
+          </p>
+          <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-2.5">
+            <EntryStat value="1" label="shared world" />
+            <EntryStat value="8" label="garden zones" />
+            <EntryStat value="8" label="resident pairs" />
+          </div>
+          <div className="mt-8 rounded-[24px] border border-white/20 bg-[#f8f2e6] p-3 text-[#1d443a] shadow-2xl sm:flex sm:items-center sm:gap-3">
+            <label className="flex-1 px-3 py-2">
+              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#78837b]">Your meadow name</span>
+              <input
+                value={name}
+                maxLength={18}
+                onChange={event => onName(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Enter') onEnter() }}
+                className="mt-1 w-full bg-transparent text-[17px] font-semibold outline-none placeholder:text-[#a8aea6]"
+                placeholder="Choose a nickname"
+                aria-label="Your meadow name"
+              />
+            </label>
+            <button className="mt-2 flex w-full items-center justify-center gap-2 rounded-[18px] bg-[#204d43] px-5 py-3.5 text-[12px] font-semibold text-white transition hover:bg-[#163b33] active:scale-[.99] sm:mt-0 sm:w-auto" onClick={onEnter}>
+              Enter the meadow <ArrowUpRight size={15} />
+            </button>
+          </div>
+          <p className="mt-3 text-[10.5px] leading-relaxed text-white/50">
+            No account or external server. Open this page in a second browser tab to test another player. Your pet, outfit and care state carry over from Home.
+          </p>
+        </div>
+
+        <div className="relative mx-auto hidden w-full max-w-[500px] lg:block">
+          <div className="absolute -left-8 top-16 h-44 w-44 rounded-full bg-[#f3c973]/20 blur-3xl" />
+          <div className="absolute -right-4 bottom-8 h-56 w-56 rounded-full bg-[#8fc7ae]/20 blur-3xl" />
+          <div className="relative overflow-hidden rounded-[38px] border border-white/25 bg-[#f8f1e4]/15 p-4 shadow-[0_35px_100px_-25px_rgba(0,0,0,.7)] backdrop-blur-xl">
+            <div className="relative aspect-[4/4.4] overflow-hidden rounded-[30px] bg-[#f6e8d2]">
+              <div className="absolute inset-x-0 top-0 h-[58%] bg-[linear-gradient(180deg,#bad4c1,#dce6cf)]" />
+              <div className="absolute inset-x-0 bottom-0 h-[42%] bg-[#c6b78e]" />
+              <div className="absolute left-1/2 top-[40%] h-24 w-24 -translate-x-1/2 rounded-full bg-[#fff2c0]/40 blur-2xl" />
+              <div className="absolute inset-x-5 bottom-4 top-7"><PetCanvas custom={custom} mood="excited" mode="spin" className="h-full w-full" groundShadow={false} /></div>
+              <div className="absolute left-5 top-5 rounded-full bg-[#fbf7ed]/85 px-3 py-1.5 text-[10px] font-semibold text-[#355447] shadow-sm">{custom.name} is ready</div>
+              <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl border border-white/45 bg-[#fbf7ed]/80 px-3.5 py-3 backdrop-blur">
+                <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Carried from Home</p><p className="mt-0.5 text-[13px] font-semibold text-[#213f36]">{custom.species} · {custom.accessory === 'None' ? 'no accessory' : custom.accessory}</p></div>
+                <PawPrint size={21} className="text-[#5f786b]" />
+              </div>
+            </div>
+          </div>
+          <div className="absolute -bottom-5 right-7 rounded-2xl border border-white/20 bg-[#204d43]/85 px-4 py-3 shadow-xl backdrop-blur">
+            <p className="text-[9px] uppercase tracking-[0.18em] text-white/50">A meadow note</p>
+            <p className="mt-1 max-w-[220px] text-[11px] leading-relaxed text-white/80">Companions have their own social battery. Some prefer a quiet hello before play.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function EntryStat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="rounded-2xl border border-white/15 bg-white/8 px-3 py-3 backdrop-blur">
+      <strong className="font-display block text-[24px] italic text-[#f0c57d]">{value}</strong>
+      <span className="mt-0.5 block text-[9px] uppercase tracking-[0.15em] text-white/50">{label}</span>
+    </div>
+  )
+}
+
+function SelectionPanel({
+  selected,
+  ownPet,
+  ownPlayer,
+  canReach,
+  canTouchPet,
+  busy,
+  onClose,
+  onAction,
+  onRecall,
+  onBlock,
+  onReport,
+}: {
+  selected: SelectedEntity
+  ownPet: boolean
+  ownPlayer: boolean
+  canReach: boolean
+  canTouchPet: boolean
+  busy: boolean
+  onClose: () => void
+  onAction: (action: InteractionAction) => void
+  onRecall: () => void
+  onBlock: () => void
+  onReport: () => void
+}) {
+  const pet = selected.type === 'pet'
+  const disabled = !canReach || busy || (pet && !canTouchPet)
+  return (
+    <aside className="absolute right-4 top-[94px] z-30 w-[min(310px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/94 p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:right-6 md:top-[100px]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className={`grid h-11 w-11 place-items-center rounded-2xl ${pet ? 'bg-[#f2e3c9] text-[#8d6537]' : 'bg-[#dfeadf] text-[#416553]'}`}>
+            {pet ? <PawPrint size={19} /> : <Users size={19} />}
+          </span>
+          <div>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">{pet ? 'Nearby companion' : 'Nearby player'}</p>
+            <h3 className="font-display text-[21px] italic leading-tight text-[#1c3b33]">{selected.name}</h3>
+            <p className="mt-0.5 text-[10px] text-[#728078]">{pet ? `with ${selected.ownerName}` : 'Meadow explorer'} · {selected.distance.toFixed(1)} m</p>
+          </div>
+        </div>
+        <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e9e3d8]" onClick={onClose} aria-label="Close selection"><X size={14} /></button>
+      </div>
+
+      <div className="mt-4 flex items-center gap-2 rounded-xl bg-[#edf0e6] px-3 py-2 text-[10px] text-[#53675d]">
+        <Shield size={13} className={canReach ? 'text-[#568462]' : 'text-[#a28055]'} />
+        {!canReach ? 'Move closer to unlock interactions.' : pet && !canTouchPet ? 'This owner asked for a quiet hello only.' : busy ? 'Currently sharing a moment with someone else.' : 'Ready to say hello.'}
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {pet && (
+          <button className="selection-action" disabled={disabled} onClick={() => onAction('pet')}><Hand size={14} /> Pet</button>
+        )}
+        {pet && (
+          <button className="selection-action" disabled={disabled} onClick={() => onAction('play')}><Play size={14} /> Play</button>
+        )}
+        <button className="selection-action" disabled={disabled} onClick={() => onAction('wave')}><Sparkles size={14} /> Wave</button>
+        {ownPet ? (
+          <button className="selection-action" onClick={onRecall}><Footprints size={14} /> Recall</button>
+        ) : ownPlayer ? (
+          <button className="selection-action" disabled><Heart size={14} /> Your pet is with you</button>
+        ) : (
+          <button className="selection-action" onClick={() => { onBlock(); onClose() }}><Ban size={14} /> Hide</button>
+        )}
+      </div>
+
+      {!ownPlayer && (
+        <div className="mt-3 flex justify-end">
+          <button className="inline-flex items-center gap-1.5 text-[9.5px] text-[#879087] hover:text-[#b06b58]" onClick={onReport}><Flag size={11} /> Report locally</button>
+        </div>
+      )}
+    </aside>
+  )
+}
+
+function ChatPanel({
+  messages,
+  tab,
+  zone,
+  value,
+  endRef,
+  onTab,
+  onValue,
+  onSend,
+  onQuick,
+  onBlock,
+  onClose,
+}: {
+  messages: ChatMessage[]
+  tab: Exclude<ChatChannel, 'system'>
+  zone: string
+  value: string
+  endRef: RefObject<HTMLDivElement | null>
+  onTab: (tab: Exclude<ChatChannel, 'system'>) => void
+  onValue: (value: string) => void
+  onSend: () => void
+  onQuick: (phrase: string) => void
+  onBlock: (name: string) => void
+  onClose: () => void
+}) {
+  return (
+    <section className="absolute bottom-5 left-4 z-40 flex h-[min(430px,calc(100dvh-150px))] w-[min(370px,calc(100%-32px))] flex-col overflow-hidden rounded-[24px] border border-white/55 bg-[#fbf7ed]/96 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:left-5 md:bottom-[175px]">
+      <header className="border-b border-[#e2dbcd] px-4 pt-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#7c877f]">Meadow conversation</p>
+            <div className="mt-1 flex gap-1">
+              <button className={`chat-tab ${tab === 'nearby' ? 'active' : ''}`} onClick={() => onTab('nearby')}>Nearby · {zone}</button>
+              <button className={`chat-tab ${tab === 'world' ? 'active' : ''}`} onClick={() => onTab('world')}>World</button>
+            </div>
+          </div>
+          <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e8e2d6]" onClick={onClose} aria-label="Close chat"><X size={14} /></button>
+        </div>
+      </header>
+      <div className="min-h-0 flex-1 space-y-2 overflow-auto px-3.5 py-3">
+        {messages.length === 0 && <p className="mt-10 text-center text-[11px] text-[#8b938c]">No messages here yet. Say hello to the meadow.</p>}
+        {messages.map(message => message.channel === 'system' ? (
+          <div key={message.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-[#e9e8de] px-3 py-1.5 text-center text-[9.5px] leading-relaxed text-[#727e77]">{message.text}</div>
+        ) : (
+          <article key={message.id} className="group rounded-2xl border border-[#e5ded1] bg-white/65 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-[10.5px] text-[#2d4f43]">{message.fromName}</strong>
+              <span className="flex items-center gap-1 text-[8.5px] text-[#9aa19b]">
+                {new Date(message.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                {message.fromName !== 'You' && (
+                  <button className="invisible rounded p-0.5 hover:bg-[#ece4d8] group-hover:visible" onClick={() => onBlock(message.fromName)} title={`Hide ${message.fromName}`}><Ban size={10} /></button>
+                )}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-[#4c5f57]">{message.text}</p>
+          </article>
+        ))}
+        <div ref={endRef} />
+      </div>
+      <div className="border-t border-[#e2dbcd] p-3">
+        <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+          {['Hello!', 'Let’s play!', 'Meet at the pond?', 'Nice to meet you'].map(phrase => (
+            <button key={phrase} className="shrink-0 rounded-full border border-[#d9d1c4] bg-white/70 px-2.5 py-1 text-[9px] text-[#5b6e65] hover:bg-[#eef0e7]" onClick={() => onQuick(phrase)}>{phrase}</button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 rounded-2xl border border-[#d9d1c4] bg-white/75 p-1.5 pl-3">
+          <input value={value} maxLength={100} onChange={event => onValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') onSend() }} className="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-[#a5aca6]" placeholder={`Message the ${tab}`} aria-label="Chat message" />
+          <button className="grid h-8 w-8 place-items-center rounded-full bg-[#214d43] text-white disabled:opacity-40" disabled={!value.trim()} onClick={onSend} aria-label="Send message"><Send size={13} /></button>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function NearbyPanel({
+  entities,
+  onSelect,
+  onClose,
+}: {
+  entities: Array<MapEntity & { distance: number }>
+  onSelect: (id: string) => void
+  onClose: () => void
+}) {
+  return (
+    <aside className="absolute bottom-[82px] left-1/2 z-40 w-[min(340px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/96 p-3 shadow-2xl backdrop-blur-xl md:bottom-[83px]">
+      <div className="flex items-center justify-between px-1 pb-2">
+        <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Within 12 metres</p><h3 className="font-display text-[20px] italic">Nearby souls</h3></div>
+        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
+      </div>
+      <div className="max-h-[260px] space-y-1.5 overflow-auto">
+        {entities.length === 0 && <p className="py-6 text-center text-[11px] text-[#879089]">No one nearby. Follow the paths toward the landmarks.</p>}
+        {entities.map(entity => (
+          <button key={entity.id} className="flex w-full items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 text-left hover:border-[#ddd4c7] hover:bg-[#f1ece2]" onClick={() => onSelect(entity.id)}>
+            <span className={`grid h-8 w-8 place-items-center rounded-full ${entity.type === 'pet' ? 'bg-[#f0dfc2] text-[#8b6637]' : 'bg-[#e0eade] text-[#466954]'}`}>{entity.type === 'pet' ? <PawPrint size={14} /> : <Users size={14} />}</span>
+            <span className="min-w-0 flex-1"><strong className="block truncate text-[11.5px] text-[#2b493f]">{entity.name}</strong><span className="text-[9px] text-[#7c8981]">{entity.type === 'pet' ? `with ${entity.ownerName}` : 'player'} · {entity.zoneId}</span></span>
+            <span className="text-[9px] text-[#7e8a82]">{entity.distance.toFixed(1)} m</span>
+          </button>
+        ))}
+      </div>
+    </aside>
+  )
+}
+
+function ActivityPanel({ activity, countdown, onThrow }: { activity: WorldActivity; countdown: number; onThrow: () => void }) {
+  return (
+    <div className="pointer-events-auto w-[230px] rounded-[22px] border border-white/50 bg-[#fbf7ed]/94 p-3.5 shadow-xl backdrop-blur-xl">
+      <div className="flex items-center justify-between"><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b866f]">Shared activity</p><span className="rounded-full bg-[#eadfc8] px-2 py-1 text-[9px] font-semibold text-[#805f32]">{countdown}s</span></div>
+      <h3 className="font-display mt-1 text-[20px] italic text-[#263f36]">Fetch with friends</h3>
+      <p className="mt-1 text-[10px] text-[#6e7b73]">Started by {activity.startedBy} · score {activity.score}</p>
+      <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#214d43] px-3 py-2.5 text-[11px] font-semibold text-white hover:bg-[#173b34]" onClick={onThrow}><CircleDot size={14} /> Throw the shared ball</button>
+    </div>
+  )
+}
+
+function ActivityPill({ activity, countdown, onThrow }: { activity: WorldActivity; countdown: number; onThrow: () => void }) {
+  return (
+    <button className="rounded-full border border-white/45 bg-[#fbf7ed]/92 px-3 py-2 text-[10px] font-semibold text-[#2a4b40] shadow-lg backdrop-blur" onClick={onThrow}>
+      Fetch · {activity.score} · {countdown}s <CircleDot size={12} className="ml-1 inline" />
+    </button>
+  )
+}
+
+function HelpPanel({
+  allowPetting,
+  onAllowPetting,
+  onHome,
+  onOpenSecondWindow,
+  onClose,
+}: {
+  allowPetting: boolean
+  onAllowPetting: (value: boolean) => void
+  onHome: () => void
+  onOpenSecondWindow: () => void
+  onClose: () => void
+}) {
+  return (
+    <aside className="absolute right-4 top-[94px] z-50 w-[min(340px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/97 p-4 shadow-2xl backdrop-blur-xl">
+      <div className="flex items-start justify-between">
+        <div><p className="text-[9px] uppercase tracking-[0.2em] text-[#7c877f]">A soft introduction</p><h3 className="font-display mt-1 text-[24px] italic">How this world works</h3></div>
+        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
+      </div>
+      <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
+        <p><strong className="text-[#2d4a40]">Walk close.</strong> Petting and play unlock at 4.8 metres.</p>
+        <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
+        <p><strong className="text-[#2d4a40]">One world.</strong> Open another tab to test real same-browser co-presence.</p>
+      </div>
+      <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#e0d8ca] bg-white/60 px-3 py-2.5">
+        <span><strong className="block text-[10.5px] text-[#334e44]">Allow other players to pet your companion</strong><span className="text-[9px] text-[#7e8982]">You can change this at any time.</span></span>
+        <input type="checkbox" checked={allowPetting} onChange={event => onAllowPetting(event.target.checked)} className="h-4 w-4 accent-[#28594d]" />
+      </label>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button className="rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onOpenSecondWindow}><Globe2 size={12} className="mr-1 inline" /> Second window</button>
+        <button className="rounded-xl bg-[#214d43] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#173b34]" onClick={onHome}><ArrowLeft size={12} className="mr-1 inline" /> Back Home</button>
+      </div>
+    </aside>
+  )
+}
+
+function DebugPanel({
+  snapshot,
+  peers,
+  weather,
+  onWeather,
+  onTravel,
+  onRecall,
+  onReset,
+  onClose,
+}: {
+  snapshot: WorldSnapshot
+  peers: number
+  weather: WeatherMode
+  onWeather: (weather: WeatherMode) => void
+  onTravel: (poiId: string) => void
+  onRecall: () => void
+  onReset: () => void
+  onClose: () => void
+}) {
+  return (
+    <aside className="absolute bottom-5 left-4 z-40 w-[min(330px,calc(100%-32px))] rounded-[22px] border border-[#43584f]/20 bg-[#173b34]/93 p-4 text-white shadow-2xl backdrop-blur-xl md:left-[190px] md:bottom-[78px]">
+      <div className="flex items-center justify-between">
+        <div><p className="text-[8px] uppercase tracking-[0.2em] text-white/45">Course demo tools</p><h3 className="font-display text-[19px] italic">World console</h3></div>
+        <button className="grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20" onClick={onClose}><X size={12} /></button>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-1.5 text-[9px] text-white/65">
+        <Metric label="FPS" value={Math.round(snapshot.fps)} />
+        <Metric label="Peers" value={peers} />
+        <Metric label="Nearby" value={snapshot.nearbyCount} />
+      </div>
+      <p className="mt-3 text-[8.5px] uppercase tracking-[0.16em] text-white/40">Travel</p>
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+        {WORLD_POIS.slice(0, 6).map(poi => (
+          <button key={poi.id} className="rounded-lg bg-white/10 px-2 py-1.5 text-left text-[9px] text-white/75 hover:bg-white/18" onClick={() => onTravel(poi.id)}>{poi.name}</button>
+        ))}
+      </div>
+      <p className="mt-3 text-[8.5px] uppercase tracking-[0.16em] text-white/40">Weather</p>
+      <div className="mt-1.5 flex gap-1">
+        {WEATHER_ORDER.map(mode => {
+          const Icon = WEATHER_ICONS[mode]
+          return <button key={mode} className={`flex flex-1 items-center justify-center gap-1 rounded-lg py-1.5 text-[8.5px] ${weather === mode ? 'bg-[#e8c77f] text-[#3d321c]' : 'bg-white/10 text-white/65 hover:bg-white/18'}`} onClick={() => onWeather(mode)}><Icon size={10} />{mode}</button>
+        })}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-1.5">
+        <button className="rounded-lg bg-white/10 px-2 py-2 text-[9px] text-white/75 hover:bg-white/18" onClick={onRecall}>Recall pet</button>
+        <button className="rounded-lg bg-[#c6735f] px-2 py-2 text-[9px] font-semibold text-white hover:bg-[#b46350]" onClick={onReset}>Reset demo</button>
+      </div>
+    </aside>
+  )
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-lg bg-white/8 px-2 py-1.5">
+      <span className="block text-[7px] uppercase tracking-[0.14em] text-white/35">{label}</span>
+      <strong className="mt-0.5 block text-[12px] text-white/85">{value}</strong>
+    </div>
+  )
+}
+
+function MobileControl({ label, code, children }: { label: string; code: string; children: ReactNode }) {
+  const set = (down: boolean) => {
+    window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }))
+  }
+  return (
+    <button
+      className="grid h-12 w-12 touch-none place-items-center rounded-2xl border border-white/45 bg-[#fbf7ed]/88 text-[#2d5145] shadow-lg backdrop-blur active:scale-95 active:bg-[#e9e4d6]"
+      aria-label={label}
+      onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); set(true) }}
+      onPointerUp={() => set(false)}
+      onPointerCancel={() => set(false)}
+      onPointerLeave={() => set(false)}
+    >
+      {children}
+    </button>
+  )
+}

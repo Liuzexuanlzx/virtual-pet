@@ -1,0 +1,1164 @@
+import * as THREE from 'three'
+import {
+  BOT_PLAYERS,
+  WORLD_BOUNDS,
+  WORLD_POIS,
+  WORLD_ZONES,
+  distance2D,
+  poiById,
+  zoneAt,
+  type InteractionEvent,
+  type MapEntity,
+  type PeerPresence,
+  type PetMood,
+  type SelectedEntity,
+  type Vec3,
+  type WeatherMode,
+  type WorldAction,
+  type WorldSnapshot,
+} from '../world/worldData'
+import { buildPetRig, createRigAnim, disposeRig, tickRig, type Rig, type RigAnim } from './pet'
+import {
+  buildWorldEnvironment,
+  createHeartSprite,
+  createLabelSprite,
+  createPlayerAvatar,
+  standardMaterial,
+  type PlayerAvatarParts,
+  type WorldEnvironment,
+} from './worldBuilders'
+import type { PetCustom } from '../types/pet'
+
+interface WorldSceneOptions {
+  sessionId: string
+  playerName: string
+  playerColor: string
+  petCustom: PetCustom
+  reduced: boolean
+  onSnapshot?: (snapshot: WorldSnapshot) => void
+  onSelect?: (entity: SelectedEntity | null) => void
+  onZoneChange?: (zoneId: string) => void
+}
+
+interface PlayerEntity {
+  id: string
+  name: string
+  color: string
+  group: THREE.Group
+  avatar: PlayerAvatarParts
+  target: THREE.Vector3
+  zoneId: string
+  action: WorldAction
+  isLocal: boolean
+  isRemote: boolean
+  waveUntil: number
+  walkPhase: number
+}
+
+interface PetEntity {
+  id: string
+  ownerId: string
+  ownerName: string
+  name: string
+  custom: PetCustom
+  group: THREE.Group
+  model: THREE.Group
+  rig: Rig
+  anim: RigAnim
+  target: THREE.Vector3
+  zoneId: string
+  mood: PetMood
+  action: WorldAction
+  allowPetting: boolean
+  isLocal: boolean
+  isRemote: boolean
+  busyUntil: number
+  wanderAt: number
+  wanderTarget: THREE.Vector3
+  customKey: string
+}
+
+interface HeartEffect {
+  sprite: THREE.Sprite
+  velocity: THREE.Vector3
+  life: number
+}
+
+interface BallFlight {
+  start: THREE.Vector3
+  end: THREE.Vector3
+  startedAt: number
+  duration: number
+}
+
+function vec(position: Vec3) {
+  return new THREE.Vector3(position.x, position.y, position.z)
+}
+
+function plain(position: THREE.Vector3): Vec3 {
+  return { x: position.x, y: position.y, z: position.z }
+}
+
+const SPAWN_POINTS = Array.from({ length: 10 }, (_, index) => {
+  const angle = (index / 10) * Math.PI * 2
+  return new THREE.Vector3(Math.cos(angle) * 3.3, 0, 5.7 + Math.sin(angle) * 2.05)
+})
+
+function spawnPointFor(sessionId: string) {
+  let hash = 0
+  for (let i = 0; i < sessionId.length; i++) hash = (hash * 31 + sessionId.charCodeAt(i)) >>> 0
+  return SPAWN_POINTS[hash % SPAWN_POINTS.length].clone()
+}
+
+function angleLerp(current: number, target: number, alpha: number) {
+  let delta = ((target - current + Math.PI * 3) % (Math.PI * 2)) - Math.PI
+  if (Math.abs(delta) > Math.PI) delta -= Math.sign(delta) * Math.PI * 2
+  return current + delta * alpha
+}
+
+function petKey(custom: PetCustom) {
+  return JSON.stringify([custom.name, custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts])
+}
+
+function disposeObject(root: THREE.Object3D) {
+  const geometries = new Set<THREE.BufferGeometry>()
+  const materials = new Set<THREE.Material>()
+  const textures = new Set<THREE.Texture>()
+  root.traverse(object => {
+    const mesh = object as THREE.Mesh
+    if (mesh.geometry) geometries.add(mesh.geometry)
+    const material = (mesh as THREE.Mesh).material
+    if (Array.isArray(material)) material.forEach(item => materials.add(item))
+    else if (material) materials.add(material)
+  })
+  materials.forEach(material => {
+    const record = material as THREE.Material & {
+      map?: THREE.Texture
+      emissiveMap?: THREE.Texture
+      normalMap?: THREE.Texture
+      alphaMap?: THREE.Texture
+    }
+    if (record.map) textures.add(record.map)
+    if (record.emissiveMap) textures.add(record.emissiveMap)
+    if (record.normalMap) textures.add(record.normalMap)
+    if (record.alphaMap) textures.add(record.alphaMap)
+  })
+  geometries.forEach(item => item.dispose())
+  materials.forEach(item => item.dispose())
+  textures.forEach(item => item.dispose())
+}
+
+export class WorldScene {
+  private renderer: THREE.WebGLRenderer
+  private scene = new THREE.Scene()
+  private camera: THREE.PerspectiveCamera
+  private clock = new THREE.Clock()
+  private raf = 0
+  private disposed = false
+  private environment: WorldEnvironment
+  private canvas: HTMLCanvasElement
+  private options: WorldSceneOptions
+  private players = new Map<string, PlayerEntity>()
+  private pets = new Map<string, PetEntity>()
+  private remoteSessions = new Set<string>()
+  private selectionRing: THREE.Mesh
+  private waypointRing: THREE.Mesh
+  private effects: HeartEffect[] = []
+  private ballFlight: BallFlight | null = null
+  private selectedId: string | null = null
+  private lastZoneId = ''
+  private keys = new Set<string>()
+  private cameraYaw = Math.PI
+  private cameraPitch = 0.47
+  private cameraDistance = 11.5
+  private pointerId: number | null = null
+  private pointerMoved = 0
+  private pointerLastX = 0
+  private pointerLastY = 0
+  private pointerStartX = 0
+  private pointerStartY = 0
+  private localPlayerId: string
+  private localPetId: string
+  private fps = 60
+  private fpsFrames = 0
+  private fpsStartedAt = performance.now()
+  private snapshotAt = 0
+  private reduced: boolean
+  private blockedNames = new Set<string>()
+
+  constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
+    this.canvas = canvas
+    this.options = options
+    this.localPlayerId = options.sessionId
+    this.localPetId = `pet-${options.sessionId}`
+    this.reduced = options.reduced
+
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.06
+
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 90)
+    this.camera.position.set(0, 8, 18)
+    this.scene.background = new THREE.Color('#cfe4de')
+    this.scene.fog = new THREE.Fog('#cfe4de', 28, 54)
+    this.environment = buildWorldEnvironment(this.scene)
+
+    this.selectionRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.58, 0.74, 40),
+      new THREE.MeshBasicMaterial({ color: '#fff0a8', transparent: true, opacity: 0.92, side: THREE.DoubleSide }),
+    )
+    this.selectionRing.rotation.x = -Math.PI / 2
+    this.selectionRing.visible = false
+    this.selectionRing.renderOrder = 4
+    this.scene.add(this.selectionRing)
+
+    this.waypointRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 1.16, 42),
+      new THREE.MeshBasicMaterial({ color: '#f4cb65', transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+    )
+    this.waypointRing.rotation.x = -Math.PI / 2
+    this.waypointRing.visible = false
+    this.waypointRing.renderOrder = 3
+    this.scene.add(this.waypointRing)
+
+    this.createLocalPlayer()
+    this.createLocalPet(options.petCustom, options.playerName)
+    this.createBots()
+    this.bindEvents()
+    this.setWeather('day')
+    this.loop()
+  }
+
+  private createLocalPlayer() {
+    const position = spawnPointFor(this.localPlayerId)
+    const entity = this.addPlayer({
+      id: this.localPlayerId,
+      name: this.options.playerName,
+      color: this.options.playerColor,
+      position,
+      isLocal: true,
+      isRemote: false,
+      rotation: 0,
+    })
+    entity.zoneId = 'plaza'
+    entity.action = 'idle'
+  }
+
+  private createLocalPet(custom: PetCustom, ownerName: string) {
+    this.addPet({
+      id: this.localPetId,
+      ownerId: this.localPlayerId,
+      ownerName,
+      custom,
+      position: spawnPointFor(this.localPlayerId).add(new THREE.Vector3(1.05, 0, 0.65)),
+      isLocal: true,
+      isRemote: false,
+      allowPetting: true,
+      mood: 'happy',
+      action: 'idle',
+    })
+  }
+
+  private addPlayer(config: {
+    id: string
+    name: string
+    color: string
+    position: THREE.Vector3
+    isLocal: boolean
+    isRemote: boolean
+    rotation: number
+  }) {
+    const avatar = createPlayerAvatar(config.color)
+    const group = avatar.group
+    group.position.copy(config.position)
+    group.rotation.y = config.rotation
+    group.userData.entityId = config.id
+    group.userData.entityType = 'player'
+    const label = createLabelSprite(config.name, config.isLocal ? '#194d43' : '#263f3b')
+    label.position.set(0, 2.16, 0)
+    label.scale.set(1.38, 0.35, 1)
+    group.add(label)
+    this.scene.add(group)
+    const entity: PlayerEntity = {
+      id: config.id,
+      name: config.name,
+      color: config.color,
+      group,
+      avatar,
+      target: config.position.clone(),
+      zoneId: zoneAt(plain(config.position)).id,
+      action: 'idle',
+      isLocal: config.isLocal,
+      isRemote: config.isRemote,
+      waveUntil: 0,
+      walkPhase: 0,
+    }
+    this.players.set(config.id, entity)
+    return entity
+  }
+
+  private addPet(config: {
+    id: string
+    ownerId: string
+    ownerName: string
+    custom: PetCustom
+    position: THREE.Vector3
+    isLocal: boolean
+    isRemote: boolean
+    allowPetting: boolean
+    mood: PetMood
+    action: WorldAction
+  }) {
+    const group = new THREE.Group()
+    group.position.copy(config.position)
+    group.userData.entityId = config.id
+    group.userData.entityType = 'pet'
+    group.userData.ownerId = config.ownerId
+    group.userData.allowPetting = config.allowPetting
+    const model = new THREE.Group()
+    model.scale.setScalar(0.72)
+    const rig = buildPetRig(config.custom)
+    model.add(rig.root)
+    group.add(model)
+    const label = createLabelSprite(`${config.custom.name} · ${config.ownerName}`, '#755a43')
+    label.position.set(0, 1.08, 0)
+    label.scale.set(1.28, 0.32, 1)
+    group.add(label)
+    this.scene.add(group)
+    const entity: PetEntity = {
+      id: config.id,
+      ownerId: config.ownerId,
+      ownerName: config.ownerName,
+      name: config.custom.name,
+      custom: config.custom,
+      group,
+      model,
+      rig,
+      anim: createRigAnim(),
+      target: config.position.clone(),
+      zoneId: zoneAt(plain(config.position)).id,
+      mood: config.mood,
+      action: config.action,
+      allowPetting: config.allowPetting,
+      isLocal: config.isLocal,
+      isRemote: config.isRemote,
+      busyUntil: 0,
+      wanderAt: performance.now() + 2600 + Math.random() * 2600,
+      wanderTarget: config.position.clone(),
+      customKey: petKey(config.custom),
+    }
+    this.pets.set(config.id, entity)
+    return entity
+  }
+
+  private createBots() {
+    for (const bot of BOT_PLAYERS) {
+      const player = this.addPlayer({
+        id: bot.id,
+        name: bot.name,
+        color: bot.color,
+        position: vec(bot.start),
+        isLocal: false,
+        isRemote: false,
+        rotation: Math.random() * Math.PI * 2,
+      })
+      player.action = 'walk'
+      const petPosition = new THREE.Vector3(bot.start.x + 1.2, 0, bot.start.z + 0.8)
+      const petEntity = this.addPet({
+        id: `pet-${bot.id}`,
+        ownerId: bot.id,
+        ownerName: bot.name,
+        custom: bot.pet,
+        position: petPosition,
+        isLocal: false,
+        isRemote: false,
+        allowPetting: bot.allowPetting,
+        mood: 'happy',
+        action: 'idle',
+      })
+      petEntity.wanderAt = Number.POSITIVE_INFINITY
+    }
+  }
+
+  private bindEvents() {
+    this.canvas.style.touchAction = 'none'
+    this.canvas.addEventListener('pointerdown', this.onPointerDown)
+    this.canvas.addEventListener('pointermove', this.onPointerMove)
+    this.canvas.addEventListener('pointerup', this.onPointerUp)
+    this.canvas.addEventListener('pointercancel', this.onPointerUp)
+    this.canvas.addEventListener('wheel', this.onWheel, { passive: false })
+    window.addEventListener('keydown', this.onKeyDown)
+    window.addEventListener('keyup', this.onKeyUp)
+  }
+
+  private isTyping() {
+    const element = document.activeElement
+    return element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement
+  }
+
+  private onKeyDown = (event: KeyboardEvent) => {
+    if (this.isTyping()) return
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
+      event.preventDefault()
+      this.keys.add(event.code)
+    }
+  }
+
+  private onKeyUp = (event: KeyboardEvent) => {
+    this.keys.delete(event.code)
+  }
+
+  private onPointerDown = (event: PointerEvent) => {
+    this.canvas.focus()
+    this.pointerId = event.pointerId
+    this.pointerMoved = 0
+    this.pointerLastX = event.clientX
+    this.pointerLastY = event.clientY
+    this.pointerStartX = event.clientX
+    this.pointerStartY = event.clientY
+    this.canvas.setPointerCapture(event.pointerId)
+  }
+
+  private onPointerMove = (event: PointerEvent) => {
+    if (this.pointerId !== event.pointerId) return
+    const dx = event.clientX - this.pointerLastX
+    const dy = event.clientY - this.pointerLastY
+    this.pointerLastX = event.clientX
+    this.pointerLastY = event.clientY
+    this.pointerMoved += Math.abs(dx) + Math.abs(dy)
+    if (this.pointerMoved < 5) return
+    this.cameraYaw -= dx * 0.006
+    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch - dy * 0.004, 0.2, 0.82)
+  }
+
+  private onPointerUp = (event: PointerEvent) => {
+    if (this.pointerId !== event.pointerId) return
+    const moved = Math.hypot(event.clientX - this.pointerStartX, event.clientY - this.pointerStartY)
+    this.pointerId = null
+    if (moved < 6) this.pickAt(event.clientX, event.clientY)
+  }
+
+  private onWheel = (event: WheelEvent) => {
+    event.preventDefault()
+    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + Math.sign(event.deltaY) * 0.8, 7, 19)
+  }
+
+  private pickAt(clientX: number, clientY: number) {
+    const rectangle = this.canvas.getBoundingClientRect()
+    const pointer = new THREE.Vector2(
+      ((clientX - rectangle.left) / rectangle.width) * 2 - 1,
+      -((clientY - rectangle.top) / rectangle.height) * 2 + 1,
+    )
+    const raycaster = new THREE.Raycaster()
+    raycaster.setFromCamera(pointer, this.camera)
+    const roots = [...this.players.values()].map(player => player.group).concat([...this.pets.values()].map(pet => pet.group))
+    const hit = raycaster.intersectObjects(roots, true)[0]
+    if (!hit) {
+      this.setSelected(null)
+      return
+    }
+    let object: THREE.Object3D | null = hit.object
+    while (object && !object.userData.entityId) object = object.parent
+    const id = object?.userData.entityId as string | undefined
+    if (!id) return
+    this.setSelected(id)
+  }
+
+  setSelected(id: string | null) {
+    this.selectedId = id
+    if (!id) {
+      this.selectionRing.visible = false
+      this.options.onSelect?.(null)
+      return
+    }
+    const entity = this.getEntity(id)
+    if (!entity) {
+      this.selectionRing.visible = false
+      this.options.onSelect?.(null)
+      return
+    }
+    const local = this.players.get(this.localPlayerId)!
+    const position = 'avatar' in entity ? entity.group.position : entity.group.position
+    const distance = distance2D(plain(local.group.position), plain(position))
+    const isPet = 'allowPetting' in entity
+    this.options.onSelect?.({
+      id,
+      type: isPet ? 'pet' : 'player',
+      name: isPet ? entity.name : entity.name,
+      ownerId: isPet ? entity.ownerId : entity.id,
+      ownerName: isPet ? entity.ownerName : entity.name,
+      position: plain(position),
+      distance,
+      allowPetting: isPet ? entity.allowPetting : undefined,
+      action: entity.action,
+    })
+  }
+
+  private getEntity(id: string) {
+    return this.players.get(id) ?? this.pets.get(id)
+  }
+
+  private isPet(entity: PlayerEntity | PetEntity): entity is PetEntity {
+    return 'rig' in entity
+  }
+
+  setPetCustom(custom: PetCustom) {
+    const local = this.pets.get(this.localPetId)
+    if (!local) return
+    const key = petKey(custom)
+    if (local.customKey === key) return
+    this.scene.remove(local.group)
+    disposeRig(local.rig.root)
+    const group = new THREE.Group()
+    group.position.copy(local.group.position)
+    group.rotation.copy(local.group.rotation)
+    group.userData.entityId = local.id
+    group.userData.entityType = 'pet'
+    group.userData.ownerId = local.ownerId
+    group.userData.allowPetting = true
+    const model = new THREE.Group()
+    model.scale.setScalar(0.72)
+    const rig = buildPetRig(custom)
+    model.add(rig.root)
+    group.add(model)
+    const label = createLabelSprite(`${custom.name} · ${this.options.playerName}`, '#755a43')
+    label.position.set(0, 1.08, 0)
+    label.scale.set(1.28, 0.32, 1)
+    group.add(label)
+    this.scene.add(group)
+    local.group = group
+    local.model = model
+    local.rig = rig
+    local.name = custom.name
+    local.custom = custom
+    local.customKey = key
+  }
+
+  setReduced(reduced: boolean) {
+    this.reduced = reduced
+  }
+
+  setBlockedNames(names: string[]) {
+    this.blockedNames = new Set(names)
+    for (const player of this.players.values()) {
+      if (player.isLocal) continue
+      player.group.visible = !this.blockedNames.has(player.name)
+    }
+    for (const pet of this.pets.values()) {
+      if (pet.isLocal) continue
+      pet.group.visible = !this.blockedNames.has(pet.ownerName) && !this.blockedNames.has(pet.name)
+    }
+    if (this.selectedId) {
+      const selected = this.getEntity(this.selectedId)
+      if (selected && !selected.group.visible) this.setSelected(null)
+    }
+  }
+
+  capture() {
+    this.renderer.render(this.scene, this.camera)
+    return this.canvas.toDataURL('image/png')
+  }
+
+  syncRemotePeers(peers: PeerPresence[]) {
+    const incoming = new Set(peers.map(peer => peer.sessionId))
+    for (const sessionId of [...this.remoteSessions]) {
+      if (incoming.has(sessionId)) continue
+      this.removePlayer(sessionId)
+      this.removePet(`pet-${sessionId}`)
+      this.remoteSessions.delete(sessionId)
+    }
+
+    for (const peer of peers) {
+      this.remoteSessions.add(peer.sessionId)
+      let player = this.players.get(peer.player.id)
+      if (!player) {
+        player = this.addPlayer({
+          id: peer.player.id,
+          name: peer.player.name,
+          color: peer.player.color,
+          position: vec(peer.player.position),
+          isLocal: false,
+          isRemote: true,
+          rotation: peer.player.rotation,
+        })
+      }
+      player.target.set(peer.player.position.x, peer.player.position.y, peer.player.position.z)
+      player.zoneId = peer.player.zoneId
+      player.action = peer.player.action
+      if (peer.player.action === 'wave') player.waveUntil = Date.now() + 1200
+
+      let pet = this.pets.get(peer.pet.id)
+      if (!pet) {
+        pet = this.addPet({
+          id: peer.pet.id,
+          ownerId: peer.pet.ownerId,
+          ownerName: peer.pet.ownerName,
+          custom: peer.pet.custom,
+          position: vec(peer.pet.position),
+          isLocal: false,
+          isRemote: true,
+          allowPetting: peer.pet.allowPetting,
+          mood: peer.pet.mood,
+          action: peer.pet.action,
+        })
+      } else if (pet.customKey !== petKey(peer.pet.custom)) {
+        this.removePet(pet.id)
+        pet = this.addPet({
+          id: peer.pet.id,
+          ownerId: peer.pet.ownerId,
+          ownerName: peer.pet.ownerName,
+          custom: peer.pet.custom,
+          position: vec(peer.pet.position),
+          isLocal: false,
+          isRemote: true,
+          allowPetting: peer.pet.allowPetting,
+          mood: peer.pet.mood,
+          action: peer.pet.action,
+        })
+      }
+      pet.target.set(peer.pet.position.x, peer.pet.position.y, peer.pet.position.z)
+      pet.zoneId = peer.pet.zoneId
+      pet.mood = peer.pet.mood
+      pet.action = peer.pet.action
+      pet.allowPetting = peer.pet.allowPetting
+      pet.group.userData.allowPetting = peer.pet.allowPetting
+    }
+  }
+
+  private removePlayer(id: string) {
+    const player = this.players.get(id)
+    if (!player) return
+    this.scene.remove(player.group)
+    disposeObject(player.group)
+    this.players.delete(id)
+    if (this.selectedId === id) this.setSelected(null)
+  }
+
+  private removePet(id: string) {
+    const pet = this.pets.get(id)
+    if (!pet) return
+    this.scene.remove(pet.group)
+    disposeRig(pet.rig.root)
+    disposeObject(pet.group)
+    this.pets.delete(id)
+    if (this.selectedId === id) this.setSelected(null)
+  }
+
+  setWeather(weather: WeatherMode) {
+    const daytime = weather === 'day' || weather === 'sunset'
+    const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
+      day: { background: '#cfe4de', fog: '#cfe4de', hemiSky: '#f7f3dd', hemiGround: '#638560', sun: '#fff4d2', hemi: 2.1, sunIntensity: 2.3 },
+      sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe2bc', hemiGround: '#775f4a', sun: '#ffb876', hemi: 1.55, sunIntensity: 2.1 },
+      rain: { background: '#9eafb3', fog: '#aab9bb', hemiSky: '#dce7e8', hemiGround: '#566b5d', sun: '#dce7e8', hemi: 1.2, sunIntensity: 0.65 },
+      night: { background: '#1d2b36', fog: '#243440', hemiSky: '#b5d2dd', hemiGround: '#1c2d2a', sun: '#9fb6d9', hemi: 0.55, sunIntensity: 0.35 },
+    }
+    const palette = palettes[weather]
+    this.scene.background = new THREE.Color(palette.background)
+    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.set(palette.fog)
+    this.environment.hemi.color.set(palette.hemiSky)
+    this.environment.hemi.groundColor.set(palette.hemiGround)
+    this.environment.hemi.intensity = palette.hemi
+    this.environment.sun.color.set(palette.sun)
+    this.environment.sun.intensity = palette.sunIntensity
+    this.environment.rain.visible = weather === 'rain'
+    this.environment.fireflies.visible = weather === 'night'
+    for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.45 : 1.25
+  }
+
+  setWaypoint(poiId: string | null) {
+    const poi = poiId ? poiById(poiId) : null
+    if (!poi) {
+      this.waypointRing.visible = false
+      return
+    }
+    this.waypointRing.position.set(poi.position.x, 0.085, poi.position.z)
+    this.waypointRing.visible = true
+  }
+
+  teleportToPoi(poiId: string) {
+    const poi = poiById(poiId)
+    if (!poi) return
+    const player = this.players.get(this.localPlayerId)
+    if (!player) return
+    const target = new THREE.Vector3(poi.position.x, 0, poi.position.z + 1.8)
+    this.resolvePosition(target, 0.4)
+    player.group.position.copy(target)
+    player.target.copy(target)
+    const pet = this.pets.get(this.localPetId)
+    if (pet) {
+      pet.group.position.set(target.x + 1, 0, target.z + 0.7)
+      pet.target.copy(pet.group.position)
+    }
+  }
+
+  recallPet() {
+    const player = this.players.get(this.localPlayerId)
+    const pet = this.pets.get(this.localPetId)
+    if (!player || !pet) return
+    pet.group.position.set(player.group.position.x + 1.1, 0, player.group.position.z + 0.8)
+    pet.target.copy(pet.group.position)
+    pet.action = 'idle'
+    this.spawnHearts(pet.group.position, 2)
+  }
+
+  triggerInteraction(interaction: InteractionEvent) {
+    const source = this.getEntity(interaction.fromId)
+    const target = this.getEntity(interaction.targetId)
+    if (!source || !target) return
+    const sourcePosition = source.group.position
+    const targetPosition = target.group.position
+    const face = Math.atan2(targetPosition.x - sourcePosition.x, targetPosition.z - sourcePosition.z)
+    source.group.rotation.y = face
+    target.group.rotation.y = face + Math.PI
+    const now = Date.now()
+    if (interaction.action === 'play') {
+      if (this.isPet(source)) {
+        source.action = 'play'
+        source.busyUntil = now + interaction.duration
+        source.mood = 'excited'
+      }
+      if (this.isPet(target)) {
+        target.action = 'play'
+        target.busyUntil = now + interaction.duration
+        target.mood = 'excited'
+      }
+      this.spawnHearts(targetPosition, 4)
+    } else if (interaction.action === 'pet') {
+      if (!this.isPet(source)) {
+        source.action = 'pet'
+        source.waveUntil = now + interaction.duration
+      }
+      if (this.isPet(target)) {
+        target.action = 'pet'
+        target.busyUntil = now + interaction.duration
+        target.mood = 'excited'
+      }
+      this.spawnHearts(targetPosition, 3)
+    } else {
+      if (!this.isPet(source)) {
+        source.action = 'wave'
+        source.waveUntil = now + interaction.duration
+      }
+      if (this.isPet(target)) {
+        target.action = 'pet'
+        target.busyUntil = now + interaction.duration
+      }
+      this.spawnHearts(targetPosition, 1)
+    }
+    if (this.selectedId === target.id) this.setSelected(target.id)
+  }
+
+  throwBall() {
+    const ball = this.environment.ball
+    const player = this.players.get(this.localPlayerId)
+    const pet = this.pets.get(this.localPetId)
+    if (!player || !pet) return
+    const angle = Math.random() * Math.PI * 2
+    const end = new THREE.Vector3(-11 + Math.cos(angle) * 3.4, 0.24, -2 + Math.sin(angle) * 3.4)
+    this.ballFlight = {
+      start: ball.position.clone(),
+      end,
+      startedAt: performance.now(),
+      duration: 780,
+    }
+    pet.action = 'fetch'
+    pet.busyUntil = Date.now() + 2600
+    pet.target.copy(end)
+    pet.mood = 'excited'
+  }
+
+  private spawnHearts(position: THREE.Vector3, count: number) {
+    for (let i = 0; i < count; i++) {
+      const sprite = createHeartSprite()
+      sprite.position.set(position.x + (Math.random() - 0.5) * 0.7, 0.75 + Math.random() * 0.4, position.z + (Math.random() - 0.5) * 0.7)
+      sprite.scale.set(0.25, 0.25, 1)
+      this.scene.add(sprite)
+      this.effects.push({
+        sprite,
+        velocity: new THREE.Vector3((Math.random() - 0.5) * 0.35, 0.8 + Math.random() * 0.35, (Math.random() - 0.5) * 0.35),
+        life: 0,
+      })
+    }
+  }
+
+  private resolvePosition(position: THREE.Vector3, radius = 0.28) {
+    position.x = THREE.MathUtils.clamp(position.x, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
+    position.z = THREE.MathUtils.clamp(position.z, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
+    const pushOut = (centerX: number, centerZ: number, obstacleRadius: number) => {
+      const dx = position.x - centerX
+      const dz = position.z - centerZ
+      const distance = Math.hypot(dx, dz)
+      const minDistance = obstacleRadius + radius
+      if (distance < minDistance) {
+        const scale = distance < 0.001 ? 1 : minDistance / distance
+        position.x = centerX + (distance < 0.001 ? minDistance : dx * scale)
+        position.z = centerZ + (distance < 0.001 ? minDistance : dz * scale)
+      }
+    }
+    pushOut(0, 0, 2.45)
+    pushOut(0, -13, 4.35)
+    return position
+  }
+
+  private updateLocalPlayer(dt: number) {
+    const player = this.players.get(this.localPlayerId)
+    if (!player) return
+    const direction = new THREE.Vector3()
+    const forward = new THREE.Vector3(-Math.sin(this.cameraYaw), 0, -Math.cos(this.cameraYaw))
+    const right = new THREE.Vector3(Math.cos(this.cameraYaw), 0, -Math.sin(this.cameraYaw))
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) direction.add(forward)
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) direction.sub(forward)
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) direction.add(right)
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) direction.sub(right)
+    const moving = direction.lengthSq() > 0
+    if (moving) {
+      direction.normalize()
+      const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')
+      const speed = running ? 6.6 : 3.9
+      player.group.position.addScaledVector(direction, speed * dt)
+      this.resolvePosition(player.group.position)
+      player.group.rotation.y = angleLerp(player.group.rotation.y, Math.atan2(direction.x, direction.z), 0.18)
+      player.action = running ? 'run' : 'walk'
+    } else if (Date.now() > player.waveUntil) {
+      player.action = 'idle'
+    }
+    player.target.copy(player.group.position)
+    player.zoneId = zoneAt(plain(player.group.position)).id
+  }
+
+  private updateRemotePlayer(entity: PlayerEntity, dt: number) {
+    if (entity.isLocal) return
+    const distance = entity.group.position.distanceTo(entity.target)
+    if (distance > 0.03) {
+      const direction = entity.target.clone().sub(entity.group.position)
+      direction.y = 0
+      const step = Math.min(distance, (entity.isRemote ? 5.8 : 1.8) * dt)
+      entity.group.position.addScaledVector(direction.normalize(), step)
+      entity.group.rotation.y = angleLerp(entity.group.rotation.y, Math.atan2(direction.x, direction.z), 0.18)
+      entity.walkPhase += dt * 7
+    }
+    if (!entity.isRemote) {
+      this.updateBotPlayer(entity)
+    }
+  }
+
+  private updateBotPlayer(entity: PlayerEntity) {
+    const bot = BOT_PLAYERS.find(item => item.id === entity.id)
+    if (!bot) return
+    // Residents follow a clock-based patrol so every browser tab sees the same
+    // world state instead of each tab inventing its own random walk.
+    let hash = 0
+    for (let i = 0; i < bot.id.length; i++) hash = (hash * 31 + bot.id.charCodeAt(i)) >>> 0
+    const travelSeconds = 9
+    const pauseSeconds = 2.8
+    const legDuration = travelSeconds + pauseSeconds
+    const cycle = bot.waypoints.length * legDuration
+    const elapsed = (Date.now() / 1000 + (hash % 97)) % cycle
+    const leg = Math.floor(elapsed / legDuration)
+    const legTime = elapsed % legDuration
+    const from = bot.waypoints[leg % bot.waypoints.length]
+    const to = bot.waypoints[(leg + 1) % bot.waypoints.length]
+    if (legTime < pauseSeconds) {
+      entity.target.set(to.x, 0, to.z)
+      entity.action = 'idle'
+      return
+    }
+    const progress = (legTime - pauseSeconds) / travelSeconds
+    const eased = progress * progress * (3 - 2 * progress)
+    entity.target.set(
+      from.x + (to.x - from.x) * eased,
+      0,
+      from.z + (to.z - from.z) * eased,
+    )
+    entity.action = 'walk'
+  }
+
+  private updatePlayerVisual(entity: PlayerEntity, dt: number) {
+    const speed = entity.group.position.distanceTo(entity.target)
+    const moving = entity.action === 'walk' || entity.action === 'run'
+    const multiplier = entity.action === 'run' ? 13 : 8
+    if (moving || speed > 0.08) entity.walkPhase += dt * multiplier
+    const swing = moving ? Math.sin(entity.walkPhase) * 0.46 : 0
+    entity.avatar.legs[0].rotation.x = swing
+    entity.avatar.legs[1].rotation.x = -swing
+    entity.avatar.arms[0].rotation.x = -swing * 0.7
+    const isWaving = entity.action === 'wave' || (Date.now() < entity.waveUntil && entity.action !== 'pet')
+    const isPetting = entity.action === 'pet' && Date.now() < entity.waveUntil
+    entity.avatar.arms[1].rotation.x = isPetting ? -0.72 : swing * 0.7
+    entity.avatar.arms[1].rotation.z = isWaving ? -2.1 : isPetting ? -1.05 : 0.08
+    entity.avatar.body.position.y = 1.0 + (moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : 0)
+    entity.avatar.head.position.y = 1.62 + (moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.018 : 0)
+  }
+
+  private updatePets(dt: number, nowMs: number) {
+    const localPlayer = this.players.get(this.localPlayerId)
+    for (const pet of this.pets.values()) {
+      let desired = pet.target
+      if (pet.isLocal && localPlayer) {
+        if (pet.busyUntil < nowMs) {
+          if (localPlayer.action === 'walk' || localPlayer.action === 'run') {
+            const behind = new THREE.Vector3(-Math.sin(localPlayer.group.rotation.y), 0, -Math.cos(localPlayer.group.rotation.y))
+            const side = new THREE.Vector3(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
+            desired = localPlayer.group.position.clone().addScaledVector(behind, 1.75).addScaledVector(side, 0.7)
+            pet.action = 'walk'
+          } else {
+            if (nowMs > pet.wanderAt) {
+              const angle = Math.random() * Math.PI * 2
+              pet.wanderTarget.set(
+                localPlayer.group.position.x + Math.cos(angle) * (0.9 + Math.random() * 1.8),
+                0,
+                localPlayer.group.position.z + Math.sin(angle) * (0.9 + Math.random() * 1.8),
+              )
+              pet.wanderAt = nowMs + 3000 + Math.random() * 4000
+            }
+            desired = pet.wanderTarget.clone()
+            if (pet.group.position.distanceTo(desired) < 0.2) pet.action = 'idle'
+            else pet.action = 'walk'
+          }
+        }
+        pet.target.copy(desired)
+      } else if (!pet.isRemote) {
+        const owner = this.players.get(pet.ownerId)
+        if (owner && pet.busyUntil < nowMs) {
+          const behind = new THREE.Vector3(-Math.sin(owner.group.rotation.y), 0, -Math.cos(owner.group.rotation.y))
+          const side = new THREE.Vector3(Math.cos(owner.group.rotation.y), 0, -Math.sin(owner.group.rotation.y))
+          pet.target.copy(owner.group.position).addScaledVector(behind, 1.65).addScaledVector(side, 0.55)
+          pet.action = owner.action === 'walk' || owner.action === 'run' ? 'walk' : 'idle'
+        }
+      }
+
+      const distance = pet.group.position.distanceTo(pet.target)
+      if (distance > 7.5) {
+        pet.group.position.set(pet.target.x + 0.7, 0, pet.target.z + 0.5)
+      } else if (distance > 0.15) {
+        const direction = pet.target.clone().sub(pet.group.position)
+        direction.y = 0
+        const speed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
+        pet.group.position.addScaledVector(direction.normalize(), Math.min(distance, speed * dt))
+        this.resolvePosition(pet.group.position, 0.2)
+        pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), 0.2)
+      }
+      if (pet.busyUntil > 0 && nowMs > pet.busyUntil) {
+        pet.busyUntil = 0
+        pet.action = 'idle'
+        pet.mood = 'happy'
+      }
+      pet.zoneId = zoneAt(plain(pet.group.position)).id
+      tickRig(pet.rig, pet.anim, this.clock.elapsedTime, dt, pet.mood, this.reduced)
+      pet.model.position.y = pet.action === 'play' || pet.action === 'pet' ? Math.abs(Math.sin(this.clock.elapsedTime * 4)) * 0.06 : 0
+    }
+  }
+
+  private updateBall() {
+    if (!this.ballFlight) return
+    const now = performance.now()
+    const progress = THREE.MathUtils.clamp((now - this.ballFlight.startedAt) / this.ballFlight.duration, 0, 1)
+    const position = this.ballFlight.start.clone().lerp(this.ballFlight.end, progress)
+    position.y = 0.24 + Math.sin(progress * Math.PI) * 2.2
+    this.environment.ball.position.copy(position)
+    if (progress >= 1) {
+      this.environment.ball.position.set(-11, 0.24, -2)
+      this.ballFlight = null
+    }
+  }
+
+  private updateEffects(dt: number) {
+    for (const effect of this.effects) {
+      effect.life += dt
+      effect.sprite.position.addScaledVector(effect.velocity, dt)
+      const material = effect.sprite.material as THREE.SpriteMaterial
+      material.opacity = Math.max(0, 1 - effect.life / 1.45)
+      const scale = 0.25 + effect.life * 0.18
+      effect.sprite.scale.set(scale, scale, 1)
+    }
+    const finished = this.effects.filter(effect => effect.life > 1.45)
+    for (const effect of finished) {
+      this.scene.remove(effect.sprite)
+      const material = effect.sprite.material as THREE.SpriteMaterial
+      material.map?.dispose()
+      material.dispose()
+    }
+    this.effects = this.effects.filter(effect => effect.life <= 1.45)
+  }
+
+  private updateEnvironment(dt: number) {
+    if (this.environment.rain.visible) {
+      const positions = this.environment.rain.geometry.getAttribute('position') as THREE.BufferAttribute
+      for (let i = 0; i < positions.count; i++) {
+        let y = positions.getY(i) - dt * 12
+        if (y < 0) y += 17
+        positions.setY(i, y)
+      }
+      positions.needsUpdate = true
+    }
+    if (this.environment.fireflies.visible) {
+      this.environment.fireflies.rotation.y += dt * 0.08
+      const material = this.environment.fireflies.material as THREE.PointsMaterial
+      material.opacity = 0.55 + Math.sin(this.clock.elapsedTime * 2) * 0.2
+    }
+    this.environment.poiRings.forEach((ring, id) => {
+      const material = ring.material as THREE.MeshBasicMaterial
+      material.opacity = id === 'fetch-field' ? 0.32 + Math.sin(this.clock.elapsedTime * 2) * 0.12 : 0.32
+    })
+  }
+
+  private updateCamera(dt: number) {
+    const player = this.players.get(this.localPlayerId)
+    if (!player) return
+    const target = player.group.position.clone().add(new THREE.Vector3(0, 1.25, 0))
+    const horizontal = Math.cos(this.cameraPitch) * this.cameraDistance
+    const cameraTarget = target.clone().add(new THREE.Vector3(
+      Math.sin(this.cameraYaw) * horizontal,
+      Math.sin(this.cameraPitch) * this.cameraDistance,
+      Math.cos(this.cameraYaw) * horizontal,
+    ))
+    const alpha = this.reduced ? 1 : Math.min(1, dt * 8)
+    this.camera.position.lerp(cameraTarget, alpha)
+    this.camera.lookAt(target)
+  }
+
+  private updateSelectionRing() {
+    if (!this.selectedId) {
+      this.selectionRing.visible = false
+      return
+    }
+    const entity = this.getEntity(this.selectedId)
+    if (!entity) {
+      this.selectionRing.visible = false
+      return
+    }
+    this.selectionRing.visible = true
+    this.selectionRing.position.set(entity.group.position.x, 0.09, entity.group.position.z)
+    const scale = this.isPet(entity) ? 0.72 : 0.9
+    this.selectionRing.scale.setScalar(scale + Math.sin(this.clock.elapsedTime * 3) * 0.04)
+    const material = this.selectionRing.material as THREE.MeshBasicMaterial
+    material.opacity = 0.68 + Math.sin(this.clock.elapsedTime * 3) * 0.2
+  }
+
+  private updateLabels() {
+    const local = this.players.get(this.localPlayerId)
+    if (!local) return
+    const localPosition = local.group.position
+    const all = [...this.players.values(), ...this.pets.values()]
+    for (const entity of all) {
+      const label = entity.group.children.find(child => child instanceof THREE.Sprite)
+      if (!label) continue
+      const distance = distance2D(plain(localPosition), plain(entity.group.position))
+      label.visible = distance < 24
+    }
+  }
+
+  private emitSnapshot(now: number) {
+    if (now - this.snapshotAt < 220) return
+    this.snapshotAt = now
+    const local = this.players.get(this.localPlayerId)
+    const localPet = this.pets.get(this.localPetId)
+    if (!local || !localPet) return
+
+    const entities: MapEntity[] = []
+    for (const player of this.players.values()) {
+      if (!player.group.visible) continue
+      entities.push({
+        id: player.id,
+        type: 'player',
+        name: player.name,
+        position: plain(player.group.position),
+        zoneId: player.zoneId,
+        action: player.action,
+      })
+    }
+    for (const pet of this.pets.values()) {
+      if (!pet.group.visible) continue
+      entities.push({
+        id: pet.id,
+        type: 'pet',
+        name: pet.name,
+        ownerName: pet.ownerName,
+        position: plain(pet.group.position),
+        zoneId: pet.zoneId,
+        action: pet.action,
+      })
+    }
+    const localPosition = plain(local.group.position)
+    const nearbyCount = entities.filter(entity => {
+      if (entity.id === local.id || entity.id === localPet.id) return false
+      return distance2D(localPosition, entity.position) < 10
+    }).length
+    const zone = zoneAt(localPosition)
+    if (zone.id !== this.lastZoneId) {
+      this.lastZoneId = zone.id
+      this.options.onZoneChange?.(zone.id)
+    }
+    this.options.onSnapshot?.({
+      playerId: this.localPlayerId,
+      petId: this.localPetId,
+      player: localPosition,
+      playerRotation: local.group.rotation.y,
+      pet: plain(localPet.group.position),
+      zoneId: zone.id,
+      entities,
+      fps: this.fps,
+      nearbyCount,
+    })
+    if (this.selectedId) this.setSelected(this.selectedId)
+  }
+
+  private loop = () => {
+    if (this.disposed) return
+    this.raf = requestAnimationFrame(this.loop)
+    const dt = Math.min(0.05, this.clock.getDelta())
+    const now = performance.now()
+    this.fpsFrames++
+    if (now - this.fpsStartedAt >= 1000) {
+      this.fps = (this.fpsFrames * 1000) / (now - this.fpsStartedAt)
+      this.fpsFrames = 0
+      this.fpsStartedAt = now
+    }
+    this.updateLocalPlayer(dt)
+    for (const player of this.players.values()) {
+      this.updateRemotePlayer(player, dt)
+      this.updatePlayerVisual(player, dt)
+    }
+    this.updatePets(dt, Date.now())
+    this.updateBall()
+    this.updateEffects(dt)
+    this.updateEnvironment(dt)
+    this.updateCamera(dt)
+    this.updateSelectionRing()
+    this.updateLabels()
+    this.emitSnapshot(now)
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  resize(width: number, height: number) {
+    this.camera.aspect = width / height
+    this.camera.updateProjectionMatrix()
+    this.renderer.setSize(width, height, false)
+  }
+
+  dispose() {
+    this.disposed = true
+    cancelAnimationFrame(this.raf)
+    this.canvas.removeEventListener('pointerdown', this.onPointerDown)
+    this.canvas.removeEventListener('pointermove', this.onPointerMove)
+    this.canvas.removeEventListener('pointerup', this.onPointerUp)
+    this.canvas.removeEventListener('pointercancel', this.onPointerUp)
+    this.canvas.removeEventListener('wheel', this.onWheel)
+    window.removeEventListener('keydown', this.onKeyDown)
+    window.removeEventListener('keyup', this.onKeyUp)
+    for (const pet of this.pets.values()) disposeRig(pet.rig.root)
+    disposeObject(this.scene)
+    this.renderer.dispose()
+  }
+}
+
+export const WORLD_SCENE_INFO = {
+  name: 'Virtual Pet shared meadow',
+  zones: WORLD_ZONES.length,
+  pois: WORLD_POIS.length,
+  material: standardMaterial('#ffffff', 0.9).color.getHexString(),
+}

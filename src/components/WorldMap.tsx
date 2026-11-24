@@ -1,0 +1,324 @@
+import {
+  Camera,
+  CircleDot,
+  Footprints,
+  MapPin,
+  Moon,
+  Navigation,
+  Sparkles,
+  Star,
+  Trees,
+  Waves,
+  X,
+} from 'lucide-react'
+import {
+  WEATHER_LABELS,
+  WORLD_POIS,
+  WORLD_ZONES,
+  worldToMap,
+  type WorldPoi,
+  type WorldSnapshot,
+  type WeatherMode,
+} from '../world/worldData'
+
+const POI_ICONS = {
+  map: MapPin,
+  sparkles: Sparkles,
+  ball: CircleDot,
+  moon: Moon,
+  water: Waves,
+  star: Star,
+  camera: Camera,
+  tree: Trees,
+} as const
+
+const ZONE_ICONS = {
+  plaza: MapPin,
+  meadow: Sparkles,
+  play: CircleDot,
+  rest: Moon,
+  water: Waves,
+  stage: Star,
+  photo: Camera,
+  woodland: Trees,
+} as const
+
+interface WorldMapProps {
+  snapshot: WorldSnapshot
+  weather: WeatherMode
+  onlineCount: number
+  waypointId: string | null
+  blockedNames: string[]
+  onClose: () => void
+  onWaypoint: (poi: WorldPoi | null) => void
+  onTravel: (poi: WorldPoi) => void
+}
+
+export default function WorldMap({
+  snapshot,
+  weather,
+  onlineCount,
+  waypointId,
+  blockedNames,
+  onClose,
+  onWaypoint,
+  onTravel,
+}: WorldMapProps) {
+  const waypoint = WORLD_POIS.find(poi => poi.id === waypointId) ?? null
+  const playerPoint = worldToMap(snapshot.player)
+  const visibleEntities = snapshot.entities.filter(entity => !blockedNames.includes(entity.name))
+  const nearbyZones = WORLD_ZONES.filter(zone => snapshot.entities.some(entity =>
+    entity.zoneId === zone.id && !blockedNames.includes(entity.name),
+  ))
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17352f]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
+      <section className="flex h-full max-h-[860px] w-full max-w-[1180px] flex-col overflow-hidden rounded-[30px] border border-white/45 bg-[#f7f2e8] shadow-[0_30px_100px_-20px_rgba(10,40,33,.6)]">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d8d1c2] bg-[#fbf8f1]/95 px-5 py-4 md:px-7">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#69766d]">One shared world</p>
+            <h2 className="font-display text-[27px] italic leading-tight text-[#203b35]">The Sunny Meadow map</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4e615a]">
+            <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{onlineCount} online</span>
+            <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{WEATHER_LABELS[weather]}</span>
+            <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">Current: {zoneName(snapshot.zoneId)}</span>
+            <button className="grid h-9 w-9 place-items-center rounded-full border border-[#d5ccbb] bg-white text-[#40534c] transition hover:bg-[#ece5d8]" onClick={onClose} aria-label="Close map">
+              <X size={16} />
+            </button>
+          </div>
+        </header>
+
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px]">
+          <div className="relative min-h-[420px] overflow-hidden bg-[#dce6d8]">
+            <MapArtwork />
+            <div className="absolute inset-0">
+              {WORLD_ZONES.map(zone => {
+                const point = worldToMap(zone.center)
+                return (
+                  <span
+                    key={zone.id}
+                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#31534a]/75"
+                    style={{ left: `${point.x}%`, top: `${point.y}%`, background: `${zone.soft}dd` }}
+                  >
+                    {zone.name}
+                  </span>
+                )
+              })}
+
+              {WORLD_POIS.map(poi => {
+                const Icon = POI_ICONS[poi.icon as keyof typeof POI_ICONS] ?? MapPin
+                return (
+                  <button
+                    key={poi.id}
+                    className={`absolute grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 shadow-sm transition hover:scale-110 ${
+                      waypointId === poi.id
+                        ? 'border-[#9d6d33] bg-[#f4ca69] text-[#5a411d]'
+                        : 'border-white/90 bg-[#355d53] text-white'
+                    }`}
+                    style={{ left: `${poi.mapX}%`, top: `${poi.mapY}%` }}
+                    onClick={() => onWaypoint(waypointId === poi.id ? null : poi)}
+                    title={`${poi.name}: ${poi.description}`}
+                    aria-label={`Set destination to ${poi.name}`}
+                  >
+                    <Icon size={16} strokeWidth={1.8} />
+                  </button>
+                )
+              })}
+
+              {visibleEntities.filter(entity => entity.type === 'player').map(entity => {
+                if (entity.id === snapshot.playerId) return null
+                const point = worldToMap(entity.position)
+                return <span key={entity.id} className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#c26858] shadow" style={{ left: `${point.x}%`, top: `${point.y}%` }} title={entity.name} />
+              })}
+              {visibleEntities.filter(entity => entity.type === 'pet').map(entity => {
+                const point = worldToMap(entity.position)
+                return <span key={entity.id} className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/80 bg-[#e5a468] shadow-sm" style={{ left: `${point.x}%`, top: `${point.y}%` }} title={`${entity.name} · ${entity.ownerName ?? ''}`} />
+              })}
+
+              <span
+                className="absolute grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] border-white bg-[#194d43] text-white shadow-lg"
+                style={{ left: `${playerPoint.x}%`, top: `${playerPoint.y}%` }}
+                title="You"
+              >
+                <Navigation
+                  size={15}
+                  style={{ transform: `rotate(${180 - (snapshot.playerRotation * 180) / Math.PI}deg)` }}
+                />
+              </span>
+              <span
+                className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#e1a257]"
+                style={{ left: `${worldToMap(snapshot.pet).x}%`, top: `${worldToMap(snapshot.pet).y}%` }}
+                title="Your companion"
+              />
+
+              {waypoint && <WaypointLine from={playerPoint} to={{ x: waypoint.mapX, y: waypoint.mapY }} />}
+            </div>
+
+            <div className="absolute bottom-4 left-4 rounded-2xl border border-white/70 bg-[#fffaf0]/90 px-3.5 py-2.5 text-[10px] leading-relaxed text-[#415950] shadow-sm backdrop-blur">
+              <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full border-2 border-white bg-[#194d43] align-middle" /> you
+              <span className="ml-3 mr-2 inline-block h-2 w-2 rounded-full bg-[#e1a257] align-middle" /> your pet
+              <span className="ml-3 mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#c26858] align-middle" /> nearby player
+            </div>
+          </div>
+
+          <aside className="flex min-h-0 flex-col border-t border-[#d8d1c2] bg-[#fbf8f1] lg:border-l lg:border-t-0">
+            <div className="border-b border-[#e2dbcf] p-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a847d]">Now exploring</p>
+              <h3 className="font-display mt-1 text-[25px] italic text-[#213d36]">{zoneName(snapshot.zoneId)}</h3>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[#627169]">
+                {snapshot.nearbyCount} nearby companions. Pick a landmark to place a destination ring.
+              </p>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                <Stat label="Online" value={onlineCount} />
+                <Stat label="Active zones" value={nearbyZones.length} />
+              </div>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-auto p-4">
+              <p className="mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a847d]">Landmarks</p>
+              <div className="space-y-2">
+                {WORLD_POIS.map(poi => {
+                  const Icon = POI_ICONS[poi.icon as keyof typeof POI_ICONS] ?? MapPin
+                  const distance = Math.hypot(snapshot.player.x - poi.position.x, snapshot.player.z - poi.position.z)
+                  const active = waypointId === poi.id
+                  return (
+                    <button
+                      key={poi.id}
+                      className={`w-full rounded-2xl border p-3 text-left transition ${active ? 'border-[#b78b48] bg-[#f3e5c7]' : 'border-[#e3dcd1] bg-white/65 hover:border-[#bdafa0] hover:bg-white'}`}
+                      onClick={() => onWaypoint(active ? null : poi)}
+                    >
+                      <span className="flex items-center gap-2 text-[12px] font-semibold text-[#263e38]"><Icon size={14} /> {poi.name}</span>
+                      <span className="mt-1 block text-[10.5px] text-[#6a776f]">{poi.description}</span>
+                      <span className="mt-2 flex items-center justify-between text-[10px] text-[#8a918a]">
+                        <span>{distance.toFixed(1)} m away</span>
+                        <span>{zoneName(poi.zoneId)}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="border-t border-[#e2dbcf] p-4">
+              {waypoint ? (
+                <>
+                  <div className="mb-2 flex items-center gap-2 text-[12px] font-semibold text-[#2c453e]">
+                    <Footprints size={14} /> Destination: {waypoint.name}
+                  </div>
+                  <div className="flex gap-2">
+                    <button className="flex-1 rounded-full border border-[#cec3b3] bg-white px-3 py-2 text-[11px] text-[#4a5b54] hover:bg-[#f2ece2]" onClick={() => onWaypoint(null)}>Clear</button>
+                    <button className="flex-1 rounded-full bg-[#214f45] px-3 py-2 text-[11px] text-white hover:bg-[#173b34]" onClick={() => onTravel(waypoint)}>Demo travel</button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-center text-[10.5px] leading-relaxed text-[#7a847e]">Select a landmark on the map or in the list.<br />“Demo travel” is only a prototype shortcut.</p>
+              )}
+            </div>
+          </aside>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export function WorldMiniMap({
+  snapshot,
+  blockedNames,
+  onClick,
+}: {
+  snapshot: WorldSnapshot
+  blockedNames: string[]
+  onClick: () => void
+}) {
+  const playerPoint = worldToMap(snapshot.player, 10)
+  const petPoint = worldToMap(snapshot.pet, 10)
+  const entities = snapshot.entities.filter(entity => !blockedNames.includes(entity.name))
+  return (
+    <button
+      onClick={onClick}
+      className="relative h-[142px] w-[142px] overflow-hidden rounded-[24px] border border-white/55 bg-[#dfe8d9] text-left shadow-[0_12px_36px_-12px_rgba(10,40,33,.55)] transition hover:scale-[1.02]"
+      title="Open world map"
+      aria-label="Open world map"
+    >
+      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
+        <rect width="100" height="100" fill="#d8e5d3" />
+        <path d="M50 10 L50 90 M10 49 L90 54 M25 70 L80 69" stroke="#eadcc4" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="50" cy="73" r="13" fill="#ead8b8" />
+        <circle cx="50" cy="52" r="8" fill="#88b17e" />
+        <circle cx="26" cy="49" r="9" fill="#edcaa2" />
+        <circle cx="74" cy="47" r="9" fill="#cfdabf" />
+        <circle cx="50" cy="25" r="7" fill="#8dc3ca" />
+        <rect x="77" y="64" width="12" height="8" rx="2" fill="#e7c4d7" />
+        <circle cx="22" cy="71" r="7" fill="#a8c39a" />
+      </svg>
+      {entities.filter(entity => entity.type === 'player').map(entity => {
+        const point = worldToMap(entity.position, 10)
+        return <span key={entity.id} className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#b85e50]" style={{ left: `${point.x}%`, top: `${point.y}%` }} />
+      })}
+      {entities.filter(entity => entity.type === 'pet').map(entity => {
+        const point = worldToMap(entity.position, 10)
+        return <span key={entity.id} className="absolute h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d89b55]" style={{ left: `${point.x}%`, top: `${point.y}%` }} />
+      })}
+      <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#194d43] shadow" style={{ left: `${playerPoint.x}%`, top: `${playerPoint.y}%` }} />
+      <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#e1a257]" style={{ left: `${petPoint.x}%`, top: `${petPoint.y}%` }} />
+      <span className="absolute bottom-2.5 left-3 rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#36564d]">World map</span>
+    </button>
+  )
+}
+
+function MapArtwork() {
+  return (
+    <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
+      <defs>
+        <linearGradient id="mapGradient" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0%" stopColor="#d8e6d4" />
+          <stop offset="100%" stopColor="#c9dcc7" />
+        </linearGradient>
+        <filter id="mapShadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2" floodColor="#24483e" floodOpacity=".15" />
+        </filter>
+      </defs>
+      <rect width="100" height="100" fill="url(#mapGradient)" />
+      {Array.from({ length: 16 }).map((_, index) => (
+        <circle key={index} cx={7 + (index * 17) % 88} cy={10 + (index * 29) % 82} r={3 + (index % 3)} fill="#84a783" opacity=".28" />
+      ))}
+      <path d="M50 13 L50 90 M14 49 L90 52 M26 47 L76 46 M28 70 L78 69" stroke="#efe2ca" strokeWidth="6" strokeLinecap="round" opacity=".95" />
+      <circle cx="50" cy="72" r="13" fill="#ead8ba" stroke="#d1bd9e" strokeWidth=".8" filter="url(#mapShadow)" />
+      <circle cx="50" cy="50" r="9" fill="#84ad7b" stroke="#6e9968" strokeWidth=".8" />
+      <circle cx="26" cy="47" r="10" fill="#e8c59e" stroke="#d0a777" strokeWidth=".8" />
+      <circle cx="74" cy="45" r="10" fill="#cbdabb" stroke="#9fb58f" strokeWidth=".8" />
+      <circle cx="50" cy="23" r="8" fill="#8bc6cd" stroke="#6aaeb8" strokeWidth=".8" filter="url(#mapShadow)" />
+      <rect x="38" y="70" width="24" height="10" rx="3" fill="#e8c5bf" stroke="#c89c94" strokeWidth=".8" />
+      <rect x="75" y="63" width="12" height="10" rx="3" fill="#ead1e0" stroke="#c59bb0" strokeWidth=".8" />
+      <circle cx="22" cy="71" r="8" fill="#a9c39a" stroke="#83a579" strokeWidth=".8" />
+      <path d="M16 12 Q25 5 34 12 T52 11 T70 12 T88 9" fill="none" stroke="#9abda0" strokeWidth="2" opacity=".6" />
+      <path d="M8 31 Q16 26 23 32 T40 31 M61 32 Q72 26 82 33 T96 30" fill="none" stroke="#a9c9b3" strokeWidth="1.2" opacity=".55" />
+      <path d="M12 87 Q20 81 30 86 T48 85 M59 86 Q69 81 79 87 T94 84" fill="none" stroke="#86ab91" strokeWidth="1.3" opacity=".55" />
+    </svg>
+  )
+}
+
+function WaypointLine({ from, to }: { from: { x: number; y: number }; to: { x: number; y: number } }) {
+  return (
+    <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true">
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#a26d31" strokeWidth=".8" strokeDasharray="1.8 1.4" strokeLinecap="round" opacity=".8" />
+    </svg>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl border border-[#e2dbcf] bg-white/65 px-3 py-2">
+      <span className="block text-[9px] uppercase tracking-[0.16em] text-[#8a918a]">{label}</span>
+      <strong className="mt-0.5 block text-[17px] text-[#2d4b42]">{value}</strong>
+    </div>
+  )
+}
+
+function zoneName(zoneId: string) {
+  return WORLD_ZONES.find(zone => zone.id === zoneId)?.name ?? 'Sunny Meadow'
+}
+
+// Keep the zone icon map explicit so future map layers can share one visual language.
+export const WORLD_MAP_ZONE_ICONS = ZONE_ICONS
