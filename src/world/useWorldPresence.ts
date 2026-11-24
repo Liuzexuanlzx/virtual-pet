@@ -6,6 +6,7 @@ import type {
   WeatherMode,
   WorldActivity,
   WorldPacket,
+  WorldTransport,
 } from './worldData'
 
 interface PresenceHandlers {
@@ -13,12 +14,21 @@ interface PresenceHandlers {
   onInteraction?: (event: InteractionEvent) => void
   onWeather?: (weather: WeatherMode, sessionId: string) => void
   onActivity?: (activity: WorldActivity, sessionId: string) => void
+  onInteractionRejected?: (reason: string, targetId: string) => void
+}
+
+function websocketUrl() {
+  const configured = import.meta.env.VITE_WORLD_SERVER_URL as string | undefined
+  if (!configured) return null
+  if (configured.startsWith('ws://') || configured.startsWith('wss://')) return configured
+  return `wss://${configured.replace(/^https?:\/\//, '').replace(/\/$/, '')}/world`
 }
 
 /**
- * A small same-origin multiplayer layer for the course demo.
- * Each browser tab acts as one client, and BroadcastChannel keeps the world
- * in sync without requiring an account, server or external network service.
+ * Multiplayer transport with a production-like primary path and a course-safe
+ * fallback:
+ * 1. WebSocket world server when VITE_WORLD_SERVER_URL is configured;
+ * 2. same-origin BroadcastChannel when running a local browser demo.
  */
 export function useWorldPresence(
   enabled: boolean,
@@ -27,7 +37,10 @@ export function useWorldPresence(
   handlers: PresenceHandlers,
 ) {
   const [peers, setPeers] = useState<Record<string, PeerPresence>>({})
+  const [transport, setTransport] = useState<WorldTransport>('offline')
   const channelRef = useRef<BroadcastChannel | null>(null)
+  const socketRef = useRef<WebSocket | null>(null)
+  const postRef = useRef<(packet: WorldPacket) => void>(() => undefined)
   const presenceGetter = useRef(getPresence)
   const handlerRef = useRef(handlers)
 
@@ -40,18 +53,22 @@ export function useWorldPresence(
   }, [handlers])
 
   useEffect(() => {
-    if (!enabled || typeof BroadcastChannel === 'undefined') return
-    const channel = new BroadcastChannel('virtual-pet-world-v1')
+    if (!enabled) return
+
+    let stopped = false
+    let reconnectTimer = 0
+    const channel = typeof BroadcastChannel !== 'undefined'
+      ? new BroadcastChannel('virtual-pet-world-v1')
+      : null
     channelRef.current = channel
 
-    const post = (packet: WorldPacket) => channel.postMessage(packet)
     const sendPresence = () => {
       const presence = presenceGetter.current()
-      if (presence) post({ type: 'presence', presence })
+      if (!presence) return
+      postRef.current({ type: 'presence', presence: { ...presence, sentAt: Date.now() } })
     }
 
-    channel.onmessage = (event: MessageEvent<WorldPacket>) => {
-      const packet = event.data
+    const applyPacket = (packet: WorldPacket) => {
       if (!packet || typeof packet !== 'object') return
       if (packet.type === 'presence') {
         if (packet.presence.sessionId === sessionId) return
@@ -71,11 +88,76 @@ export function useWorldPresence(
         handlerRef.current.onWeather?.(packet.weather, packet.sessionId)
       } else if (packet.type === 'activity') {
         handlerRef.current.onActivity?.(packet.activity, packet.sessionId)
+      } else if (packet.type === 'snapshot') {
+        const next: Record<string, PeerPresence> = {}
+        for (const peer of packet.peers) {
+          if (peer.sessionId !== sessionId) next[peer.sessionId] = peer
+        }
+        setPeers(next)
+        if (packet.weather) handlerRef.current.onWeather?.(packet.weather, 'world-server')
+        if (packet.activity) handlerRef.current.onActivity?.(packet.activity, 'world-server')
+      } else if (packet.type === 'interaction-rejected') {
+        handlerRef.current.onInteractionRejected?.(packet.reason, packet.targetId)
       }
     }
 
-    const initialPresence = presenceGetter.current()
-    if (initialPresence) post({ type: 'presence', presence: initialPresence })
+    if (channel) {
+      channel.onmessage = (event: MessageEvent<WorldPacket>) => {
+        if (socketRef.current?.readyState === WebSocket.OPEN) return
+        applyPacket(event.data)
+      }
+    }
+
+    const post = (packet: WorldPacket) => {
+      const socket = socketRef.current
+      if (socket?.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(packet))
+      } else {
+        channel?.postMessage(packet)
+      }
+    }
+    postRef.current = post
+
+    if (channel) {
+      queueMicrotask(() => { if (!stopped) setTransport('broadcast') })
+      const initial = presenceGetter.current()
+      if (initial) post({ type: 'presence', presence: { ...initial, sentAt: Date.now() } })
+    }
+
+    const url = websocketUrl()
+    const connect = () => {
+      if (stopped || !url) return
+      setTransport('connecting')
+      try {
+        const socket = new WebSocket(url)
+        socketRef.current = socket
+        socket.onopen = () => {
+          if (stopped) { socket.close(); return }
+          setTransport('websocket')
+          sendPresence()
+        }
+        socket.onmessage = event => {
+          try { applyPacket(JSON.parse(String(event.data)) as WorldPacket) } catch { /* ignore malformed packet */ }
+        }
+        socket.onerror = () => socket.close()
+        socket.onclose = () => {
+          if (socketRef.current === socket) socketRef.current = null
+          if (stopped) return
+          if (channel) {
+            setTransport('broadcast')
+            const initial = presenceGetter.current()
+      if (initial) post({ type: 'presence', presence: { ...initial, sentAt: Date.now() } })
+          } else {
+            setTransport('offline')
+          }
+          reconnectTimer = window.setTimeout(connect, 2600)
+        }
+      } catch {
+        setTransport(channel ? 'broadcast' : 'offline')
+      }
+    }
+    connect()
+
     const stateTimer = window.setInterval(sendPresence, 260)
     const pruneTimer = window.setInterval(() => {
       const now = Date.now()
@@ -91,30 +173,43 @@ export function useWorldPresence(
     }, 900)
 
     return () => {
+      stopped = true
       window.clearInterval(stateTimer)
       window.clearInterval(pruneTimer)
-      post({ type: 'leave', sessionId })
-      channel.close()
+      window.clearTimeout(reconnectTimer)
+      postRef.current({ type: 'leave', sessionId })
+      window.setTimeout(() => {
+        socketRef.current?.close()
+        channel?.close()
+      }, 0)
       channelRef.current = null
+      socketRef.current = null
       setPeers({})
     }
   }, [enabled, sessionId])
 
   const sendChat = useCallback((message: ChatMessage) => {
-    channelRef.current?.postMessage({ type: 'chat', message } satisfies WorldPacket)
+    postRef.current({ type: 'chat', message })
   }, [])
 
   const sendInteraction = useCallback((interaction: InteractionEvent) => {
-    channelRef.current?.postMessage({ type: 'interaction', interaction } satisfies WorldPacket)
+    postRef.current({ type: 'interaction', interaction })
   }, [])
 
   const sendWeather = useCallback((weather: WeatherMode) => {
-    channelRef.current?.postMessage({ type: 'weather', sessionId, weather, ts: Date.now() } satisfies WorldPacket)
+    postRef.current({ type: 'weather', sessionId, weather, ts: Date.now() })
   }, [sessionId])
 
   const sendActivity = useCallback((activity: WorldActivity) => {
-    channelRef.current?.postMessage({ type: 'activity', sessionId, activity, ts: Date.now() } satisfies WorldPacket)
+    postRef.current({ type: 'activity', sessionId, activity, ts: Date.now() })
   }, [sessionId])
 
-  return { peers, sendChat, sendInteraction, sendWeather, sendActivity }
+  return {
+    peers,
+    transport: enabled ? transport : 'offline' as WorldTransport,
+    sendChat,
+    sendInteraction,
+    sendWeather,
+    sendActivity,
+  }
 }

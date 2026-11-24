@@ -16,6 +16,7 @@ import {
   type MapEntity,
   type PeerPresence,
   type PetMood,
+  type PetWellbeing,
   type SelectedEntity,
   type Vec3,
   type WeatherMode,
@@ -36,13 +37,15 @@ import {
   type WorldEnvironment,
 } from './worldBuilders'
 import type { PetCustom } from '../types/pet'
-import { AnimatedWorldRig, loadAnimatedPet, loadAnimatedPlayer } from './worldAssets'
+import { AnimatedWorldRig, createPetAccessory, loadAnimatedPet, loadAnimatedPlayer } from './worldAssets'
+import { wellbeingForCustom } from '../world/petWellbeing'
 
 interface WorldSceneOptions {
   sessionId: string
   playerName: string
   playerColor: string
   petCustom: PetCustom
+  petWellbeing: PetWellbeing
   reduced: boolean
   onSnapshot?: (snapshot: WorldSnapshot) => void
   onSelect?: (entity: SelectedEntity | null) => void
@@ -92,7 +95,9 @@ interface PetEntity {
   footstepAt: number
   moodParticleAt: number
   aura: THREE.Mesh
+  wellbeing: PetWellbeing
   animated?: AnimatedWorldRig
+  accessory?: THREE.Group
   animationDebt: number
 }
 
@@ -218,6 +223,10 @@ const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'sunset-orchard': { x: 21, y: 0, z: -22 },
   'great-oak': { x: 20, y: 0, z: 13.5 },
   'willow-creek': { x: -21, y: 0, z: -23 },
+  'moon-lake': { x: 0, y: 0, z: -50.5 },
+  'sunset-hill': { x: -38, y: 0, z: 30.5 },
+  'market-lane': { x: 39, y: 0, z: 29.5 },
+  'moss-gate': { x: -38, y: 0, z: -41.5 },
 }
 
 export class WorldScene {
@@ -316,7 +325,7 @@ export class WorldScene {
     this.scene.add(this.waypointRing)
 
     this.createLocalPlayer()
-    this.createLocalPet(options.petCustom, options.playerName)
+    this.createLocalPet(options.petCustom, options.playerName, options.petWellbeing)
     this.createBots()
     this.bindEvents()
     this.setWeather('day')
@@ -339,7 +348,7 @@ export class WorldScene {
     entity.action = 'idle'
   }
 
-  private createLocalPet(custom: PetCustom, ownerName: string) {
+  private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
     this.addPet({
       id: this.localPetId,
       ownerId: this.localPlayerId,
@@ -349,8 +358,9 @@ export class WorldScene {
       isLocal: true,
       isRemote: false,
       allowPetting: true,
-      mood: 'happy',
-      action: 'idle',
+      mood: wellbeing.mood,
+      action: wellbeing.sleeping ? 'sleep' : 'idle',
+      wellbeing,
     })
   }
 
@@ -420,6 +430,7 @@ export class WorldScene {
     allowPetting: boolean
     mood: PetMood
     action: WorldAction
+    wellbeing?: PetWellbeing
   }) {
     const group = new THREE.Group()
     group.position.copy(config.position)
@@ -469,6 +480,7 @@ export class WorldScene {
       wanderAt: performance.now() + 2600 + Math.random() * 2600,
       wanderTarget: config.position.clone(),
       customKey: petKey(config.custom),
+      wellbeing: config.wellbeing ?? wellbeingForCustom(config.custom),
       footstepAt: 0,
       moodParticleAt: performance.now() + 1800 + (hashId(config.id) % 4200),
       aura,
@@ -483,6 +495,11 @@ export class WorldScene {
       entity.animated = animated
       model.visible = false
       group.add(animated.root)
+      const accessory = createPetAccessory(config.custom)
+      if (accessory) {
+        entity.accessory = accessory
+        group.add(accessory)
+      }
     }).catch(error => console.warn('Blender pet asset failed to load; using procedural fallback', error))
     return entity
   }
@@ -509,8 +526,9 @@ export class WorldScene {
         isLocal: false,
         isRemote: false,
         allowPetting: bot.allowPetting,
-        mood: 'happy',
+        mood: wellbeingForCustom(bot.pet).mood,
         action: 'idle',
+        wellbeing: wellbeingForCustom(bot.pet),
       })
       petEntity.wanderAt = Number.POSITIVE_INFINITY
     }
@@ -638,6 +656,15 @@ export class WorldScene {
     return 'rig' in entity
   }
 
+  setPetWellbeing(wellbeing: PetWellbeing) {
+    const pet = this.pets.get(this.localPetId)
+    if (!pet) return
+    pet.wellbeing = wellbeing
+    pet.mood = wellbeing.mood
+    if (wellbeing.sleeping && pet.busyUntil < Date.now()) pet.action = 'sleep'
+    if (!wellbeing.sleeping && pet.action === 'sleep') pet.action = 'idle'
+  }
+
   setPetCustom(custom: PetCustom) {
     const local = this.pets.get(this.localPetId)
     if (!local) return
@@ -692,6 +719,15 @@ export class WorldScene {
       local.animated = animated
       model.visible = false
       group.add(animated.root)
+      if (local.accessory) {
+        local.accessory.removeFromParent()
+        disposeObject(local.accessory)
+      }
+      const accessory = createPetAccessory(custom)
+      if (accessory) {
+        local.accessory = accessory
+        group.add(accessory)
+      }
     }).catch(error => console.warn('Updated Blender pet asset failed to load; using procedural fallback', error))
   }
 
@@ -766,6 +802,8 @@ export class WorldScene {
         position: plain(pet.group.position),
         action: pet.action,
         allowPetting: pet.allowPetting,
+        accessory: !!pet.accessory,
+        wellbeing: pet.wellbeing,
         animated: !!pet.animated,
         clips: pet.animated?.clipNames ?? [],
         activeClip: pet.animated?.activeClip ?? '',
@@ -822,6 +860,7 @@ export class WorldScene {
           allowPetting: peer.pet.allowPetting,
           mood: peer.pet.mood,
           action: peer.pet.action,
+          wellbeing: peer.pet.wellbeing,
         })
       } else if (pet.customKey !== petKey(peer.pet.custom)) {
         this.removePet(pet.id)
@@ -836,12 +875,14 @@ export class WorldScene {
           allowPetting: peer.pet.allowPetting,
           mood: peer.pet.mood,
           action: peer.pet.action,
+          wellbeing: peer.pet.wellbeing,
         })
       }
       pet.target.set(peer.pet.position.x, peer.pet.position.y, peer.pet.position.z)
       pet.zoneId = peer.pet.zoneId
       pet.mood = peer.pet.mood
       pet.action = peer.pet.action
+      pet.wellbeing = peer.pet.wellbeing
       pet.allowPetting = peer.pet.allowPetting
       pet.group.userData.allowPetting = peer.pet.allowPetting
     }
@@ -1265,18 +1306,21 @@ export class WorldScene {
       let desired = pet.target
       if (pet.isLocal && localPlayer) {
         if (pet.busyUntil < nowMs) {
-          if (localPlayer.action === 'walk' || localPlayer.action === 'run') {
+          if (pet.wellbeing.sleeping) {
+            desired = localPlayer.group.position.clone().add(new THREE.Vector3(1.15, 0, 0.65))
+            pet.action = 'sleep'
+          } else if (localPlayer.action === 'walk' || localPlayer.action === 'run') {
             const behind = new THREE.Vector3(-Math.sin(localPlayer.group.rotation.y), 0, -Math.cos(localPlayer.group.rotation.y))
             const side = new THREE.Vector3(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
-            desired = localPlayer.group.position.clone().addScaledVector(behind, 1.75).addScaledVector(side, 0.7)
+            desired = localPlayer.group.position.clone().addScaledVector(behind, pet.wellbeing.followDistance).addScaledVector(side, 0.7)
             pet.action = 'walk'
           } else {
             if (nowMs > pet.wanderAt) {
               const angle = Math.random() * Math.PI * 2
               pet.wanderTarget.set(
-                localPlayer.group.position.x + Math.cos(angle) * (0.9 + Math.random() * 1.8),
+                localPlayer.group.position.x + Math.cos(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
                 0,
-                localPlayer.group.position.z + Math.sin(angle) * (0.9 + Math.random() * 1.8),
+                localPlayer.group.position.z + Math.sin(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
               )
               pet.wanderAt = nowMs + 3000 + Math.random() * 4000
             }
@@ -1291,7 +1335,7 @@ export class WorldScene {
         if (owner && pet.busyUntil < nowMs) {
           const behind = new THREE.Vector3(-Math.sin(owner.group.rotation.y), 0, -Math.cos(owner.group.rotation.y))
           const side = new THREE.Vector3(Math.cos(owner.group.rotation.y), 0, -Math.sin(owner.group.rotation.y))
-          pet.target.copy(owner.group.position).addScaledVector(behind, 1.65).addScaledVector(side, 0.55)
+          pet.target.copy(owner.group.position).addScaledVector(behind, pet.wellbeing.followDistance).addScaledVector(side, 0.55)
           pet.action = owner.action === 'walk' || owner.action === 'run' ? 'walk' : 'idle'
         }
       }
@@ -1302,7 +1346,8 @@ export class WorldScene {
       } else if (distance > 0.15) {
         const direction = pet.target.clone().sub(pet.group.position)
         direction.y = 0
-        const speed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
+        const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
+        const speed = baseSpeed * pet.wellbeing.speedMultiplier
         pet.group.position.addScaledVector(direction.normalize(), Math.min(distance, speed * dt))
         this.resolvePosition(pet.group.position, 0.2)
         pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), 0.2)
@@ -1317,7 +1362,7 @@ export class WorldScene {
       const petBlink = ((this.clock.elapsedTime + hashId(pet.id) * 0.001) % 4.4) > 4.2
       if (pet.animated) {
         let clip = 'Idle'
-        if (pet.action === 'sleep' || pet.mood === 'sleepy') clip = 'Sleep'
+        if (pet.wellbeing.sleeping || pet.action === 'sleep' || pet.mood === 'sleepy') clip = 'Sleep'
         else if (pet.action === 'pet') clip = 'Pet'
         else if (pet.action === 'play') clip = 'Play'
         else if (pet.action === 'fetch' || pet.action === 'run') clip = 'Run'
@@ -1338,6 +1383,14 @@ export class WorldScene {
         }
       } else {
         tickRig(pet.rig, pet.anim, this.clock.elapsedTime, dt, pet.mood, this.reduced)
+      }
+      if (pet.accessory && pet.animated) {
+        const head = pet.animated.headWorldPosition()
+        const localHead = pet.group.worldToLocal(head.clone())
+        localHead.x += pet.custom.accessoryPos.x * 0.075
+        localHead.y += (pet.accessory.userData.offsetY as number ?? 0.18) + pet.custom.accessoryPos.y * 0.045
+        localHead.z += 0.02
+        pet.accessory.position.lerp(localHead, 0.28)
       }
       const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
       if (petMoving && nowMs > pet.footstepAt) {

@@ -9,7 +9,7 @@ You are taking over the `virtual-pet` repository. The current project already ha
 - a Home care loop;
 - a shared `/world` route;
 - same-origin multi-tab presence via `BroadcastChannel`;
-- a 70m shared meadow with 12 zones;
+- a roughly 104m shared meadow with 16 zones;
 - player movement, pet follow, interactions, chat, weather, a world map and a fetch activity;
 - automated Playwright smoke tests and a 217-row requirements matrix.
 
@@ -106,7 +106,7 @@ The work is not complete unless:
 2. Two tabs see each other and each other's pets.
 3. The selected remote pet can be petted from the nearby list.
 4. All character and pet models use hand-authored skinned meshes with real deformation.
-5. All 12 zones are reachable and visually distinct.
+5. All 16 zones are reachable and visually distinct.
 6. The initial camera composition frames a meaningful social scene, not the back of a sign or tree.
 7. No major clipping occurs in idle, walk, sit, sleep, wave, pet or play poses.
 8. Automated screenshots are committed for Home, entry, world, map, interaction, chat and activity.

@@ -3,6 +3,23 @@ import { accessoryPositionFor, type Accessory, type PetCustom, type Species } fr
 export type Vec3 = { x: number; y: number; z: number }
 export type WeatherMode = 'day' | 'sunset' | 'rain' | 'night'
 export type PetMood = 'happy' | 'sleepy' | 'excited'
+
+export interface PetWellbeing {
+  fullness: number
+  energy: number
+  mood: PetMood
+  sleeping: boolean
+  canPlay: boolean
+  canFetch: boolean
+  readiness: number
+  speedMultiplier: number
+  followDistance: number
+  wanderRadius: number
+  sociability: number
+  curiosity: number
+  independence: number
+  energyTrait: number
+}
 export type WorldAction = 'idle' | 'walk' | 'run' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep'
 export type ChatChannel = 'nearby' | 'world' | 'system'
 export type InteractionAction = 'pet' | 'play' | 'wave'
@@ -49,6 +66,7 @@ export interface PetPresence {
   mood: PetMood
   action: WorldAction
   allowPetting: boolean
+  wellbeing: PetWellbeing
 }
 
 export interface PeerPresence {
@@ -88,6 +106,8 @@ export interface InteractionEvent {
   ts: number
 }
 
+export type WorldTransport = 'connecting' | 'websocket' | 'broadcast' | 'offline'
+
 export type WorldPacket =
   | { type: 'presence'; presence: PeerPresence }
   | { type: 'leave'; sessionId: string }
@@ -95,6 +115,8 @@ export type WorldPacket =
   | { type: 'interaction'; interaction: InteractionEvent }
   | { type: 'weather'; sessionId: string; weather: WeatherMode; ts: number }
   | { type: 'activity'; sessionId: string; activity: WorldActivity; ts: number }
+  | { type: 'snapshot'; peers: PeerPresence[]; weather: WeatherMode; activity: WorldActivity | null }
+  | { type: 'interaction-rejected'; interactionId: string; targetId: string; reason: string }
 
 export interface MapEntity {
   id: string
@@ -130,7 +152,7 @@ export interface SelectedEntity {
   action?: WorldAction
 }
 
-export const WORLD_BOUNDS = 34
+export const WORLD_BOUNDS = 52
 
 export const WORLD_ZONES: WorldZone[] = [
   {
@@ -240,6 +262,42 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 6.3,
     color: '#5e9ba1',
     soft: '#dceced',
+  },
+  {
+    id: 'moon-lake',
+    name: 'Moon Lake',
+    tagline: 'A wide evening lake with a timber dock',
+    center: { x: 0, y: 0, z: -43 },
+    radius: 9,
+    color: '#668ca8',
+    soft: '#dfe9f1',
+  },
+  {
+    id: 'sunset-hill',
+    name: 'Sunset Hill',
+    tagline: 'A warm overlook above the western meadow',
+    center: { x: -38, y: 0, z: 36 },
+    radius: 8.5,
+    color: '#b57f59',
+    soft: '#f0e2d3',
+  },
+  {
+    id: 'market-lane',
+    name: 'Market Lane',
+    tagline: 'Pavilions, lanterns and a lively social street',
+    center: { x: 39, y: 0, z: 35 },
+    radius: 8.5,
+    color: '#b3716f',
+    soft: '#f1dedd',
+  },
+  {
+    id: 'moss-gate',
+    name: 'Moss Gate',
+    tagline: 'A quiet stone arch beyond the western woods',
+    center: { x: -38, y: 0, z: -36 },
+    radius: 8.5,
+    color: '#537569',
+    soft: '#dce8df',
   },
 ]
 
@@ -364,6 +422,46 @@ export const WORLD_POIS: WorldPoi[] = [
     mapX: 19,
     mapY: 24,
   },
+  {
+    id: 'moon-lake',
+    zoneId: 'moon-lake',
+    name: 'Moon Lake',
+    description: 'A broad lake with a dock, reeds and lantern reflections.',
+    position: { x: 0, y: 0, z: -43 },
+    icon: 'water',
+    mapX: 50,
+    mapY: 9,
+  },
+  {
+    id: 'sunset-hill',
+    zoneId: 'sunset-hill',
+    name: 'Sunset Hill',
+    description: 'A western overlook with warm stone terraces and long views.',
+    position: { x: -38, y: 0, z: 36 },
+    icon: 'star',
+    mapX: 15,
+    mapY: 84,
+  },
+  {
+    id: 'market-lane',
+    zoneId: 'market-lane',
+    name: 'Market Lane',
+    description: 'A row of striped pavilions and lanterns for social gatherings.',
+    position: { x: 39, y: 0, z: 35 },
+    icon: 'sparkles',
+    mapX: 86,
+    mapY: 84,
+  },
+  {
+    id: 'moss-gate',
+    zoneId: 'moss-gate',
+    name: 'Moss Gate',
+    description: 'An old stone arch at the edge of the western woods.',
+    position: { x: -38, y: 0, z: -36 },
+    icon: 'tree',
+    mapX: 15,
+    mapY: 9,
+  },
 ]
 
 export const WEATHER_LABELS: Record<WeatherMode, string> = {
@@ -471,8 +569,8 @@ export const BOT_PLAYERS: BotDefinition[] = [
     id: 'bot-leo',
     name: 'Leo',
     color: '#b88b3e',
-    start: { x: -1.6, y: 0, z: -11.7 },
-    waypoints: [{ x: -1.6, y: 0, z: -11.7 }, { x: 3.6, y: 0, z: -10.2 }, { x: 1.8, y: 0, z: -7.8 }],
+    start: { x: -1.6, y: 0, z: -41.2 },
+    waypoints: [{ x: -1.6, y: 0, z: -41.2 }, { x: 5.2, y: 0, z: -43.8 }, { x: 1.8, y: 0, z: -47.1 }],
     pet: pet('Mochi', 'Chubby', '#eee9df', 'Round glasses'),
     allowPetting: true,
     line: 'Mochi keeps watching the fountain. Very serious business.',
@@ -481,8 +579,8 @@ export const BOT_PLAYERS: BotDefinition[] = [
     id: 'bot-sora',
     name: 'Sora',
     color: '#507d72',
-    start: { x: -11.7, y: 0, z: 8.8 },
-    waypoints: [{ x: -11.7, y: 0, z: 8.8 }, { x: -16.2, y: 0, z: 10.4 }, { x: -12.9, y: 0, z: 13.1 }],
+    start: { x: -35.4, y: 0, z: 34.2 },
+    waypoints: [{ x: -35.4, y: 0, z: 34.2 }, { x: -40.8, y: 0, z: 37.1 }, { x: -35.8, y: 0, z: 41.2 }],
     pet: pet('Ember', 'Fox', '#d88755', 'Red scarf'),
     allowPetting: true,
     line: 'The grove is nicer when the lamps come on.',
@@ -491,8 +589,8 @@ export const BOT_PLAYERS: BotDefinition[] = [
     id: 'bot-ivy',
     name: 'Ivy',
     color: '#9a6077',
-    start: { x: 12.2, y: 0, z: 7.1 },
-    waypoints: [{ x: 12.2, y: 0, z: 7.1 }, { x: 15.5, y: 0, z: 9.2 }, { x: 11.4, y: 0, z: 10.3 }],
+    start: { x: 36.4, y: 0, z: 33.5 },
+    waypoints: [{ x: 36.4, y: 0, z: 33.5 }, { x: 41.7, y: 0, z: 36.2 }, { x: 36.8, y: 0, z: 40.1 }],
     pet: pet('Juniper', 'Bear', '#8f6e59', 'Star clip'),
     allowPetting: false,
     line: 'We are waiting for the group photo to start.',
@@ -551,8 +649,8 @@ export const BOT_PLAYERS: BotDefinition[] = [
     id: 'bot-finn',
     name: 'Finn',
     color: '#527c83',
-    start: { x: -22.2, y: 0, z: -15.6 },
-    waypoints: [{ x: -22.2, y: 0, z: -15.6 }, { x: -18.3, y: 0, z: -19.2 }, { x: -24.1, y: 0, z: -21.3 }],
+    start: { x: -35.3, y: 0, z: -33.8 },
+    waypoints: [{ x: -35.3, y: 0, z: -33.8 }, { x: -40.4, y: 0, z: -37.2 }, { x: -35.1, y: 0, z: -40.3 }],
     pet: pet('Moss', 'Chubby', '#cfd9c3', 'Round glasses'),
     allowPetting: true,
     line: 'Moss likes the sound the bridge makes under little paws.',

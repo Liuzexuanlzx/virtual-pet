@@ -9,12 +9,14 @@ import {
   Navigation,
   Sparkles,
   Star,
+  Sun,
   Trees,
   Waves,
   X,
 } from 'lucide-react'
 import {
   WEATHER_LABELS,
+  WORLD_BOUNDS,
   WORLD_POIS,
   WORLD_ZONES,
   worldToMap,
@@ -36,6 +38,29 @@ const POI_ICONS = {
   fruit: Apple,
 } as const
 
+const SHORT_ZONE_LABELS: Record<string, string> = {
+  plaza: 'Plaza',
+  meadow: 'Meadow',
+  play: 'Play',
+  rest: 'Rest',
+  water: 'Pond',
+  stage: 'Stage',
+  photo: 'Photo',
+  woodland: 'Grove',
+  wildflower: 'Wildflowers',
+  orchard: 'Orchard',
+  'great-oak': 'Oak',
+  'willow-creek': 'Creek',
+  'moon-lake': 'Moon Lake',
+  'sunset-hill': 'Sunset Hill',
+  'market-lane': 'Market',
+  'moss-gate': 'Moss Gate',
+}
+
+const MAP_LINKS: Array<[string, string]> = [
+  ['plaza', 'meadow'], ['meadow', 'play'], ['meadow', 'rest'], ['meadow', 'water'], ['plaza', 'stage'], ['stage', 'photo'], ['photo', 'great-oak'], ['woodland', 'wildflower'], ['rest', 'orchard'], ['water', 'moon-lake'], ['woodland', 'sunset-hill'], ['willow-creek', 'moss-gate'], ['great-oak', 'market-lane'],
+]
+
 const ZONE_ICONS = {
   plaza: MapPin,
   meadow: Sparkles,
@@ -49,6 +74,10 @@ const ZONE_ICONS = {
   orchard: Apple,
   'great-oak': Trees,
   'willow-creek': Waves,
+  'moon-lake': Waves,
+  'sunset-hill': Sun,
+  'market-lane': Sparkles,
+  'moss-gate': Trees,
 } as const
 
 interface WorldMapProps {
@@ -103,19 +132,22 @@ export default function WorldMap({
             <div className="absolute inset-0">
               {WORLD_ZONES.map(zone => {
                 const point = worldToMap(zone.center)
+                const radius = Math.max(4.2, zone.radius / (WORLD_BOUNDS * 2) * 88)
                 return (
                   <span
                     key={zone.id}
-                    className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] text-[#31534a]/75"
-                    style={{ left: `${point.x}%`, top: `${point.y}%`, background: `${zone.soft}dd` }}
+                    title={zone.name}
+                    className="pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-full border border-white/45 bg-white/72 px-1.5 py-0.5 text-[7px] font-semibold uppercase tracking-[0.08em] text-[#31534a]/80 shadow-sm backdrop-blur-[1px]"
+                    style={{ left: `${point.x}%`, top: `${point.y + radius + 1.4}%` }}
                   >
-                    {zone.name}
+                    {SHORT_ZONE_LABELS[zone.id] ?? zone.name}
                   </span>
                 )
               })}
 
               {WORLD_POIS.map(poi => {
                 const Icon = POI_ICONS[poi.icon as keyof typeof POI_ICONS] ?? MapPin
+                const point = worldToMap(poi.position)
                 return (
                   <button
                     key={poi.id}
@@ -124,7 +156,7 @@ export default function WorldMap({
                         ? 'border-[#9d6d33] bg-[#f4ca69] text-[#5a411d]'
                         : 'border-white/90 bg-[#355d53] text-white'
                     }`}
-                    style={{ left: `${poi.mapX}%`, top: `${poi.mapY}%` }}
+                    style={{ left: `${point.x}%`, top: `${point.y}%` }}
                     onClick={() => onWaypoint(waypointId === poi.id ? null : poi)}
                     title={`${poi.name}: ${poi.description}`}
                     aria-label={`Set destination to ${poi.name}`}
@@ -160,7 +192,7 @@ export default function WorldMap({
                 title="Your companion"
               />
 
-              {waypoint && <WaypointLine from={playerPoint} to={{ x: waypoint.mapX, y: waypoint.mapY }} />}
+              {waypoint && <WaypointLine from={playerPoint} to={worldToMap(waypoint.position)} />}
             </div>
 
             <div className="absolute bottom-4 left-4 rounded-2xl border border-white/70 bg-[#fffaf0]/90 px-3.5 py-2.5 text-[10px] leading-relaxed text-[#415950] shadow-sm backdrop-blur">
@@ -251,19 +283,15 @@ export function WorldMiniMap({
     >
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
         <rect width="100" height="100" fill="#d8e5d3" />
-        <path d="M50 10 L50 90 M10 49 L90 54 M25 70 L80 69" stroke="#eadcc4" strokeWidth="6" strokeLinecap="round" />
-        <circle cx="50" cy="73" r="13" fill="#ead8b8" />
-        <circle cx="50" cy="52" r="8" fill="#88b17e" />
-        <circle cx="26" cy="49" r="9" fill="#edcaa2" />
-        <circle cx="74" cy="47" r="9" fill="#cfdabf" />
-        <circle cx="50" cy="25" r="7" fill="#8dc3ca" />
-        <rect x="77" y="64" width="12" height="8" rx="2" fill="#e7c4d7" />
-        <circle cx="22" cy="71" r="7" fill="#a8c39a" />
-        <circle cx="18" cy="76" r="6" fill="#e1b7ca" />
-        <circle cx="82" cy="25" r="6" fill="#e3c28a" />
-        <circle cx="81" cy="75" r="6" fill="#b9cdaa" />
-        <circle cx="19" cy="24" r="6" fill="#8fc3c7" />
-        <path d="M16 49 L19 24 M73 46 L81 25 M63 65 L79 78 M39 69 L19 79" stroke="#eadcc4" strokeWidth="3" strokeLinecap="round" />
+        {MAP_LINKS.map(([from, to]) => {
+          const a = worldToMap(WORLD_ZONES.find(zone => zone.id === from)?.center ?? { x: 0, y: 0, z: 0 }, 10)
+          const b = worldToMap(WORLD_ZONES.find(zone => zone.id === to)?.center ?? { x: 0, y: 0, z: 0 }, 10)
+          return <line key={`${from}-${to}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#eadcc4" strokeWidth="3" strokeLinecap="round" />
+        })}
+        {WORLD_ZONES.map(zone => {
+          const point = worldToMap(zone.center, 10)
+          return <circle key={zone.id} cx={point.x} cy={point.y} r={2.3 + zone.radius * 0.1} fill={zone.soft} stroke={zone.color} strokeWidth=".5" />
+        })}
       </svg>
       {entities.filter(entity => entity.type === 'player').map(entity => {
         const point = worldToMap(entity.position, 10)
@@ -281,6 +309,7 @@ export function WorldMiniMap({
 }
 
 function MapArtwork() {
+  const points = new Map(WORLD_ZONES.map(zone => [zone.id, worldToMap(zone.center)]))
   return (
     <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
       <defs>
@@ -293,25 +322,21 @@ function MapArtwork() {
         </filter>
       </defs>
       <rect width="100" height="100" fill="url(#mapGradient)" />
-      {Array.from({ length: 16 }).map((_, index) => (
-        <circle key={index} cx={7 + (index * 17) % 88} cy={10 + (index * 29) % 82} r={3 + (index % 3)} fill="#84a783" opacity=".28" />
+      {Array.from({ length: 18 }).map((_, index) => (
+        <circle key={index} cx={7 + (index * 17) % 88} cy={10 + (index * 29) % 82} r={3 + (index % 3)} fill="#84a783" opacity=".22" />
       ))}
-      <path d="M50 13 L50 90 M14 49 L90 52 M26 47 L76 46 M28 70 L78 69 M15 49 L19 24 M73 46 L81 25 M63 65 L79 78 M39 67 L19 79" stroke="#efe2ca" strokeWidth="5" strokeLinecap="round" opacity=".95" />
-      <circle cx="50" cy="72" r="13" fill="#ead8ba" stroke="#d1bd9e" strokeWidth=".8" filter="url(#mapShadow)" />
-      <circle cx="50" cy="50" r="9" fill="#84ad7b" stroke="#6e9968" strokeWidth=".8" />
-      <circle cx="26" cy="47" r="10" fill="#e8c59e" stroke="#d0a777" strokeWidth=".8" />
-      <circle cx="74" cy="45" r="10" fill="#cbdabb" stroke="#9fb58f" strokeWidth=".8" />
-      <circle cx="50" cy="23" r="8" fill="#8bc6cd" stroke="#6aaeb8" strokeWidth=".8" filter="url(#mapShadow)" />
-      <rect x="38" y="70" width="24" height="10" rx="3" fill="#e8c5bf" stroke="#c89c94" strokeWidth=".8" />
-      <rect x="75" y="63" width="12" height="10" rx="3" fill="#ead1e0" stroke="#c59bb0" strokeWidth=".8" />
-      <circle cx="22" cy="71" r="8" fill="#a9c39a" stroke="#83a579" strokeWidth=".8" />
-      <circle cx="19" cy="24" r="8" fill="#9bc6c9" stroke="#72a7ac" strokeWidth=".8" />
-      <circle cx="81" cy="25" r="8" fill="#e2c28c" stroke="#b8975f" strokeWidth=".8" />
-      <circle cx="79" cy="78" r="8" fill="#b9cdae" stroke="#8dad83" strokeWidth=".8" />
-      <circle cx="19" cy="79" r="8" fill="#e7bfd0" stroke="#bd8ba3" strokeWidth=".8" />
-      <path d="M16 12 Q25 5 34 12 T52 11 T70 12 T88 9" fill="none" stroke="#9abda0" strokeWidth="2" opacity=".6" />
-      <path d="M8 31 Q16 26 23 32 T40 31 M61 32 Q72 26 82 33 T96 30" fill="none" stroke="#a9c9b3" strokeWidth="1.2" opacity=".55" />
-      <path d="M12 87 Q20 81 30 86 T48 85 M59 86 Q69 81 79 87 T94 84" fill="none" stroke="#86ab91" strokeWidth="1.3" opacity=".55" />
+      {MAP_LINKS.map(([from, to]) => {
+        const a = points.get(from), b = points.get(to)
+        if (!a || !b) return null
+        return <line key={`${from}-${to}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#efe2ca" strokeWidth="3.6" strokeLinecap="round" opacity=".95" />
+      })}
+      {WORLD_ZONES.map(zone => {
+        const point = points.get(zone.id)!
+        const radius = Math.max(3.1, zone.radius / (WORLD_BOUNDS * 2) * 88)
+        return <circle key={zone.id} cx={point.x} cy={point.y} r={radius} fill={zone.soft} stroke={zone.color} strokeWidth=".65" opacity=".92" filter={zone.id === 'plaza' ? 'url(#mapShadow)' : undefined} />
+      })}
+      <path d="M8 14 Q18 7 30 14 T54 12 T78 14 T94 10" fill="none" stroke="#9abda0" strokeWidth="1.5" opacity=".42" />
+      <path d="M8 88 Q20 82 32 88 T56 86 T80 88 T96 85" fill="none" stroke="#86ab91" strokeWidth="1.2" opacity=".45" />
     </svg>
   )
 }

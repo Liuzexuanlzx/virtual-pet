@@ -139,7 +139,7 @@ function addGroundDensity(root: THREE.Group) {
   const colors = [new THREE.Color('#9dbc82'), new THREE.Color('#b0c993'), new THREE.Color('#86aa75'), new THREE.Color('#c2d4a3')]
   for (let i = 0; i < 560; i++) {
     const angle = pseudoRandom(i + 1) * Math.PI * 2
-    const radius = 7 + Math.sqrt(pseudoRandom(i + 19)) * 27
+    const radius = 7 + Math.sqrt(pseudoRandom(i + 19)) * 47
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     dummy.position.set(x, 0.105, z)
@@ -156,11 +156,11 @@ function addGroundDensity(root: THREE.Group) {
 
   const flowerGeometry = new THREE.IcosahedronGeometry(0.055, 0)
   const flowerMaterial = new THREE.MeshStandardMaterial({ color: '#f1d58f', roughness: 0.9 })
-  const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, 180)
+  const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, 260)
   const flowerColors = [new THREE.Color('#f1d58f'), new THREE.Color('#dda0b4'), new THREE.Color('#f4ebd4'), new THREE.Color('#c5a4d3')]
-  for (let i = 0; i < 180; i++) {
+  for (let i = 0; i < 260; i++) {
     const angle = pseudoRandom(i + 211) * Math.PI * 2
-    const radius = 8 + Math.sqrt(pseudoRandom(i + 233)) * 25
+    const radius = 8 + Math.sqrt(pseudoRandom(i + 233)) * 46
     dummy.position.set(Math.cos(angle) * radius, 0.16 + pseudoRandom(i + 251) * 0.08, Math.sin(angle) * radius)
     dummy.rotation.set(0, pseudoRandom(i + 271) * Math.PI, 0)
     dummy.scale.setScalar(0.65 + pseudoRandom(i + 293) * 0.8)
@@ -457,12 +457,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     side: THREE.BackSide,
     depthWrite: false,
   })
-  const sky = addMesh(root, new THREE.SphereGeometry(88, 36, 22), skyMaterial, V3(0, 0, 0))
+  const sky = addMesh(root, new THREE.SphereGeometry(145, 36, 22), skyMaterial, V3(0, 0, 0))
   sky.castShadow = false
   sky.receiveShadow = false
   sky.renderOrder = -20
 
-  addCircle(root, grass, 0, 0, 0, 37, 128)
+  addCircle(root, grass, 0, 0, 0, 55, 160)
   addCircle(root, grassDark, -15, 0.008, 10, 7, 48)
   addCircle(root, grassDark, 14, 0.008, 8, 6, 48)
   addCircle(root, grassDark, -10.7, 0.009, -2.2, 6, 48)
@@ -478,6 +478,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addPathRibbon(root, path, [[6, 6], [10, 7], [15, 9], [20, 19]], 3.1)
   addPathRibbon(root, path, [[-6, 8], [-11, 9], [-15, 10], [-21, 20]], 3.1)
   addPathRibbon(root, path, [[0, 11], [0, 14]], 3.5)
+  addPathRibbon(root, path, [[0, -14], [0, -26], [0, -43]], 3.7)
+  addPathRibbon(root, path, [[-15, 10], [-25, 20], [-38, 36]], 3.2)
+  addPathRibbon(root, path, [[15, 9], [25, 20], [39, 35]], 3.2)
+  addPathRibbon(root, path, [[-21, -18], [-28, -27], [-38, -36]], 3.2)
   addGroundDensity(root)
 
   // Welcome plaza.
@@ -692,6 +696,96 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   makeBench(root, -24.8, -20.8, 0.3)
   makeBench(root, -16.6, -15.7, -0.4)
 
+  const lampLights: THREE.PointLight[] = []
+
+  // Moon Lake: a broad lake, timber dock and lantern reflections.
+  addCircle(root, waterMat, 0, 0.055, -43, 10.2, 96)
+  for (let i = 0; i < 26; i++) {
+    const angle = i * 1.73
+    const radius = 10.3 + (i % 4) * 0.34
+    addMesh(root, new THREE.IcosahedronGeometry(0.28 + (i % 4) * 0.05, 0), stone, V3(Math.cos(angle) * radius, 0.18, -43 + Math.sin(angle) * radius))
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = -1.1 + (i % 4) * 0.72
+    const z = -34.7 - Math.floor(i / 4) * 2.1
+    addBox(root, wood, x, 0.16, z, 2.6, 0.1, 0.2)
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-35.2, -38, -40.8]) addBox(root, wood, side * 1.25, 0.55, z, 0.11, 0.9, 0.12)
+    addBox(root, wood, side * 1.25, 0.98, -38, 0.1, 0.1, 6.9)
+  }
+  for (let i = 0; i < 7; i++) {
+    const angle = i * 2.39996
+    addCircle(root, standardMaterial('#81a56f', 0.9), Math.cos(angle) * 7.6, 0.075, -43 + Math.sin(angle) * 8.2, 0.5, 18)
+    addMesh(root, new THREE.IcosahedronGeometry(0.07, 0), pink, V3(Math.cos(angle) * 7.6, 0.11, -43 + Math.sin(angle) * 8.2)).castShadow = false
+  }
+  for (const [x, z] of [[-9.1, -39.5], [9.4, -42], [-7.7, -49], [8.4, -49.7]]) makeTree(root, x, z, 0.85, 2)
+  const moonRing = addMesh(root, new THREE.RingGeometry(1.13, 1.24, 48), flatMaterial('#ffe9a9', 0.65), V3(0, 0.09, -48.4), undefined, new THREE.Euler(-Math.PI / 2, 0, 0))
+  moonRing.castShadow = false
+
+  // Sunset Hill: layered terrace, pergola and westward overlook.
+  addCircle(root, flatMaterial('#c8a38c', 0.36), -38, 0.05, 36, 8.4, 64)
+  addCircle(root, stone, -38, 0.065, 36, 6.6, 64)
+  addCircle(root, flatMaterial('#ecd9c4', 0.5), -38, 0.08, 36, 5.1, 64)
+  const sunsetPergola = standardMaterial('#d7bca1', 0.95)
+  for (const [x, z] of [[-42.7, 39.7], [-33.3, 39.7], [-42.7, 32.3], [-33.3, 32.3]]) addBox(root, sunsetPergola, x, 1.65, z, 0.16, 3.3, 0.16)
+  addBox(root, sunsetPergola, -38, 3.3, 39.7, 9.6, 0.16, 0.18)
+  addBox(root, sunsetPergola, -38, 3.3, 32.3, 9.6, 0.16, 0.18)
+  for (const x of [-43, -41, -39, -37, -35, -33]) addBox(root, sunsetPergola, x, 3.44, 36, 0.08, 0.1, 7.5)
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3
+    makeBench(root, -38 + Math.cos(angle) * 5.4, 36 + Math.sin(angle) * 5.4, -angle + Math.PI / 2)
+  }
+  for (const [x, z] of [[-43, 34.5], [-33, 34.5], [-43, 38.5], [-33, 38.5]]) lampLights.push(makeLamp(root, x, z))
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.15
+    addMesh(root, new THREE.IcosahedronGeometry(0.07, 0), i % 2 ? pink : gold, V3(-38 + Math.cos(a) * 7.1, 0.15, 36 + Math.sin(a) * 7.1)).castShadow = false
+  }
+
+  // Market Lane: three open pavilions, string lights and social seating.
+  addCircle(root, flatMaterial('#d6b1a1', 0.34), 39, 0.05, 35, 8.4, 64)
+  addBox(root, path, 39, 0.07, 35, 16, 0.04, 7.8)
+  for (const x of [34.5, 39, 43.5]) {
+    addBox(root, wood, x, 0.78, 38, 4.2, 0.12, 2.8)
+    for (const px of [-1.7, 1.7]) for (const pz of [-1.1, 1.1]) addBox(root, wood, x + px, 1.15, 38 + pz, 0.12, 2.3, 0.12)
+    const canopy = addMesh(root, new THREE.ConeGeometry(2.75, 1.35, 4), new THREE.MeshStandardMaterial({ color: x === 39 ? '#d6a59c' : '#d3bc98', roughness: 0.95, side: THREE.DoubleSide }), V3(x, 2.55, 38), undefined, new THREE.Euler(0, Math.PI / 4, 0))
+    canopy.rotation.y = Math.PI / 4
+    addBox(root, wood, x, 0.72, 36.3, 3.5, 0.9, 0.2)
+  }
+  for (const x of [31.5, 46.5]) {
+    addCylinder(root, wood, x, 1.2, 36, 0.06, 0.08, 2.4, 10)
+  }
+  for (let i = 0; i < 12; i++) {
+    const x = 31.5 + i * 1.36
+    addMesh(root, new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshStandardMaterial({ color: '#ffe3a2', emissive: '#ffc66d', emissiveIntensity: 0.8 }), V3(x, 2.2 - Math.sin((i / 11) * Math.PI) * 0.18, 36)).castShadow = false
+  }
+  for (const [x, z] of [[34, 31.5], [39, 31.5], [44, 31.5]]) makeBench(root, x, z, 0)
+  makeLamp(root, 30.8, 38.8)
+  makeLamp(root, 47.2, 38.8)
+
+  // Moss Gate: stone arch, moss, bamboo and a quiet woodland clearing.
+  addCircle(root, flatMaterial('#b9cbb1', 0.32), -38, 0.05, -36, 8.2, 64)
+  addCircle(root, stone, -38, 0.065, -36, 5.2, 48)
+  for (const x of [-41.4, -34.6]) {
+    addBox(root, stone, x, 1.15, -36, 1.25, 2.3, 1.45)
+    addMesh(root, new THREE.IcosahedronGeometry(0.62, 1), standardMaterial('#6d8a64', 1), V3(x, 2.2, -36))
+  }
+  const arch = addMesh(root, new THREE.TorusGeometry(3.35, 0.58, 12, 40, Math.PI), stone, V3(-38, 2.15, -36))
+  arch.castShadow = true
+  for (let i = 0; i < 10; i++) {
+    const angle = i * Math.PI / 9
+    addMesh(root, new THREE.IcosahedronGeometry(0.16, 0), standardMaterial('#5f825a', 1), V3(-38 + Math.cos(angle) * 3.35, 2.15 + Math.sin(angle) * 3.35, -35.35)).castShadow = false
+  }
+  for (const [x, z] of [[-43.5, -33], [-32.5, -39], [-42.6, -40.5], [-33.8, -30.5]]) makeTree(root, x, z, 1.05, 1)
+  for (let i = 0; i < 18; i++) {
+    const x = -45 + (i % 6) * 2.2
+    const z = -42 + Math.floor(i / 6) * 2.8
+    addCylinder(root, standardMaterial('#819a68', 1), x, 1.5, z, 0.035, 0.055, 3, 6)
+    addMesh(root, new THREE.IcosahedronGeometry(0.16, 0), standardMaterial('#6f9466', 1), V3(x, 2.1, z)).castShadow = false
+  }
+  makeBench(root, -35.5, -33.2, 0.4)
+  makeBench(root, -40.5, -38.8, -0.6)
+
   // Grove and background trees.
   addCircle(root, flatMaterial('#adc59d', 0.4), -15, 0.048, 10, 4.8, 48)
   for (const [x, z, scale, tone] of [
@@ -701,12 +795,13 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     [6, 17, 1.1, 2], [-5, 18, 1.0, 1], [7, -19, 1.0, 0], [-7, -18, 1.1, 2], [21, 9, 1.1, 1], [-21, 11, 1, 0],
     [-29, 18, 1.35, 1], [-25, 25, 1.1, 2], [-17, 27, 1.2, 0], [-30, 3, 1.25, 2], [-31, -5, 1.15, 0],
     [28, 15, 1.25, 1], [27, 23, 1.2, 0], [30, -7, 1.3, 2], [29, -20, 1.1, 0], [9, 26, 1.1, 1], [-8, 27, 1.2, 2],
+    [-48, 19, 1.35, 1], [-49, 42, 1.2, 2], [-33, 47, 1.15, 0], [-49, -18, 1.25, 2], [-44, -44, 1.1, 0], [-27, -48, 1.3, 1],
+    [48, 20, 1.2, 1], [48, 43, 1.3, 0], [32, 47, 1.1, 2], [49, -17, 1.35, 1], [45, -44, 1.15, 2], [23, -49, 1.25, 0], [0, 49, 1.2, 1],
   ] as const) makeTree(root, x, z, scale, tone)
 
   // Benches, lamps and signage.
   for (const [x, z, yaw] of [[-3, 7.8, 0], [3, 4.7, Math.PI], [-4, 2.7, Math.PI], [4.8, 0.8, 0]]) makeBench(root, x, z, yaw)
-  const lampLights: THREE.PointLight[] = []
-  for (const [x, z] of [[-6, 8], [6.2, 7.8], [-8.5, -6], [8.7, -6.7], [-14, 12.8], [15.5, 8.3], [0, -7.7], [0, 14.8], [-18, 16.8], [25, 22], [-17, -21], [25, -21], [-24, 15]]) {
+  for (const [x, z] of [[-6, 8], [6.2, 7.8], [-8.5, -6], [8.7, -6.7], [-14, 12.8], [15.5, 8.3], [0, -7.7], [0, 14.8], [-18, 16.8], [25, 22], [-17, -21], [25, -21], [-24, 15], [-31.5, -31.5], [31, -31.5], [-31, 31], [31, 31], [0, -35.8], [0, -51]]) {
     lampLights.push(makeLamp(root, x, z))
   }
   for (const [label, x, z, yaw] of [
@@ -721,6 +816,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ['SUNSET ORCHARD', 16.1, -19.2, 0],
     ['GREAT OAK', 15.4, 21.8, 0],
     ['WILLOW CREEK', -25.5, -14.7, 0],
+    ['MOON LAKE', 4.8, -34.7, 0],
+    ['SUNSET HILL', -29.4, 38.2, 0],
+    ['MARKET LANE', 29.2, 38.2, 0],
+    ['MOSS GATE', -28.8, -33.1, 0],
   ] as const) makeSign(root, label, x, z, yaw)
 
   // POI rings are intentionally subtle; they are mostly guide markers for the map and demo.
@@ -763,9 +862,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const rainPositions = new Float32Array(840 * 3)
   for (let i = 0; i < 840; i++) {
     const t = i / 840
-    rainPositions[i * 3] = Math.sin(i * 7.31) * 36
+    rainPositions[i * 3] = Math.sin(i * 7.31) * 55
     rainPositions[i * 3 + 1] = 4 + (i % 24) * 0.72
-    rainPositions[i * 3 + 2] = Math.cos(i * 5.17) * 36 + (t - 0.5) * 2
+    rainPositions[i * 3 + 2] = Math.cos(i * 5.17) * 55 + (t - 0.5) * 2
   }
   const rainGeometry = new THREE.BufferGeometry()
   rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3))
@@ -779,7 +878,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const fireflyPositions = new Float32Array(52 * 3)
   for (let i = 0; i < 52; i++) {
     const angle = i * 2.37
-    const radius = 8 + (i % 24) * 1.15
+    const radius = 8 + (i % 34) * 1.25
     fireflyPositions[i * 3] = Math.cos(angle) * radius
     fireflyPositions[i * 3 + 1] = 0.7 + (i % 7) * 0.16
     fireflyPositions[i * 3 + 2] = Math.sin(angle) * radius - 2
@@ -799,12 +898,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   sun.position.set(-14, 22, 10)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.camera.left = -38
-  sun.shadow.camera.right = 38
-  sun.shadow.camera.top = 38
-  sun.shadow.camera.bottom = -38
+  sun.shadow.camera.left = -58
+  sun.shadow.camera.right = 58
+  sun.shadow.camera.top = 58
+  sun.shadow.camera.bottom = -58
   sun.shadow.camera.near = 0.5
-  sun.shadow.camera.far = 70
+  sun.shadow.camera.far = 120
   sun.shadow.bias = -0.0004
   scene.add(sun)
   const fill = new THREE.DirectionalLight('#dce9ff', 0.4)
@@ -816,8 +915,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   // Faint backdrop hills keep the horizon from feeling like an empty plane.
   for (const [x, z, scale, color] of [
-    [-42, -33, 8.8, '#8eaa85'], [-16, -42, 10.2, '#9ab58e'], [17, -43, 9.2, '#87a57f'], [42, -29, 8.4, '#8eaa85'],
-    [-43, 7, 8.2, '#9ab48a'], [43, 10, 8.4, '#8eaa85'], [-34, 39, 8.8, '#8faa86'], [32, 40, 9.1, '#91ad87'],
+    [-65, -48, 12.5, '#8eaa85'], [-22, -62, 14.2, '#9ab58e'], [24, -64, 13.2, '#87a57f'], [64, -43, 12.4, '#8eaa85'],
+    [-66, 12, 12.2, '#9ab48a'], [65, 14, 12.4, '#8eaa85'], [-52, 58, 12.8, '#8faa86'], [51, 59, 13.1, '#91ad87'], [0, 66, 13.5, '#8fa88a'],
   ] as const) {
     const hill = addMesh(
       root,
@@ -832,8 +931,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   const clouds: THREE.Group[] = []
   for (const [x, y, z, scale, phase] of [
-    [-24, 20, -10, 1.5, 0.1], [4, 23, -28, 1.8, 1.2], [27, 19, 4, 1.35, 2.4],
-    [-7, 24, 26, 1.65, 3.2], [34, 21, -18, 1.4, 4.7], [-36, 22, 18, 1.55, 5.4],
+    [-42, 22, -20, 1.8, 0.1], [8, 25, -48, 2.0, 1.2], [48, 21, 6, 1.6, 2.4],
+    [-12, 26, 45, 1.9, 3.2], [54, 23, -28, 1.7, 4.7], [-56, 24, 28, 1.9, 5.4],
   ] as const) clouds.push(makeCloud(root, x, y, z, scale, phase))
 
   const butterflyColors = ['#f1c76f', '#d987a2', '#8ac4ca', '#e5a36b', '#c0a6d7']

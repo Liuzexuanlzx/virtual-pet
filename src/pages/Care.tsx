@@ -6,6 +6,7 @@ import RoomCanvas from '../components/RoomCanvas'
 import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
 import { DECOR_CATALOG, FOODS } from '../types/pet'
+import { derivePetWellbeing } from '../world/petWellbeing'
 import type { DecorItem, DecorType } from '../types/pet'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -15,6 +16,7 @@ type Food = (typeof FOODS)[number]
 
 export default function Care() {
   const { state, update, feed, addDecor, moveDecor, removeDecor } = usePet()
+  const wellbeing = derivePetWellbeing(state)
   const [, refreshHunger] = useState(0)
   useEffect(() => {
     const timer = window.setInterval(() => refreshHunger(value => value + 1), 15_000)
@@ -203,6 +205,32 @@ export default function Care() {
           <button className="btn-ghost w-full" disabled={!!eating} onClick={toggleRest}>
             {sleeping ? <Sun size={15} /> : <Moon size={15} />} {sleeping ? 'Wake up' : 'Take a quiet rest'}
           </button>
+          <div className="my-2 h-px bg-border/70" />
+          <div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="kicker">World readiness</span>
+              <span className={`text-[11px] font-semibold ${wellbeing.readiness >= 55 ? 'text-sage' : 'text-clay'}`}>{wellbeing.readiness}%</span>
+            </div>
+            <div className="mt-3 space-y-2">
+              {[
+                ['Fullness', wellbeing.fullness, 'bg-clay'],
+                ['Energy', wellbeing.energy, 'bg-sage'],
+              ].map(([label, value, tone]) => (
+                <div key={String(label)}>
+                  <div className="mb-1 flex justify-between text-[10px] text-muted-foreground"><span>{label}</span><span>{value as number}%</span></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-neutral-300/60">
+                    <div className={`h-full rounded-full ${tone as string} transition-all duration-500`} style={{ width: `${value as number}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 text-[10.5px] leading-relaxed text-muted-foreground">
+              {wellbeing.canFetch ? 'Ready for active play, fetch and social interactions.' : 'Feed or rest before active play. Gentle petting is still available.'}
+            </p>
+            <Link to="/world" className="btn-ink mt-4 w-full">
+              Take {state.custom.name} outside <ArrowUpRight size={15} />
+            </Link>
+          </div>
         </aside>
       </div>
 
