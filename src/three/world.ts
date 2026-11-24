@@ -35,6 +35,7 @@ import {
   type WorldEnvironment,
 } from './worldBuilders'
 import type { PetCustom } from '../types/pet'
+import { AnimatedWorldRig, loadAnimatedPet, loadAnimatedPlayer } from './worldAssets'
 
 interface WorldSceneOptions {
   sessionId: string
@@ -62,6 +63,8 @@ interface PlayerEntity {
   walkPhase: number
   footstepAt: number
   lookPhase: number
+  animated?: AnimatedWorldRig
+  animationDebt: number
 }
 
 interface PetEntity {
@@ -88,6 +91,8 @@ interface PetEntity {
   footstepAt: number
   moodParticleAt: number
   aura: THREE.Mesh
+  animated?: AnimatedWorldRig
+  animationDebt: number
 }
 
 interface SpriteEffect {
@@ -323,11 +328,15 @@ export class WorldScene {
     rotation: number
   }) {
     const avatar = createPlayerAvatar(config.color, `${config.id}:${config.name}`)
-    const group = avatar.group
+    avatar.shadow.visible = false
+    const group = new THREE.Group()
     group.position.copy(config.position)
     group.rotation.y = config.rotation
     group.userData.entityId = config.id
     group.userData.entityType = 'player'
+    group.add(avatar.group)
+    const shadow = makeSoftShadow(1.48, 0.88, 0.23)
+    group.add(shadow)
     const label = createLabelSprite(config.name, 'rgba(29,67,58,.84)', '#fffaf0')
     label.position.set(0, 2.16, 0)
     label.scale.set(1.2, 0.3, 1)
@@ -348,8 +357,19 @@ export class WorldScene {
       walkPhase: 0,
       footstepAt: 0,
       lookPhase: (hashId(config.id) % 1000) / 1000 * Math.PI * 2,
+      animationDebt: 0,
     }
     this.players.set(config.id, entity)
+    const accentColor = '#' + new THREE.Color(config.color).offsetHSL(0, -0.04, 0.2).getHexString()
+    void loadAnimatedPlayer(config.id, config.color, accentColor).then(animated => {
+      if (this.players.get(config.id) !== entity || this.disposed) {
+        animated.dispose()
+        return
+      }
+      entity.animated = animated
+      avatar.group.visible = false
+      group.add(animated.root)
+    }).catch(error => console.warn('Blender player asset failed to load; using procedural fallback', error))
     return entity
   }
 
@@ -416,8 +436,18 @@ export class WorldScene {
       footstepAt: 0,
       moodParticleAt: performance.now() + 1800 + (hashId(config.id) % 4200),
       aura,
+      animationDebt: 0,
     }
     this.pets.set(config.id, entity)
+    void loadAnimatedPet(config.custom).then(animated => {
+      if (this.pets.get(config.id) !== entity || this.disposed) {
+        animated.dispose()
+        return
+      }
+      entity.animated = animated
+      model.visible = false
+      group.add(animated.root)
+    }).catch(error => console.warn('Blender pet asset failed to load; using procedural fallback', error))
     return entity
   }
 
@@ -616,6 +646,17 @@ export class WorldScene {
     local.custom = custom
     local.customKey = key
     local.aura = aura
+    local.animated?.dispose()
+    local.animated = undefined
+    void loadAnimatedPet(custom).then(animated => {
+      if (this.pets.get(local.id) !== local || this.disposed) {
+        animated.dispose()
+        return
+      }
+      local.animated = animated
+      model.visible = false
+      group.add(animated.root)
+    }).catch(error => console.warn('Updated Blender pet asset failed to load; using procedural fallback', error))
   }
 
   speak(entityId: string, text: string, duration = 3800) {
@@ -674,6 +715,9 @@ export class WorldScene {
         visible: player.group.visible,
         position: plain(player.group.position),
         action: player.action,
+        animated: !!player.animated,
+        clips: player.animated?.clipNames ?? [],
+        activeClip: player.animated?.activeClip ?? '',
       })),
       pets: [...this.pets.values()].map(pet => ({
         id: pet.id,
@@ -686,6 +730,9 @@ export class WorldScene {
         position: plain(pet.group.position),
         action: pet.action,
         allowPetting: pet.allowPetting,
+        animated: !!pet.animated,
+        clips: pet.animated?.clipNames ?? [],
+        activeClip: pet.animated?.activeClip ?? '',
       })),
       fps: this.fps,
       effects: this.effects.length,
@@ -768,6 +815,7 @@ export class WorldScene {
     const player = this.players.get(id)
     if (!player) return
     this.scene.remove(player.group)
+    player.animated?.dispose()
     this.removeSpeech(id)
     disposeObject(player.group)
     this.players.delete(id)
@@ -778,6 +826,7 @@ export class WorldScene {
     const pet = this.pets.get(id)
     if (!pet) return
     this.scene.remove(pet.group)
+    pet.animated?.dispose()
     this.removeSpeech(id)
     disposeRig(pet.rig.root)
     disposeObject(pet.group)
@@ -1087,6 +1136,38 @@ export class WorldScene {
       this.spawnDust(foot, '#d9cbb4', 1)
     }
 
+    const isWaving = entity.action === 'wave' || (now < entity.waveUntil && entity.action !== 'pet')
+    const isPetting = entity.action === 'pet' && now < entity.waveUntil
+    const speaking = this.speech.has(entity.id)
+    const gazeTarget = this.nearestGazeTarget(entity)
+    let gazeYaw = Math.sin(this.clock.elapsedTime * 0.48 + entity.lookPhase) * 0.12
+    if (gazeTarget) {
+      const desired = Math.atan2(gazeTarget.x - entity.group.position.x, gazeTarget.z - entity.group.position.z) - entity.group.rotation.y
+      const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
+      gazeYaw = THREE.MathUtils.clamp(wrapped, -0.52, 0.52)
+    }
+    const blink = ((this.clock.elapsedTime + entity.lookPhase) % 4.2) > 4.04
+
+    if (entity.animated) {
+      let clip = 'Idle'
+      if (isPetting) clip = 'Pet'
+      else if (isWaving) clip = 'Wave'
+      else if (entity.action === 'play') clip = 'Play'
+      else if (entity.action === 'run') clip = 'Run'
+      else if (entity.action === 'walk') clip = 'Walk'
+      else if (speaking) clip = 'Speak'
+      entity.animated.setAction(clip)
+      const local = this.players.get(this.localPlayerId)
+      const distance = local ? distance2D(plain(local.group.position), plain(entity.group.position)) : 0
+      const updateInterval = distance > 38 ? 0.32 : distance > 24 ? 0.12 : 0
+      entity.animationDebt += dt
+      if (updateInterval === 0 || entity.animationDebt >= updateInterval) {
+        entity.animated.update(entity.animationDebt, { lookYaw: gazeYaw, blink })
+        entity.animationDebt = 0
+      }
+      return
+    }
+
     for (let i = 0; i < 2; i++) {
       const leg = entity.avatar.legs[i]
       const phase = i === 0 ? stride : -stride
@@ -1099,9 +1180,6 @@ export class WorldScene {
     entity.avatar.body.scale.y = 1 + Math.sin(this.clock.elapsedTime * 1.7 + entity.lookPhase) * 0.006
     entity.avatar.head.position.y = 1.67 + bob * 0.6
 
-    const isWaving = entity.action === 'wave' || (now < entity.waveUntil && entity.action !== 'pet')
-    const isPetting = entity.action === 'pet' && now < entity.waveUntil
-    const speaking = this.speech.has(entity.id)
     for (let i = 0; i < 2; i++) {
       const arm = entity.avatar.arms[i]
       const baseSwing = i === 0 ? -stride * 0.72 : stride * 0.72
@@ -1121,16 +1199,8 @@ export class WorldScene {
       rightArm.lower.rotation.x = -0.62
     }
 
-    const gazeTarget = this.nearestGazeTarget(entity)
-    let gazeYaw = Math.sin(this.clock.elapsedTime * 0.48 + entity.lookPhase) * 0.12
-    if (gazeTarget) {
-      const desired = Math.atan2(gazeTarget.x - entity.group.position.x, gazeTarget.z - entity.group.position.z) - entity.group.rotation.y
-      const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
-      gazeYaw = THREE.MathUtils.clamp(wrapped, -0.52, 0.52)
-    }
     entity.avatar.head.rotation.y = angleLerp(entity.avatar.head.rotation.y, gazeYaw, 0.08)
     entity.avatar.head.rotation.x = speaking ? Math.sin(this.clock.elapsedTime * 7.5) * 0.03 : Math.sin(this.clock.elapsedTime * 0.8 + entity.lookPhase) * 0.015
-    const blink = ((this.clock.elapsedTime + entity.lookPhase) % 4.2) > 4.04
     entity.avatar.eyes.forEach(eye => { eye.scale.y = blink ? 0.12 : 1 })
     entity.avatar.mouth.scale.y = speaking ? 0.5 + Math.abs(Math.sin(this.clock.elapsedTime * 11)) * 1.5 : 0.5
   }
@@ -1205,7 +1275,32 @@ export class WorldScene {
         pet.mood = 'happy'
       }
       pet.zoneId = zoneAt(plain(pet.group.position)).id
-      tickRig(pet.rig, pet.anim, this.clock.elapsedTime, dt, pet.mood, this.reduced)
+      const petGazeTarget = this.nearestGazeTarget(pet)
+      const petBlink = ((this.clock.elapsedTime + hashId(pet.id) * 0.001) % 4.4) > 4.2
+      if (pet.animated) {
+        let clip = 'Idle'
+        if (pet.action === 'sleep' || pet.mood === 'sleepy') clip = 'Sleep'
+        else if (pet.action === 'pet') clip = 'Pet'
+        else if (pet.action === 'play') clip = 'Play'
+        else if (pet.action === 'fetch' || pet.action === 'run') clip = 'Run'
+        else if (pet.action === 'walk') clip = 'Walk'
+        else if (pet.mood === 'excited') clip = 'Greet'
+        let lookYaw = Math.sin(this.clock.elapsedTime * 0.65 + pet.wanderAt * 0.0002) * 0.18
+        if (petGazeTarget) {
+          const desired = Math.atan2(petGazeTarget.x - pet.group.position.x, petGazeTarget.z - pet.group.position.z) - pet.group.rotation.y
+          lookYaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(desired), Math.cos(desired)), -0.55, 0.55)
+        }
+        pet.animated.setAction(clip)
+        const distance = localPlayer ? distance2D(plain(localPlayer.group.position), plain(pet.group.position)) : 0
+        const updateInterval = distance > 38 ? 0.32 : distance > 24 ? 0.12 : 0
+        pet.animationDebt += dt
+        if (updateInterval === 0 || pet.animationDebt >= updateInterval) {
+          pet.animated.update(pet.animationDebt, { lookYaw, blink: petBlink })
+          pet.animationDebt = 0
+        }
+      } else {
+        tickRig(pet.rig, pet.anim, this.clock.elapsedTime, dt, pet.mood, this.reduced)
+      }
       const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
       if (petMoving && nowMs > pet.footstepAt) {
         pet.footstepAt = nowMs + (pet.action === 'fetch' ? 170 : 310)
@@ -1475,7 +1570,11 @@ export class WorldScene {
     this.canvas.removeEventListener('wheel', this.onWheel)
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
-    for (const pet of this.pets.values()) disposeRig(pet.rig.root)
+    for (const player of this.players.values()) player.animated?.dispose()
+    for (const pet of this.pets.values()) {
+      pet.animated?.dispose()
+      disposeRig(pet.rig.root)
+    }
     disposeObject(this.scene)
     this.composer.dispose()
     this.renderer.dispose()

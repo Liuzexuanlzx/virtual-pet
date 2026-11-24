@@ -1,25 +1,50 @@
 # World Character Assets
 
-This directory is reserved for Blender-authored world assets.
-
-Expected structure after the next visual milestone:
+These assets are generated with Blender 5.3 and exported as glTF 2.0 binary files.
 
 ```text
 characters/
-  player_body_a.glb
-  player_body_b.glb
-  player_body_c.glb
+  player_a.glb
+  player_b.glb
+  player_c.glb
 pets/
   pet_fox.glb
   pet_rabbit.glb
   pet_bear.glb
   pet_cat.glb
-props/
-  bench_lod.glb
-  lamp_lod.glb
-  tree_lod.glb
-  bridge_lod.glb
+source/
+  player_a.blend
+  player_b.blend
+  player_c.blend
+  pet_fox.blend
+  pet_rabbit.blend
+  pet_bear.blend
+  pet_cat.blend
 asset-manifest.json
 ```
 
-Asset rules and animation clip names are defined in `docs/ASSET_PIPELINE.md`.
+Player clips:
+
+```text
+Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak, PhotoPose
+```
+
+Pet clips:
+
+```text
+Idle, Walk, Run, Sit, Sleep, Greet, Play, Pet, Speak
+```
+
+Generate:
+
+```bash
+npm run assets:build
+```
+
+Validate:
+
+```bash
+npm run validate:assets
+```
+
+Asset rules and production targets are defined in `docs/ASSET_PIPELINE.md` and `docs/ANIMATION_SYSTEM.md`.

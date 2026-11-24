@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "smoke:world": "node scripts/world-smoke.mjs"
+    "assets:build": "blender --background --factory-startup --python scripts/blender/generate_player_assets.py && blender --background --factory-startup --python scripts/blender/generate_pet_assets.py",
+    "validate:assets": "node scripts/validate-world-assets.mjs",
+    "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",

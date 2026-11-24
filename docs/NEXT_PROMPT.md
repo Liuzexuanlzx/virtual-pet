@@ -11,9 +11,16 @@ You are taking over the `virtual-pet` repository. The current project already ha
 - same-origin multi-tab presence via `BroadcastChannel`;
 - a 70m shared meadow with 12 zones;
 - player movement, pet follow, interactions, chat, weather, a world map and a fetch activity;
-- automated Playwright smoke tests and a 202-row requirements matrix.
+- automated Playwright smoke tests and a 214-row requirements matrix.
 
-The current visual quality is **not acceptable as a final product target**. It is a code-generated prototype: world avatars are low-detail procedural hierarchies, pet assets are reused from Home, most materials are simple, and there is no skinned animation or authored environment kit. Your job is to raise it to a coherent premium vertical slice, not to add more buttons.
+The project now contains seven real Blender-generated skinned assets:
+
+- 3 player variants with 21-bone rigs and 10 clips;
+- 4 pet species with 24-bone rigs and 9 clips;
+- runtime AnimationMixer crossfades, head look-at, blinking, speech and animation LOD.
+
+These assets are technically real, but visually still generated low-poly placeholders compared with a commercial product. Your job is to refine them into a coherent premium vertical slice: hand-sculpted silhouettes, facial rigs, textured materials, authored secondary motion, LODs and stronger world art. Do not add more UI features.
+
 
 ## Hard scope
 
@@ -40,21 +47,22 @@ Do not imitate a specific commercial game's copyrighted characters or UI. Compos
 
 ## Priority deliverables
 
-1. **Blender character package**
-   - 3 player body variants with 65–85-bone rigs;
-   - 4 pet species with 30–50-bone rigs;
-   - facial shape keys/bones and attachment sockets;
-   - idle, walk, run, wave, pet, play, sit, sleep and speak clips;
-   - LOD0/LOD1/LOD2 assets;
-   - PBR materials within budget.
+1. **Refine the Blender character package**
+   - replace generated player meshes with hand-sculpted/retopologised bodies;
+   - expand the rig to 65–85 bones with facial shape keys;
+   - refine the four existing pet meshes and add the remaining six Home species;
+   - authored hair, clothing and pet accessories with clean deformation;
+   - textured PBR materials and UVs;
+   - LOD0/LOD1/LOD2 meshes;
+   - preserve the existing clip names and runtime contracts.
 
-2. **Runtime animation system**
-   - `AnimationMixer` per character;
-   - crossfade state machine;
-   - procedural head look-at and blink layer;
-   - mouth motion while speaking;
-   - network-friendly action state propagation;
-   - animation update LOD by distance.
+2. **Refine the runtime animation system**
+   - preserve AnimationMixer crossfades and network action propagation;
+   - add blend spaces for walk/run, turn lean and acceleration;
+   - add procedural eye/head look-at constraints on top of authored clips;
+   - add IK for feet, furniture sitting and paw placement;
+   - add secondary motion for hair, ears, scarf and tail;
+   - preserve animation LOD and introduce mesh LOD.
 
 3. **Premium world art pass**
    - replace rectangular primitive paths with an authored modular path/terrain kit;
@@ -78,14 +86,13 @@ Do not imitate a specific commercial game's copyrighted characters or UI. Compos
 
 ## Required engineering
 
-- Replace the current procedural avatar path with a loader that reads:
+- Keep the existing glTF loader and procedural fallback:
   - `/public/models/world/characters/*.glb`;
   - `/public/models/world/pets/*.glb`.
-- Fall back to the current procedural avatar only if an asset fails to load.
-- Use `SkeletonUtils.clone` for instanced skinned characters.
-- Add an asset manifest with ID, path, clip names, LODs and sockets.
-- Add a validation script that fails on missing clips, duplicate sockets, excessive materials and invalid scale.
-- Add an animation regression test that exercises idle, walk, wave, pet, play and speak.
+- Preserve `SkeletonUtils.clone`, per-instance material tinting and `AnimationMixer` state changes.
+- Extend the asset manifest with LOD paths, sockets, bone counts, texture sets and triangle counts.
+- Extend validation to catch unweighted vertices, duplicate sockets, bad texture budgets and invalid scale.
+- Expand animation regression coverage to all required clips.
 - Add a two-tab Playwright test that verifies remote player and remote pet interaction.
 - Add FPS/draw-call/memory reporting to the debug console.
 - Preserve a clean Git commit and update README, architecture, requirements and demo docs.
@@ -97,7 +104,7 @@ The work is not complete unless:
 1. `npm run lint`, `npm run build` and `npm run smoke:world` pass.
 2. Two tabs see each other and each other's pets.
 3. The selected remote pet can be petted from the nearby list.
-4. All character and pet models have real skeletal or equivalent articulated animation.
+4. All character and pet models use hand-authored skinned meshes with real deformation.
 5. All 12 zones are reachable and visually distinct.
 6. The initial camera composition frames a meaningful social scene, not the back of a sign or tree.
 7. No major clipping occurs in idle, walk, sit, sleep, wave, pet or play poses.

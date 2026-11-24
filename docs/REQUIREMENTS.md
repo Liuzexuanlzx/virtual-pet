@@ -100,6 +100,11 @@ Priority legend:
 | PL-12 | Each player receives a distinct procedural skin, hair, clothing and accessory palette from their identity. | P1 | ✅ | `createPlayerAvatar(color, seed)` |
 | PL-13 | Player heads turn toward the nearest nearby entity. | P1 | ✅ | Procedural gaze tracking |
 | PL-14 | Players blink, breathe, swing limbs and animate their mouth while speaking. | P1 | ✅ | Hierarchical limb and face rig |
+| PL-15 | Three player variants are Blender-authored skinned meshes with a real Armature and source `.blend` file. | P0 | ✅ | `player_a/b/c.glb` + source blends |
+| PL-16 | Player assets include Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak and PhotoPose clips. | P0 | ✅ | Validated GLB clips |
+| PL-17 | Runtime uses AnimationMixer crossfades between player locomotion and social actions. | P0 | ✅ | `AnimatedWorldRig` |
+| PL-18 | Per-player material tinting changes clothing and accents on cloned skinned instances. | P1 | ✅ | Runtime material clone/tint |
+| PL-19 | Player animation update rate drops with distance from the local player. | P1 | ✅ | Animation LOD |
 
 ## 5. Pet presence and behaviour
 
@@ -125,6 +130,10 @@ Priority legend:
 | PET-18 | Distant pets use lower animation and render detail. | P1 | 🟡 | Label culling only |
 | PET-19 | Pet head/eye attention follows nearby people and companions and blinks over time. | P1 | 🟡 | Supported by procedural pet rigs and shared eye animation |
 | PET-20 | Each pet has its own aura, footprint dust and occasional mood particle effect. | P1 | ✅ | Per-pet aura and effect timers |
+| PET-21 | Four pet species are Blender-authored skinned quadruped meshes with real Armatures and source `.blend` files. | P0 | ✅ | Fox/rabbit/bear/cat GLBs |
+| PET-22 | Pet assets include Idle, Walk, Run, Sit, Sleep, Greet, Play, Pet and Speak clips. | P0 | ✅ | Validated GLB clips |
+| PET-23 | Pet runtime selects actions from follow, fetch, mood, social and sleep state. | P0 | ✅ | Pet animation state mapping |
+| PET-24 | All ten Home pet species have bespoke skinned world assets rather than mapped species families. | P1 | ⬜ | Four species baseline currently |
 
 ## 6. Interactions
 
@@ -267,6 +276,9 @@ Priority legend:
 | QA-14 | A known-limitations and future-scaling report is included. | P0 | ✅ | README, this document |
 | QA-15 | The renderer reduces post-processing quality when FPS remains below the target. | P1 | ✅ | Visible-tab adaptive quality |
 | QA-16 | The smoke test explicitly selects and pets another tab's pet. | P0 | ✅ | Remote pet Playwright assertion |
+| QA-17 | Asset validation fails when a GLB lacks a Skin, source `.blend`, required clip or material. | P0 | ✅ | `validate-world-assets.mjs` |
+| QA-18 | The browser test verifies Walk, Pet and Speak animation states activate. | P0 | ✅ | Extended Playwright smoke test |
+| QA-19 | Blender generation scripts are versioned and reproducible. | P0 | ✅ | `scripts/blender` + `npm run assets:build` |
 
 ## 13. Course deliverables
 

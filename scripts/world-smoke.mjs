@@ -41,7 +41,23 @@ await pageA.screenshot({ path: path.join(outputDir, '00-home.png'), fullPage: tr
 await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
 await pageA.screenshot({ path: path.join(outputDir, '01-entry.png'), fullPage: true })
 await enter(pageA, 'Mia')
+await pageA.waitForFunction(() => {
+  const scene = window.__virtualPetWorldScene
+  if (!scene) return false
+  const state = scene.debugState()
+  const player = state.players.find(item => item.local)
+  const pet = state.pets.find(item => item.local)
+  return !!player?.animated && player.clips.includes('Idle') && player.clips.includes('Walk') && !!pet?.animated && pet.clips.includes('Idle')
+}, null, { timeout: 10000 })
 await pageA.screenshot({ path: path.join(outputDir, '02-world.png'), fullPage: true })
+await pageA.keyboard.down('w')
+await pageA.waitForTimeout(650)
+await pageA.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  return state?.players.find(player => player.local)?.activeClip === 'Walk'
+}, null, { timeout: 3000 })
+await pageA.keyboard.up('w')
+await pageA.waitForTimeout(250)
 
 const pageB = await context.newPage()
 watch(pageB, 'B')
@@ -86,6 +102,7 @@ if (!selectedText.includes('Ready to say hello')) throw new Error(`Closest compa
 await pageA.screenshot({ path: path.join(outputDir, '05-selected.png'), fullPage: true })
 await selectedCard.getByRole('button', { name: 'Pet', exact: true }).click()
 await pageA.getByText(/You gently pet/i).first().waitFor({ state: 'visible' })
+await pageA.waitForFunction(() => window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.activeClip === 'Pet', null, { timeout: 2500 })
 await pageA.waitForTimeout(450)
 await pageA.screenshot({ path: path.join(outputDir, '06-interaction.png'), fullPage: true })
 await selectedCard.getByRole('button', { name: 'Close selection' }).click()
@@ -99,8 +116,9 @@ await pageB.getByRole('button', { name: 'World', exact: true }).click()
 await pageB.waitForTimeout(1000)
 const chatTextB = await pageB.locator('body').innerText()
 if (!chatTextB.includes('Mia') || !chatTextB.includes('Hello!')) throw new Error('Cross-tab world chat did not arrive in the second world tab.')
-const speechState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().speeches)
-if (!speechState.length) throw new Error('The 3D speech bubble was not created for the speaking player.')
+const speechState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+if (!speechState.speeches.length) throw new Error('The 3D speech bubble was not created for the speaking player.')
+if (speechState.players.find(player => player.local)?.activeClip !== 'Speak') throw new Error('The Speak Blender animation did not activate for local chat.')
 await pageB.screenshot({ path: path.join(outputDir, '07-chat.png'), fullPage: true })
 
 // Cross-tab weather update.

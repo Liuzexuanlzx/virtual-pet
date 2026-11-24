@@ -76,6 +76,15 @@ Adding a new zone or POI should not require changes inside the map UI or the 3D 
 
 ## 3D scene organization
 
+### Character asset path
+
+`src/three/worldAssets.ts` loads seven Blender-produced glTF assets:
+
+- three player variants with 21-bone rigs and ten clips;
+- four pet species with 24-bone rigs and nine clips.
+
+Each instance is cloned with `SkeletonUtils`, receives independent materials for tinting, and owns an `AnimationMixer`. The world remains compatible with the earlier procedural avatar fallback.
+
 `src/three/worldBuilders.ts` constructs a code-generated environment with curved paths, twelve zones and instanced ground detail:
 
 - ground, curved paths, plaza, fountain, Wildflower Rise, Sunset Orchard, Great Oak and Willow Creek;

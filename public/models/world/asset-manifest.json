@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "generator": "Blender 5.3.0",
+  "scale": "1 Blender unit = 1 metre",
+  "coordinateSystem": "Blender -Y forward exported as Three.js +Z forward",
+  "players": [
+    {
+      "id": "player_a",
+      "glb": "characters/player_a.glb",
+      "blend": "source/player_a.blend",
+      "bones": 21,
+      "clips": ["Idle", "Walk", "Run", "Wave", "Pet", "Play", "Sit", "Sleep", "Speak", "PhotoPose"]
+    },
+    {
+      "id": "player_b",
+      "glb": "characters/player_b.glb",
+      "blend": "source/player_b.blend",
+      "bones": 21,
+      "clips": ["Idle", "Walk", "Run", "Wave", "Pet", "Play", "Sit", "Sleep", "Speak", "PhotoPose"]
+    },
+    {
+      "id": "player_c",
+      "glb": "characters/player_c.glb",
+      "blend": "source/player_c.blend",
+      "bones": 21,
+      "clips": ["Idle", "Walk", "Run", "Wave", "Pet", "Play", "Sit", "Sleep", "Speak", "PhotoPose"]
+    }
+  ],
+  "pets": [
+    {
+      "id": "pet_fox",
+      "glb": "pets/pet_fox.glb",
+      "blend": "source/pet_fox.blend",
+      "bones": 24,
+      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+    },
+    {
+      "id": "pet_rabbit",
+      "glb": "pets/pet_rabbit.glb",
+      "blend": "source/pet_rabbit.blend",
+      "bones": 24,
+      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+    },
+    {
+      "id": "pet_bear",
+      "glb": "pets/pet_bear.glb",
+      "blend": "source/pet_bear.blend",
+      "bones": 24,
+      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+    },
+    {
+      "id": "pet_cat",
+      "glb": "pets/pet_cat.glb",
+      "blend": "source/pet_cat.blend",
+      "bones": 24,
+      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+    }
+  ]
+}

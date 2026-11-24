@@ -1,0 +1,375 @@
+import bpy
+import math
+import os
+from mathutils import Vector
+
+ROOT = os.getcwd()
+OUT_PETS = os.path.join(ROOT, 'public', 'models', 'world', 'pets')
+OUT_SOURCE = os.path.join(ROOT, 'public', 'models', 'world', 'source')
+os.makedirs(OUT_PETS, exist_ok=True)
+os.makedirs(OUT_SOURCE, exist_ok=True)
+
+
+def clear_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.fps = 30
+    scene.frame_start = 1
+    scene.frame_end = 60
+
+
+def srgb(hex_value):
+    value = hex_value.lstrip('#')
+    return tuple(int(value[i:i + 2], 16) / 255.0 for i in (0, 2, 4)) + (1.0,)
+
+
+def material(name, color, roughness=0.62):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get('Principled BSDF')
+    if bsdf:
+        bsdf.inputs['Base Color'].default_value = srgb(color)
+        bsdf.inputs['Roughness'].default_value = roughness
+    mat.diffuse_color = srgb(color)
+    return mat
+
+
+def prepare_mesh(obj, mat, bone, name):
+    obj.name = name
+    obj.data.name = name + 'Mesh'
+    obj.data.materials.append(mat)
+    group = obj.vertex_groups.new(name=bone)
+    group.add(list(range(len(obj.data.vertices))), 1.0, 'REPLACE')
+    for poly in obj.data.polygons:
+        poly.use_smooth = True
+    return obj
+
+
+def apply_scale(obj):
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    obj.select_set(False)
+
+
+def sphere(name, location, scale, mat, bone, segments=20, rings=14):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments, ring_count=rings, location=location)
+    obj = bpy.context.object
+    obj.scale = scale
+    apply_scale(obj)
+    return prepare_mesh(obj, mat, bone, name)
+
+
+def cube(name, location, scale, mat, bone, rotation=(0, 0, 0), bevel=0.02):
+    bpy.ops.mesh.primitive_cube_add(location=location, rotation=rotation)
+    obj = bpy.context.object
+    obj.scale = scale
+    apply_scale(obj)
+    if bevel > 0:
+        mod = obj.modifiers.new('SoftEdges', 'BEVEL')
+        mod.width = bevel
+        mod.segments = 2
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    return prepare_mesh(obj, mat, bone, name)
+
+
+def cylinder_between(name, start, end, radius, mat, bone, vertices=12, radius2=None):
+    start = Vector(start)
+    end = Vector(end)
+    direction = end - start
+    length = direction.length
+    midpoint = (start + end) * 0.5
+    if radius2 is None:
+        bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=length, location=midpoint)
+    else:
+        bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius, radius2=radius2, depth=length, location=midpoint)
+    obj = bpy.context.object
+    obj.rotation_mode = 'QUATERNION'
+    obj.rotation_quaternion = direction.to_track_quat('Z', 'Y')
+    apply_scale(obj)
+    return prepare_mesh(obj, mat, bone, name)
+
+
+def build_armature():
+    arm_data = bpy.data.armatures.new('PetRig')
+    arm_obj = bpy.data.objects.new('PetRig', arm_data)
+    bpy.context.scene.collection.objects.link(arm_obj)
+    bpy.context.view_layer.objects.active = arm_obj
+    arm_obj.select_set(True)
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm_data.edit_bones
+
+    def bone(name, head, tail, parent=None, connected=False):
+        b = eb.new(name)
+        b.head = head
+        b.tail = tail
+        b.use_deform = True
+        if parent:
+            b.parent = eb[parent]
+            b.use_connect = connected
+        return b
+
+    bone('root', (0, 0, 0.0), (0, 0, 0.09))
+    bone('spine', (0, 0.28, 0.3), (0, -0.26, 0.35), 'root')
+    bone('chest', (0, -0.26, 0.35), (0, -0.43, 0.43), 'spine', True)
+    bone('neck', (0, -0.43, 0.43), (0, -0.52, 0.51), 'chest', True)
+    bone('head', (0, -0.52, 0.51), (0, -0.72, 0.59), 'neck', True)
+    bone('jaw', (0, -0.65, 0.51), (0, -0.77, 0.47), 'head')
+    bone('tail.01', (0, 0.34, 0.35), (0, 0.55, 0.41), 'spine')
+    bone('tail.02', (0, 0.55, 0.41), (0, 0.76, 0.51), 'tail.01', True)
+    bone('ear.L', (-0.14, -0.55, 0.71), (-0.22, -0.55, 0.93), 'head')
+    bone('ear.R', (0.14, -0.55, 0.71), (0.22, -0.55, 0.93), 'head')
+    bone('eye.L', (-0.105, -0.78, 0.61), (-0.105, -0.84, 0.61), 'head')
+    bone('eye.R', (0.105, -0.78, 0.61), (0.105, -0.84, 0.61), 'head')
+
+    for suffix, x, y in [('FL', -0.18, -0.24), ('FR', 0.18, -0.24), ('BL', -0.18, 0.22), ('BR', 0.18, 0.22)]:
+        bone(f'leg.{suffix}.upper', (x, y, 0.3), (x, y, 0.16), 'spine')
+        bone(f'leg.{suffix}.lower', (x, y, 0.16), (x, y, 0.07), f'leg.{suffix}.upper', True)
+        bone(f'foot.{suffix}', (x, y, 0.07), (x, y - 0.12, 0.045), f'leg.{suffix}.lower', True)
+
+    bpy.ops.object.mode_set(mode='OBJECT')
+    arm_obj.show_in_front = True
+    arm_data.display_type = 'OCTAHEDRAL'
+    return arm_obj
+
+
+def species_palette(species):
+    palettes = {
+        'fox': {'body': '#d98746', 'accent': '#f3e4c8', 'ear': '#d97f70', 'collar': '#5d8b83'},
+        'rabbit': {'body': '#e8dfd0', 'accent': '#f7f2e8', 'ear': '#e3aeb0', 'collar': '#8c7cac'},
+        'bear': {'body': '#9a6f55', 'accent': '#d2b28e', 'ear': '#bc8d76', 'collar': '#6d8c72'},
+        'cat': {'body': '#9aa7a4', 'accent': '#f0e9dc', 'ear': '#d9a7a9', 'collar': '#d4a851'},
+    }
+    return palettes[species]
+
+
+def add_pet_geometry(rig, species):
+    palette = species_palette(species)
+    body = material('PetBody', palette['body'], 0.78)
+    accent = material('PetAccent', palette['accent'], 0.82)
+    ear_inner = material('PetInnerEar', palette['ear'], 0.72)
+    collar = material('PetCollar', palette['collar'], 0.6)
+    eye = material('PetEyeDark', '#2b2422', 0.26)
+    eye_white = material('PetEyeWhite', '#fffaf0', 0.42)
+    nose = material('PetNose', '#6e4942', 0.55)
+    blush = material('PetBlush', '#d88f86', 0.7)
+
+    parts = []
+    body_scale = {
+        'fox': (0.27, 0.46, 0.25),
+        'rabbit': (0.25, 0.38, 0.27),
+        'bear': (0.32, 0.46, 0.3),
+        'cat': (0.24, 0.4, 0.24),
+    }[species]
+    head_scale = {
+        'fox': (0.3, 0.28, 0.27),
+        'rabbit': (0.26, 0.25, 0.24),
+        'bear': (0.3, 0.28, 0.27),
+        'cat': (0.27, 0.25, 0.25),
+    }[species]
+
+    parts.append(sphere('Body', (0, 0.02, 0.36), body_scale, body, 'spine'))
+    parts.append(sphere('ChestPatch', (0, -0.28, 0.42), (0.23, 0.21, 0.25), accent, 'chest'))
+    parts.append(cylinder_between('Neck', (0, -0.42, 0.42), (0, -0.52, 0.51), 0.15, body, 'neck'))
+    parts.append(sphere('Head', (0, -0.57, 0.59), head_scale, body, 'head', 24, 18))
+    parts.append(sphere('Muzzle', (0, -0.78, 0.52), (0.16, 0.12, 0.11), accent, 'head'))
+    parts.append(sphere('Nose', (0, -0.885, 0.56), (0.055, 0.035, 0.04), nose, 'head'))
+    parts.append(sphere('Mouth', (0, -0.875, 0.49), (0.07, 0.022, 0.025), eye, 'jaw'))
+    parts.append(sphere('EyeWhite.L', (-0.105, -0.786, 0.62), (0.058, 0.025, 0.065), eye_white, 'eye.L'))
+    parts.append(sphere('Pupil.L', (-0.105, -0.807, 0.62), (0.028, 0.012, 0.035), eye, 'eye.L'))
+    parts.append(sphere('EyeWhite.R', (0.105, -0.786, 0.62), (0.058, 0.025, 0.065), eye_white, 'eye.R'))
+    parts.append(sphere('Pupil.R', (0.105, -0.807, 0.62), (0.028, 0.012, 0.035), eye, 'eye.R'))
+    parts.append(sphere('Cheek.L', (-0.2, -0.735, 0.52), (0.055, 0.012, 0.035), blush, 'head'))
+    parts.append(sphere('Cheek.R', (0.2, -0.735, 0.52), (0.055, 0.012, 0.035), blush, 'head'))
+
+    if species == 'fox':
+        for side, suffix in [(-1, 'L'), (1, 'R')]:
+            cone = cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.56, 0.76), (side * 0.23, -0.54, 1.01), 0.14, body, f'ear.{suffix}', vertices=4, radius2=0.015)
+            inner = cylinder_between(f'InnerEar.{suffix}', (side * 0.13, -0.59, 0.78), (side * 0.215, -0.58, 0.96), 0.075, ear_inner, f'ear.{suffix}', vertices=4, radius2=0.008)
+        parts += [cone, inner]
+        parts.append(sphere('TailBush', (0, 0.63, 0.47), (0.16, 0.34, 0.16), body, 'tail.01'))
+        parts.append(sphere('TailTip', (0, 0.84, 0.55), (0.11, 0.17, 0.11), accent, 'tail.02'))
+    elif species == 'rabbit':
+        for side, suffix in [(-1, 'L'), (1, 'R')]:
+            parts.append(sphere(f'Ear.{suffix}', (side * 0.12, -0.57, 0.92), (0.085, 0.07, 0.31), body, f'ear.{suffix}'))
+            parts.append(sphere(f'InnerEar.{suffix}', (side * 0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, f'ear.{suffix}'))
+        parts.append(sphere('TailPuff', (0, 0.53, 0.4), (0.12, 0.12, 0.12), accent, 'tail.01'))
+    elif species == 'bear':
+        for side, suffix in [(-1, 'L'), (1, 'R')]:
+            parts.append(sphere(f'Ear.{suffix}', (side * 0.2, -0.53, 0.79), (0.12, 0.08, 0.12), body, f'ear.{suffix}'))
+            parts.append(sphere(f'InnerEar.{suffix}', (side * 0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, f'ear.{suffix}'))
+        parts.append(sphere('TailStub', (0, 0.46, 0.37), (0.11, 0.11, 0.11), body, 'tail.01'))
+    else:
+        for side, suffix in [(-1, 'L'), (1, 'R')]:
+            parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.55, 0.77), (side * 0.2, -0.54, 0.94), 0.12, body, f'ear.{suffix}', vertices=4, radius2=0.018))
+            parts.append(cylinder_between(f'InnerEar.{suffix}', (side * 0.13, -0.58, 0.79), (side * 0.19, -0.57, 0.91), 0.06, ear_inner, f'ear.{suffix}', vertices=4, radius2=0.008))
+        parts.append(cylinder_between('Tail.01', (0, 0.43, 0.36), (0, 0.66, 0.48), 0.055, body, 'tail.01', radius2=0.045))
+        parts.append(cylinder_between('Tail.02', (0, 0.66, 0.48), (0.04, 0.83, 0.62), 0.045, body, 'tail.02', radius2=0.028))
+        parts.append(sphere('TailTip', (0.04, 0.84, 0.63), (0.04, 0.07, 0.04), accent, 'tail.02'))
+
+    parts.append(cylinder_between('Collar', (0, -0.42, 0.47), (0, -0.47, 0.5), 0.17, collar, 'neck', vertices=24))
+
+    for suffix, x, y in [('FL', -0.18, -0.24), ('FR', 0.18, -0.24), ('BL', -0.18, 0.22), ('BR', 0.18, 0.22)]:
+        parts.append(cylinder_between(f'LegUpper.{suffix}', (x, y, 0.3), (x, y, 0.16), 0.075, body, f'leg.{suffix}.upper', radius2=0.065))
+        parts.append(sphere(f'Joint.{suffix}', (x, y, 0.16), (0.07, 0.07, 0.07), body, f'leg.{suffix}.lower'))
+        parts.append(cylinder_between(f'LegLower.{suffix}', (x, y, 0.16), (x, y, 0.075), 0.062, body, f'leg.{suffix}.lower', radius2=0.055))
+        parts.append(sphere(f'Paw.{suffix}', (x, y - 0.025, 0.055), (0.085, 0.105, 0.055), accent, f'foot.{suffix}'))
+
+    bpy.ops.object.select_all(action='DESELECT')
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+    mesh = bpy.context.object
+    mesh.name = 'PetSkinnedMesh'
+    mesh.data.name = 'PetSkinnedMesh'
+    mod = mesh.modifiers.new('Armature', 'ARMATURE')
+    mod.object = rig
+    mesh.parent = rig
+    mesh.matrix_parent_inverse = rig.matrix_world.inverted()
+    return mesh
+
+
+def reset_pose(rig):
+    for pb in rig.pose.bones:
+        pb.rotation_mode = 'XYZ'
+        pb.location = (0, 0, 0)
+        pb.rotation_euler = (0, 0, 0)
+        pb.scale = (1, 1, 1)
+
+
+def keyframe_pose(rig, frame, rotations=None, locations=None, scales=None):
+    for name, rotation in (rotations or {}).items():
+        pb = rig.pose.bones.get(name)
+        if pb:
+            pb.rotation_mode = 'XYZ'
+            pb.rotation_euler = rotation
+            pb.keyframe_insert('rotation_euler', frame=frame)
+    for name, location in (locations or {}).items():
+        pb = rig.pose.bones.get(name)
+        if pb:
+            pb.location = location
+            pb.keyframe_insert('location', frame=frame)
+    for name, scale in (scales or {}).items():
+        pb = rig.pose.bones.get(name)
+        if pb:
+            pb.scale = scale
+            pb.keyframe_insert('scale', frame=frame)
+
+
+def new_action(rig, name, frames):
+    reset_pose(rig)
+    if rig.animation_data is None:
+        rig.animation_data_create()
+    action = bpy.data.actions.new(name)
+    action.use_fake_user = True
+    rig.animation_data.action = action
+    for frame, pose in frames:
+        keyframe_pose(rig, frame, pose.get('rot'), pose.get('loc'), pose.get('scale'))
+    if hasattr(action, 'use_frame_range'):
+        action.use_frame_range = True
+        action.frame_start = frames[0][0]
+        action.frame_end = frames[-1][0]
+    return action
+
+
+def build_actions(rig):
+    actions = []
+    actions.append(new_action(rig, 'Idle', [
+        (1, {'rot': {'head': (0, 0, 0), 'tail.01': (0, 0, 0)}}),
+        (20, {'rot': {'head': (0, 0.05, 0.035), 'tail.01': (0, 0.35, 0), 'tail.02': (0, 0.25, 0)}}),
+        (40, {'rot': {'head': (0, -0.04, -0.03), 'tail.01': (0, -0.3, 0), 'tail.02': (0, -0.2, 0)}}),
+        (60, {'rot': {'head': (0, 0, 0), 'tail.01': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Walk', [
+        (1, {'rot': {'leg.FL.upper': (0.55, 0, 0), 'leg.FR.upper': (-0.55, 0, 0), 'leg.BL.upper': (-0.5, 0, 0), 'leg.BR.upper': (0.5, 0, 0), 'head': (0, 0, -0.03)}, 'loc': {'root': (0, 0, 0)}}),
+        (8, {'rot': {'leg.FL.upper': (0, 0, 0), 'leg.FR.upper': (0, 0, 0), 'leg.BL.upper': (0, 0, 0), 'leg.BR.upper': (0, 0, 0), 'head': (0, 0, 0)}, 'loc': {'root': (0, 0, 0.025)}}),
+        (15, {'rot': {'leg.FL.upper': (-0.55, 0, 0), 'leg.FR.upper': (0.55, 0, 0), 'leg.BL.upper': (0.5, 0, 0), 'leg.BR.upper': (-0.5, 0, 0), 'head': (0, 0, 0.03)}, 'loc': {'root': (0, 0, 0)}}),
+        (22, {'rot': {'leg.FL.upper': (0, 0, 0), 'leg.FR.upper': (0, 0, 0), 'leg.BL.upper': (0, 0, 0), 'leg.BR.upper': (0, 0, 0)}, 'loc': {'root': (0, 0, 0.025)}}),
+        (30, {'rot': {'leg.FL.upper': (0.55, 0, 0), 'leg.FR.upper': (-0.55, 0, 0), 'leg.BL.upper': (-0.5, 0, 0), 'leg.BR.upper': (0.5, 0, 0), 'head': (0, 0, -0.03)}, 'loc': {'root': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Run', [
+        (1, {'rot': {'leg.FL.upper': (0.9, 0, 0), 'leg.FR.upper': (-0.9, 0, 0), 'leg.BL.upper': (-0.8, 0, 0), 'leg.BR.upper': (0.8, 0, 0), 'spine': (0.08, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+        (6, {'rot': {'leg.FL.upper': (0, 0, 0), 'leg.FR.upper': (0, 0, 0), 'leg.BL.upper': (0, 0, 0), 'leg.BR.upper': (0, 0, 0), 'spine': (0.08, 0, 0)}, 'loc': {'root': (0, 0, 0.05)}}),
+        (11, {'rot': {'leg.FL.upper': (-0.9, 0, 0), 'leg.FR.upper': (0.9, 0, 0), 'leg.BL.upper': (0.8, 0, 0), 'leg.BR.upper': (-0.8, 0, 0), 'spine': (0.08, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+        (16, {'rot': {'leg.FL.upper': (0, 0, 0), 'leg.FR.upper': (0, 0, 0), 'leg.BL.upper': (0, 0, 0), 'leg.BR.upper': (0, 0, 0), 'spine': (0.08, 0, 0)}, 'loc': {'root': (0, 0, 0.05)}}),
+        (21, {'rot': {'leg.FL.upper': (0.9, 0, 0), 'leg.FR.upper': (-0.9, 0, 0), 'leg.BL.upper': (-0.8, 0, 0), 'leg.BR.upper': (0.8, 0, 0), 'spine': (0.08, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Sit', [
+        (1, {'rot': {}}),
+        (12, {'rot': {'leg.BL.upper': (-0.9, 0, 0), 'leg.BR.upper': (-0.9, 0, 0), 'leg.BL.lower': (1.1, 0, 0), 'leg.BR.lower': (1.1, 0, 0), 'head': (0, 0, 0.04)}, 'loc': {'root': (0, 0.12, -0.14)}}),
+        (30, {'rot': {'leg.BL.upper': (-0.9, 0, 0), 'leg.BR.upper': (-0.9, 0, 0), 'leg.BL.lower': (1.1, 0, 0), 'leg.BR.lower': (1.1, 0, 0), 'head': (0, 0, 0.04)}, 'loc': {'root': (0, 0.12, -0.14)}}),
+    ]))
+    actions.append(new_action(rig, 'Sleep', [
+        (1, {'rot': {'head': (0, 0, 0)}, 'scale': {'eye.L': (1, 1, 1), 'eye.R': (1, 1, 1)}}),
+        (15, {'rot': {'head': (0.15, 0, 0.16), 'tail.01': (0, 0.2, 0)}, 'loc': {'root': (0, 0, -0.03)}, 'scale': {'eye.L': (1, 0.1, 1), 'eye.R': (1, 0.1, 1)}}),
+        (60, {'rot': {'head': (0.15, 0, 0.16), 'tail.01': (0, 0.2, 0)}, 'loc': {'root': (0, 0, -0.03)}, 'scale': {'eye.L': (1, 0.1, 1), 'eye.R': (1, 0.1, 1)}}),
+    ]))
+    actions.append(new_action(rig, 'Greet', [
+        (1, {'rot': {'leg.FR.upper': (0, 0, 0), 'tail.01': (0, 0, 0)}}),
+        (10, {'rot': {'leg.FR.upper': (1.15, 0, 0), 'head': (-0.05, 0.08, 0.08), 'tail.01': (0, 0.7, 0)}}),
+        (20, {'rot': {'leg.FR.upper': (0.85, 0, 0), 'head': (0.03, -0.08, -0.06), 'tail.01': (0, -0.55, 0)}}),
+        (30, {'rot': {'leg.FR.upper': (0, 0, 0), 'tail.01': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Play', [
+        (1, {'rot': {}, 'loc': {'root': (0, 0, 0)}}),
+        (8, {'rot': {'head': (-0.12, 0.15, 0), 'tail.01': (0, 0.8, 0)}, 'loc': {'root': (0, 0, 0.12)}}),
+        (16, {'rot': {'head': (0.08, -0.15, 0), 'tail.01': (0, -0.7, 0)}, 'loc': {'root': (0, 0, 0)}}),
+        (24, {'rot': {'head': (-0.12, 0.15, 0), 'tail.01': (0, 0.8, 0)}, 'loc': {'root': (0, 0, 0.12)}}),
+        (32, {'rot': {}, 'loc': {'root': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Pet', [
+        (1, {'rot': {'head': (0, 0, 0)}}),
+        (12, {'rot': {'head': (0.12, 0.2, 0.16), 'tail.01': (0, 0.75, 0)}}),
+        (22, {'rot': {'head': (0.08, -0.12, -0.12), 'tail.01': (0, -0.65, 0)}}),
+        (30, {'rot': {'head': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Speak', [
+        (1, {'rot': {'jaw': (0, 0, 0), 'head': (0, 0, 0)}}),
+        (8, {'rot': {'jaw': (0.2, 0, 0), 'head': (0.03, 0.04, 0)}}),
+        (14, {'rot': {'jaw': (0, 0, 0), 'head': (0, -0.03, 0)}}),
+        (20, {'rot': {'jaw': (0.2, 0, 0), 'head': (0.03, 0.04, 0)}}),
+        (30, {'rot': {'jaw': (0, 0, 0), 'head': (0, 0, 0)}}),
+    ]))
+    rig.animation_data.action = actions[0]
+    return actions
+
+
+def export_pet(species):
+    clear_scene()
+    rig = build_armature()
+    mesh = add_pet_geometry(rig, species)
+    build_actions(rig)
+    bpy.ops.object.select_all(action='DESELECT')
+    rig.select_set(True)
+    mesh.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    name = 'pet_' + species
+    blend_path = os.path.join(OUT_SOURCE, name + '.blend')
+    glb_path = os.path.join(OUT_PETS, name + '.glb')
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    bpy.ops.export_scene.gltf(
+        filepath=glb_path,
+        export_format='GLB',
+        use_selection=True,
+        export_apply=False,
+        export_yup=True,
+        export_animations=True,
+        export_animation_mode='ACTIONS',
+        export_anim_slide_to_zero=True,
+        export_anim_single_armature=True,
+        export_skins=True,
+        export_morph=True,
+        export_optimize_animation_size=False,
+    )
+    print('EXPORTED', glb_path)
+
+
+def main():
+    for species in ['fox', 'rabbit', 'bear', 'cat']:
+        export_pet(species)
+
+
+if __name__ == '__main__':
+    main()

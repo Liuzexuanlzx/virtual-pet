@@ -18,7 +18,9 @@ Players care for a companion in a private Home, then take the same pet into **Su
 - **Twelve-zone, roughly 70m 3D meadow**: Welcome Plaza, Sunny Meadow, Play Garden, Quiet Rest, Ripple Pond, Little Stage, Memory Corner, Whisper Grove, Wildflower Rise, Sunset Orchard, Great Oak and Willow Creek.
 - **Twelve deterministic resident pairs**: world residents follow clock-based patrol routes so tabs do not invent different versions of the same NPCs.
 - **Player movement**: WASD / arrows, Shift to run, drag to orbit, wheel to zoom.
-- **Articulated player rigs**: hierarchical joints, distinct skin/hair/outfit palettes, gait, blink, head tracking and speaking mouth motion.
+- **Blender-authored player assets**: three skinned player variants with 21-bone Armatures, 10 named clips and per-instance material tinting.
+- **Blender-authored pet assets**: fox, rabbit, bear and cat quadrupeds with 24-bone Armatures and nine clips each.
+- **Animated movement and social states**: runtime crossfades for Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep and Speak, with head look-at layered over the mixer.
 - **Pet personality pass**: gaze tracking where the pet rig supports it, soft shadows, coloured auras, motion dust and occasional mood particles.
 - **Atmosphere and post-processing**: procedural sky, clouds, drifting butterflies, instanced grass/flowers, soft bloom, adaptive quality and reduced-motion support.
 - **Pet behaviour**: follow, recall, autonomous wandering, mood animation and remote appearance synchronization.
@@ -92,6 +94,7 @@ The **Second window** button in the World help panel opens a second tab for the 
 Production build and lint:
 
 ```bash
+npm run validate:assets
 npm run lint
 npm run build
 ```
@@ -132,12 +135,14 @@ src/
     world.ts                  Player, pet, camera, interaction and replication logic
     worldBuilders.ts          Code-generated meadow, props, weather and avatar assets
 docs/
-  REQUIREMENTS.md             202 tracked requirements
+  REQUIREMENTS.md             214 tracked requirements
   ARCHITECTURE.md             Prototype architecture and scaling path
   DEMO.md                     Suggested 7-minute course demonstration
   screenshots/                Generated validation screenshots
 scripts/
   world-smoke.mjs             Playwright functional/visual smoke test
+  validate-world-assets.mjs  GLB Skin/clip/material/source validation
+  blender/                    Reproducible player and pet asset generators
 ```
 
 ## Requirement tracking
@@ -146,16 +151,34 @@ See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 Current requirement matrix snapshot:
 
-- **202** tracked requirement-level items
-- **136** implemented in the prototype
+- **214** tracked requirement-level items
+- **147** implemented in the prototype
 - **32** partial/simulated
-- **34** planned or design-only
+- **35** planned or design-only
 
 The remaining items are mainly production-scale systems: authoritative networking, interest management, sharding, full navigation meshes, moderation services, persistent social relationships and large-scale load testing.
 
 ## Visual audit
 
 The project keeps a blunt quality review in [docs/VISUAL_AUDIT.md](docs/VISUAL_AUDIT.md), including a v1/v2 screenshot comparison and the remaining gaps that prevent it from being called market quality.
+
+## Blender assets
+
+The repository now contains seven real Blender-produced skinned assets:
+
+```text
+3 player variants: 21 bones, 10 clips each
+4 pet species:    24 bones, 9 clips each
+```
+
+Regenerate and validate them with:
+
+```bash
+npm run assets:build
+npm run validate:assets
+```
+
+See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md) and [scripts/blender/README.md](scripts/blender/README.md).
 
 ## Technical architecture
 
@@ -173,7 +196,9 @@ The current client-to-client synchronization layer is deliberately small and rep
 ## Known limitations
 
 - No external WebSocket or authoritative game server.
-- Player and pet bodies are still code-generated; there are no Blender-authored skinned character assets or animation clips yet.
+- Blender character assets are generated stylised meshes, not hand-sculpted production assets; materials and facial detail remain limited.
+- Only four skinned pet base species exist; the remaining Home species map to the nearest base family.
+- There are no authored facial shape keys or production-grade cloth/deformation rigs.
 - The world is expanded to roughly 70m for a stronger course demo, but it is not an MMO-scale open world.
 - No account, cloud save or cross-device identity.
 - No user-visible world sharding or large-scale capacity control.
