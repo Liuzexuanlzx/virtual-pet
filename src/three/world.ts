@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import {
   BOT_PLAYERS,
@@ -173,6 +174,37 @@ function disposeObject(root: THREE.Object3D) {
   textures.forEach(item => item.dispose())
 }
 
+const CrispShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    resolution: { value: new THREE.Vector2(1, 1) },
+    amount: { value: 0.18 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform vec2 resolution;
+    uniform float amount;
+    varying vec2 vUv;
+    void main() {
+      vec2 texel = 1.0 / resolution;
+      vec3 center = texture2D(tDiffuse, vUv).rgb;
+      vec3 north = texture2D(tDiffuse, vUv + vec2(0.0, texel.y)).rgb;
+      vec3 south = texture2D(tDiffuse, vUv - vec2(0.0, texel.y)).rgb;
+      vec3 east = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb;
+      vec3 west = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
+      vec3 sharpened = center + (center * 4.0 - north - south - east - west) * amount;
+      gl_FragColor = vec4(clamp(sharpened, 0.0, 1.0), 1.0);
+    }
+  `,
+}
+
 const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'map-board': { x: 0, y: 0, z: 4.2 },
   fountain: { x: 0, y: 0, z: -5.2 },
@@ -192,6 +224,7 @@ export class WorldScene {
   private renderer: THREE.WebGLRenderer
   private composer: EffectComposer
   private bloom: UnrealBloomPass
+  private sharpenPass: ShaderPass
   private scene = new THREE.Scene()
   private camera: THREE.PerspectiveCamera
   private clock = new THREE.Clock()
@@ -240,7 +273,7 @@ export class WorldScene {
     this.reduced = options.reduced
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -254,11 +287,14 @@ export class WorldScene {
     this.environment = buildWorldEnvironment(this.scene)
 
     this.composer = new EffectComposer(this.renderer)
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25))
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.4))
     this.composer.addPass(new RenderPass(this.scene, this.camera))
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced ? 0.06 : 0.2, 0.34, 0.9)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced ? 0.05 : 0.16, 0.3, 0.91)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
+    this.sharpenPass = new ShaderPass(CrispShader)
+    this.sharpenPass.uniforms.amount.value = options.reduced ? 0.1 : 0.24
+    this.composer.addPass(this.sharpenPass)
     this.bloom.enabled = !options.reduced
 
     this.selectionRing = new THREE.Mesh(
@@ -682,7 +718,7 @@ export class WorldScene {
 
   setReduced(reduced: boolean) {
     this.reduced = reduced
-    this.bloom.strength = reduced ? 0.06 : 0.2
+    this.bloom.strength = reduced ? 0.05 : 0.16
     this.bloom.enabled = !reduced && !this.qualityReduced
   }
 
@@ -860,6 +896,8 @@ export class WorldScene {
     this.environment.hemi.intensity = palette.hemi
     this.environment.sun.color.set(palette.sun)
     this.environment.sun.intensity = palette.sunIntensity
+    this.environment.rim.color.set(weather === 'sunset' ? '#ffd4b5' : weather === 'night' ? '#9fbfe3' : '#e8f2ff')
+    this.environment.rim.intensity = daytime ? (weather === 'sunset' ? 0.75 : 0.62) : weather === 'night' ? 0.3 : 0.28
     this.environment.rain.visible = weather === 'rain'
     this.environment.fireflies.visible = weather === 'night'
     for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.45 : 1.25
@@ -1395,7 +1433,7 @@ export class WorldScene {
       const homeZ = butterfly.userData.homeZ as number
       butterfly.position.x = homeX + Math.sin(this.clock.elapsedTime * 0.55 + phase) * 1.4
       butterfly.position.z = homeZ + Math.cos(this.clock.elapsedTime * 0.42 + phase * 1.4) * 0.9
-      butterfly.position.y = 0.18 + Math.sin(this.clock.elapsedTime * 1.8 + phase) * 0.12
+      butterfly.position.y = 0.92 + Math.sin(this.clock.elapsedTime * 1.8 + phase) * 0.24
       butterfly.rotation.y = this.clock.elapsedTime * 0.35 + phase
       const left = butterfly.userData.leftWing as THREE.Mesh
       const right = butterfly.userData.rightWing as THREE.Mesh
@@ -1558,6 +1596,7 @@ export class WorldScene {
     this.renderer.setSize(width, height, false)
     this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     this.composer.setSize(width, height)
+    this.sharpenPass.uniforms.resolution.value.set(width, height)
   }
 
   dispose() {

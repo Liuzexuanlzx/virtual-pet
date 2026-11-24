@@ -171,6 +171,13 @@ Blender 5.3 now generates and exports:
 | Player variants | 3 | 21 bones | 10 |
 | Pet species | 4 | 24 bones | 9 |
 
+Current triangle budget:
+
+| Asset | LOD0 triangles |
+|---|---:|
+| Player | ~28k |
+| Pet | ~23k |
+
 Current source and export locations:
 
 ```text
@@ -186,6 +193,6 @@ public/models/world/source/*.blend
 
 ## Current limitation
 
-The new assets are real skinned Blender assets, but they are still generated low-poly meshes. They do not yet include hand-sculpted facial detail, facial shape keys, textured fur/fabric, high-fidelity hair, cloth simulation, or per-species LOD meshes.
+The new assets are real skinned Blender assets with fused voxel-remeshed surfaces, Catmull-Clark refinement and target-driven decimation. They still do not include hand-sculpted facial detail, facial shape keys, textured fur/fabric, high-fidelity hair, cloth simulation, or per-species mesh LODs.
 
 The next milestone is therefore **asset refinement**, not another runtime-only visual pass.

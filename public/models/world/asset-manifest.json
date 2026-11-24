@@ -9,21 +9,60 @@
       "glb": "characters/player_a.glb",
       "blend": "source/player_a.blend",
       "bones": 21,
-      "clips": ["Idle", "Walk", "Run", "Wave", "Pet", "Play", "Sit", "Sleep", "Speak", "PhotoPose"]
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Wave",
+        "Pet",
+        "Play",
+        "Sit",
+        "Sleep",
+        "Speak",
+        "PhotoPose"
+      ],
+      "triangles": 27988,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
     },
     {
       "id": "player_b",
       "glb": "characters/player_b.glb",
       "blend": "source/player_b.blend",
       "bones": 21,
-      "clips": ["Idle", "Walk", "Run", "Wave", "Pet", "Play", "Sit", "Sleep", "Speak", "PhotoPose"]
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Wave",
+        "Pet",
+        "Play",
+        "Sit",
+        "Sleep",
+        "Speak",
+        "PhotoPose"
+      ],
+      "triangles": 27988,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
     },
     {
       "id": "player_c",
       "glb": "characters/player_c.glb",
       "blend": "source/player_c.blend",
       "bones": 21,
-      "clips": ["Idle", "Walk", "Run", "Wave", "Pet", "Play", "Sit", "Sleep", "Speak", "PhotoPose"]
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Wave",
+        "Pet",
+        "Play",
+        "Sit",
+        "Sleep",
+        "Speak",
+        "PhotoPose"
+      ],
+      "triangles": 28138,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
     }
   ],
   "pets": [
@@ -32,28 +71,80 @@
       "glb": "pets/pet_fox.glb",
       "blend": "source/pet_fox.blend",
       "bones": 24,
-      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Sit",
+        "Sleep",
+        "Greet",
+        "Play",
+        "Pet",
+        "Speak"
+      ],
+      "triangles": 23224,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
     },
     {
       "id": "pet_rabbit",
       "glb": "pets/pet_rabbit.glb",
       "blend": "source/pet_rabbit.blend",
       "bones": 24,
-      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Sit",
+        "Sleep",
+        "Greet",
+        "Play",
+        "Pet",
+        "Speak"
+      ],
+      "triangles": 22704,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
     },
     {
       "id": "pet_bear",
       "glb": "pets/pet_bear.glb",
       "blend": "source/pet_bear.blend",
       "bones": 24,
-      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Sit",
+        "Sleep",
+        "Greet",
+        "Play",
+        "Pet",
+        "Speak"
+      ],
+      "triangles": 22704,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
     },
     {
       "id": "pet_cat",
       "glb": "pets/pet_cat.glb",
       "blend": "source/pet_cat.blend",
       "bones": 24,
-      "clips": ["Idle", "Walk", "Run", "Sit", "Sleep", "Greet", "Play", "Pet", "Speak"]
+      "clips": [
+        "Idle",
+        "Walk",
+        "Run",
+        "Sit",
+        "Sleep",
+        "Greet",
+        "Play",
+        "Pet",
+        "Speak"
+      ],
+      "triangles": 23222,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
     }
-  ]
+  ],
+  "triangleBudgets": {
+    "playerLod0": 35000,
+    "petLod0": 25000
+  }
 }

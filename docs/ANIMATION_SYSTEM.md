@@ -74,6 +74,18 @@ npm run smoke:world
 
 The validator checks the glTF Skin, bone count, material list, required clips and source `.blend` presence. The Playwright test checks that `Walk`, `Pet` and `Speak` become active in the real browser.
 
+## Mesh construction
+
+Each material shell is built from overlapping source volumes, then processed with:
+
+1. voxel remesh to fuse intersections;
+2. smoothing passes;
+3. one Catmull-Clark refinement level;
+4. target-driven decimation;
+5. distance-weighted two-bone skin weights.
+
+Current LOD0 budgets are about 28k triangles per player and 23k per pet.
+
 ## Next quality step
 
 Replace generated meshes with hand-authored Blender sculpts while preserving these file, clip and runtime contracts. Add shape keys, sockets, textured PBR materials and mesh LODs before calling the character pipeline production-ready.
