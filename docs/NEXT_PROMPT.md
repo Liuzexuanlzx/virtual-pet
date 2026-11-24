@@ -1,124 +1,212 @@
-# Next Visual Milestone — Ready-to-use Prompt
+# Next Milestone Prompt — From Strong Course Slice to Production-Inspired Vertical Slice
 
-Use the text below as the next implementation prompt.
+You are taking over the `virtual-pet` repository.
 
----
+## Current baseline
 
-You are taking over the `virtual-pet` repository. The current project already has:
+The project already has:
 
-- a Home care loop;
-- a shared `/world` route;
-- same-origin multi-tab presence via `BroadcastChannel`;
-- a roughly 104m shared meadow with 16 zones;
-- player movement, pet follow, interactions, chat, weather, a world map and a fetch activity;
-- automated Playwright smoke tests and a 217-row requirements matrix.
+- Home care, feeding, sleeping, customization and local persistence;
+- Home → World state continuity, including Fullness, Energy, Mood, sleeping, body size and 3D accessories;
+- one lazy-loaded `/world` route with 20 zones and a roughly 136m playable meadow;
+- 16 deterministic resident player/pet pairs;
+- real Blender-generated skinned players and pets;
+- a Node.js WebSocket world server with 64-client cap, 42m/area interest management, proximity-validated interactions, target locks, rate limits, reconnect backoff and metrics;
+- a same-origin BroadcastChannel fallback;
+- exploration Field Notes, data-driven 20-zone map, chat, weather, shared fetch, photo mode and procedural audio;
+- static scene batching, distance culling, animation LOD, on-demand GLB loading and adaptive rendering;
+- passing `lint`, `build`, `validate:assets`, `smoke:world`, `smoke:ws` and 24-client `smoke:load`.
 
-The project now contains seven real Blender-generated skinned assets:
+This is a production-inspired course vertical slice, **not** a commercial MMO.
 
-- 3 player variants with 21-bone rigs and 10 clips;
-- 4 pet species with 24-bone rigs and 9 clips;
-- runtime AnimationMixer crossfades, head look-at, blinking, speech and animation LOD;
-- fused smooth surfaces with voxel remeshing, Catmull-Clark refinement and target decimation.
+## Objective
 
-These assets are technically real, but visually still generated low-poly placeholders compared with a commercial product. Your job is to refine them into a coherent premium vertical slice: hand-sculpted silhouettes, facial shape keys, textured materials, authored secondary motion, LODs and stronger world art. Do not add more UI features.
+Create the next substantial milestone without adding more HUD buttons. Improve the product where a player would immediately notice the difference:
 
+1. character and pet visual fidelity;
+2. world art density and composition;
+3. believable movement and collision;
+4. authoritative-enough multiplayer architecture;
+5. long-session stability and measurable performance.
 
 ## Hard scope
 
-- Keep the single public world model; do not introduce user-facing rooms.
-- Keep the course-compatible local multiplayer path functional.
-- Do not break `/`, `/world`, the map, chat, interactions or the existing `world-smoke.mjs` tests.
-- Use Blender or an equivalent DCC to produce real `.glb` assets.
-- Commit source `.blend` files or clearly documented generation scripts, plus exported `.glb` files.
+- Keep one public world model. Do not introduce user-facing rooms.
+- Keep Home → World state continuity and the current packet/domain contracts.
+- Keep BroadcastChannel only as a fallback; do not describe it as production networking.
+- Do not break existing routes or smoke tests.
 - Do not use unlicensed assets.
-- Do not claim production readiness if the assets remain placeholders.
+- Do not claim production readiness unless every acceptance criterion below is met.
 
-## Visual target
+## Priority 1 — Hero asset replacement
 
-Create a **cozy, premium low-poly / stylised-realistic social pet world** with:
+Replace generated low-poly placeholders for the most-seen assets first.
 
-- strong silhouette language for each player and pet;
-- readable facial expressions;
-- coherent scale, materials and lighting;
-- layered environment depth and no empty grass plain feeling;
-- controlled bloom and soft shadows;
-- a distinct social hub, play garden, quiet rest area, pond and two premium new landmarks.
+### Player and pet assets
 
-Do not imitate a specific commercial game's copyrighted characters or UI. Compose an original direction.
+- Hand-sculpt or properly retopologise at least:
+  - one hero player body;
+  - one hero pet family.
+- Target:
+  - 55–85 bones for the hero player;
+  - facial shape keys for blink, smile, mouth and brow;
+  - 3 mesh LODs;
+  - authored UVs and PBR textures;
+  - authored hair/clothing/accessory deformation;
+  - pet ear, tail and scarf secondary motion.
+- Preserve clip names used by runtime:
+  - Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak, PhotoPose.
+- Keep procedural and existing GLB fallback compatible.
 
-## Priority deliverables
+### Animation
 
-1. **Refine the Blender character package**
-   - replace generated player meshes with hand-sculpted/retopologised bodies;
-   - expand the rig to 65–85 bones with facial shape keys;
-   - refine the four existing pet meshes and add the remaining six Home species;
-   - authored hair, clothing and pet accessories with clean deformation;
-   - textured PBR materials and UVs;
-   - LOD0/LOD1/LOD2 meshes;
-   - preserve the existing clip names and runtime contracts.
+- Replace linear/procedural walk cycle with a proper blend space:
+  - speed, turn rate and acceleration;
+  - foot planting and root motion policy;
+  - IK for feet and furniture sitting;
+  - paw contact for rest and play;
+  - additive breathing and gaze.
+- Add regression checks for clip presence, loop mode, root motion and LOD switching.
 
-2. **Refine the runtime animation system**
-   - preserve AnimationMixer crossfades and network action propagation;
-   - add blend spaces for walk/run, turn lean and acceleration;
-   - add procedural eye/head look-at constraints on top of authored clips;
-   - add IK for feet, furniture sitting and paw placement;
-   - add secondary motion for hair, ears, scarf and tail;
-   - preserve animation LOD and introduce mesh LOD.
+## Priority 2 — Hero-zone art pass
 
-3. **Premium world art pass**
-   - replace rectangular primitive paths with an authored modular path/terrain kit;
-   - upgrade Welcome Plaza, Play Garden, Ripple Pond and Great Oak first;
-   - add authored foliage, flowers, rocks, lamps, rope fences, bridge and photo corner;
-   - maintain the remaining eight zones at LOD1 placeholder quality but visually coherent;
-   - add environmental motion: water, petals, fireflies, birds and slight foliage sway.
+Upgrade four zones before expanding again:
 
-4. **Visual systems**
-   - soft shadow decals and footstep dust for all players/pets;
-   - pet aura/mood particles;
-   - 3D speech bubbles with safe distance and occlusion rules;
-   - interaction VFX and reduced-motion variants;
-   - adaptive postprocessing that preserves 45–60 FPS on the target machine.
+1. **Welcome Plaza**
+2. **Crystal Falls**
+3. **Festival Green**
+4. **Lavender Farm**
 
-5. **World expansion**
-   - target a 70–90m playable map;
-   - keep one logical world;
-   - add six social hotspots and at least 20 POIs;
-   - make the map art reflect the authored world layout.
+Requirements:
+
+- authored modular kit instead of visible box assemblies;
+- coherent path edges, retaining walls, stairs and handrails;
+- better rock/cliff silhouettes at Crystal Falls;
+- non-flat waterfall and pool treatment with foam and depth;
+- greenhouse with proper mullions, planting beds and interior silhouettes;
+- festival details with cloth, ribbons, baskets and believable props;
+- three-layer foliage system: canopy, mid shrub and ground cover;
+- no foreground tree or sign covering the initial camera.
+
+Acceptance:
+
+- screenshots at 1440×1000 from each zone;
+- no obvious primitive seams at normal camera distance;
+- no sign/nameplate obscuring the selected subject;
+- visually distinct palette and skyline per zone.
+
+## Priority 3 — Navigation and collision
+
+- Replace steering-only pet movement with a project-owned NavMesh or equivalent navigation graph.
+- Add:
+  - walkable polygons;
+  - obstacle carve-outs;
+  - recovery when an agent is off-mesh;
+  - crowd separation;
+  - pet teleport only when far behind or stuck.
+- Add deterministic collision regression tests for:
+  - fountain;
+  - stage;
+  - lake/pool edges;
+  - benches and fences;
+  - Crystal Falls cliffs;
+  - Lavender Farm rows.
+
+## Priority 4 — Network authority
+
+Keep the existing WebSocket protocol but move these to server authority:
+
+- movement speed and collision resolution;
+- interaction range;
+- target lock;
+- activity participation;
+- weather/activity versioning;
+- session resume token.
+
+Add a spatial hash:
+
+- cell size around 16–24m;
+- query only local cells;
+- no full O(N²) presence scan;
+- per-client bandwidth budget;
+- delta-compressed transforms;
+- priority for nearby/visible/selected entities.
+
+Targets:
+
+- 64 clients and 64 pets on one process;
+- p95 presence fan-out under 5ms on the test machine;
+- no stale remote entity after 2 seconds;
+- reconnect within 5 seconds;
+- automated 10-minute soak test.
+
+## Priority 5 — Persistence and social trust
+
+Implement a small backend store for:
+
+- stable player ID;
+- pet appearance;
+- Field Notes;
+- reports and blocks;
+- session resume token.
+
+Do not build a full account system unless the course schedule allows it. A signed local profile plus server-side session mapping is acceptable for this milestone.
+
+## Priority 6 — Performance budget
+
+Define and enforce:
+
+- target 45–60 FPS at 1440×1000 on the demo machine;
+- draw calls ≤ 350 for the hero-view frame;
+- static batching kept;
+- GLB loaded only within 24m;
+- animation update rate LOD;
+- texture memory budget;
+- shadow map budget;
+- no more than 120 simultaneous transient sprites.
+
+Extend the debug console with:
+
+- draw calls;
+- triangles;
+- texture memory estimate;
+- JS heap if available;
+- remote entity count;
+- interest-cell count;
+- bandwidth estimate.
 
 ## Required engineering
 
-- Keep the existing glTF loader and procedural fallback:
-  - `/public/models/world/characters/*.glb`;
-  - `/public/models/world/pets/*.glb`.
-- Preserve `SkeletonUtils.clone`, per-instance material tinting and `AnimationMixer` state changes.
-- Extend the asset manifest with LOD paths, sockets, bone counts, texture sets and triangle counts.
-- Extend validation to catch unweighted vertices, duplicate sockets, bad texture budgets and invalid scale.
-- Expand animation regression coverage to all required clips.
-- Add a two-tab Playwright test that verifies remote player and remote pet interaction.
-- Add FPS/draw-call/memory reporting to the debug console.
-- Preserve a clean Git commit and update README, architecture, requirements and demo docs.
+- Preserve `npm run lint`, `npm run build`, `npm run validate:assets`, `npm run smoke:world`, `npm run smoke:ws` and `npm run smoke:load`.
+- Add a 10-minute soak mode.
+- Add reconnect/resume test.
+- Update asset manifest with LOD paths, sockets, shape keys, UV sets and texture budgets.
+- Keep docs honest about what remains non-production.
+- Make one clean Chinese Git commit and report the commit hash.
 
-## Acceptance criteria
+## Acceptance bar
 
-The work is not complete unless:
+Not complete unless:
 
-1. `npm run lint`, `npm run build` and `npm run smoke:world` pass.
-2. Two tabs see each other and each other's pets.
-3. The selected remote pet can be petted from the nearby list.
-4. All character and pet models use hand-authored skinned meshes with real deformation.
-5. All 16 zones are reachable and visually distinct.
-6. The initial camera composition frames a meaningful social scene, not the back of a sign or tree.
-7. No major clipping occurs in idle, walk, sit, sleep, wave, pet or play poses.
-8. Automated screenshots are committed for Home, entry, world, map, interaction, chat and activity.
-9. README states the exact visual limitations that remain.
-10. The final report lists asset sources, triangle counts, texture sizes and performance measurements.
+1. One hero player and one hero pet use hand-authored production-style meshes.
+2. Hero player has facial shape keys and 3 LODs.
+3. Four hero zones have a visible authored-art pass.
+4. Initial camera composition has no foreground sign/tree obstruction.
+5. Pet navigation uses a real navigation graph or NavMesh.
+6. Server owns movement validation and spatial interest indexing.
+7. 64-client load and 10-minute soak tests pass.
+8. Reconnect restores the same session within 5 seconds.
+9. Existing Home → World continuity still works.
+10. README/docs clearly separate implemented features from future production work.
 
-## Final deliverable
+## Final report
 
 Return:
 
-- the implemented commit hash;
+- commit hash;
 - before/after screenshots;
-- test command output;
-- current and remaining requirement counts;
-- a concise honest assessment of whether the result is still a course prototype or a genuine production-quality vertical slice.
+- performance numbers;
+- asset triangle/texture budgets;
+- test outputs;
+- updated requirement counts;
+- an honest statement of whether the result is now a true production-quality vertical slice or still a strong course prototype.

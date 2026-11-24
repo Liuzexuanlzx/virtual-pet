@@ -106,7 +106,13 @@ export interface InteractionEvent {
   ts: number
 }
 
-export type WorldTransport = 'connecting' | 'websocket' | 'broadcast' | 'offline'
+export type WorldTransport = 'connecting' | 'reconnecting' | 'websocket' | 'broadcast' | 'offline'
+
+export interface WorldMeta {
+  totalPlayers: number
+  activeZones: number
+  serverTime: number
+}
 
 export type WorldPacket =
   | { type: 'presence'; presence: PeerPresence }
@@ -115,7 +121,9 @@ export type WorldPacket =
   | { type: 'interaction'; interaction: InteractionEvent }
   | { type: 'weather'; sessionId: string; weather: WeatherMode; ts: number }
   | { type: 'activity'; sessionId: string; activity: WorldActivity; ts: number }
-  | { type: 'snapshot'; peers: PeerPresence[]; weather: WeatherMode; activity: WorldActivity | null }
+  | { type: 'snapshot'; peers: PeerPresence[]; weather: WeatherMode; activity: WorldActivity | null; meta?: WorldMeta }
+  | { type: 'world-meta'; meta: WorldMeta }
+  | { type: 'server-full'; message?: string }
   | { type: 'interaction-rejected'; interactionId: string; targetId: string; reason: string }
 
 export interface MapEntity {
@@ -152,7 +160,7 @@ export interface SelectedEntity {
   action?: WorldAction
 }
 
-export const WORLD_BOUNDS = 52
+export const WORLD_BOUNDS = 68
 
 export const WORLD_ZONES: WorldZone[] = [
   {
@@ -298,6 +306,42 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 8.5,
     color: '#537569',
     soft: '#dce8df',
+  },
+  {
+    id: 'festival-green',
+    name: 'Festival Green',
+    tagline: 'Bunting, picnic blankets and a wide community lawn',
+    center: { x: 2, y: 0, z: 56 },
+    radius: 9.5,
+    color: '#9fa65e',
+    soft: '#edf0d8',
+  },
+  {
+    id: 'lavender-farm',
+    name: 'Lavender Farm',
+    tagline: 'Fragrant rows, a greenhouse and a little windmill',
+    center: { x: -56, y: 0, z: 4 },
+    radius: 9.5,
+    color: '#9a7eaa',
+    soft: '#ece4f0',
+  },
+  {
+    id: 'sunrise-terrace',
+    name: 'Sunrise Terrace',
+    tagline: 'A high stone lookout with a brass sky telescope',
+    center: { x: 56, y: 0, z: 8 },
+    radius: 9.5,
+    color: '#b59561',
+    soft: '#f1e9d7',
+  },
+  {
+    id: 'crystal-falls',
+    name: 'Crystal Falls',
+    tagline: 'A bright waterfall, rocky pool and fern-lined trail',
+    center: { x: 24, y: 0, z: -58 },
+    radius: 10,
+    color: '#5f9ca4',
+    soft: '#dceff1',
   },
 ]
 
@@ -461,6 +505,46 @@ export const WORLD_POIS: WorldPoi[] = [
     icon: 'tree',
     mapX: 15,
     mapY: 9,
+  },
+  {
+    id: 'festival-green',
+    zoneId: 'festival-green',
+    name: 'Festival Green',
+    description: 'A broad lawn for picnics, group photos and seasonal community events.',
+    position: { x: 2, y: 0, z: 56 },
+    icon: 'star',
+    mapX: 51,
+    mapY: 91,
+  },
+  {
+    id: 'lavender-farm',
+    zoneId: 'lavender-farm',
+    name: 'Lavender Farm',
+    description: 'Rows of lavender, a glass greenhouse and a windmill at the western edge.',
+    position: { x: -56, y: 0, z: 4 },
+    icon: 'flower',
+    mapX: 8,
+    mapY: 54,
+  },
+  {
+    id: 'sunrise-terrace',
+    zoneId: 'sunrise-terrace',
+    name: 'Sunrise Terrace',
+    description: 'A raised lookout where residents watch clouds cross the eastern meadow.',
+    position: { x: 56, y: 0, z: 8 },
+    icon: 'sparkles',
+    mapX: 92,
+    mapY: 55,
+  },
+  {
+    id: 'crystal-falls',
+    zoneId: 'crystal-falls',
+    name: 'Crystal Falls',
+    description: 'A small waterfall spills into a clear pool beneath fern-covered rocks.',
+    position: { x: 24, y: 0, z: -58 },
+    icon: 'water',
+    mapX: 61,
+    mapY: 7,
   },
 ]
 
@@ -654,6 +738,46 @@ export const BOT_PLAYERS: BotDefinition[] = [
     pet: pet('Moss', 'Chubby', '#cfd9c3', 'Round glasses'),
     allowPetting: true,
     line: 'Moss likes the sound the bridge makes under little paws.',
+  },
+  {
+    id: 'bot-theo',
+    name: 'Theo',
+    color: '#6f885f',
+    start: { x: 1.2, y: 0, z: 53.8 },
+    waypoints: [{ x: 1.2, y: 0, z: 53.8 }, { x: 5.2, y: 0, z: 57.1 }, { x: -1.7, y: 0, z: 59.2 }],
+    pet: pet('Pipkin', 'Bunny', '#e6c99c', 'Bow'),
+    allowPetting: true,
+    line: 'Pipkin has claimed the checked picnic blanket as his kingdom.',
+  },
+  {
+    id: 'bot-sage',
+    name: 'Sage',
+    color: '#8b719a',
+    start: { x: -53.6, y: 0, z: 3.1 },
+    waypoints: [{ x: -53.6, y: 0, z: 3.1 }, { x: -57.8, y: 0, z: 6.4 }, { x: -52.9, y: 0, z: 8.2 }],
+    pet: pet('Thyme', 'Rabbit', '#d8c9de', 'Knit hat'),
+    allowPetting: false,
+    line: 'Thyme keeps sneezing at the lavender. Very dramatic.',
+  },
+  {
+    id: 'bot-lumi',
+    name: 'Lumi',
+    color: '#9c8149',
+    start: { x: 53.7, y: 0, z: 6.8 },
+    waypoints: [{ x: 53.7, y: 0, z: 6.8 }, { x: 58.3, y: 0, z: 9.1 }, { x: 54.1, y: 0, z: 11.6 }],
+    pet: pet('Nova', 'Fox', '#e8d8b8', 'Star clip'),
+    allowPetting: true,
+    line: 'Nova thinks the telescope is a very tall friend.',
+  },
+  {
+    id: 'bot-rin',
+    name: 'Rin',
+    color: '#4e8790',
+    start: { x: 21.8, y: 0, z: -55.5 },
+    waypoints: [{ x: 21.8, y: 0, z: -55.5 }, { x: 26.4, y: 0, z: -57.4 }, { x: 23.2, y: 0, z: -61.3 }],
+    pet: pet('Frost', 'Bear', '#c9d9dc', 'Soft scarf'),
+    allowPetting: true,
+    line: 'Frost likes to sit beside the pool and listen to the waterfall.',
   },
 ]
 

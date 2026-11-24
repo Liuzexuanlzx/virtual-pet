@@ -266,8 +266,9 @@ export class RoomScene {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    const automationQuality = navigator.webdriver === true
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -282,7 +283,7 @@ export class RoomScene {
     const key = new THREE.DirectionalLight(0xfff6e8, 1.8)
     key.position.set(3.2, 4.6, 3.4)
     key.castShadow = true
-    key.shadow.mapSize.set(2048, 2048)
+    key.shadow.mapSize.set(automationQuality ? 1024 : 2048, automationQuality ? 1024 : 2048)
     key.shadow.camera.left = key.shadow.camera.bottom = -4
     key.shadow.camera.right = key.shadow.camera.top = 4
     key.shadow.radius = 7

@@ -5,6 +5,7 @@ import type {
   PeerPresence,
   WeatherMode,
   WorldActivity,
+  WorldMeta,
   WorldPacket,
   WorldTransport,
 } from './worldData'
@@ -38,6 +39,7 @@ export function useWorldPresence(
 ) {
   const [peers, setPeers] = useState<Record<string, PeerPresence>>({})
   const [transport, setTransport] = useState<WorldTransport>('offline')
+  const [worldMeta, setWorldMeta] = useState<WorldMeta | null>(null)
   const channelRef = useRef<BroadcastChannel | null>(null)
   const socketRef = useRef<WebSocket | null>(null)
   const postRef = useRef<(packet: WorldPacket) => void>(() => undefined)
@@ -57,6 +59,7 @@ export function useWorldPresence(
 
     let stopped = false
     let reconnectTimer = 0
+    let reconnectAttempt = 0
     const channel = typeof BroadcastChannel !== 'undefined'
       ? new BroadcastChannel('virtual-pet-world-v1')
       : null
@@ -96,6 +99,9 @@ export function useWorldPresence(
         setPeers(next)
         if (packet.weather) handlerRef.current.onWeather?.(packet.weather, 'world-server')
         if (packet.activity) handlerRef.current.onActivity?.(packet.activity, 'world-server')
+        if (packet.meta) setWorldMeta(packet.meta)
+      } else if (packet.type === 'world-meta') {
+        setWorldMeta(packet.meta)
       } else if (packet.type === 'interaction-rejected') {
         handlerRef.current.onInteractionRejected?.(packet.reason, packet.targetId)
       }
@@ -127,12 +133,13 @@ export function useWorldPresence(
     const url = websocketUrl()
     const connect = () => {
       if (stopped || !url) return
-      setTransport('connecting')
+      setTransport(reconnectAttempt > 0 ? 'reconnecting' : 'connecting')
       try {
         const socket = new WebSocket(url)
         socketRef.current = socket
         socket.onopen = () => {
           if (stopped) { socket.close(); return }
+          reconnectAttempt = 0
           setTransport('websocket')
           sendPresence()
         }
@@ -143,17 +150,19 @@ export function useWorldPresence(
         socket.onclose = () => {
           if (socketRef.current === socket) socketRef.current = null
           if (stopped) return
-          if (channel) {
-            setTransport('broadcast')
-            const initial = presenceGetter.current()
-      if (initial) post({ type: 'presence', presence: { ...initial, sentAt: Date.now() } })
-          } else {
-            setTransport('offline')
-          }
-          reconnectTimer = window.setTimeout(connect, 2600)
+          const initial = presenceGetter.current()
+          if (initial) post({ type: 'presence', presence: { ...initial, sentAt: Date.now() } })
+          if (channel) setTransport('reconnecting')
+          else setTransport('offline')
+          const delay = Math.min(15_000, 650 * 2 ** reconnectAttempt) + Math.random() * 350
+          reconnectAttempt += 1
+          reconnectTimer = window.setTimeout(connect, delay)
         }
       } catch {
-        setTransport(channel ? 'broadcast' : 'offline')
+        setTransport(channel ? 'reconnecting' : 'offline')
+        const delay = Math.min(15_000, 650 * 2 ** reconnectAttempt) + Math.random() * 350
+        reconnectAttempt += 1
+        reconnectTimer = window.setTimeout(connect, delay)
       }
     }
     connect()
@@ -207,6 +216,7 @@ export function useWorldPresence(
   return {
     peers,
     transport: enabled ? transport : 'offline' as WorldTransport,
+    worldMeta,
     sendChat,
     sendInteraction,
     sendWeather,

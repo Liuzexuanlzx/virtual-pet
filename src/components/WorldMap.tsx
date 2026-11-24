@@ -7,6 +7,8 @@ import {
   MapPin,
   Moon,
   Navigation,
+  Compass,
+  Check,
   Sparkles,
   Star,
   Sun,
@@ -55,10 +57,15 @@ const SHORT_ZONE_LABELS: Record<string, string> = {
   'sunset-hill': 'Sunset Hill',
   'market-lane': 'Market',
   'moss-gate': 'Moss Gate',
+  'festival-green': 'Festival',
+  'lavender-farm': 'Lavender',
+  'sunrise-terrace': 'Sunrise',
+  'crystal-falls': 'Crystal Falls',
 }
 
 const MAP_LINKS: Array<[string, string]> = [
   ['plaza', 'meadow'], ['meadow', 'play'], ['meadow', 'rest'], ['meadow', 'water'], ['plaza', 'stage'], ['stage', 'photo'], ['photo', 'great-oak'], ['woodland', 'wildflower'], ['rest', 'orchard'], ['water', 'moon-lake'], ['woodland', 'sunset-hill'], ['willow-creek', 'moss-gate'], ['great-oak', 'market-lane'],
+  ['stage', 'festival-green'], ['wildflower', 'lavender-farm'], ['great-oak', 'sunrise-terrace'], ['moon-lake', 'crystal-falls'], ['sunset-hill', 'lavender-farm'], ['market-lane', 'sunrise-terrace'], ['festival-green', 'market-lane'], ['moss-gate', 'crystal-falls'],
 ]
 
 const ZONE_ICONS = {
@@ -78,6 +85,10 @@ const ZONE_ICONS = {
   'sunset-hill': Sun,
   'market-lane': Sparkles,
   'moss-gate': Trees,
+  'festival-green': Star,
+  'lavender-farm': Flower2,
+  'sunrise-terrace': Sun,
+  'crystal-falls': Waves,
 } as const
 
 interface WorldMapProps {
@@ -86,6 +97,7 @@ interface WorldMapProps {
   onlineCount: number
   waypointId: string | null
   blockedNames: string[]
+  discoveredZoneIds: string[]
   onClose: () => void
   onWaypoint: (poi: WorldPoi | null) => void
   onTravel: (poi: WorldPoi) => void
@@ -97,6 +109,7 @@ export default function WorldMap({
   onlineCount,
   waypointId,
   blockedNames,
+  discoveredZoneIds,
   onClose,
   onWaypoint,
   onTravel,
@@ -107,6 +120,8 @@ export default function WorldMap({
   const nearbyZones = WORLD_ZONES.filter(zone => snapshot.entities.some(entity =>
     entity.zoneId === zone.id && !blockedNames.includes(entity.name),
   ))
+  const discovered = new Set(discoveredZoneIds)
+  const nextZone = WORLD_ZONES.find(zone => !discovered.has(zone.id)) ?? null
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17352f]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
@@ -118,6 +133,7 @@ export default function WorldMap({
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4e615a]">
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{onlineCount} online</span>
+            <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{discovered.size}/{WORLD_ZONES.length} explored</span>
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{WEATHER_LABELS[weather]}</span>
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">Current: {zoneName(snapshot.zoneId)}</span>
             <button className="grid h-9 w-9 place-items-center rounded-full border border-[#d5ccbb] bg-white text-[#40534c] transition hover:bg-[#ece5d8]" onClick={onClose} aria-label="Close map">
@@ -128,7 +144,7 @@ export default function WorldMap({
 
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px]">
           <div className="relative min-h-[420px] overflow-hidden bg-[#dce6d8]">
-            <MapArtwork />
+            <MapArtwork discoveredZoneIds={discoveredZoneIds} />
             <div className="absolute inset-0">
               {WORLD_ZONES.map(zone => {
                 const point = worldToMap(zone.center)
@@ -137,9 +153,14 @@ export default function WorldMap({
                   <span
                     key={zone.id}
                     title={zone.name}
-                    className="pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-full border border-white/45 bg-white/72 px-1.5 py-0.5 text-[7px] font-semibold uppercase tracking-[0.08em] text-[#31534a]/80 shadow-sm backdrop-blur-[1px]"
+                    className={`pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[7px] font-semibold uppercase tracking-[0.08em] shadow-sm backdrop-blur-[1px] ${
+                      discovered.has(zone.id)
+                        ? 'border-white/55 bg-white/82 text-[#31534a]/90'
+                        : 'border-[#aab8aa]/40 bg-[#edf0e8]/72 text-[#758177]/70'
+                    }`}
                     style={{ left: `${point.x}%`, top: `${point.y + radius + 1.4}%` }}
                   >
+                    {!discovered.has(zone.id) && <span className="mr-1 inline-block h-1 w-1 rounded-full bg-[#8d9a8e] align-middle" />}
                     {SHORT_ZONE_LABELS[zone.id] ?? zone.name}
                   </span>
                 )
@@ -199,6 +220,7 @@ export default function WorldMap({
               <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full border-2 border-white bg-[#194d43] align-middle" /> you
               <span className="ml-3 mr-2 inline-block h-2 w-2 rounded-full bg-[#e1a257] align-middle" /> your pet
               <span className="ml-3 mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#c26858] align-middle" /> nearby player
+              <span className="ml-3 mr-2 inline-block h-2 w-2 rounded-full border border-[#87958a] bg-[#edf0e8] align-middle" /> undiscovered
             </div>
           </div>
 
@@ -212,6 +234,18 @@ export default function WorldMap({
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Stat label="Online" value={onlineCount} />
                 <Stat label="Active zones" value={nearbyZones.length} />
+              </div>
+              <div className="mt-3 rounded-2xl border border-[#ded6c8] bg-white/65 p-3">
+                <div className="flex items-center justify-between text-[10px] text-[#67756d]">
+                  <span className="flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em]"><Compass size={12} /> Field notes</span>
+                  <span>{discovered.size}/{WORLD_ZONES.length}</span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#deddd4]">
+                  <div className="h-full rounded-full bg-[#688b75] transition-all duration-500" style={{ width: `${Math.round(discovered.size / WORLD_ZONES.length * 100)}%` }} />
+                </div>
+                <p className="mt-2 text-[10px] leading-relaxed text-[#77827b]">
+                  {nextZone ? <>Next blank page: <strong className="text-[#47665a]">{nextZone.name}</strong></> : <span className="inline-flex items-center gap-1 text-[#52705e]"><Check size={11} /> Every meadow zone explored.</span>}
+                </p>
               </div>
             </div>
 
@@ -265,15 +299,18 @@ export default function WorldMap({
 export function WorldMiniMap({
   snapshot,
   blockedNames,
+  discoveredZoneIds,
   onClick,
 }: {
   snapshot: WorldSnapshot
   blockedNames: string[]
+  discoveredZoneIds: string[]
   onClick: () => void
 }) {
   const playerPoint = worldToMap(snapshot.player, 10)
   const petPoint = worldToMap(snapshot.pet, 10)
   const entities = snapshot.entities.filter(entity => !blockedNames.includes(entity.name))
+  const discovered = new Set(discoveredZoneIds)
   return (
     <button
       onClick={onClick}
@@ -290,7 +327,7 @@ export function WorldMiniMap({
         })}
         {WORLD_ZONES.map(zone => {
           const point = worldToMap(zone.center, 10)
-          return <circle key={zone.id} cx={point.x} cy={point.y} r={2.3 + zone.radius * 0.1} fill={zone.soft} stroke={zone.color} strokeWidth=".5" />
+          return <circle key={zone.id} cx={point.x} cy={point.y} r={2.3 + zone.radius * 0.1} fill={discovered.has(zone.id) ? zone.soft : '#edf0e8'} stroke={zone.color} strokeWidth=".5" opacity={discovered.has(zone.id) ? 1 : .55} />
         })}
       </svg>
       {entities.filter(entity => entity.type === 'player').map(entity => {
@@ -303,12 +340,13 @@ export function WorldMiniMap({
       })}
       <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#194d43] shadow" style={{ left: `${playerPoint.x}%`, top: `${playerPoint.y}%` }} />
       <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#e1a257]" style={{ left: `${petPoint.x}%`, top: `${petPoint.y}%` }} />
-      <span className="absolute bottom-2.5 left-3 rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#36564d]">World map</span>
+      <span className="absolute bottom-2.5 left-3 rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#36564d]">Map · {discovered.size}/{WORLD_ZONES.length}</span>
     </button>
   )
 }
 
-function MapArtwork() {
+function MapArtwork({ discoveredZoneIds }: { discoveredZoneIds: string[] }) {
+  const discovered = new Set(discoveredZoneIds)
   const points = new Map(WORLD_ZONES.map(zone => [zone.id, worldToMap(zone.center)]))
   return (
     <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" aria-hidden="true">
@@ -333,7 +371,7 @@ function MapArtwork() {
       {WORLD_ZONES.map(zone => {
         const point = points.get(zone.id)!
         const radius = Math.max(3.1, zone.radius / (WORLD_BOUNDS * 2) * 88)
-        return <circle key={zone.id} cx={point.x} cy={point.y} r={radius} fill={zone.soft} stroke={zone.color} strokeWidth=".65" opacity=".92" filter={zone.id === 'plaza' ? 'url(#mapShadow)' : undefined} />
+        return <circle key={zone.id} cx={point.x} cy={point.y} r={radius} fill={discovered.has(zone.id) ? zone.soft : '#e7ebe2'} stroke={zone.color} strokeWidth=".65" opacity={discovered.has(zone.id) ? .92 : .5} filter={zone.id === 'plaza' ? 'url(#mapShadow)' : undefined} />
       })}
       <path d="M8 14 Q18 7 30 14 T54 12 T78 14 T94 10" fill="none" stroke="#9abda0" strokeWidth="1.5" opacity=".42" />
       <path d="M8 88 Q20 82 32 88 T56 86 T80 88 T96 85" fill="none" stroke="#86ab91" strokeWidth="1.2" opacity=".45" />

@@ -18,13 +18,13 @@ Priority legend:
 
 | ID | Requirement | Priority | Status | Evidence / note |
 |---|---|---|---|---|
-| W-01 | Entering the world from Home places every player in one public world; no room list or room code. | P0 | ✅ | `/world`, single BroadcastChannel world |
+| W-01 | Entering the world from Home places every player in one public world; no room list or room code. | P0 | ✅ | `/world`; WebSocket primary + BroadcastChannel fallback |
 | W-02 | Each browser tab receives a temporary unique player session ID. | P0 | ✅ | `crypto.randomUUID()` in `src/pages/World.tsx` |
-| W-03 | The HUD shows current online count and updates when a second tab joins or leaves. | P0 | ✅ | Two-tab smoke test |
+| W-03 | The HUD shows current online count and updates when a second tab joins or leaves. | P0 | ✅ | Server `world-meta` + two-context smoke test |
 | W-04 | New players spawn in distributed safe positions instead of overlapping. | P0 | ✅ | `spawnPointFor()` in `src/three/world.ts` |
-| W-05 | A new client receives the current nearby player and pet state shortly after joining. | P0 | ✅ | Presence packets; two-tab smoke test |
+| W-05 | A new client receives the current nearby player and pet state shortly after joining. | P0 | ✅ | First presence triggers nearby state exchange; two-context test |
 | W-06 | A leaving client is removed and its pet is cleaned up. | P0 | ✅ | `leave` packet + 1.8s stale presence pruning |
-| W-07 | World capacity has an explicit maximum and an overflow/queue state. | P1 | ⬜ | No server capacity limit yet |
+| W-07 | World capacity has an explicit maximum and an overflow/queue state. | P1 | ✅ | 64-client cap + `server-full` close reason |
 | W-08 | Reconnecting restores the same persistent player identity and safe position. | P1 | 🟡 | Page reload creates a new session ID |
 | W-09 | The world has a shared clock for patrols and events. | P1 | 🟡 | Bot patrol uses wall-clock time; no protocol clock |
 | W-10 | World reset is a global, auditable action rather than a local debug action. | P2 | 🟡 | Debug reset only affects the current client |
@@ -36,7 +36,7 @@ Priority legend:
 |---|---|---|---|---|
 | MAP-01 | A full-screen world map opens without listing rooms or instances. | P0 | ✅ | `src/components/WorldMap.tsx` |
 | MAP-02 | The map artwork matches the physical meadow layout. | P0 | ✅ | SVG map + same coordinates as 3D world |
-| MAP-03 | All twelve functional zones appear on the map. | P0 | ✅ | `WORLD_ZONES` |
+| MAP-03 | All twenty functional zones appear on the map. | P0 | ✅ | Data-driven `WORLD_ZONES` |
 | MAP-04 | POIs have type icons, names and descriptions. | P0 | ✅ | `WORLD_POIS` |
 | MAP-05 | The player marker updates its position from the live world snapshot. | P0 | ✅ | `worldToMap()` |
 | MAP-06 | The player marker rotates to match the avatar heading. | P0 | ✅ | `playerRotation` |
@@ -56,7 +56,7 @@ Priority legend:
 |---|---|---|---|---|
 | SC-01 | Use a consistent stylised scale and material language across all assets. | P0 | ✅ | `worldBuilders.ts` |
 | SC-02 | Use reusable modular primitives for paths, trees, signs, benches and lamps. | P0 | ✅ | Builder functions |
-| SC-03 | Build a continuous ground plane with a safe world boundary. | P0 | ✅ | 50m grass plane + clamped bounds |
+| SC-03 | Build a continuous ground plane with a safe world boundary. | P0 | ✅ | 136m diameter ground + clamped bounds |
 | SC-04 | Build a Welcome Plaza with a map board, benches and spawn area. | P0 | ✅ | Plaza geometry |
 | SC-05 | Build a central meadow and fountain social area. | P0 | ✅ | Fountain + meeting ring |
 | SC-06 | Build a Play Garden with hoops, a tunnel and fences. | P0 | ✅ | Play Garden geometry |
@@ -165,7 +165,7 @@ Priority legend:
 
 | ID | Requirement | Priority | Status | Evidence / note |
 |---|---|---|---|---|
-| CHAT-01 | Near-distance chat sends messages to other connected tabs. | P0 | ✅ | BroadcastChannel chat packet |
+| CHAT-01 | Near-distance chat sends to nearby players and a global World channel exists. | P0 | ✅ | Server filters nearby chat by distance |
 | CHAT-02 | A world channel is available separately from nearby chat. | P1 | ✅ | `World` chat tab |
 | CHAT-03 | Incoming messages appear as a transient speech bubble above the speaking character. | P1 | ✅ | 3D speech bubble sprite |
 | CHAT-04 | Quick phrases reduce typing burden. | P0 | ✅ | Four quick phrases |
@@ -203,24 +203,24 @@ Priority legend:
 
 | ID | Requirement | Priority | Status | Evidence / note |
 |---|---|---|---|---|
-| NET-01 | Same-origin browser tabs can exchange player presence. | P0 | ✅ | `useWorldPresence.ts` |
+| NET-01 | Multiple browser contexts exchange presence through WebSocket, with same-origin fallback. | P0 | ✅ | `useWorldPresence.ts` + `server/world-server.mjs` |
 | NET-02 | Player transform and rotation synchronize between tabs. | P0 | ✅ | Two-tab presence |
 | NET-03 | Pet transform, name, appearance and owner synchronize. | P0 | ✅ | Pet presence payload |
 | NET-04 | Pet and player action states synchronize. | P1 | 🟡 | Pet/player actions partially mirrored |
-| NET-05 | Interaction events synchronize to all clients. | P0 | ✅ | Interaction packet |
+| NET-05 | Interaction events synchronize to interested clients after server validation. | P0 | ✅ | Proximity check + interaction packet |
 | NET-06 | Weather synchronizes to all clients. | P1 | ✅ | Weather packet |
 | NET-07 | Activity score synchronizes to all clients. | P1 | ✅ | Activity packet |
-| NET-08 | Late join sees the current state. | P0 | ✅ | Periodic presence state |
+| NET-08 | Late join sees world metadata and nearby current state. | P0 | ✅ | Initial snapshot + first-presence interest sync |
 | NET-09 | Disconnected clients are pruned. | P0 | ✅ | 1.8s stale timeout |
 | NET-10 | Reconnect restores a stable identity. | P1 | ⬜ | New tab/reload gets a new ID |
-| NET-11 | A real authoritative server owns movement and interaction decisions. | P2 | ⬜ | BroadcastChannel is client-to-client |
-| NET-12 | A spatial index supports large player counts. | P2 | ⬜ | Current prototype is small-room scale |
-| NET-13 | Interest management limits replicated entities to nearby players/pets. | P2 | ⬜ | All peers are sent currently |
+| NET-11 | A server owns movement and interaction decisions. | P2 | 🟡 | Interaction distance/locks validated; movement remains client-authored |
+| NET-12 | A spatial index supports large player counts. | P2 | 🟡 | Zone + radius filtering works, but scan is O(N²) and not a spatial grid |
+| NET-13 | Interest management limits replicated entities to nearby players/pets. | P2 | ✅ | Same zone or 42m proximity set |
 | NET-14 | World sharding and seamless handoff are supported. | P2 | ⬜ | Documented future work |
 | NET-15 | Requests are idempotent and protected against replay. | P2 | ⬜ | No server authority |
 | NET-16 | Pet care/social state is persisted across world sessions. | P1 | 🟡 | Home state persists; some world outcomes are local only |
 | NET-17 | FPS and peer counts are exposed for debugging. | P0 | ✅ | HUD and debug console |
-| NET-18 | Network errors and reconnect states have a UI. | P1 | ⬜ | Presence pruning only; no reconnect UI |
+| NET-18 | Network errors and reconnect states have a UI. | P1 | ✅ | Exponential backoff + `Retry` / fallback status |
 
 ## 10. UI and onboarding
 
@@ -269,7 +269,7 @@ Priority legend:
 | QA-05 | Weather changes propagate to the second tab. | P1 | ✅ | Automated smoke test |
 | QA-06 | Petting a nearby companion produces synchronized feedback. | P0 | ✅ | Automated smoke test |
 | QA-07 | Fetch score propagates to the second tab. | P1 | ✅ | Automated smoke test |
-| QA-08 | A 10-client / 10-pet stress test is automated. | P1 | ⬜ | Current test uses 2 tabs + 12 residents |
+| QA-08 | A multi-client interest-management stress test is automated. | P1 | ✅ | `smoke:load` runs 24 clients across 3 distant groups |
 | QA-09 | A frame-rate target is defined for target hardware. | P1 | 🟡 | FPS is measured; no formal threshold |
 | QA-10 | Automated pet path, collision and clipping regression tests exist. | P2 | ⬜ | No navigation mesh yet |
 | QA-11 | A reconnect and disconnected-player cleanup test exists. | P1 | 🟡 | Presence cleanup is automatic; no reconnect identity |
@@ -296,13 +296,39 @@ Priority legend:
 | CRS-07 | Final report PDF is produced. | P0 | ⬜ | Outside this repository change |
 | CRS-08 | Final presentation video is produced. | P0 | ⬜ | Outside this repository change |
 
+## 14. v5 iteration acceptance
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| IT-01 | Home Fullness, Energy, Mood and Sleeping state are carried into the shared world. | P0 | ✅ | `derivePetWellbeing()` + `petWellbeing` prop |
+| IT-02 | Low care state blocks active play/fetch while gentle petting remains available. | P0 | ✅ | World interaction guards and readiness UI |
+| IT-03 | Play and fetch in the world consume Home Energy. | P0 | ✅ | `World.tsx` updates shared AppState |
+| IT-04 | Pet color, body size and 3D accessory match the saved Home appearance. | P0 | ✅ | Tinted GLB + 3D accessory + scale mapping |
+| IT-05 | The playable world contains 20 zones and is approximately 136m across. | P0 | ✅ | `WORLD_BOUNDS = 68`, 20 `WORLD_ZONES` |
+| IT-06 | Festival Green, Lavender Farm, Sunrise Terrace and Crystal Falls have distinct 3D content. | P0 | ✅ | New authored zone sets in `worldBuilders.ts` |
+| IT-07 | Discovered zones persist as Field Notes across page reloads. | P0 | ✅ | `useWorldDiscovery.ts` + localStorage |
+| IT-08 | Map and Home display discovered-zone progress and the next blank page. | P0 | ✅ | Field Notes panel in Home and WorldMap |
+| IT-09 | WebSocket is the primary multiplayer transport with automatic browser fallback. | P0 | ✅ | `server/world-server.mjs` + `useWorldPresence.ts` |
+| IT-10 | Late joiners receive world metadata and nearby peer state. | P0 | ✅ | `snapshot`, `world-meta`, first presence sync |
+| IT-11 | Presence fan-out uses area/distance interest management. | P0 | ✅ | Same zone or 42m; `leave` when outside |
+| IT-12 | A 24-client load test verifies global population and local visibility. | P0 | ✅ | `npm run smoke:load` |
+| IT-13 | WebSocket reconnect uses exponential backoff and visible state. | P1 | ✅ | 650ms → 15s capped retry, `reconnecting` UI |
+| IT-14 | Server validates message size, rate, position bounds and interaction distance. | P0 | ✅ | `normalizePresence`, proximity checks, rate limiter |
+| IT-15 | Static world geometry is batched by material to reduce draw calls. | P0 | ✅ | `mergeStaticWorldGeometry()` |
+| IT-16 | Skinned GLB assets load only near the local player, with fallback retained. | P0 | ✅ | 24m asset LOD gate |
+| IT-17 | Labels, roadside signs and particles are distance/budget limited. | P1 | ✅ | Label culling + 120 sprite cap |
+| IT-18 | A procedural meadow ambience starts only after a user gesture and can be muted. | P1 | ✅ | `worldAudio.ts` + HUD volume control |
+| IT-19 | The world route is split from the Home initial bundle. | P1 | ✅ | React lazy route + Vite chunk output |
+| IT-20 | Automated Playwright test covers Home feed → World wellness → Walk/Pet/Speak. | P0 | ✅ | `npm run smoke:world` |
+
+
 ## Course MVP boundary
 
 The course demo is intentionally **not** a production MMO. It demonstrates:
 
 1. one logical public world;
-2. local same-origin multiplayer;
-3. a complete 3D social hub with twelve named zones;
+2. WebSocket multiplayer with a same-origin fallback;
+3. a complete 3D social hub with twenty named zones;
 4. player and pet presence;
 5. cross-player/pet interactions with permissions and locks;
 6. world chat and nearby discovery;
@@ -310,4 +336,4 @@ The course demo is intentionally **not** a production MMO. It demonstrates:
 8. weather and activity state;
 9. a reusable visual smoke test.
 
-The biggest missing production systems are an authoritative backend, interest management, transparent sharding, full moderation, persistent social relationships, true navigation meshes and large-scale load testing.
+The biggest missing production systems are authoritative movement, a spatial index, transparent sharding, full moderation, persistent identity and social services, true navigation meshes, hand-authored hero assets and long-duration load testing.

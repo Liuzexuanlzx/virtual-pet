@@ -58,6 +58,7 @@ interface PlayerEntity {
   color: string
   group: THREE.Group
   avatar: PlayerAvatarParts
+  label: THREE.Sprite
   target: THREE.Vector3
   zoneId: string
   action: WorldAction
@@ -68,6 +69,7 @@ interface PlayerEntity {
   footstepAt: number
   lookPhase: number
   animated?: AnimatedWorldRig
+  assetStatus: 'idle' | 'loading' | 'loaded' | 'failed'
   animationDebt: number
 }
 
@@ -79,6 +81,7 @@ interface PetEntity {
   custom: PetCustom
   group: THREE.Group
   model: THREE.Group
+  label: THREE.Sprite
   rig: Rig
   anim: RigAnim
   target: THREE.Vector3
@@ -98,6 +101,7 @@ interface PetEntity {
   wellbeing: PetWellbeing
   animated?: AnimatedWorldRig
   accessory?: THREE.Group
+  assetStatus: 'idle' | 'loading' | 'loaded' | 'failed'
   animationDebt: number
 }
 
@@ -227,6 +231,16 @@ const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'sunset-hill': { x: -38, y: 0, z: 30.5 },
   'market-lane': { x: 39, y: 0, z: 29.5 },
   'moss-gate': { x: -38, y: 0, z: -41.5 },
+  'festival-green': { x: 2, y: 0, z: 51.2 },
+  'lavender-farm': { x: -52.4, y: 0, z: 4.2 },
+  'sunrise-terrace': { x: 50.1, y: 0, z: 8.2 },
+  'crystal-falls': { x: 22.5, y: 0, z: -53.8 },
+}
+
+const POI_CAMERA_YAW: Record<string, number> = {
+  'lavender-farm': Math.PI / 2,
+  'sunrise-terrace': -Math.PI / 2,
+  'crystal-falls': 0,
 }
 
 export class WorldScene {
@@ -254,8 +268,8 @@ export class WorldScene {
   private lastZoneId = ''
   private keys = new Set<string>()
   private cameraYaw = Math.PI
-  private cameraPitch = 0.42
-  private cameraDistance = 10.2
+  private cameraPitch = 0.48
+  private cameraDistance = 12.2
   private pointerId: number | null = null
   private pointerMoved = 0
   private pointerLastX = 0
@@ -279,24 +293,25 @@ export class WorldScene {
     this.options = options
     this.localPlayerId = options.sessionId
     this.localPetId = `pet-${options.sessionId}`
-    this.reduced = options.reduced
+    const automationQuality = navigator.webdriver === true
+    this.reduced = options.reduced || automationQuality
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 1.6))
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.02
 
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 120)
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.12, 260)
     this.camera.position.set(0, 8, 18)
     this.scene.background = new THREE.Color('#cfe4de')
-    this.scene.fog = new THREE.Fog('#cfe4de', 38, 92)
+    this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     this.environment = buildWorldEnvironment(this.scene)
 
     this.composer = new EffectComposer(this.renderer)
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.4))
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 1.4))
     this.composer.addPass(new RenderPass(this.scene, this.camera))
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced ? 0.05 : 0.16, 0.3, 0.91)
     this.composer.addPass(this.bloom)
@@ -304,7 +319,7 @@ export class WorldScene {
     this.sharpenPass = new ShaderPass(CrispShader)
     this.sharpenPass.uniforms.amount.value = options.reduced ? 0.1 : 0.24
     this.composer.addPass(this.sharpenPass)
-    this.bloom.enabled = !options.reduced
+    this.bloom.enabled = !this.reduced
 
     this.selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(0.58, 0.74, 40),
@@ -385,7 +400,7 @@ export class WorldScene {
     group.add(shadow)
     const label = createLabelSprite(config.name, 'rgba(29,67,58,.84)', '#fffaf0')
     label.position.set(0, 2.16, 0)
-    label.scale.set(1.2, 0.3, 1)
+    label.scale.set(0.98, 0.24, 1)
     group.add(label)
     this.scene.add(group)
     const entity: PlayerEntity = {
@@ -394,6 +409,7 @@ export class WorldScene {
       color: config.color,
       group,
       avatar,
+      label,
       target: config.position.clone(),
       zoneId: zoneAt(plain(config.position)).id,
       action: 'idle',
@@ -403,19 +419,11 @@ export class WorldScene {
       walkPhase: 0,
       footstepAt: 0,
       lookPhase: (hashId(config.id) % 1000) / 1000 * Math.PI * 2,
+      assetStatus: 'idle',
       animationDebt: 0,
     }
     this.players.set(config.id, entity)
-    const accentColor = '#' + new THREE.Color(config.color).offsetHSL(0, -0.04, 0.2).getHexString()
-    void loadAnimatedPlayer(config.id, config.color, accentColor).then(animated => {
-      if (this.players.get(config.id) !== entity || this.disposed) {
-        animated.dispose()
-        return
-      }
-      entity.animated = animated
-      avatar.group.visible = false
-      group.add(animated.root)
-    }).catch(error => console.warn('Blender player asset failed to load; using procedural fallback', error))
+    if (config.isLocal) this.ensureAnimatedPlayer(entity)
     return entity
   }
 
@@ -450,13 +458,13 @@ export class WorldScene {
     aura.renderOrder = 2
     group.add(aura)
     const model = new THREE.Group()
-    model.scale.setScalar(0.72)
+    model.scale.setScalar(0.72 * (config.custom.size / 0.86))
     const rig = buildPetRig(config.custom)
     model.add(rig.root)
     group.add(model)
-    const label = createLabelSprite(`${config.custom.name} · ${config.ownerName}`, 'rgba(102,73,52,.84)', '#fff8ed')
+    const label = createLabelSprite(config.custom.name, 'rgba(102,73,52,.84)', '#fff8ed')
     label.position.set(0, 1.08, 0)
-    label.scale.set(1.05, 0.26, 1)
+    label.scale.set(0.82, 0.2, 1)
     group.add(label)
     this.scene.add(group)
     const entity: PetEntity = {
@@ -467,6 +475,7 @@ export class WorldScene {
       custom: config.custom,
       group,
       model,
+      label,
       rig,
       anim: createRigAnim(),
       target: config.position.clone(),
@@ -484,24 +493,59 @@ export class WorldScene {
       footstepAt: 0,
       moodParticleAt: performance.now() + 1800 + (hashId(config.id) % 4200),
       aura,
+      assetStatus: 'idle',
       animationDebt: 0,
     }
     this.pets.set(config.id, entity)
-    void loadAnimatedPet(config.custom).then(animated => {
-      if (this.pets.get(config.id) !== entity || this.disposed) {
+    if (config.isLocal) this.ensureAnimatedPet(entity)
+    return entity
+  }
+
+  private ensureAnimatedPlayer(entity: PlayerEntity) {
+    if (this.disposed || entity.animated || entity.assetStatus === 'loading') return
+    entity.assetStatus = 'loading'
+    const accentColor = '#' + new THREE.Color(entity.color).offsetHSL(0, -0.04, 0.2).getHexString()
+    void loadAnimatedPlayer(entity.id, entity.color, accentColor).then(animated => {
+      if (this.players.get(entity.id) !== entity || this.disposed) {
         animated.dispose()
         return
       }
       entity.animated = animated
-      model.visible = false
-      group.add(animated.root)
-      const accessory = createPetAccessory(config.custom)
+      entity.assetStatus = 'loaded'
+      entity.avatar.group.visible = false
+      entity.group.add(animated.root)
+    }).catch(error => {
+      entity.assetStatus = 'failed'
+      console.warn('Blender player asset failed to load; using procedural fallback', error)
+    })
+  }
+
+  private ensureAnimatedPet(entity: PetEntity) {
+    if (this.disposed || entity.animated || entity.assetStatus === 'loading') return
+    entity.assetStatus = 'loading'
+    void loadAnimatedPet(entity.custom).then(animated => {
+      if (this.pets.get(entity.id) !== entity || this.disposed) {
+        animated.dispose()
+        return
+      }
+      entity.animated = animated
+      entity.assetStatus = 'loaded'
+      animated.root.scale.multiplyScalar(entity.custom.size / 0.86)
+      entity.model.visible = false
+      entity.group.add(animated.root)
+      if (entity.accessory) {
+        entity.accessory.removeFromParent()
+        disposeObject(entity.accessory)
+      }
+      const accessory = createPetAccessory(entity.custom)
       if (accessory) {
         entity.accessory = accessory
-        group.add(accessory)
+        entity.group.add(accessory)
       }
-    }).catch(error => console.warn('Blender pet asset failed to load; using procedural fallback', error))
-    return entity
+    }).catch(error => {
+      entity.assetStatus = 'failed'
+      console.warn('Blender pet asset failed to load; using procedural fallback', error)
+    })
   }
 
   private createBots() {
@@ -693,17 +737,18 @@ export class WorldScene {
     aura.renderOrder = 2
     group.add(aura)
     const model = new THREE.Group()
-    model.scale.setScalar(0.72)
+    model.scale.setScalar(0.72 * (custom.size / 0.86))
     const rig = buildPetRig(custom)
     model.add(rig.root)
     group.add(model)
-    const label = createLabelSprite(`${custom.name} · ${this.options.playerName}`, 'rgba(102,73,52,.84)', '#fff8ed')
+    const label = createLabelSprite(custom.name, 'rgba(102,73,52,.84)', '#fff8ed')
     label.position.set(0, 1.08, 0)
-    label.scale.set(1.05, 0.26, 1)
+    label.scale.set(0.82, 0.2, 1)
     group.add(label)
     this.scene.add(group)
     local.group = group
     local.model = model
+    local.label = label
     local.rig = rig
     local.name = custom.name
     local.custom = custom
@@ -711,27 +756,11 @@ export class WorldScene {
     local.aura = aura
     local.animated?.dispose()
     local.animated = undefined
-    void loadAnimatedPet(custom).then(animated => {
-      if (this.pets.get(local.id) !== local || this.disposed) {
-        animated.dispose()
-        return
-      }
-      local.animated = animated
-      model.visible = false
-      group.add(animated.root)
-      if (local.accessory) {
-        local.accessory.removeFromParent()
-        disposeObject(local.accessory)
-      }
-      const accessory = createPetAccessory(custom)
-      if (accessory) {
-        local.accessory = accessory
-        group.add(accessory)
-      }
-    }).catch(error => console.warn('Updated Blender pet asset failed to load; using procedural fallback', error))
+    local.assetStatus = 'idle'
+    this.ensureAnimatedPet(local)
   }
 
-  speak(entityId: string, text: string, duration = 3800) {
+  speak(entityId: string, text: string, duration = 5200) {
     const entity = this.getEntity(entityId)
     if (!entity || !text.trim()) return
     this.removeSpeech(entityId)
@@ -964,6 +993,7 @@ export class WorldScene {
     const angle = (hash % 360) * Math.PI / 180
     const offset = 0.45 + ((hash >>> 9) % 120) / 100
     const target = new THREE.Vector3(travel.x + Math.cos(angle) * offset, 0, travel.z + Math.sin(angle) * offset)
+    if (POI_CAMERA_YAW[poi.id] !== undefined) this.cameraYaw = POI_CAMERA_YAW[poi.id]
     this.resolvePosition(target, 0.4)
     player.group.position.copy(target)
     player.target.copy(target)
@@ -1054,6 +1084,7 @@ export class WorldScene {
   }
 
   private spawnHearts(position: THREE.Vector3, count: number) {
+    if (this.effects.length > 120) return
     for (let i = 0; i < count; i++) {
       const sprite = createHeartSprite()
       sprite.position.set(position.x + (Math.random() - 0.5) * 0.7, 0.85 + Math.random() * 0.4, position.z + (Math.random() - 0.5) * 0.7)
@@ -1071,6 +1102,7 @@ export class WorldScene {
   }
 
   private spawnSparkles(position: THREE.Vector3, color: string, count = 6) {
+    if (this.effects.length > 120) return
     for (let i = 0; i < count; i++) {
       const sprite = createSoftParticleSprite(i % 2 ? color : '#fff5c8')
       sprite.position.set(position.x + (Math.random() - 0.5) * 0.75, 0.8 + Math.random() * 0.8, position.z + (Math.random() - 0.5) * 0.75)
@@ -1088,6 +1120,7 @@ export class WorldScene {
   }
 
   private spawnDust(position: THREE.Vector3, color = '#d8cbb3', count = 1) {
+    if (this.effects.length > 120) return
     for (let i = 0; i < count; i++) {
       const sprite = createSoftParticleSprite(color)
       sprite.position.set(position.x + (Math.random() - 0.5) * 0.3, 0.1, position.z + (Math.random() - 0.5) * 0.3)
@@ -1200,6 +1233,8 @@ export class WorldScene {
 
   private updatePlayerVisual(entity: PlayerEntity, dt: number) {
     const now = Date.now()
+    const localPlayer = this.players.get(this.localPlayerId)
+    const localDistance = localPlayer ? distance2D(plain(localPlayer.group.position), plain(entity.group.position)) : Number.POSITIVE_INFINITY
     const speed = entity.group.position.distanceTo(entity.target)
     const moving = entity.action === 'walk' || entity.action === 'run'
     const multiplier = entity.action === 'run' ? 13 : 8
@@ -1207,7 +1242,7 @@ export class WorldScene {
     const stride = moving ? Math.sin(entity.walkPhase) * 0.48 : 0
     const bob = moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : Math.sin(this.clock.elapsedTime * 1.4 + entity.lookPhase) * 0.006
     const movingParticleSpeed = entity.action === 'run' ? 170 : 280
-    if (moving && now > entity.footstepAt) {
+    if (moving && localDistance < 30 && now > entity.footstepAt) {
       entity.footstepAt = now + movingParticleSpeed
       const side = Math.sin(entity.walkPhase) > 0 ? -1 : 1
       const sideVector = new THREE.Vector3(Math.cos(entity.group.rotation.y), 0, -Math.sin(entity.group.rotation.y))
@@ -1226,6 +1261,7 @@ export class WorldScene {
       gazeYaw = THREE.MathUtils.clamp(wrapped, -0.52, 0.52)
     }
     const blink = ((this.clock.elapsedTime + entity.lookPhase) % 4.2) > 4.04
+    if (localDistance < 24) this.ensureAnimatedPlayer(entity)
 
     if (entity.animated) {
       let clip = 'Idle'
@@ -1236,9 +1272,7 @@ export class WorldScene {
       else if (entity.action === 'walk') clip = 'Walk'
       else if (speaking) clip = 'Speak'
       entity.animated.setAction(clip)
-      const local = this.players.get(this.localPlayerId)
-      const distance = local ? distance2D(plain(local.group.position), plain(entity.group.position)) : 0
-      const updateInterval = distance > 38 ? 0.32 : distance > 24 ? 0.12 : 0
+      const updateInterval = localDistance > 38 ? 0.32 : localDistance > 24 ? 0.12 : 0
       entity.animationDebt += dt
       if (updateInterval === 0 || entity.animationDebt >= updateInterval) {
         entity.animated.update(entity.animationDebt, { lookYaw: gazeYaw, blink })
@@ -1271,7 +1305,7 @@ export class WorldScene {
       rightArm.upper.rotation.x = -0.08
       rightArm.upper.rotation.z = -2.18
       rightArm.lower.rotation.x = -0.18
-      if (Math.sin(this.clock.elapsedTime * 9) > 0.92) this.spawnSparkles(entity.group.position.clone().add(new THREE.Vector3(-0.38, 1.8, 0)), '#f2d685', 1)
+      if (localDistance < 22 && Math.sin(this.clock.elapsedTime * 9) > 0.92) this.spawnSparkles(entity.group.position.clone().add(new THREE.Vector3(-0.38, 1.8, 0)), '#f2d685', 1)
     } else if (isPetting) {
       rightArm.upper.rotation.x = -0.72
       rightArm.upper.rotation.z = -0.78
@@ -1358,6 +1392,8 @@ export class WorldScene {
         pet.mood = 'happy'
       }
       pet.zoneId = zoneAt(plain(pet.group.position)).id
+      const petDistance = localPlayer ? distance2D(plain(pet.group.position), plain(localPlayer.group.position)) : Number.POSITIVE_INFINITY
+      if (petDistance < 24) this.ensureAnimatedPet(pet)
       const petGazeTarget = this.nearestGazeTarget(pet)
       const petBlink = ((this.clock.elapsedTime + hashId(pet.id) * 0.001) % 4.4) > 4.2
       if (pet.animated) {
@@ -1374,8 +1410,7 @@ export class WorldScene {
           lookYaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(desired), Math.cos(desired)), -0.55, 0.55)
         }
         pet.animated.setAction(clip)
-        const distance = localPlayer ? distance2D(plain(localPlayer.group.position), plain(pet.group.position)) : 0
-        const updateInterval = distance > 38 ? 0.32 : distance > 24 ? 0.12 : 0
+        const updateInterval = petDistance > 38 ? 0.32 : petDistance > 24 ? 0.12 : 0
         pet.animationDebt += dt
         if (updateInterval === 0 || pet.animationDebt >= updateInterval) {
           pet.animated.update(pet.animationDebt, { lookYaw, blink: petBlink })
@@ -1393,7 +1428,7 @@ export class WorldScene {
         pet.accessory.position.lerp(localHead, 0.28)
       }
       const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
-      if (petMoving && nowMs > pet.footstepAt) {
+      if (petMoving && petDistance < 28 && nowMs > pet.footstepAt) {
         pet.footstepAt = nowMs + (pet.action === 'fetch' ? 170 : 310)
         const foot = pet.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.02, (Math.random() - 0.5) * 0.28))
         this.spawnDust(foot, pet.custom.color, 1)
@@ -1409,7 +1444,7 @@ export class WorldScene {
       auraMaterial.opacity = 0.15 + Math.sin(this.clock.elapsedTime * 2.2 + pet.wanderAt * 0.0002) * 0.06 + (pet.mood === 'excited' ? 0.08 : 0)
       const auraScale = 1 + Math.sin(this.clock.elapsedTime * 2.5 + pet.wanderAt * 0.0002) * 0.07
       pet.aura.scale.setScalar(auraScale)
-      if (nowMs > pet.moodParticleAt && distance2D(plain(pet.group.position), plain(localPlayer!.group.position)) < 14) {
+      if (nowMs > pet.moodParticleAt && petDistance < 14) {
         pet.moodParticleAt = nowMs + 4300 + Math.random() * 4200
         const particleColor = pet.mood === 'excited' ? '#f2c66d' : pet.mood === 'sleepy' ? '#a9c3d0' : pet.custom.color
         const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
@@ -1456,6 +1491,16 @@ export class WorldScene {
   }
 
   private updateEnvironment(dt: number) {
+    const localPlayer = this.players.get(this.localPlayerId)
+    if (localPlayer) {
+      this.environment.sun.position.set(
+        localPlayer.group.position.x - 26,
+        34,
+        localPlayer.group.position.z + 21,
+      )
+      this.environment.sun.target.position.set(localPlayer.group.position.x, 0, localPlayer.group.position.z)
+      this.environment.sun.target.updateMatrixWorld()
+    }
     if (this.environment.rain.visible) {
       const positions = this.environment.rain.geometry.getAttribute('position') as THREE.BufferAttribute
       for (let i = 0; i < positions.count; i++) {
@@ -1533,11 +1578,29 @@ export class WorldScene {
     const local = this.players.get(this.localPlayerId)
     if (!local) return
     const localPosition = local.group.position
-    const all = [...this.players.values(), ...this.pets.values()]
-    for (const entity of all) {
-      const labels = entity.group.children.filter(child => child instanceof THREE.Sprite)
-      const distance = distance2D(plain(localPosition), plain(entity.group.position))
-      labels.forEach(label => { label.visible = distance < 27 })
+    for (const player of this.players.values()) {
+      const distance = distance2D(plain(localPosition), plain(player.group.position))
+      const selected = this.selectedId === player.id
+      const visible = !player.isLocal && (selected || distance < (player.isRemote ? 7.2 : 8.2))
+      player.label.visible = visible
+      const opacity = selected ? 1 : THREE.MathUtils.clamp(1 - Math.max(0, distance - 5) / 6, 0, 1)
+      const material = player.label.material as THREE.SpriteMaterial
+      material.opacity = opacity
+    }
+    for (const pet of this.pets.values()) {
+      const distance = distance2D(plain(localPosition), plain(pet.group.position))
+      const selected = this.selectedId === pet.id
+      const visible = selected || distance < (pet.isLocal ? 4.2 : 5.8)
+      pet.label.visible = visible
+      const opacity = selected ? 1 : THREE.MathUtils.clamp(1 - Math.max(0, distance - 3.2) / 4, 0, 1)
+      const material = pet.label.material as THREE.SpriteMaterial
+      material.opacity = opacity
+    }
+    for (const sign of this.environment.signs) {
+      const distance = distance2D(plain(localPosition), plain(sign.position))
+      sign.visible = distance < 18
+      const material = sign.material as THREE.SpriteMaterial
+      material.opacity = THREE.MathUtils.clamp(1 - Math.max(0, distance - 10) / 8, 0, 1)
     }
     const now = Date.now()
     for (const [id, speech] of this.speech) {

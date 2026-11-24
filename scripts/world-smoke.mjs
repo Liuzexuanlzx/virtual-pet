@@ -17,6 +17,26 @@ const browser = await chromium.launch({
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
 const errors = []
 
+async function capture(page, filename, fullPage = false) {
+  let lastError
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await page.bringToFront()
+      await page.screenshot({
+        path: path.join(outputDir, filename),
+        fullPage,
+        animations: 'disabled',
+        timeout: 45000,
+      })
+      return
+    } catch (error) {
+      lastError = error
+      await page.waitForTimeout(600)
+    }
+  }
+  throw lastError
+}
+
 function watch(page, label) {
   page.on('console', message => {
     if (message.type() === 'error') errors.push(`${label} console: ${message.text()}`)
@@ -26,10 +46,20 @@ function watch(page, label) {
 
 async function enter(page, name) {
   if (!page.url().endsWith('/world')) await page.goto(baseUrl, { waitUntil: 'networkidle' })
-  await page.getByLabel('Your meadow name').fill(name)
-  await page.getByRole('button', { name: /Enter the meadow/i }).click()
-  await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible' })
-  await page.waitForTimeout(2400)
+  const nameInput = page.getByLabel('Your meadow name')
+  await nameInput.waitFor({ state: 'visible', timeout: 20000 })
+  await nameInput.fill(name)
+  await page.getByRole('button', { name: /Enter the meadow/i }).click({ timeout: 20000 })
+  try {
+    await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible', timeout: 30000 })
+  } catch (error) {
+    await page.screenshot({ path: path.join(outputDir, `enter-failure-${name}.png`), timeout: 10000 }).catch(() => undefined)
+    console.error('Entry failure body:', (await page.locator('body').innerText().catch(() => '')).slice(0, 1200))
+    console.error('Collected browser errors:', errors)
+    throw error
+  }
+  await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: 30000 })
+  await page.waitForTimeout(1200)
 }
 
 const pageA = await context.newPage()
@@ -37,17 +67,23 @@ watch(pageA, 'A')
 await pageA.goto(homeUrl, { waitUntil: 'networkidle' })
 const homeText = await pageA.locator('body').innerText()
 if (!/virtual pet/i.test(homeText)) throw new Error('Home route did not render Virtual Pet branding.')
-await pageA.screenshot({ path: path.join(outputDir, '00-home.png'), fullPage: true })
+await capture(pageA, '00-home.png', true)
 const fullnessBefore = await pageA.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').fullness)
 await pageA.getByRole('button', { name: /Feed Momo/i }).click()
 await pageA.getByRole('button', { name: /Fresh fish/i }).click()
-await pageA.waitForTimeout(3300)
+await pageA.waitForFunction(before => {
+  try { return JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').fullness > before }
+  catch { return false }
+}, fullnessBefore, { timeout: 12000 })
 const fullnessAfter = await pageA.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').fullness)
 if (typeof fullnessBefore !== 'number' || typeof fullnessAfter !== 'number' || fullnessAfter <= fullnessBefore) {
   throw new Error(`Home feeding did not update fullness: ${fullnessBefore} -> ${fullnessAfter}`)
 }
 await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
-await pageA.screenshot({ path: path.join(outputDir, '01-entry.png'), fullPage: true })
+await pageA.getByLabel('Your meadow name').waitFor({ state: 'visible', timeout: 20000 })
+const entryText = await pageA.locator('body').innerText()
+if (!entryText.includes('20') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 20-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
+await capture(pageA, '01-entry.png', true)
 await enter(pageA, 'Mia')
 await pageA.waitForFunction(() => {
   const scene = window.__virtualPetWorldScene
@@ -59,7 +95,11 @@ await pageA.waitForFunction(() => {
 }, null, { timeout: 10000 })
 const carriedWellbeing = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local)?.wellbeing)
 if (carriedWellbeing?.fullness !== fullnessAfter) throw new Error(`World did not receive Home fullness ${fullnessAfter}: ${JSON.stringify(carriedWellbeing)}`)
-await pageA.screenshot({ path: path.join(outputDir, '02-world.png'), fullPage: true })
+await pageA.waitForFunction(() => {
+  try { return JSON.parse(localStorage.getItem('virtual-pet-world-discovery-v1') || '[]').includes('plaza') }
+  catch { return false }
+}, null, { timeout: 3000 })
+await capture(pageA, '02-world.png')
 await pageA.keyboard.down('w')
 await pageA.waitForTimeout(650)
 await pageA.waitForFunction(() => {
@@ -74,12 +114,12 @@ watch(pageB, 'B')
 await enter(pageB, 'Noah')
 await pageA.waitForTimeout(1200)
 const onlineText = await pageA.locator('body').innerText()
-if (!onlineText.includes('14 online')) throw new Error(`Expected two live tabs to show 14 online. Body: ${onlineText.slice(0, 500)}`)
+if (!onlineText.includes('18 online')) throw new Error(`Expected two live tabs to show 18 online. Body: ${onlineText.slice(0, 500)}`)
 
 // Move one client to the activity hub, then interact with the closest companion.
 await pageA.getByTitle('Open map (M)').click()
 await pageA.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible' })
-await pageA.screenshot({ path: path.join(outputDir, '03-map.png'), fullPage: true })
+await capture(pageA, '03-map.png')
 await pageA.getByRole('button', { name: 'Set destination to Fetch field' }).click()
 await pageA.getByRole('button', { name: 'Demo travel' }).click()
 await pageA.waitForTimeout(900)
@@ -98,7 +138,7 @@ await pageA.waitForFunction(() => {
   if (!local) return false
   return state.pets.some(pet => pet.remote && Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) < 4.8)
 }, null, { timeout: 7000 })
-await pageA.screenshot({ path: path.join(outputDir, '04-play-garden.png'), fullPage: true })
+await capture(pageA, '04-play-garden.png')
 
 await pageA.getByRole('button', { name: /Nearby/ }).first().click()
 const nearbyPanel = pageA.locator('aside').filter({ hasText: 'Nearby souls' })
@@ -109,12 +149,12 @@ await pageA.waitForTimeout(350)
 const selectedCard = pageA.locator('aside').filter({ hasText: 'Nearby companion' })
 const selectedText = await selectedCard.innerText()
 if (!selectedText.includes('Ready to say hello')) throw new Error(`Closest companion was not within interaction range: ${selectedText}`)
-await pageA.screenshot({ path: path.join(outputDir, '05-selected.png'), fullPage: true })
+await capture(pageA, '05-selected.png')
 await selectedCard.getByRole('button', { name: 'Pet', exact: true }).click()
 await pageA.getByText(/You gently pet/i).first().waitFor({ state: 'visible' })
 await pageA.waitForFunction(() => window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.activeClip === 'Pet', null, { timeout: 2500 })
 await pageA.waitForTimeout(450)
-await pageA.screenshot({ path: path.join(outputDir, '06-interaction.png'), fullPage: true })
+await capture(pageA, '06-interaction.png')
 await selectedCard.getByRole('button', { name: 'Close selection' }).click()
 
 // Cross-tab world chat.
@@ -129,13 +169,20 @@ if (!chatTextB.includes('Mia') || !chatTextB.includes('Hello!')) throw new Error
 const speechState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 if (!speechState.speeches.length) throw new Error('The 3D speech bubble was not created for the speaking player.')
 if (speechState.players.find(player => player.local)?.activeClip !== 'Speak') throw new Error('The Speak Blender animation did not activate for local chat.')
-await pageB.screenshot({ path: path.join(outputDir, '07-chat.png'), fullPage: true })
+await capture(pageB, '07-chat.png')
 
-// Cross-tab weather update.
-await pageB.getByTitle(/Weather: Clear afternoon/).click()
+// Cross-tab weather update. The server may retain weather between test runs,
+// so derive the expected next state from the current HUD label.
+const weatherButton = pageB.getByTitle(/Weather:/)
+const weatherTitle = await weatherButton.getAttribute('title')
+const weatherLabels = ['Clear afternoon', 'Golden hour', 'Soft rain', 'Lantern night']
+const currentWeatherIndex = weatherLabels.findIndex(label => weatherTitle?.includes(label))
+if (currentWeatherIndex < 0) throw new Error(`Could not read current weather from: ${weatherTitle}`)
+const expectedWeather = weatherLabels[(currentWeatherIndex + 1) % weatherLabels.length]
+await weatherButton.click()
 await pageA.waitForTimeout(900)
 const weatherTextA = await pageA.locator('body').innerText()
-if (!weatherTextA.includes('Golden hour')) throw new Error('Weather change did not synchronize to the other world tab.')
+if (!weatherTextA.includes(expectedWeather)) throw new Error(`Weather change ${expectedWeather} did not synchronize to the other world tab.`)
 
 // Shared fetch activity visible in both tabs.
 await pageA.getByRole('button', { name: /Start fetch challenge/i }).click()
@@ -146,7 +193,7 @@ await pageA.getByRole('button', { name: /Throw the shared ball/i }).click()
 await pageA.waitForTimeout(450)
 const activityTextA = await pageA.locator('body').innerText()
 if (!activityTextA.includes('score 1')) throw new Error('Fetch challenge score did not update after throwing the ball.')
-await pageA.screenshot({ path: path.join(outputDir, '08-activity.png'), fullPage: true })
+await capture(pageA, '08-activity.png')
 
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({

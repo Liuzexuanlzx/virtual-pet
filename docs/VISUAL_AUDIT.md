@@ -1,86 +1,87 @@
 # Visual Quality Audit
 
-This document is deliberately critical. Adding systems does not automatically make the result look production-ready.
+这份审计有意保持挑剔。功能数量不能替代商业级视觉质量。
 
-## Comparison
+## Current comparison
 
-| v1 — shared world MVP | v4 — fused Blender characters |
+| v4 — fused Blender characters | v5 — 20 zones, batching and LOD |
 |---|---|
-| ![World v1](screenshots/world-v1.jpg) | ![World v4](screenshots/world-v4.jpg) |
+| ![World v4](screenshots/world-v4.jpg) | ![World v5](screenshots/world-v5.png) |
 
-## What improved in v2
+## v5 improvements
 
-- World footprint increased from roughly 50m to roughly 70m and from 8 to 12 zones.
-- Straight rectangular paths replaced with curved ribbon paths.
-- Welcome Plaza composition, terrain texture and ground dressing improved.
-- Added Wildflower Rise, Sunset Orchard, Great Oak and Willow Creek.
-- Added procedural grass, flowers, clouds, rain, fireflies, drifting butterflies and atmospheric sky gradient.
-- Player bodies replaced with hierarchical articulated rigs and per-player palettes/hair styles.
-- Added gait, knee/elbow motion, breathing, blinking, head tracking and speaking mouth animation.
-- Pets gained soft shadows, coloured aura rings, footstep dust and mood particles.
-- Chat now produces a 3D speech bubble above the character rather than only a UI toast.
-- Added post-processing and adaptive quality for lower frame rates.
-- Added dedicated camera approach points for every landmark.
-- Added three Blender skinned player variants with 10 clips each.
-- Added four Blender skinned pet species with 9 clips each.
-- Added runtime AnimationMixer crossfades, material tinting, head look-at, blink and animation LOD.
-- Added automated GLB validation and animation-state regression tests.
-- Rebuilt player and pet shells with voxel fusion, smoothing, Catmull-Clark refinement and target decimation.
-- Narrowed the rest-pose arm silhouette and replaced hard intersecting parts with distance-weighted two-bone deformation.
-- Added edge lighting and a final sharpening pass to reduce blurry silhouettes.
-- Raised butterflies above pet height to stop wing/mesh intersections.
+- 世界扩展到 20 区、约 136m 直径；
+- 新增 Festival Green、Lavender Farm、Sunrise Terrace、Crystal Falls；
+- 静态场景按材质合批，树木、石块、围栏与装饰不再产生数百个独立 draw call；
+- 阴影相机跟随玩家，只覆盖近场；
+- GLB 角色按距离加载，远端使用低成本 fallback；
+- 玩家、宠物、路牌标签都有距离裁剪；
+- 粒子有总数上限，远处角色不生成脚步与情绪粒子；
+- 初始相机距离提高，减少角色与标牌近景遮挡；
+- Home readiness 与 Field Notes 进入世界 HUD；
+- 世界路由按需加载，Home 首屏不再加载全部世界逻辑；
+- 新增程序化环境声音；
+- Crystal Falls 使用不规则岩块打破纯 Box 轮廓；
+- 四个新区域有各自的构图、色彩与互动热点。
 
-## Resolved from the previous audit
+## Automated performance evidence
 
-- Real skinned Blender assets now exist.
-- Player locomotion and social actions are clip-driven rather than only procedural.
-- Four pet species now use rigged quadruped meshes.
-- A repeatable Blender generation and validation pipeline is checked into the repo.
+测试环境为 macOS + 无头 Google Chrome + SwiftShader/WebGL，**不代表真实独显性能**。
+
+单上下文区域采样：
+
+| Zone | Headless FPS |
+|---|---:|
+| Festival Green | 约 19–22 |
+| Lavender Farm | 约 16–23 |
+| Sunrise Terrace | 约 16–25 |
+| Crystal Falls | 约 6–12 |
+
+双上下文并行测试时无头 FPS 会进一步下降，因为两个 WebGL 场景共享软件渲染资源。当前项目没有资格声称“商业设备 60 FPS”；只能声称静态合批与 LOD 已显著减少先前版本的开销，并建立了继续压测的基线。
 
 ## Still not market quality
 
-### Severity 1 — must replace before claiming premium quality
+### Severity 1 — blocks a premium claim
 
-1. **The Blender meshes are generated low-poly stylised assets.** Fusion and soft weights remove most visible seams, but they still lack hand-sculpted anatomy, production UVs and authored facial detail.
-2. **The animation clips are programmatically authored.** They need a human animator for weight, foot planting, acting, transitions and social nuance.
-3. **Only four pet families exist.** Six Home species currently map to the nearest base family rather than having bespoke assets.
-4. **World art remains mostly procedural.** Curved paths and new zones help, but the modular environment kit is not yet production quality.
-5. **No production navigation mesh or IK.** Pet movement still uses steering, and feet/paws do not use authored IK.
+1. **Blender 角色仍是生成式低模。** 没有手工雕刻、生产级 UV、面部 BlendShape、毛发/布料和精细次级运动。
+2. **动画仍是程序化生成的 Clip。** 步态、脚底锁定、转身、坐姿与社交动作缺少专业动画师的手感。
+3. **Crystal Falls 悬崖仍能看出 Box 与岩石拼装。** 不规则岩块只能缓解，不能替代手工 cliff kit。
+4. **Lavender Farm 温室与作物仍偏符号化。** 缺少真实玻璃反射、结构 mullion、土壤与植被层次。
+5. **Only four pet base families.** Home 的其他物种仍映射到最近 GLB。
+6. **没有 NavMesh / IK。** 宠物移动、坐姿和 paw contact 依旧达不到商业行为质量。
+7. **没有生产级移动端 UI。** 小屏仍需专项可用性测试。
 
-### Severity 2 — visible quality gaps
+### Severity 2 — clearly visible gaps
 
-6. Some nameplates and zone signs still compete with characters at certain camera angles.
-7. Trees and foliage use limited silhouette variation.
-8. Water is a transparent surface without depth interaction, foam or quality reflections.
-9. Lighting is a single authored daylight family; interior/indoor lighting is absent.
-10. Animation transitions rely on procedural interpolation rather than authored blend trees.
-11. No ambient dialogue, birdsong, footsteps, water or crowd audio.
-12. UI density on small screens still needs a dedicated mobile usability pass.
-13. Pier/bridge details are coherent at gameplay distance but not close-up inspection quality.
-14. Some NPCs can cluster around the plaza at the same time.
+8. 树冠仍以少量 Icosahedron 叠层构成，近景轮廓会暴露低模结构。
+9. 水面仍缺少深度、泡沫、折射与真实反射。
+10. 世界光照主要是一组继承式 daylight/weather palette，没有局部烘焙或室内光照。
+11. 道路和地面纹理在近距离重复感明显。
+12. NPC 仍可能在广场局部聚集。
+13. 大多数建筑是开放布景，不能进入，也缺少门、窗、内部空间和真实碰撞。
+14. 程序化风声/鸟鸣是氛围补充，不是完整音频设计系统。
+15. 角色和宠物特效仍以 Sprite 为主，缺少材质级 VFX。
+16. 相机没有障碍物 raycast，树木/建筑仍可能在部分角度遮挡视线。
 
-### Severity 3 — full product scale
+### Severity 3 — product scale
 
-15. No seamless multi-process world or interest management.
-16. No server-validated interaction authority.
-17. No avatar body/face customization implemented in the UI.
-18. No content authoring tool for placing POIs, activities or event triggers.
-19. No automated art-pipeline validation.
-20. No LOD generation and draw-call budget enforcement for character assets.
+17. 没有权威移动和反作弊。
+18. 没有空间哈希、透明分片和跨进程 handoff。
+19. 没有账号、云存档和稳定身份。
+20. 没有内容审核后台与举报证据存储。
+21. 没有长时 soak test、崩溃恢复和版本化活动内容。
+22. 没有内容制作工具与商业化运营需求。
 
 ## Next visual acceptance bar
 
-The next pass should not be accepted unless it delivers:
+下一轮不应继续加 HUD，而应满足：
 
-- real `.blend` source assets;
-- real glTF skinning and animation clips;
-- at least 3 player body variants and 4 pet species;
-- facial animation for speech and petting reactions;
-- near/mid/far animation LOD;
-- no unweighted vertices or missing sockets;
-- authored modular environment kit for the first four hero zones;
-- 45–60 FPS on the target demo machine;
-- committed before/after screenshots;
-- no regression in two-tab presence, remote pet selection, chat, weather or activity tests.
-
-See [ASSET_PIPELINE.md](ASSET_PIPELINE.md) and [NEXT_PROMPT.md](NEXT_PROMPT.md).
+- 至少 1 个手工雕刻玩家与 1 个手工雕刻宠物；
+- 面部 shape keys、3 LOD、PBR 纹理；
+- Welcome Plaza / Crystal Falls / Festival Green / Lavender Farm 的 authored-art pass；
+- 初始镜头无前景树或路牌遮挡；
+- NavMesh/导航图和碰撞回归测试；
+- 单场景 draw calls 预算；
+- 真实设备 45–60 FPS 证据；
+- 10 分钟多客户端稳定性测试；
+- 明确区分“强课程作品”与“商业级成品”。
