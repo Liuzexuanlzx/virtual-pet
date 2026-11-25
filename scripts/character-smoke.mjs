@@ -150,10 +150,17 @@ if (updateReferences) {
 
 const state = await page.evaluate(() => window.__virtualPetWorldScene.debugState())
 const local = state.players.find(player => player.local)
+const localPet = state.pets.find(pet => pet.local)
 if (!local?.animated || local.avatarVisible !== true || local.fallbackVisible !== false) {
   throw new Error(`Invalid local player visibility state: ${JSON.stringify(local)}`)
 }
 if (local.id !== sessionId) throw new Error(`Expected deterministic local player ${sessionId}, got ${local.id}`)
+if ((local.surfaceDetail?.coverage ?? 0) < 0.6) {
+  throw new Error(`Player micro-surface coverage is too low: ${JSON.stringify(local.surfaceDetail)}`)
+}
+if ((localPet?.surfaceDetail?.coverage ?? 0) < 0.6) {
+  throw new Error(`Pet micro-surface coverage is too low: ${JSON.stringify(localPet?.surfaceDetail)}`)
+}
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({
   ok: true,
@@ -164,5 +171,9 @@ console.log(JSON.stringify({
   captures: Object.keys(captures),
   fallbackVisible: local.fallbackVisible,
   clips: local.clips.length,
+  surfaceDetail: {
+    player: local.surfaceDetail,
+    pet: localPet.surfaceDetail,
+  },
 }, null, 2))
 await browser.close()

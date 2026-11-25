@@ -50,13 +50,13 @@ Character silhouette regression:
 
 | Capture | IoU | Mean absolute error |
 |---|---:|---:|
-| Pet idle | 0.99676 | 0.00167 |
-| Pet play | 0.99735 | 0.00177 |
-| Pet walk | 0.99727 | 0.00149 |
-| Player idle | 0.90214 | 0.00972 |
-| Player sit | 0.92116 | 0.00724 |
-| Player walk | 0.93503 | 0.00882 |
-| Player wave | 0.90219 | 0.00968 |
+| Pet idle | 0.93890 | 0.01479 |
+| Pet play | 0.94138 | 0.01457 |
+| Pet walk | 0.92684 | 0.01576 |
+| Player idle | 0.98651 | 0.00154 |
+| Player sit | 0.98592 | 0.00135 |
+| Player walk | 0.97463 | 0.00250 |
+| Player wave | 0.98705 | 0.00156 |
 
 The character capture test reported `fallbackVisible: false` and all 14 expected player clips were present. The numeric checks reduce the chance of accepting a visibly broken character, but they still do not replace an artist review of silhouettes, contact poses, and secondary motion.
 
@@ -83,6 +83,12 @@ The character capture test reported `fallbackVisible: false` and all 14 expected
 - First-person rendering hides overly close remote avatars to prevent face and torso clipping through the camera.
 - Rain uses a streak texture and ring-shaped ground splashes instead of square untextured particles.
 - The central fountain uses a tapered water column, ten merged arc jets, and impact rings instead of a floating orb.
+- Character fur, fabric, skin, leather, and hair materials now receive deterministic tangent-space micro-normals at runtime.
+- Grass, paths, stone, wood, and bark receive independent high-frequency micro-normal layers while retaining their existing macro albedo and bump detail.
+- Character smoke requires at least 60 percent normal-mapped material coverage; the latest run reports 66.7 percent for players and 75 percent for pets.
+- World smoke requires at least five normal-mapped environment materials; the latest run reports eight.
+- Asset validation now rejects skinned primitives without texture coordinates, protecting runtime detail maps from silently becoming inert.
+- A catching-up pet is hidden inside 3.2 m in first-person view instead of passing through the camera or obscuring the lower-right interaction area.
 
 ## Automated Performance Evidence
 

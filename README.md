@@ -12,6 +12,19 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 
 ![Virtual Pet shared world](docs/screenshots/world-v7.jpg)
 
+## Play The Prototype
+
+There is no hosted player URL yet. To run the current build locally:
+
+```bash
+npm ci
+npm run dev:world
+```
+
+Open `http://127.0.0.1:3000/`, care for the pet in My room, then open Shared meadow and enter any nickname. Guest play requires no account or password. The pet, outfit, care state, discovery notes, and safety preferences remain in that browser's local storage.
+
+For the current account and password decision, see [Identity And Password Management](docs/PM-CRITICAL-AUDIT-50.md#identity-and-password-management). The short version is: do not add a custom password form for the beta; use GitHub OAuth or passkeys, keep credentials out of the browser save, and issue short-lived WebSocket tickets from a verified server session.
+
 ## Core Experience
 
 ### 1. The same pet exists in Home and the World
@@ -65,8 +78,8 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 
 ### 6. Characters and animation
 
-- Three Blender-generated skinned player variants: 21 bones, 14 clips, and about 34k triangles each.
-- Four Blender-generated pet body families: 24 bones, 12 clips, and about 23k triangles each.
+- Three Blender-generated skinned player variants: 45 bones, 14 clips, and about 34k triangles each.
+- Four Blender-generated pet body families: 43 bones, 12 clips, and about 23k triangles each.
 - AnimationMixer crossfades Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak, PhotoPose, and related states.
 - Procedural layers add breathing, weight shifts, shoulder/hip counter-rotation, forearm and wrist motion, and asymmetric idle poses.
 - Pets occasionally sniff, tilt their head, shake, or flick an ear while following or idling, with short speed adjustments.
@@ -192,13 +205,15 @@ A deliberately critical quality review is kept in [docs/VISUAL_AUDIT.md](docs/VI
 
 A 64-item player-facing pain-point backlog with priorities and next acceptance checks is kept in [docs/PRODUCT-BACKLOG.md](docs/PRODUCT-BACKLOG.md).
 
+A stricter 50-gate release audit covering onboarding, gameplay, asset quality, surface grain, social safety, identity, and operations is kept in [docs/PM-CRITICAL-AUDIT-50.md](docs/PM-CRITICAL-AUDIT-50.md).
+
 This is still not a market-ready product. The world is primarily procedural low-poly art, and the characters remain generated skinned assets without hand-sculpted detail, production UVs, facial blend shapes, cloth simulation, a complete NavMesh, or a hand-authored animation state machine.
 
 ## Blender Assets
 
 ```text
-3 player variants: 21 bones, 14 clips each
-4 pet species:     24 bones, 12 clips each
+3 player variants: 45 bones, 14 clips each
+4 pet species:     43 bones, 12 clips each
 ```
 
 ```bash
