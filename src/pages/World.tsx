@@ -10,6 +10,7 @@ import {
   CloudRain,
   Compass,
   Crosshair,
+  Eye,
   Flag,
   Footprints,
   Globe2,
@@ -19,6 +20,7 @@ import {
   Map as MapIcon,
   MessageCircle,
   Moon,
+  Music2,
   PawPrint,
   Play,
   Send,
@@ -52,6 +54,7 @@ import {
   playerColor,
   type ChatChannel,
   type ChatMessage,
+  type EmoteAction,
   type InteractionAction,
   type InteractionEvent,
   type MapEntity,
@@ -62,6 +65,7 @@ import {
   type WorldActivity,
   type WorldPoi,
   type WorldSnapshot,
+  type WorldViewMode,
 } from '../world/worldData'
 
 const NAME_KEY = 'virtual-pet-player-name'
@@ -116,6 +120,8 @@ export default function World() {
   const [snapshot, setSnapshot] = useState<WorldSnapshot>({ ...EMPTY_SNAPSHOT, playerId: sessionId, petId: `pet-${sessionId}` })
   const [selected, setSelected] = useState<SelectedEntity | null>(null)
   const [weather, setWeather] = useState<WeatherMode>('day')
+  const [viewMode, setViewMode] = useState<WorldViewMode>('first')
+  const [emoteOpen, setEmoteOpen] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatTab, setChatTab] = useState<Exclude<ChatChannel, 'system'>>('nearby')
@@ -349,10 +355,17 @@ export default function World() {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       if (event.key.toLowerCase() === 'm') setMapOpen(open => !open)
       if (event.key.toLowerCase() === 'c') setChatOpen(open => !open)
+      if (event.key.toLowerCase() === 'v') setViewMode(mode => mode === 'first' ? 'third' : 'first')
+      if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(event.code)) {
+        const action = ({ Digit1: 'wave', Digit2: 'cheer', Digit3: 'dance', Digit4: 'trick' } as const)[event.code as 'Digit1' | 'Digit2' | 'Digit3' | 'Digit4']
+        worldRef.current?.triggerEmote(action)
+        setEmoteOpen(false)
+      }
       if (event.key === 'Escape') {
         setMapOpen(false)
         setChatOpen(false)
         setPhotoMode(false)
+        setEmoteOpen(false)
         setSelected(null)
       }
     }
@@ -473,6 +486,23 @@ export default function World() {
     toast(phrase)
   }
 
+  function performEmote(action: EmoteAction) {
+    worldRef.current?.triggerEmote(action)
+    const phrase = action === 'dance'
+      ? `You and ${state.custom.name} dance together.`
+      : action === 'cheer'
+        ? `You cheer with ${state.custom.name}.`
+        : action === 'trick'
+          ? `${state.custom.name} shows off a little trick.`
+          : action === 'point'
+            ? `You point out something in the meadow.`
+            : `You wave to the meadow.`
+    setMessages(current => [...current.slice(-49), systemMessage(phrase)])
+    toast(phrase)
+    setSelected(null)
+    setEmoteOpen(false)
+  }
+
   function blockPlayer(name: string) {
     if (!name || name === playerName) return
     setBlockedNames(current => current.includes(name) ? current : [...current, name])
@@ -572,6 +602,7 @@ export default function World() {
         petCustom={state.custom}
         petWellbeing={wellbeing}
         reduced={state.motion || state.quiet}
+        viewMode={viewMode}
         remotePeers={visiblePeers}
         blockedNames={blockedNames}
         weather={weather}
@@ -580,6 +611,7 @@ export default function World() {
         onSelect={setSelected}
         onZoneChange={() => { /* The snapshot already carries the live zone. */ }}
       />
+      <span className="sr-only" data-testid="world-view-mode">{viewMode}</span>
       {snapshot.fps === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-[radial-gradient(circle_at_50%_45%,rgba(255,250,239,.45),rgba(24,62,53,.24))]">
           <div className="rounded-2xl border border-white/35 bg-[#fbf7ed]/82 px-5 py-4 text-center shadow-xl backdrop-blur-xl">
@@ -587,6 +619,12 @@ export default function World() {
             <p className="font-display mt-2 text-[18px] italic text-[#24483f]">Opening Sunny Meadow…</p>
             <p className="mt-1 text-[9px] uppercase tracking-[0.18em] text-[#6f7f76]">Placing residents and nearby players</p>
           </div>
+        </div>
+      )}
+      {viewMode === 'first' && !photoMode && (
+        <div className="pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2">
+          <span className="block h-5 w-5 rounded-full border border-white/60 shadow-[0_0_12px_rgba(20,53,44,.4)]" />
+          <span className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow" />
         </div>
       )}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_42%,transparent_30%,rgba(18,47,40,.18)_100%)]" />
@@ -620,8 +658,14 @@ export default function World() {
               <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
                 <WeatherIcon size={17} />
               </button>
+              <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setViewMode(mode => mode === 'first' ? 'third' : 'first')} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
+                <Eye size={17} />
+              </button>
               <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
                 {state.quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
+              </button>
+              <button className={`world-icon-button ${emoteOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setEmoteOpen(open => !open)} title="Pet and player actions" aria-label="Open actions">
+                <Music2 size={17} />
               </button>
               <button className="world-icon-button" onClick={() => setMapOpen(true)} title="Open map (M)">
                 <MapIcon size={17} />
@@ -666,7 +710,7 @@ export default function World() {
           <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden flex-col items-start gap-3 md:flex">
             <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => setMapOpen(true)} />
             <div className="rounded-2xl border border-white/35 bg-[#183e35]/80 px-3.5 py-2.5 text-[10px] text-white/80 shadow-lg backdrop-blur">
-              <span className="font-semibold text-white">WASD</span> move · <span className="font-semibold text-white">Shift</span> run · drag to look · click a pet to interact
+              <span className="font-semibold text-white">WASD</span> walk · <span className="font-semibold text-white">Shift</span> run · click to capture mouse · <span className="font-semibold text-white">V</span> view · <span className="font-semibold text-white">Esc</span> release
             </div>
           </div>
 
@@ -712,6 +756,14 @@ export default function World() {
               entities={nearbyEntities}
               onSelect={id => { worldRef.current?.selectEntity(id); setNearbyOpen(false) }}
               onClose={() => setNearbyOpen(false)}
+            />
+          )}
+
+          {emoteOpen && (
+            <EmotePanel
+              petName={state.custom.name}
+              onAction={performEmote}
+              onClose={() => setEmoteOpen(false)}
             />
           )}
 
@@ -840,7 +892,7 @@ function EntryScreen({
           </span>
           <h1 className="font-display mt-6 text-[54px] leading-[0.95] tracking-[-0.04em] md:text-[76px]">Virtual Pet<br /><em className="text-[#f0c57d]">Sunny Meadow.</em></h1>
           <p className="mt-6 max-w-[480px] text-[14px] leading-relaxed text-white/72">
-            Bring your companion out of Home. Meet the meadow residents, walk up to their pets, share a wave, and join a public world where everyone stays in the same social space.
+            Step into the meadow in first person, keep your companion at your side, meet other players and their pets, and share the same public social space.
           </p>
           <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-2.5">
             <EntryStat value="1" label="shared world" />
@@ -1098,6 +1150,51 @@ function NearbyPanel({
   )
 }
 
+function EmotePanel({
+  petName,
+  onAction,
+  onClose,
+}: {
+  petName: string
+  onAction: (action: EmoteAction) => void
+  onClose: () => void
+}) {
+  const actions: Array<{ action: EmoteAction; label: string; detail: string; icon: typeof Hand; shortcut: string }> = [
+    { action: 'wave', label: 'Wave', detail: 'A friendly hello', icon: Hand, shortcut: '1' },
+    { action: 'cheer', label: 'Cheer', detail: 'Celebrate together', icon: Sparkles, shortcut: '2' },
+    { action: 'dance', label: 'Dance', detail: `Dance with ${petName}`, icon: Music2, shortcut: '3' },
+    { action: 'trick', label: 'Pet trick', detail: `${petName} shows off`, icon: PawPrint, shortcut: '4' },
+  ]
+  return (
+    <aside className="absolute right-4 top-[94px] z-40 w-[min(330px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/96 p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:right-6 md:top-[100px]">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">Player + pet actions</p>
+          <h3 className="font-display text-[23px] italic leading-tight text-[#1c3b33]">Share a little moment.</h3>
+        </div>
+        <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e8e2d6]" onClick={onClose} aria-label="Close actions"><X size={14} /></button>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        {actions.map(({ action, label, detail, icon: Icon, shortcut }) => (
+          <button
+            key={action}
+            className="group rounded-2xl border border-[#ddd5c7] bg-white/65 p-3 text-left transition hover:-translate-y-0.5 hover:border-[#bdafa0] hover:bg-white"
+            onClick={() => onAction(action)}
+          >
+            <span className="flex items-center justify-between">
+              <Icon size={17} className="text-[#52705e]" />
+              <kbd className="rounded-full bg-[#ece7dc] px-1.5 py-0.5 text-[8px] text-[#7c857e]">{shortcut}</kbd>
+            </span>
+            <strong className="mt-2 block text-[11.5px] text-[#2f4a41]">{label}</strong>
+            <span className="mt-0.5 block text-[9px] leading-snug text-[#78847c]">{detail}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-center text-[9.5px] leading-relaxed text-[#7d8780]">Dance and tricks are shared with nearby players through presence sync.</p>
+    </aside>
+  )
+}
+
 function ActivityPanel({ activity, countdown, onThrow }: { activity: WorldActivity; countdown: number; onThrow: () => void }) {
   return (
     <div className="pointer-events-auto w-[230px] rounded-[22px] border border-white/50 bg-[#fbf7ed]/94 p-3.5 shadow-xl backdrop-blur-xl">
@@ -1137,9 +1234,9 @@ function HelpPanel({
         <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
       </div>
       <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
-        <p><strong className="text-[#2d4a40]">Walk close.</strong> Petting and play unlock at 4.8 metres.</p>
+        <p><strong className="text-[#2d4a40]">Walk close.</strong> Click the 3D world to capture the mouse, then use WASD and the mouse to explore in first person. Press V for third person. Petting and play unlock at 4.8 metres.</p>
         <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
-        <p><strong className="text-[#2d4a40]">One world.</strong> The WebSocket server keeps nearby players in sync; the browser fallback still supports a two-tab demo.</p>
+        <p><strong className="text-[#2d4a40]">One world.</strong> Nearby players and their pets share the same scene through the WebSocket server; actions like waves, dancing and pet tricks replicate automatically.</p>
       </div>
       <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#e0d8ca] bg-white/60 px-3 py-2.5">
         <span><strong className="block text-[10.5px] text-[#334e44]">Allow other players to pet your companion</strong><span className="text-[9px] text-[#7e8982]">You can change this at any time.</span></span>

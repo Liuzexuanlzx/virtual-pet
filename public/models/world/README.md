@@ -26,13 +26,13 @@ asset-manifest.json
 Player clips:
 
 ```text
-Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak, PhotoPose
+Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak, PhotoPose, Dance, Cheer, Point, Throw
 ```
 
 Pet clips:
 
 ```text
-Idle, Walk, Run, Sit, Sleep, Greet, Play, Pet, Speak
+Idle, Walk, Run, Sit, Sleep, Greet, Play, Pet, Speak, Dance, Beg, Spin
 ```
 
 Generate:

@@ -87,7 +87,7 @@ Priority legend:
 | ID | Requirement | Priority | Status | Evidence / note |
 |---|---|---|---|---|
 | PL-01 | Every player has a visible 3D avatar and nameplate. | P0 | ✅ | `createPlayerAvatar()` |
-| PL-02 | WASD / arrow keys move the avatar relative to the camera. | P0 | ✅ | `WorldScene.updateLocalPlayer()` |
+| PL-02 | First-person WASD / arrow movement is relative to the current view direction. | P0 | ✅ | `WorldScene.updateLocalPlayer()` + view yaw |
 | PL-03 | Shift increases movement speed. | P0 | ✅ | Run state |
 | PL-04 | A camera follows the player, supports drag orbit and wheel zoom. | P0 | ✅ | `updateCamera()` |
 | PL-05 | The camera cannot clip through the ground or major boundaries. | P1 | 🟡 | Camera height is clamped indirectly; no full camera collision |
@@ -101,7 +101,7 @@ Priority legend:
 | PL-13 | Player heads turn toward the nearest nearby entity. | P1 | ✅ | Procedural gaze tracking |
 | PL-14 | Players blink, breathe, swing limbs and animate their mouth while speaking. | P1 | ✅ | Hierarchical limb and face rig |
 | PL-15 | Three player variants are Blender-authored skinned meshes with a real Armature and source `.blend` file. | P0 | ✅ | `player_a/b/c.glb` + source blends |
-| PL-16 | Player assets include Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak and PhotoPose clips. | P0 | ✅ | Validated GLB clips |
+| PL-16 | Player assets include Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak, PhotoPose, Dance, Cheer, Point and Throw clips. | P0 | ✅ | 14 validated GLB clips |
 | PL-17 | Runtime uses AnimationMixer crossfades between player locomotion and social actions. | P0 | ✅ | `AnimatedWorldRig` |
 | PL-18 | Per-player material tinting changes clothing and accents on cloned skinned instances. | P1 | ✅ | Runtime material clone/tint |
 | PL-19 | Player animation update rate drops with distance from the local player. | P1 | ✅ | Animation LOD |
@@ -132,7 +132,7 @@ Priority legend:
 | PET-19 | Pet head/eye attention follows nearby people and companions and blinks over time. | P1 | 🟡 | Supported by procedural pet rigs and shared eye animation |
 | PET-20 | Each pet has its own aura, footprint dust and occasional mood particle effect. | P1 | ✅ | Per-pet aura and effect timers |
 | PET-21 | Four pet species are Blender-authored skinned quadruped meshes with real Armatures and source `.blend` files. | P0 | ✅ | Fox/rabbit/bear/cat GLBs |
-| PET-22 | Pet assets include Idle, Walk, Run, Sit, Sleep, Greet, Play, Pet and Speak clips. | P0 | ✅ | Validated GLB clips |
+| PET-22 | Pet assets include Idle, Walk, Run, Sit, Sleep, Greet, Play, Pet, Speak, Dance, Beg and Spin clips. | P0 | ✅ | 12 validated GLB clips |
 | PET-23 | Pet runtime selects actions from follow, fetch, mood, social and sleep state. | P0 | ✅ | Pet animation state mapping |
 | PET-24 | All ten Home pet species have bespoke skinned world assets rather than mapped species families. | P1 | ⬜ | Four species baseline currently |
 | PET-25 | Pet body, head, legs, ears and tail use a fused skinned surface with smooth joint weights. | P1 | ✅ | Voxel remesh + soft weights |
@@ -320,6 +320,22 @@ Priority legend:
 | IT-18 | A procedural meadow ambience starts only after a user gesture and can be muted. | P1 | ✅ | `worldAudio.ts` + HUD volume control |
 | IT-19 | The world route is split from the Home initial bundle. | P1 | ✅ | React lazy route + Vite chunk output |
 | IT-20 | Automated Playwright test covers Home feed → World wellness → Walk/Pet/Speak. | P0 | ✅ | `npm run smoke:world` |
+
+
+## 15. First-person and rich actions
+
+| ID | Requirement | Priority | Status | Evidence / note |
+|---|---|---|---|---|
+| FP-01 | The world opens in an eye-level first-person view rather than a top-down third-person view. | P0 | ✅ | Camera at player eye height, default `viewMode: first` |
+| FP-02 | Clicking the world captures the mouse for look; drag-to-look remains available as a fallback. | P0 | ✅ | Pointer Lock + pointer-drag fallback |
+| FP-03 | Walking and running produce camera bob, lateral sway and a sprint FOV change. | P0 | ✅ | `updateCamera()` |
+| FP-04 | The local body is hidden in first person while remote players still see the full skinned avatar. | P0 | ✅ | `applyViewMode()` + remote presence |
+| FP-05 | First-person hands, sleeves and gesture poses are visible and react to movement and emotes. | P0 | ✅ | `FirstPersonView` |
+| FP-06 | The companion follows in front-left view and remains readable while walking in first person. | P0 | ✅ | First-person heel offset |
+| FP-07 | Players may switch to third person with V without losing movement or multiplayer state. | P1 | ✅ | `setViewMode()` + HUD button |
+| FP-08 | Players can trigger Wave, Cheer, Dance and pet tricks from an action panel and keyboard shortcuts. | P0 | ✅ | `EmotePanel`, Digits 1–4 |
+| FP-09 | Player Dance/Cheer/Point/Throw and pet Dance/Beg/Spin are real Blender clips in GLB assets. | P0 | ✅ | 14 player / 12 pet clips validated |
+| FP-10 | Emotes replicate to nearby players and their pets through the shared world transport. | P0 | ✅ | Presence action sync + `smoke:ws` Dance assertion |
 
 
 ## Course MVP boundary

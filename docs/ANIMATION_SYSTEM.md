@@ -4,8 +4,8 @@
 
 | Family | Files | Rig | Clips |
 |---|---|---:|---|
-| Player | `player_a/b/c.glb` | 21 bones | 10 |
-| Pet | `pet_fox/rabbit/bear/cat.glb` | 24 bones | 9 |
+| Player | `player_a/b/c.glb` | 21 bones | 14 |
+| Pet | `pet_fox/rabbit/bear/cat.glb` | 24 bones | 12 |
 
 The runtime loader lives in `src/three/worldAssets.ts`.
 
@@ -29,6 +29,10 @@ The runtime loader lives in `src/three/worldAssets.ts`.
 | Sleep | `Sleep` |
 | Chatting while idle | `Speak` |
 | Photo pose | `PhotoPose` |
+| Cheer | `Cheer` |
+| Dance | `Dance` |
+| Point | `Point` |
+| Throw | `Throw` |
 
 ## Pet clip mapping
 
@@ -43,6 +47,9 @@ The runtime loader lives in `src/three/worldAssets.ts`.
 | Play | `Play` |
 | Being petted | `Pet` |
 | Speak | `Speak` |
+| Dance | `Dance` |
+| Beg / point | `Beg` |
+| Pet trick | `Spin` |
 
 ## Overlay layer
 
@@ -72,7 +79,7 @@ npm run validate:assets
 npm run smoke:world
 ```
 
-The validator checks the glTF Skin, bone count, material list, required clips and source `.blend` presence. The Playwright test checks that `Walk`, `Pet` and `Speak` become active in the real browser.
+The validator checks the glTF Skin, bone count, material list, required clips and source `.blend` presence. The Playwright tests check that `Walk`, `Pet`, `Speak` and replicated `Dance` become active in real browser contexts.
 
 ## Mesh construction
 

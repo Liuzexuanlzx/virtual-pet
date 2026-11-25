@@ -6,8 +6,8 @@ const characters = path.join(root, 'public/models/world/characters')
 const pets = path.join(root, 'public/models/world/pets')
 const source = path.join(root, 'public/models/world/source')
 
-const playerClips = ['Idle', 'Walk', 'Run', 'Wave', 'Pet', 'Play', 'Sit', 'Sleep', 'Speak', 'PhotoPose']
-const petClips = ['Idle', 'Walk', 'Run', 'Sit', 'Sleep', 'Greet', 'Play', 'Pet', 'Speak']
+const playerClips = ['Idle', 'Walk', 'Run', 'Wave', 'Pet', 'Play', 'Sit', 'Sleep', 'Speak', 'PhotoPose', 'Dance', 'Cheer', 'Point', 'Throw']
+const petClips = ['Idle', 'Walk', 'Run', 'Sit', 'Sleep', 'Greet', 'Play', 'Pet', 'Speak', 'Dance', 'Beg', 'Spin']
 const playerFiles = ['player_a', 'player_b', 'player_c']
 const petFiles = ['pet_fox', 'pet_rabbit', 'pet_bear', 'pet_cat']
 

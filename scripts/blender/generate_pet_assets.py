@@ -434,6 +434,26 @@ def build_actions(rig):
         (20, {'rot': {'jaw': (0.2, 0, 0), 'head': (0.03, 0.04, 0)}}),
         (30, {'rot': {'jaw': (0, 0, 0), 'head': (0, 0, 0)}}),
     ]))
+    actions.append(new_action(rig, 'Dance', [
+        (1, {'rot': {'chest': (0, 0, 0), 'head': (0, 0, 0), 'tail.01': (0, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+        (10, {'rot': {'chest': (0, 0.15, 0.12), 'head': (-0.08, 0.18, 0.12), 'tail.01': (0, 0.8, 0), 'leg.FL.upper': (0.25, 0, 0), 'leg.BR.upper': (0.15, 0, 0)}, 'loc': {'root': (0, 0.02, 0.06)}}),
+        (20, {'rot': {'chest': (0, -0.15, -0.12), 'head': (-0.08, -0.18, -0.12), 'tail.01': (0, -0.8, 0), 'leg.FR.upper': (0.25, 0, 0), 'leg.BL.upper': (0.15, 0, 0)}, 'loc': {'root': (0, 0.04, 0.02)}}),
+        (30, {'rot': {'chest': (0, 0.14, 0.1), 'head': (-0.08, 0.16, 0.1), 'tail.01': (0, 0.75, 0), 'leg.FL.upper': (0.2, 0, 0), 'leg.BR.upper': (0.12, 0, 0)}, 'loc': {'root': (0, 0.02, 0.05)}}),
+        (40, {'rot': {'chest': (0, 0, 0), 'head': (0, 0, 0), 'tail.01': (0, 0, 0), 'leg.FL.upper': (0, 0, 0), 'leg.FR.upper': (0, 0, 0), 'leg.BL.upper': (0, 0, 0), 'leg.BR.upper': (0, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Beg', [
+        (1, {'rot': {'spine': (0, 0, 0), 'leg.FL.upper': (0, 0, 0), 'leg.FR.upper': (0, 0, 0), 'head': (0, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+        (10, {'rot': {'spine': (-0.12, 0, 0), 'leg.FL.upper': (0.95, 0, 0), 'leg.FR.upper': (0.95, 0, 0), 'leg.FL.lower': (-0.7, 0, 0), 'leg.FR.lower': (-0.7, 0, 0), 'head': (-0.08, 0.04, 0.03), 'tail.01': (0, 0.3, 0)}, 'loc': {'root': (0, 0.06, -0.04)}}),
+        (26, {'rot': {'spine': (-0.12, 0, 0), 'leg.FL.upper': (0.95, 0, 0), 'leg.FR.upper': (0.95, 0, 0), 'leg.FL.lower': (-0.7, 0, 0), 'leg.FR.lower': (-0.7, 0, 0), 'head': (-0.04, -0.03, -0.03), 'tail.01': (0, -0.35, 0)}, 'loc': {'root': (0, 0.06, -0.04)}}),
+        (36, {'rot': {'spine': (0, 0, 0), 'leg.FL.upper': (0, 0, 0), 'leg.FR.upper': (0, 0, 0), 'leg.FL.lower': (0, 0, 0), 'leg.FR.lower': (0, 0, 0), 'head': (0, 0, 0), 'tail.01': (0, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+    ]))
+    actions.append(new_action(rig, 'Spin', [
+        (1, {'rot': {'root': (0, 0, 0), 'tail.01': (0, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+        (7, {'rot': {'root': (0, 1.57, 0), 'tail.01': (0, 0.5, 0)}, 'loc': {'root': (0, 0.03, 0)}}),
+        (13, {'rot': {'root': (0, 3.14, 0), 'tail.01': (0, 0.5, 0)}, 'loc': {'root': (0, 0.05, 0)}}),
+        (20, {'rot': {'root': (0, 4.71, 0), 'tail.01': (0, 0.5, 0)}, 'loc': {'root': (0, 0.03, 0)}}),
+        (28, {'rot': {'root': (0, 6.28, 0), 'tail.01': (0, 0, 0)}, 'loc': {'root': (0, 0, 0)}}),
+    ]))
     rig.animation_data.action = actions[0]
     return actions
 

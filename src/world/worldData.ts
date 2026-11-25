@@ -20,9 +20,11 @@ export interface PetWellbeing {
   independence: number
   energyTrait: number
 }
-export type WorldAction = 'idle' | 'walk' | 'run' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep'
+export type WorldAction = 'idle' | 'walk' | 'run' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick'
 export type ChatChannel = 'nearby' | 'world' | 'system'
 export type InteractionAction = 'pet' | 'play' | 'wave'
+export type EmoteAction = 'wave' | 'cheer' | 'dance' | 'point' | 'trick'
+export type WorldViewMode = 'first' | 'third'
 
 export interface WorldZone {
   id: string
@@ -623,8 +625,8 @@ export const BOT_PLAYERS: BotDefinition[] = [
     id: 'bot-aria',
     name: 'Aria',
     color: '#ba6658',
-    start: { x: 2.5, y: 0, z: 1.8 },
-    waypoints: [{ x: 2.5, y: 0, z: 1.8 }, { x: 6.2, y: 0, z: 5.6 }, { x: 0.8, y: 0, z: 8.2 }],
+    start: { x: 4.8, y: 0, z: 2.2 },
+    waypoints: [{ x: 4.8, y: 0, z: 2.2 }, { x: 6.6, y: 0, z: 4.5 }, { x: 4.1, y: 0, z: 6.8 }],
     pet: pet('Pip', 'Fox', '#e4a265', 'Soft scarf'),
     allowPetting: true,
     line: 'Pip found the sunniest patch of grass again.',
@@ -693,8 +695,8 @@ export const BOT_PLAYERS: BotDefinition[] = [
     id: 'bot-june',
     name: 'June',
     color: '#8d7454',
-    start: { x: -4.2, y: 0, z: 4.1 },
-    waypoints: [{ x: -4.2, y: 0, z: 4.1 }, { x: -1.2, y: 0, z: 6.2 }, { x: 4.5, y: 0, z: 3.4 }],
+    start: { x: -6.4, y: 0, z: 2.2 },
+    waypoints: [{ x: -6.4, y: 0, z: 2.2 }, { x: -5.2, y: 0, z: 4.8 }, { x: -7.2, y: 0, z: 6.1 }],
     pet: pet('Cloud', 'Chubby', '#e8ded2', 'Soft scarf'),
     allowPetting: true,
     line: 'Cloud says hello to every new face in the plaza.',

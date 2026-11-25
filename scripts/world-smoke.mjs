@@ -93,7 +93,22 @@ await pageA.waitForFunction(() => {
   const pet = state.pets.find(item => item.local)
   return !!player?.animated && player.clips.includes('Idle') && player.clips.includes('Walk') && !!pet?.animated && pet.clips.includes('Idle') && pet.accessory === true
 }, null, { timeout: 10000 })
-const carriedWellbeing = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local)?.wellbeing)
+const firstView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
+if (firstView.players.find(player => player.local)?.avatarVisible !== false) throw new Error('Local avatar was not hidden in first-person view.')
+if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) throw new Error('Player Dance clip is missing.')
+if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')
+await pageA.keyboard.press('v')
+await pageA.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  return state?.viewMode === 'third' && state.players.find(player => player.local)?.avatarVisible === true
+}, null, { timeout: 3000 })
+await pageA.keyboard.press('v')
+await pageA.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  return state?.viewMode === 'first' && state.players.find(player => player.local)?.avatarVisible === false
+}, null, { timeout: 3000 })
+const carriedWellbeing = firstView.pets.find(pet => pet.local)?.wellbeing
 if (carriedWellbeing?.fullness !== fullnessAfter) throw new Error(`World did not receive Home fullness ${fullnessAfter}: ${JSON.stringify(carriedWellbeing)}`)
 await pageA.waitForFunction(() => {
   try { return JSON.parse(localStorage.getItem('virtual-pet-world-discovery-v1') || '[]').includes('plaza') }

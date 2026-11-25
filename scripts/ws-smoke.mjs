@@ -45,6 +45,15 @@ async function enter(context, name, label) {
 const pageA = await enter(contextA, 'Mia', 'A')
 const pageB = await enter(contextB, 'Noah', 'B')
 
+for (const [page, label] of [[pageA, 'A'], [pageB, 'B']]) {
+  const mode = await page.locator('[data-testid="world-view-mode"]').textContent()
+  if (mode !== 'first') throw new Error(`${label} did not enter in first-person mode: ${mode}`)
+  const view = await page.evaluate(() => window.__virtualPetWorldScene.debugState())
+  if (!view.firstPersonView || view.players.find(player => player.local)?.avatarVisible !== false) {
+    throw new Error(`${label} first-person avatar/viewmodel state is incorrect.`)
+  }
+}
+
 await pageA.waitForFunction(() => window.__virtualPetWorldScene?.debugState().remoteSessions.length === 1, null, { timeout: 8000 })
 await pageB.waitForFunction(() => window.__virtualPetWorldScene?.debugState().remoteSessions.length === 1, null, { timeout: 8000 })
 
@@ -59,6 +68,14 @@ await pageB.getByRole('button', { name: 'World', exact: true }).click()
 await pageB.waitForTimeout(1000)
 const chatB = await pageB.locator('body').innerText()
 if (!chatB.includes('Mia') || !chatB.includes('Hello!')) throw new Error('Chat did not cross two isolated browser contexts through the world server.')
+
+// Rich player/pet emotes replicate through presence.
+await pageA.keyboard.press('Digit3')
+await pageB.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  return state?.players.some(player => player.remote && player.action === 'dance' && player.activeClip === 'Dance') &&
+    state?.pets.some(pet => pet.remote && pet.action === 'dance' && pet.activeClip === 'Dance')
+}, null, { timeout: 10000 })
 
 await pageA.bringToFront()
 await pageA.screenshot({ path: path.join(outputDir, 'websocket-world.png'), fullPage: true })
