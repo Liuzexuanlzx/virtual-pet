@@ -39,7 +39,7 @@ import {
   type WorldEnvironment,
 } from './worldBuilders'
 import type { PetCustom } from '../types/pet'
-import { AnimatedWorldRig, createPetAccessory, loadAnimatedPet, loadAnimatedPlayer } from './worldAssets'
+import { AnimatedWorldRig, createPetAccessory, loadAnimatedPet, loadAnimatedPlayer, type PetMicroAction } from './worldAssets'
 import { wellbeingForCustom } from '../world/petWellbeing'
 import { FirstPersonView } from './firstPersonView'
 
@@ -101,6 +101,11 @@ interface PetEntity {
   customKey: string
   footstepAt: number
   moodParticleAt: number
+  microAction: PetMicroAction | 'none'
+  microActionStartedAt: number
+  microActionUntil: number
+  nextMicroActionAt: number
+  microActionCount: number
   aura: THREE.Mesh
   wellbeing: PetWellbeing
   animated?: AnimatedWorldRig
@@ -523,6 +528,11 @@ export class WorldScene {
       wellbeing: config.wellbeing ?? wellbeingForCustom(config.custom),
       footstepAt: 0,
       moodParticleAt: performance.now() + 1800 + (hashId(config.id) % 4200),
+      microAction: 'none',
+      microActionStartedAt: 0,
+      microActionUntil: 0,
+      nextMicroActionAt: performance.now() + 2400 + hashId(`${config.id}:micro`) % 3200,
+      microActionCount: 0,
       aura,
       assetStatus: 'idle',
       animationDebt: 0,
@@ -959,6 +969,8 @@ export class WorldScene {
         groundOffset: pet.animated?.groundOffset ?? pet.model.position.y,
         lowestFootHeight: pet.animated?.lowestFootHeight ?? null,
         staticClearance: this.minStaticClearance(pet.group.position, 0.2),
+        microAction: pet.microAction,
+        microActionCount: pet.microActionCount,
       })),
       fps: this.fps,
       effects: this.effects.length,
@@ -1526,6 +1538,7 @@ export class WorldScene {
           running: entity.action === 'run',
           walkPhase: entity.walkPhase,
           elapsed: this.clock.elapsedTime,
+          phaseOffset: entity.lookPhase,
         })
         entity.animationDebt = 0
       }
@@ -1590,6 +1603,38 @@ export class WorldScene {
     return nearest
   }
 
+  private updatePetMicroAction(pet: PetEntity, nowMs: number) {
+    if (pet.isRemote) return
+    if (pet.microAction !== 'none' && nowMs >= pet.microActionUntil) {
+      pet.microAction = 'none'
+      pet.microActionUntil = 0
+    }
+    const explicitAction = pet.busyUntil > nowMs || pet.wellbeing.sleeping || [
+      'run', 'fetch', 'play', 'pet', 'dance', 'cheer', 'point', 'throw', 'trick', 'sleep',
+    ].includes(pet.action)
+    if (explicitAction) {
+      if (pet.microAction !== 'none') {
+        pet.microAction = 'none'
+        pet.microActionUntil = 0
+        pet.nextMicroActionAt = nowMs + 2200 + hashId(pet.id) % 2600
+      }
+      return
+    }
+    if (pet.microAction !== 'none' || nowMs < pet.nextMicroActionAt) return
+    const moving = pet.action === 'walk'
+    const pool: PetMicroAction[] = moving
+      ? ['sniff', 'head-tilt', 'shake']
+      : ['head-tilt', 'ear-flick', 'sniff', 'shake']
+    const seed = hashId(`${pet.id}:${pet.microActionCount}:${Math.floor(nowMs / 900)}`)
+    const microAction = pool[seed % pool.length]
+    const duration = microAction === 'sniff' ? 1500 : microAction === 'head-tilt' ? 1100 : microAction === 'shake' ? 900 : 720
+    pet.microAction = microAction
+    pet.microActionStartedAt = nowMs
+    pet.microActionUntil = nowMs + duration
+    pet.microActionCount++
+    pet.nextMicroActionAt = pet.microActionUntil + 4200 + seed % 4300
+  }
+
   private updatePets(dt: number, nowMs: number) {
     const localPlayer = this.players.get(this.localPlayerId)
     for (const pet of this.pets.values()) {
@@ -1647,6 +1692,7 @@ export class WorldScene {
         }
       }
 
+      this.updatePetMicroAction(pet, nowMs)
       const distance = pet.group.position.distanceTo(pet.target)
       if (distance > 7.5) {
         pet.group.position.set(pet.target.x + 0.7, 0, pet.target.z + 0.5)
@@ -1654,7 +1700,8 @@ export class WorldScene {
         const direction = pet.target.clone().sub(pet.group.position)
         direction.y = 0
         const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
-        const speed = baseSpeed * pet.wellbeing.speedMultiplier
+        const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
+        const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed
         pet.group.position.addScaledVector(direction.normalize(), Math.min(distance, speed * dt))
         this.resolvePosition(pet.group.position, 0.2)
         this.resolveDynamicOverlap(pet.id, pet.group.position, pet.isLocal ? 0.24 : 0.2)
@@ -1699,6 +1746,13 @@ export class WorldScene {
             running: pet.action === 'run' || pet.action === 'fetch',
             walkPhase: this.clock.elapsedTime * (pet.action === 'run' || pet.action === 'fetch' ? 9 : 6),
             elapsed: this.clock.elapsedTime,
+            phaseOffset: (hashId(pet.id) % 1000) / 1000 * Math.PI * 2,
+            microAction: pet.microAction === 'none' ? undefined : pet.microAction,
+            microProgress: pet.microAction === 'none' ? undefined : THREE.MathUtils.clamp(
+              (nowMs - pet.microActionStartedAt) / Math.max(1, pet.microActionUntil - pet.microActionStartedAt),
+              0,
+              1,
+            ),
           })
           pet.animationDebt = 0
         }
@@ -1879,6 +1933,30 @@ export class WorldScene {
     }
   }
 
+  private cameraOcclusionDistance(target: THREE.Vector3, desired: THREE.Vector3) {
+    const fullDx = desired.x - target.x
+    const fullDz = desired.z - target.z
+    const denominator = fullDx * fullDx + fullDz * fullDz
+    if (denominator < 0.001) return 1
+    let safeT = 1
+    for (const collider of this.environment.colliders) {
+      if (!collider.height || collider.height < 0.2) continue
+      const radius = collider.cameraRadius ?? collider.radius + 0.25
+      const ox = target.x - collider.x
+      const oz = target.z - collider.z
+      const b = 2 * (ox * fullDx + oz * fullDz)
+      const c = ox * ox + oz * oz - radius * radius
+      const discriminant = b * b - 4 * denominator * c
+      if (discriminant < 0) continue
+      const root = Math.sqrt(discriminant)
+      const t = (-b - root) / (2 * denominator)
+      if (t <= 0.02 || t >= safeT) continue
+      const hitY = target.y + (desired.y - target.y) * t
+      if (hitY < collider.height + 0.3) safeT = Math.max(0.1, t - 0.035)
+    }
+    return THREE.MathUtils.clamp(safeT, 0.1, 1)
+  }
+
   private updateCamera(dt: number) {
     const player = this.players.get(this.localPlayerId)
     if (!player) return
@@ -1914,11 +1992,13 @@ export class WorldScene {
 
     const target = player.group.position.clone().add(new THREE.Vector3(0, 1.25, 0))
     const horizontal = Math.cos(this.cameraPitch) * this.cameraDistance
-    const cameraTarget = target.clone().add(new THREE.Vector3(
+    const desired = target.clone().add(new THREE.Vector3(
       Math.sin(this.cameraYaw) * horizontal,
       Math.sin(this.cameraPitch) * this.cameraDistance,
       Math.cos(this.cameraYaw) * horizontal,
     ))
+    const safeT = this.cameraOcclusionDistance(target, desired)
+    const cameraTarget = target.clone().lerp(desired, safeT)
     const alpha = this.reduced ? 1 : Math.min(1, dt * 8)
     this.camera.position.lerp(cameraTarget, alpha)
     this.camera.lookAt(target)

@@ -59,6 +59,8 @@ function findBone(root: THREE.Object3D, name: string) {
   return match
 }
 
+export type PetMicroAction = 'sniff' | 'head-tilt' | 'shake' | 'ear-flick'
+
 export interface AnimatedRigUpdateOptions {
   lookYaw?: number
   lookPitch?: number
@@ -68,6 +70,9 @@ export interface AnimatedRigUpdateOptions {
   running?: boolean
   walkPhase?: number
   elapsed?: number
+  phaseOffset?: number
+  microAction?: PetMicroAction
+  microProgress?: number
 }
 
 export class AnimatedWorldRig {
@@ -84,6 +89,8 @@ export class AnimatedWorldRig {
   private chestBone: THREE.Bone | null
   private neckBone: THREE.Bone | null
   private upperArms: THREE.Bone[]
+  private forearms: THREE.Bone[]
+  private hands: THREE.Bone[]
   private ears: THREE.Bone[]
   private tails: THREE.Bone[]
   private footBones: THREE.Bone[]
@@ -111,12 +118,14 @@ export class AnimatedWorldRig {
     this.chestBone = findBone(root, 'chest')
     this.neckBone = findBone(root, 'neck')
     this.upperArms = [findBone(root, 'upper_arm.L'), findBone(root, 'upper_arm.R')].filter((bone): bone is THREE.Bone => !!bone)
+    this.forearms = [findBone(root, 'forearm.L'), findBone(root, 'forearm.R')].filter((bone): bone is THREE.Bone => !!bone)
+    this.hands = [findBone(root, 'hand.L'), findBone(root, 'hand.R')].filter((bone): bone is THREE.Bone => !!bone)
     this.ears = [findBone(root, 'ear.L'), findBone(root, 'ear.R')].filter((bone): bone is THREE.Bone => !!bone)
     this.tails = [findBone(root, 'tail.01'), findBone(root, 'tail.02')].filter((bone): bone is THREE.Bone => !!bone)
     this.footBones = ['foot.L', 'foot.R', 'foot.FL', 'foot.FR', 'foot.BL', 'foot.BR']
       .map(name => findBone(root, name))
       .filter((bone): bone is THREE.Bone => !!bone)
-    for (const bone of [this.headBone, this.hipsBone, this.spineBone, this.chestBone, this.neckBone, ...this.upperArms, ...this.ears, ...this.tails]) {
+    for (const bone of [this.headBone, this.hipsBone, this.spineBone, this.chestBone, this.neckBone, ...this.upperArms, ...this.forearms, ...this.hands, ...this.ears, ...this.tails]) {
       if (bone) this.restQuaternions.set(bone, bone.quaternion.clone())
     }
   }
@@ -203,29 +212,54 @@ export class AnimatedWorldRig {
     this.mixer.update(dt)
     const phase = options.walkPhase ?? 0
     const elapsed = options.elapsed ?? 0
+    const phaseOffset = options.phaseOffset ?? 0
     const moving = options.moving ?? false
     const running = options.running ?? false
     const action = options.action ?? this.currentName
+    const idleLookYaw = Math.sin(elapsed * (moving ? 0.55 : 0.37) + phaseOffset) * (moving ? 0.018 : 0.065)
+    const idleLookPitch = Math.sin(elapsed * 0.29 + phaseOffset * 1.7) * (moving ? 0.006 : 0.018)
     if (this.currentName !== 'Sleep') {
-      const yaw = THREE.MathUtils.clamp(options.lookYaw ?? 0, -0.6, 0.6)
-      const pitch = THREE.MathUtils.clamp(options.lookPitch ?? 0, -0.2, 0.2)
-      this.look.setFromEuler(this.euler.set(pitch, yaw, 0, 'YXZ'))
+      const yaw = THREE.MathUtils.clamp((options.lookYaw ?? 0) + idleLookYaw, -0.65, 0.65)
+      const pitch = THREE.MathUtils.clamp((options.lookPitch ?? 0) + idleLookPitch, -0.24, 0.24)
+      this.look.setFromEuler(this.euler.set(pitch, yaw, Math.sin(elapsed * 0.22 + phaseOffset) * (moving ? 0.004 : 0.012), 'YXZ'))
       if (this.headBone) this.headBone.quaternion.multiply(this.look)
       const eyeScale = options.blink ? 0.16 : 1
       for (const eye of this.eyeBones) eye.scale.setScalar(eyeScale)
     }
-    const breath = Math.sin(elapsed * 1.8) * 0.014
-    this.rotateBone(this.chestBone, breath, 0, Math.sin(elapsed * 0.72) * 0.009)
-    this.rotateBone(this.neckBone, -breath * 0.45, 0, 0)
+
+    const breathRate = moving ? running ? 2.65 : 2.15 : 1.65
+    const breathAmount = running ? 0.022 : moving ? 0.017 : 0.012
+    const breath = Math.sin(elapsed * breathRate + phaseOffset) * breathAmount
+    const idleSway = moving ? 0 : Math.sin(elapsed * 0.58 + phaseOffset)
+    this.rotateBone(this.chestBone, breath, idleSway * 0.006, Math.sin(elapsed * 0.72 + phaseOffset) * (moving ? 0.006 : 0.011))
+    this.rotateBone(this.neckBone, -breath * 0.4, -idleSway * 0.006, 0)
+    this.rotateBone(this.hipsBone, 0, idleSway * 0.018, idleSway * 0.026)
+    this.rotateBone(this.spineBone, -idleSway * 0.008, -idleSway * 0.014, idleSway * 0.011)
+
     if (moving) {
       const stride = Math.sin(phase)
-      const lean = running ? 0.095 : 0.038
-      this.rotateBone(this.hipsBone, 0, stride * 0.028, Math.cos(phase * 2) * (running ? 0.042 : 0.022))
-      this.rotateBone(this.spineBone, lean, -stride * 0.035, stride * (running ? 0.035 : 0.018))
+      const bounce = Math.cos(phase * 2)
+      const lean = running ? 0.11 : 0.044
+      this.rotateBone(this.hipsBone, 0, stride * (running ? 0.05 : 0.032), bounce * (running ? 0.052 : 0.026))
+      this.rotateBone(this.spineBone, lean, -stride * (running ? 0.058 : 0.042), stride * (running ? 0.048 : 0.027))
+      this.rotateBone(this.chestBone, bounce * (running ? 0.01 : 0.005), stride * (running ? 0.016 : 0.01), -stride * (running ? 0.02 : 0.012))
+      this.rotateBone(this.headBone, -bounce * (running ? 0.026 : 0.013), Math.sin(phase + phaseOffset) * (running ? 0.03 : 0.018), -stride * 0.012)
       for (let index = 0; index < this.upperArms.length; index++) {
-        this.rotateBone(this.upperArms[index], (running ? 0.05 : 0.025) * Math.sin(phase + index * Math.PI), 0, 0)
+        const swing = Math.sin(phase + index * Math.PI) * (running ? 0.105 : 0.065)
+        this.rotateBone(this.upperArms[index], swing, 0, (index === 0 ? -0.025 : 0.025) + swing * 0.16)
+        this.rotateBone(this.forearms[index], 0.06 + Math.max(0, swing) * 0.34, 0, 0)
+        this.rotateBone(this.hands[index], swing * 0.18, 0, 0)
+      }
+    } else {
+      const idleArm = Math.sin(elapsed * 0.72 + phaseOffset)
+      for (let index = 0; index < this.upperArms.length; index++) {
+        const side = index === 0 ? -1 : 1
+        this.rotateBone(this.upperArms[index], idleArm * 0.018 + side * 0.008, 0, -side * 0.022)
+        this.rotateBone(this.forearms[index], 0.035 + side * 0.012 + idleArm * 0.012, 0, 0)
+        this.rotateBone(this.hands[index], -idleArm * 0.012, 0, side * 0.012)
       }
     }
+
     if (action === 'dance' || action === 'Dance') {
       this.rotateBone(this.chestBone, Math.sin(elapsed * 4.4) * 0.055, Math.sin(elapsed * 2.7) * 0.16, Math.sin(elapsed * 3.5) * 0.075)
       this.rotateBone(this.hipsBone, 0, Math.sin(elapsed * 2.7 + Math.PI) * 0.1, 0)
@@ -239,12 +273,34 @@ export class AnimatedWorldRig {
     } else if (action === 'point' || action === 'Point') {
       this.rotateBone(this.chestBone, -0.018, 0, -0.026)
     }
+
+    const microProgress = THREE.MathUtils.clamp(options.microProgress ?? 0, 0, 1)
+    const microEnvelope = options.microAction ? Math.sin(microProgress * Math.PI) : 0
+    if (options.microAction === 'sniff') {
+      this.rotateBone(this.spineBone, 0.05 * microEnvelope, 0, 0)
+      this.rotateBone(this.neckBone, 0.11 * microEnvelope, 0, 0)
+      this.rotateBone(this.headBone, 0.2 * microEnvelope, Math.sin(elapsed * 8.5) * 0.09 * microEnvelope, 0)
+    } else if (options.microAction === 'head-tilt') {
+      this.rotateBone(this.neckBone, 0.015 * microEnvelope, 0.08 * microEnvelope, 0.08 * microEnvelope)
+      this.rotateBone(this.headBone, -0.025 * microEnvelope, 0.2 * microEnvelope, 0.32 * microEnvelope)
+    } else if (options.microAction === 'shake') {
+      const shake = Math.sin(microProgress * Math.PI * 10) * microEnvelope
+      this.rotateBone(this.chestBone, 0, shake * 0.14, shake * 0.035)
+      this.rotateBone(this.hipsBone, 0, -shake * 0.08, 0)
+      this.rotateBone(this.headBone, 0, -shake * 0.13, shake * 0.04)
+    }
+
     for (let index = 0; index < this.ears.length; index++) {
-      const twitch = Math.sin(elapsed * 4.1 + index * 1.7) * 0.055 + (options.blink ? 0.035 : 0)
+      const earFlick = options.microAction === 'ear-flick'
+        ? Math.sin(microProgress * Math.PI * 12 + index * 0.8) * 0.18 * microEnvelope
+        : 0
+      const twitch = Math.sin(elapsed * 4.1 + index * 1.7 + phaseOffset) * 0.055 + (options.blink ? 0.035 : 0) + earFlick
       this.rotateBone(this.ears[index], 0, 0, (index === 0 ? 1 : -1) * twitch)
     }
     for (let index = 0; index < this.tails.length; index++) {
-      const wag = Math.sin(elapsed * (moving ? 7.5 : 4.2) + phase * 0.7 + index * 0.55) * (running ? 0.2 : 0.13)
+      const tailSpeed = options.microAction === 'head-tilt' ? 9.5 : moving ? 7.5 : 4.2
+      const tailAmount = running ? 0.2 : moving ? 0.15 : options.microAction === 'head-tilt' ? 0.17 : 0.12
+      const wag = Math.sin(elapsed * tailSpeed + phase * 0.7 + phaseOffset + index * 0.55) * tailAmount
       this.rotateBone(this.tails[index], 0, wag, 0)
     }
     if (this.jawBone) {
