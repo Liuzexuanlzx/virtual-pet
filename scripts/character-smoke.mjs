@@ -9,6 +9,7 @@ const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
 const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-character-check'
 const referenceDir = path.resolve('docs/character-qa/reference')
 const updateReferences = process.env.UPDATE_CHARACTER_REFS === '1'
+const sessionId = process.env.CHARACTER_SESSION_ID || '00000000-0000-4000-8000-000000000002'
 await mkdir(outputDir, { recursive: true })
 
 const browser = await chromium.launch({
@@ -17,6 +18,9 @@ const browser = await chromium.launch({
   args: ['--ignore-gpu-blocklist', '--enable-webgl'],
 })
 const page = await browser.newPage({ viewport: { width: 720, height: 760 }, deviceScaleFactor: 1 })
+await page.addInitScript(id => {
+  Object.defineProperty(Crypto.prototype, 'randomUUID', { configurable: true, value: () => id })
+}, sessionId)
 const errors = []
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
 page.on('pageerror', error => errors.push(error.message))
@@ -149,9 +153,11 @@ const local = state.players.find(player => player.local)
 if (!local?.animated || local.avatarVisible !== true || local.fallbackVisible !== false) {
   throw new Error(`Invalid local player visibility state: ${JSON.stringify(local)}`)
 }
+if (local.id !== sessionId) throw new Error(`Expected deterministic local player ${sessionId}, got ${local.id}`)
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({
   ok: true,
+  sessionId,
   outputDir,
   referenceDir,
   updatedReferences: updateReferences,
