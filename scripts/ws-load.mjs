@@ -146,6 +146,37 @@ try {
   if (deltaPackets < clientCount || health.telemetry.presenceDeltaOut < clientCount) {
     throw new Error(`Presence delta was not exercised under load: client=${deltaPackets}, server=${health.telemetry.presenceDeltaOut}`)
   }
+  const interestQueries = health.telemetry.interestQueries ?? 0
+  const interestCandidates = health.telemetry.interestCandidates ?? 0
+  const averageInterestCandidates = interestQueries ? interestCandidates / interestQueries : clientCount
+  if (interestQueries < clientCount || averageInterestCandidates > clientCount * 0.85) {
+    throw new Error(`Interest index did not reduce candidate scans: queries=${interestQueries}, averageCandidates=${averageInterestCandidates.toFixed(1)}, clients=${clientCount}`)
+  }
+  const duplicateSessionId = `guard-${Date.now()}`
+  const guardPresence = presenceFor(clientCount + 3)
+  groupsByIndex.length = clientCount
+  guardPresence.sessionId = duplicateSessionId
+  guardPresence.player.id = duplicateSessionId
+  guardPresence.pet.id = `pet-${duplicateSessionId}`
+  guardPresence.pet.ownerId = duplicateSessionId
+  const openSocket = () => new Promise((resolve, reject) => {
+    const socket = new WebSocket(endpoint)
+    const timer = setTimeout(() => reject(new Error('Guard socket did not open.')), 5000)
+    socket.on('open', () => { clearTimeout(timer); resolve(socket) })
+    socket.on('error', reject)
+  })
+  const firstSessionSocket = await openSocket()
+  const duplicateSessionSocket = await openSocket()
+  const duplicateClosed = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Duplicate session was not rejected.')), 5000)
+    duplicateSessionSocket.on('close', code => { clearTimeout(timer); resolve(code) })
+  })
+  firstSessionSocket.send(JSON.stringify({ type: 'presence', presence: guardPresence }))
+  await new Promise(resolve => setTimeout(resolve, 150))
+  duplicateSessionSocket.send(JSON.stringify({ type: 'presence', presence: guardPresence }))
+  const duplicateCloseCode = await duplicateClosed
+  firstSessionSocket.close()
+  if (duplicateCloseCode !== 1008) throw new Error(`Duplicate session closed with unexpected code ${duplicateCloseCode}`)
   console.log(JSON.stringify({
     ok: true,
     clients: clientCount,
@@ -157,10 +188,13 @@ try {
     activeZones: health.activeZones,
     presenceDeltaPackets: deltaPackets,
     presenceDeltasOut: health.telemetry.presenceDeltaOut,
+    interestQueries,
+    averageInterestCandidates: Number(averageInterestCandidates.toFixed(1)),
     bytesIn: health.telemetry.bytesIn,
     bytesOut: health.telemetry.bytesOut,
     packetsDropped: health.telemetry.packetsDropped,
     slowClientsClosed: health.telemetry.slowClientsClosed,
+    duplicateSessionRejected: true,
   }, null, 2))
 } finally {
   for (const socket of clients) socket.close()

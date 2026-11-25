@@ -9,11 +9,16 @@ export default defineConfig({
   base: './',
   plugins: [inspectAttr(), react()],
   build: {
+    chunkSizeWarningLimit: 800,
     rollupOptions: {
-      input: {
-        app: path.resolve(__dirname, 'index.html'),
-        mouths: path.resolve(__dirname, 'mouth-gallery.html'),
-        places: path.resolve(__dirname, 'play-scenes.html'),
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('/three/')) return 'vendor-three'
+          if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/react-router/')) return 'vendor-react'
+          if (id.includes('/lucide-react/') || id.includes('/sonner/') || id.includes('/react-colorful/')) return 'vendor-ui'
+          return undefined
+        },
       },
     },
   },

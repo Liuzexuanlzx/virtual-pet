@@ -315,6 +315,9 @@ export class WorldScene {
   private cameraPitch = 0.48
   private lookPitch = 0
   private cameraDistance = 8.6
+  private petFacing = new THREE.Vector3()
+  private petSide = new THREE.Vector3()
+  private visibilityProbe = new THREE.Vector3()
   private viewMode: WorldViewMode
   private firstPersonView: FirstPersonView
   private pointerLocked = false
@@ -1710,7 +1713,7 @@ export class WorldScene {
       entity.actionUntil = 0
     }
     const speaking = this.speech.has(entity.id)
-    const gazeTarget = this.nearestGazeTarget(entity)
+    const gazeTarget = this.playerGazeTarget(entity)
     let gazeYaw = Math.sin(this.clock.elapsedTime * 0.48 + entity.lookPhase) * 0.12
     if (gazeTarget) {
       const desired = Math.atan2(gazeTarget.x - entity.group.position.x, gazeTarget.z - entity.group.position.z) - entity.group.rotation.y
@@ -1793,20 +1796,26 @@ export class WorldScene {
     entity.avatar.mouth.scale.y = speaking ? 0.5 + Math.abs(Math.sin(this.clock.elapsedTime * 11)) * 1.5 : 0.5
   }
 
-  private nearestGazeTarget(entity: PlayerEntity | PetEntity) {
-    let nearest: THREE.Vector3 | null = null
-    let best = 6.2
-    const ownPosition = entity.group.position
-    for (const candidate of [...this.players.values(), ...this.pets.values()]) {
-      if (candidate.id === entity.id) continue
-      if (!candidate.group.visible) continue
-      const distance = ownPosition.distanceTo(candidate.group.position)
-      if (distance < best) {
-        best = distance
-        nearest = candidate.group.position
-      }
+  private petGazeTarget(pet: PetEntity) {
+    const owner = this.players.get(pet.ownerId)
+    if (owner?.group.visible && pet.group.position.distanceTo(owner.group.position) < 6.2) return owner.group.position
+    const localPlayer = this.players.get(this.localPlayerId)
+    if (!pet.isLocal && localPlayer?.group.visible && pet.group.position.distanceTo(localPlayer.group.position) < 6.2) {
+      return localPlayer.group.position
     }
-    return nearest
+    return null
+  }
+
+  private playerGazeTarget(player: PlayerEntity) {
+    const localPlayer = this.players.get(this.localPlayerId)
+    if (!player.isLocal && localPlayer?.group.visible && player.group.position.distanceTo(localPlayer.group.position) < 6.2) {
+      return localPlayer.group.position
+    }
+    if (player.isLocal) {
+      const localPet = this.pets.get(this.localPetId)
+      if (localPet?.group.visible && player.group.position.distanceTo(localPet.group.position) < 6.2) return localPet.group.position
+    }
+    return null
   }
 
   private updatePetMicroAction(pet: PetEntity, nowMs: number) {
@@ -1844,10 +1853,10 @@ export class WorldScene {
   private updatePets(dt: number, nowMs: number) {
     const localPlayer = this.players.get(this.localPlayerId)
     for (const pet of this.pets.values()) {
-      let desired = pet.target
+      const desired = pet.target
       if (pet.isLocal && localPlayer) {
-        const facing = new THREE.Vector3(Math.sin(localPlayer.group.rotation.y), 0, Math.cos(localPlayer.group.rotation.y))
-        const side = new THREE.Vector3(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
+        const facing = this.petFacing.set(Math.sin(localPlayer.group.rotation.y), 0, Math.cos(localPlayer.group.rotation.y))
+        const side = this.petSide.set(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
         const firstPerson = this.viewMode === 'first'
         const playerMoving = localPlayer.action === 'walk' || localPlayer.action === 'run'
         if (playerMoving) pet.busyUntil = 0
@@ -1860,17 +1869,17 @@ export class WorldScene {
           const right = pet.wellbeing.sleeping
             ? FIRST_PERSON_PET_RIGHT - 0.42
             : FIRST_PERSON_PET_RIGHT + orbit * 0.35
-          desired = localPlayer.group.position.clone()
+          desired.copy(localPlayer.group.position)
             .addScaledVector(facing, forward)
             .addScaledVector(side, -right)
           if (pet.wellbeing.sleeping) pet.action = 'sleep'
           else if (!busy) pet.action = pet.group.position.distanceTo(desired) < 0.2 ? 'idle' : 'walk'
         } else if (!busy || playerMoving) {
           if (pet.wellbeing.sleeping) {
-            desired = localPlayer.group.position.clone().addScaledVector(facing, 1.15).addScaledVector(side, 0.65)
+            desired.copy(localPlayer.group.position).addScaledVector(facing, 1.15).addScaledVector(side, 0.65)
             pet.action = 'sleep'
           } else if (playerMoving) {
-            desired = localPlayer.group.position.clone()
+            desired.copy(localPlayer.group.position)
               .addScaledVector(facing, -pet.wellbeing.followDistance)
               .addScaledVector(side, 0.7)
             pet.action = 'walk'
@@ -1884,12 +1893,11 @@ export class WorldScene {
               )
               pet.wanderAt = nowMs + 3000 + Math.random() * 4000
             }
-            desired = pet.wanderTarget.clone()
+            desired.copy(pet.wanderTarget)
             if (pet.group.position.distanceTo(desired) < 0.2) pet.action = 'idle'
             else pet.action = 'walk'
           }
         }
-        pet.target.copy(desired)
       } else if (!pet.isRemote) {
         const owner = this.players.get(pet.ownerId)
         if (owner && pet.busyUntil < nowMs) {
@@ -1938,7 +1946,7 @@ export class WorldScene {
       pet.zoneId = zoneAt(plain(pet.group.position)).id
       const petDistance = localPlayer ? distance2D(plain(pet.group.position), plain(localPlayer.group.position)) : Number.POSITIVE_INFINITY
       if (petDistance < 24) this.ensureAnimatedPet(pet)
-      const petGazeTarget = this.nearestGazeTarget(pet)
+      const petGazeTarget = this.petGazeTarget(pet)
       const petBlink = ((this.clock.elapsedTime + hashId(pet.id) * 0.001) % 4.4) > 4.2
       if (pet.animated) {
         let clip = 'Idle'
@@ -1996,7 +2004,7 @@ export class WorldScene {
         const foot = pet.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.02, (Math.random() - 0.5) * 0.28))
         this.spawnDust(foot, pet.custom.color, 1)
       }
-      const petGaze = this.nearestGazeTarget(pet)
+      const petGaze = this.petGazeTarget(pet)
       if (petGaze && pet.rig.head.children.length) {
         const desired = Math.atan2(petGaze.x - pet.group.position.x, petGaze.z - pet.group.position.z) - pet.group.rotation.y
         const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
@@ -2238,9 +2246,9 @@ export class WorldScene {
   private updateFirstPersonVisibility() {
     const firstPerson = this.viewMode === 'first'
     for (const player of this.players.values()) {
-      const near = firstPerson && !player.isLocal && this.camera.position.distanceTo(
-        player.group.position.clone().add(new THREE.Vector3(0, 1.02, 0)),
-      ) < FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE
+      this.visibilityProbe.copy(player.group.position)
+      this.visibilityProbe.y += 1.02
+      const near = firstPerson && !player.isLocal && this.camera.position.distanceTo(this.visibilityProbe) < FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE
       if (player.animated) {
         player.animated.root.visible = player.isLocal ? !firstPerson : !near
         player.avatar.group.visible = false
@@ -2249,9 +2257,9 @@ export class WorldScene {
       }
     }
     for (const pet of this.pets.values()) {
-      const near = firstPerson && this.camera.position.distanceTo(
-        pet.group.position.clone().add(new THREE.Vector3(0, 0.46, 0)),
-      ) < FIRST_PERSON_PET_HIDE_DISTANCE
+      this.visibilityProbe.copy(pet.group.position)
+      this.visibilityProbe.y += 0.46
+      const near = firstPerson && this.camera.position.distanceTo(this.visibilityProbe) < FIRST_PERSON_PET_HIDE_DISTANCE
       pet.model.visible = !pet.animated && !near
       if (pet.animated) pet.animated.root.visible = !near
       if (pet.accessory) pet.accessory.visible = !near

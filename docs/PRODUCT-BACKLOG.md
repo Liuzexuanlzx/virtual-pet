@@ -5,7 +5,7 @@ This backlog treats the project as a player-facing product, not as a feature che
 Status as of the current revision:
 
 - Fixed in earlier passes: PM-001, PM-002, PM-005, and PM-007.
-- Fixed in the rig and surface-detail passes: PM-014, PM-023, and PM-024.
+- Fixed in the rig, surface-detail, and engineering passes: PM-014, PM-023, PM-024, and PM-052.
 - Open: all remaining items not listed as fixed above.
 - The next implementation sequence should follow severity and dependency order, not row order alone.
 
@@ -84,8 +84,8 @@ Status as of the current revision:
 | ID | Priority | Pain point | Player impact | Next increment and acceptance |
 |---|---|---|---|---|
 | PM-051 | P0 | Movement is client-authoritative. | A modified client can move too fast or through boundaries. | Add server movement envelopes and collision checks; later add prediction and reconciliation. |
-| PM-052 | P1 | Interest management still uses O(N²) distance scans. | More players will increase server CPU sharply. | Add a spatial grid with same-zone buckets and benchmark at 64 and 128 synthetic clients. |
-| PM-053 | P2 | The Three.js production chunk remains above 500 kB minified. | Initial world load is slower on weak networks. | Split optional renderer features and lazy-load photo, map, and advanced effects. |
+| PM-052 | P1 | Fixed: interest management now uses zone sets plus radius-bucket candidates and exact distance checks. | The server no longer scans every session for each presence update. | Keep the 64-client production cap until browser soak evidence supports raising it. |
+| PM-053 | P2 | The Three.js vendor chunk remains large, but it is now isolated from app, React, and UI chunks. | Unchanged app code no longer invalidates the largest renderer dependency. | Add richer renderer feature splitting only if transfer measurements justify the complexity. |
 | PM-054 | P0 | Real-device GPU performance is not yet measured. | The team cannot promise responsive play on target laptops or phones. | Establish desktop and mobile frame-time budgets with 1, 8, and 24 visible peers. |
 | PM-055 | P1 | Headless SwiftShader captures run far below interactive frame rates. | Automated tests can miss rendering bottlenecks while still passing functional assertions. | Add a separate performance lane with representative hardware and frame-time percentiles. |
 | PM-056 | P1 | No 30-minute multiplayer soak test exists. | Memory leaks, socket drift, and long-session degradation can reach users. | Run reconnect, chat, interaction, and weather traffic for 30 minutes with memory and packet telemetry. |
