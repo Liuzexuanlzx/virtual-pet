@@ -972,17 +972,31 @@ function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone
 
 function addLeafCardInstances(root: THREE.Group, build: WorldBuildContext) {
   const geometry = new THREE.PlaneGeometry(1, 0.72, 1, 1)
+  const tintPalette = ['#f7f8eb', '#e5eccb', '#d3e1b9', '#edf0d7'].map(color => new THREE.Color(color))
+  let cardMeshes = 0
+  let cards = 0
+  let instanceTinted = false
+  let alphaToCoverage = true
   build.leafBuckets.forEach((matrices, index) => {
     if (!matrices.length) return
     const leaves = new THREE.InstancedMesh(geometry, build.leafMaterials[index], matrices.length)
     leaves.name = `leaf-cards-${index}`
-    matrices.forEach((matrix, matrixIndex) => leaves.setMatrixAt(matrixIndex, matrix))
+    matrices.forEach((matrix, matrixIndex) => {
+      leaves.setMatrixAt(matrixIndex, matrix)
+      leaves.setColorAt(matrixIndex, tintPalette[(matrixIndex + index * 3) % tintPalette.length])
+    })
     leaves.instanceMatrix.needsUpdate = true
+    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true
+    cardMeshes += 1
+    cards += matrices.length
+    instanceTinted ||= !!leaves.instanceColor
+    alphaToCoverage &&= build.leafMaterials[index].alphaToCoverage
     leaves.castShadow = true
     leaves.receiveShadow = false
     leaves.computeBoundingSphere()
     root.add(leaves)
   })
+  return { cardMeshes, cards, instanceTinted, alphaToCoverage }
 }
 
 function addLeafBurst(center: THREE.Vector3, radius: number, leafIndex: number, count: number, seed: number) {
@@ -1108,6 +1122,12 @@ export interface WorldEnvironment {
   ambientResidents: number
   colliders: WorldCollider[]
   treeAudits: TreeAudit[]
+  foliage: {
+    cardMeshes: number
+    cards: number
+    instanceTinted: boolean
+    alphaToCoverage: boolean
+  }
   windUniforms: WindUniforms[]
 }
 
@@ -1210,11 +1230,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       map: textures.leaves,
       color,
       roughness: 0.92,
-      alphaTest: 0.38,
+      alphaTest: 0.28,
+      alphaToCoverage: true,
       side: THREE.DoubleSide,
       transparent: false,
-      emissive: '#203318',
-      emissiveIntensity: 0.12,
+      emissive: '#344c2c',
+      emissiveIntensity: 0.16,
     })
     addFoliageWind(material, 0.022, windUniforms)
     return material
@@ -2140,7 +2161,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   ball.userData.keepDynamic = true
   poiRings.forEach(ring => { ring.userData.keepDynamic = true })
   const ambientResidents = addAmbientLife(root)
-  addLeafCardInstances(root, build)
+  const foliage = addLeafCardInstances(root, build)
   mergeStaticWorldGeometry(root)
   activeBuild = null
   return {
@@ -2166,6 +2187,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ambientResidents,
     colliders: build.colliders,
     treeAudits: build.treeAudits,
+    foliage,
     windUniforms: build.windUniforms,
   }
 }

@@ -247,8 +247,8 @@ function createLeafTexture() {
   const ctx = canvas.getContext('2d')!
   ctx.clearRect(0, 0, TEXTURE_SIZE, TEXTURE_SIZE)
   ctx.lineCap = 'round'
-  ctx.strokeStyle = 'rgba(62,74,38,.9)'
-  ctx.lineWidth = 7
+  ctx.strokeStyle = 'rgba(88,105,57,.62)'
+  ctx.lineWidth = 5
   ctx.beginPath()
   ctx.moveTo(512, 980)
   ctx.bezierCurveTo(470, 760, 540, 500, 510, 210)
@@ -257,7 +257,7 @@ function createLeafTexture() {
   ctx.moveTo(510, 560)
   ctx.bezierCurveTo(650, 480, 760, 360, 870, 250)
   ctx.stroke()
-  const leafColors = ['rgba(82,126,67,.96)', 'rgba(103,146,76,.96)', 'rgba(127,164,91,.96)', 'rgba(70,111,61,.96)']
+  const leafColors = ['rgba(94,137,73,.96)', 'rgba(117,158,86,.96)', 'rgba(145,178,104,.96)', 'rgba(82,122,68,.96)']
   for (let i = 0; i < 54; i++) {
     const branch = i % 3
     const t = pseudo(i + 39)

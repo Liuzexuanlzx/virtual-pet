@@ -121,15 +121,22 @@ def build_armature():
         return b
 
     bone('root', (0, 0, 0.0), (0, 0, 0.09))
-    bone('spine', (0, 0.28, 0.3), (0, -0.26, 0.35), 'root')
-    bone('chest', (0, -0.26, 0.35), (0, -0.43, 0.43), 'spine', True)
-    bone('neck', (0, -0.43, 0.43), (0, -0.52, 0.51), 'chest', True)
-    bone('head', (0, -0.52, 0.51), (0, -0.72, 0.59), 'neck', True)
+    bone('spine', (0, 0.28, 0.3), (0, 0.04, 0.32), 'root')
+    bone('spine.02', (0, 0.04, 0.32), (0, -0.26, 0.35), 'spine', True)
+    bone('chest', (0, -0.26, 0.35), (0, -0.43, 0.43), 'spine.02', True)
+    bone('neck', (0, -0.43, 0.43), (0, -0.48, 0.47), 'chest', True)
+    bone('neck.02', (0, -0.48, 0.47), (0, -0.52, 0.51), 'neck', True)
+    bone('head', (0, -0.52, 0.51), (0, -0.72, 0.59), 'neck.02', True)
     bone('jaw', (0, -0.65, 0.51), (0, -0.77, 0.47), 'head')
     bone('tail.01', (0, 0.34, 0.35), (0, 0.55, 0.41), 'spine')
     bone('tail.02', (0, 0.55, 0.41), (0, 0.76, 0.51), 'tail.01', True)
+    bone('tail.03', (0, 0.76, 0.51), (0, 0.92, 0.58), 'tail.02', True)
+    bone('tail.04', (0, 0.92, 0.58), (0, 1.05, 0.6), 'tail.03', True)
+    bone('tail.05', (0, 1.05, 0.6), (0, 1.15, 0.58), 'tail.04', True)
     bone('ear.L', (-0.14, -0.55, 0.71), (-0.22, -0.55, 0.93), 'head')
     bone('ear.R', (0.14, -0.55, 0.71), (0.22, -0.55, 0.93), 'head')
+    bone('ear.L.tip', (-0.22, -0.55, 0.93), (-0.26, -0.54, 1.02), 'ear.L', True)
+    bone('ear.R.tip', (0.22, -0.55, 0.93), (0.26, -0.54, 1.02), 'ear.R', True)
     bone('eye.L', (-0.105, -0.78, 0.61), (-0.105, -0.84, 0.61), 'head')
     bone('eye.R', (0.105, -0.78, 0.61), (0.105, -0.84, 0.61), 'head')
 
@@ -137,6 +144,13 @@ def build_armature():
         bone(f'leg.{suffix}.upper', (x, y, 0.3), (x, y, 0.16), 'spine')
         bone(f'leg.{suffix}.lower', (x, y, 0.16), (x, y, 0.07), f'leg.{suffix}.upper', True)
         bone(f'foot.{suffix}', (x, y, 0.07), (x, y - 0.12, 0.045), f'leg.{suffix}.lower', True)
+        for toe_index, toe_offset in enumerate((-0.035, 0, 0.035)):
+            bone(
+                f'toe.{suffix}.{toe_index}',
+                (x + toe_offset, y - 0.11, 0.045),
+                (x + toe_offset * 1.2, y - 0.17, 0.04),
+                f'foot.{suffix}',
+            )
 
     bpy.ops.object.mode_set(mode='OBJECT')
     arm_obj.show_in_front = True
@@ -263,6 +277,7 @@ def add_pet_geometry(rig, species):
             body_parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.56, 0.74), (side * 0.24, -0.54, 1.02), 0.14, body_mat, None, vertices=4, radius2=0.015))
         body_parts.append(sphere('TailBase', (0, 0.56, 0.44), (0.16, 0.3, 0.16), body_mat, None))
         body_parts.append(sphere('TailEnd', (0, 0.82, 0.54), (0.12, 0.2, 0.12), body_mat, None))
+        body_parts.append(sphere('TailTip', (0, 1.03, 0.59), (0.075, 0.12, 0.075), body_mat, None, segments=12, rings=8))
     elif species == 'rabbit':
         for side, suffix in [(-1, 'L'), (1, 'R')]:
             body_parts.append(sphere(f'Ear.{suffix}', (side * 0.12, -0.57, 0.91), (0.085, 0.07, 0.31), body_mat, None))
@@ -275,7 +290,8 @@ def add_pet_geometry(rig, species):
         for side, suffix in [(-1, 'L'), (1, 'R')]:
             body_parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.55, 0.76), (side * 0.21, -0.54, 0.95), 0.12, body_mat, None, vertices=4, radius2=0.016))
         body_parts.append(cylinder_between('TailBase', (0, 0.42, 0.37), (0, 0.64, 0.48), 0.055, body_mat, None, radius2=0.042))
-        body_parts.append(cylinder_between('TailEnd', (0, 0.64, 0.48), (0.05, 0.83, 0.63), 0.043, body_mat, None, radius2=0.025))
+        body_parts.append(cylinder_between('TailMid', (0, 0.64, 0.48), (0.03, 0.84, 0.57), 0.043, body_mat, None, radius2=0.031))
+        body_parts.append(cylinder_between('TailEnd', (0.03, 0.84, 0.57), (0.06, 1.04, 0.6), 0.032, body_mat, None, radius2=0.018))
 
     for suffix, x, y in [('FL', -0.18, -0.24), ('FR', 0.18, -0.24), ('BL', -0.18, 0.22), ('BR', 0.18, 0.22)]:
         body_parts.append(cylinder_between(f'UpperLeg.{suffix}', (x, y, 0.32), (x, y, 0.18), 0.085, body_mat, None, radius2=0.065))
@@ -285,7 +301,8 @@ def add_pet_geometry(rig, species):
     body_obj = join_objects(body_parts, 'PetBodyShell')
     body_obj = smooth_union(body_obj, voxel_size=0.012, smooth_iterations=4, target_triangles=14000)
     assign_soft_weights(body_obj, rig, [
-        'spine', 'chest', 'neck', 'head', 'ear.L', 'ear.R', 'tail.01', 'tail.02',
+        'spine', 'spine.02', 'chest', 'neck', 'neck.02', 'head',
+        'ear.L', 'ear.L.tip', 'ear.R', 'ear.R.tip', 'tail.01', 'tail.02', 'tail.03', 'tail.04', 'tail.05',
         'leg.FL.upper', 'leg.FL.lower', 'leg.FR.upper', 'leg.FR.lower',
         'leg.BL.upper', 'leg.BL.lower', 'leg.BR.upper', 'leg.BR.lower',
     ])
@@ -305,18 +322,32 @@ def add_pet_geometry(rig, species):
     ]
     for suffix, x, y in [('FL', -0.18, -0.24), ('FR', 0.18, -0.24), ('BL', -0.18, 0.22), ('BR', 0.18, 0.22)]:
         accent_parts.append(sphere(f'Paw.{suffix}', (x, y - 0.025, 0.06), (0.085, 0.105, 0.055), accent, f'foot.{suffix}'))
+        for toe_index, toe_offset in enumerate((-0.04, 0, 0.04)):
+            accent_parts.append(sphere(
+                f'Toe.{suffix}.{toe_index}',
+                (x + toe_offset, y - 0.115, 0.044),
+                (0.026, 0.045, 0.025),
+                accent,
+                f'toe.{suffix}.{toe_index}',
+                segments=8,
+                rings=6,
+            ))
     if species == 'fox':
         accent_parts += [sphere('InnerEar.L', (-0.14, -0.59, 0.81), (0.07, 0.023, 0.2), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.14, -0.59, 0.81), (0.07, 0.023, 0.2), ear_inner, 'ear.R')]
-        accent_parts.append(sphere('TailTip', (0, 0.88, 0.57), (0.1, 0.14, 0.1), accent, 'tail.02'))
+        accent_parts.append(sphere('TailTip', (0, 1.08, 0.59), (0.075, 0.11, 0.075), accent, 'tail.05'))
     elif species == 'rabbit':
         accent_parts += [sphere('InnerEar.L', (-0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, 'ear.R')]
     elif species == 'bear':
         accent_parts += [sphere('InnerEar.L', (-0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, 'ear.R')]
     else:
         accent_parts += [sphere('InnerEar.L', (-0.135, -0.58, 0.79), (0.06, 0.018, 0.14), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.135, -0.58, 0.79), (0.06, 0.018, 0.14), ear_inner, 'ear.R')]
-        accent_parts.append(sphere('TailTip', (0.05, 0.84, 0.64), (0.04, 0.07, 0.04), accent, 'tail.02'))
+        accent_parts.append(sphere('TailTip', (0.07, 1.07, 0.6), (0.035, 0.06, 0.035), accent, 'tail.05'))
     accent_obj = join_objects(accent_parts, 'PetAccentShell')
-    assign_soft_weights(accent_obj, rig, ['head', 'jaw', 'eye.L', 'eye.R', 'ear.L', 'ear.R', 'tail.02', 'foot.FL', 'foot.FR', 'foot.BL', 'foot.BR'])
+    toe_bones = [f'toe.{suffix}.{toe_index}' for suffix in ('FL', 'FR', 'BL', 'BR') for toe_index in range(3)]
+    assign_soft_weights(accent_obj, rig, [
+        'head', 'jaw', 'eye.L', 'eye.R', 'ear.L', 'ear.L.tip', 'ear.R', 'ear.R.tip', 'tail.05',
+        'foot.FL', 'foot.FR', 'foot.BL', 'foot.BR', *toe_bones,
+    ])
     meshes.append(accent_obj)
 
     # Collar is deliberately a separate accessory rather than fused into fur.
