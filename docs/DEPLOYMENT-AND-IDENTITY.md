@@ -89,7 +89,7 @@ These results show that the current Node event loop, interest filtering, snapsho
 - Do not raise the public cap to 64 until a 30-minute real-browser soak passes with representative desktop and mobile hardware.
 - Alert before sustained CPU, heap, event-loop delay, packet drops, slow-client closures, or reconnect rate approach the tested envelope.
 
-The current interest query is O(N²). At 64 players this is acceptable in the short test, but a spatial grid is required before transparent sharding or materially higher population.
+Interest queries now use same-zone sets plus cells sized from the 42m radius. At 64 players the index reduced the average candidate set to about 27; at 192 synthetic clients it averaged 80.3 candidates instead of scanning all 192 sessions. Exact distance checks still preserve correctness, and transparent sharding remains separate future work.
 
 ## Stability Controls
 
@@ -240,7 +240,7 @@ This gives the project the useful part of multi-agent design without sacrificing
 ### Phase 2: Scaling work
 
 - Add server-side movement constraints or authoritative movement with client prediction.
-- Replace O(N²) interest scans with a spatial grid.
+- Extend the in-process interest index across shards or processes if measured capacity requires it.
 - Add binary or quantized snapshots and priority scheduling.
 - Add transparent zone assignment and horizontal sharding only after the single-process beta is stable.
 

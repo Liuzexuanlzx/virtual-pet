@@ -42,7 +42,7 @@ React pages
 server/
   └─ world-server.mjs
        ├─ presence normalization
-       ├─ zone + 42 m interest management
+       ├─ zone set + 42 m radius-bucket interest index
        ├─ distance checks and interaction target locks
        ├─ chat and packet limits
        ├─ heartbeat and stale-session cleanup
@@ -63,6 +63,8 @@ server/
 9. Remote player and pet targets are interpolated between accepted presence snapshots instead of jumping to each packet.
 10. Chat, interactions, weather, and activity use separate packets. Population and active-zone counts use `world-meta`.
 11. Player actions travel through presence so nearby clients can play matching player and pet clips.
+
+The server binds `player.id` and `pet.id` to the presenting session and rejects a second live socket that claims an already-connected session. These are integrity checks, not authenticated accounts; OAuth/passkey tickets remain required before public launch.
 
 ## Home → World State Contract
 
@@ -143,7 +145,7 @@ This reduces steady-state bandwidth without weakening late-join or reconnect cor
 
 ## Current Server Limits
 
-- O(N²) zone/distance scans; no spatial grid.
+- Zone and radius-bucket candidate indexes avoid unconditional full-population scans; same-zone fan-out remains linear because every peer in that zone is interested.
 - One Node process and one logical world.
 - No transparent sharding, cross-process handoff, or database.
 - Movement remains client-simulated; the server validates ranges and interaction distance only.
@@ -188,8 +190,8 @@ Adding a zone updates the map, travel points, POI icons, and Field Notes from th
 
 `src/three/worldAssets.ts` loads seven Blender-generated assets:
 
-- three player variants with 21 bones and 14 clips each;
-- four pet bodies with 24 bones and 12 clips each.
+- three player variants with 45 bones and 14 clips each;
+- four pet bodies with 43 bones and 12 clips each.
 
 Runtime behavior:
 
@@ -236,12 +238,12 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 - `smoke:character` checks isolated player and pet silhouettes across representative poses.
 - `smoke:resolution` validates adaptive-resolution behavior.
 - `smoke:ws` proves WebSocket transport and samples remote positions to reject packet-sized visual jumps.
-- `smoke:load` runs configurable synthetic populations across three interest groups and asserts population convergence, neighbor counts, delta delivery, and backpressure safety. The protocol envelope has passed at 24, 48, and 64 clients.
+- `smoke:load` runs configurable synthetic populations across three interest groups and asserts population convergence, neighbor counts, indexed candidate reduction, delta delivery, and backpressure safety. The production envelope has passed at 24, 48, and 64 clients; an isolated run also passed at 192 clients.
 
 ## Future Architecture Work
 
 - authoritative movement with client prediction and reconciliation;
-- spatial hashing or grid-based interest management;
+- cross-process or sharded interest management;
 - binary or quantized delta encoding and priority scheduling;
 - transparent sharding and cross-process handoff;
 - persistent identity, saves, moderation, and operational tooling;

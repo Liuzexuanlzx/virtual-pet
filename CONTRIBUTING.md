@@ -26,6 +26,8 @@ npm run dev:world
 npm run check:english
 npm run lint
 npm run check:data
+npm run check:hunger
+npm run check:hygiene
 npm run build
 npm run validate:assets
 ```
@@ -39,6 +41,8 @@ npm run smoke:resolution
 npm run smoke:ws
 npm run smoke:load
 ```
+
+For multiplayer indexing or capacity changes, also run the isolated 192-client lane described in `.github/workflows/ci.yml`.
 
 ## Change Design
 

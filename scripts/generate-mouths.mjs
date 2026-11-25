@@ -1,14 +1,28 @@
 import fs from 'node:fs/promises'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
-import { buildPetRig, GLB_SPECIES } from './.pet-export.mjs'
 
 globalThis.FileReader = class {
   readAsArrayBuffer(blob) { blob.arrayBuffer().then(v => { this.result = v; this.onloadend?.() }) }
   readAsDataURL(blob) { blob.arrayBuffer().then(v => { this.result = `data:${blob.type};base64,${Buffer.from(v).toString('base64')}`; this.onloadend?.() }) }
 }
+await fs.mkdir('.cache', { recursive: true })
+const petBundle = '.cache/pet-export.mjs'
+await build({
+  entryPoints: ['src/three/pet.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  packages: 'external',
+  outfile: petBundle,
+})
+const { buildPetRig, GLB_SPECIES } = await import(`${pathToFileURL(path.resolve(petBundle)).href}?v=${Date.now()}`)
+
 const colors = { Fox: '#ebab63', Bear: '#b08872', Rabbit: '#e6e2dc', Chubby: '#f5f2ec', Calico: '#ffffff', Boo: '#eceae6', Wisp: '#d2e7ce', Bunny: '#fdf1da', Axolotl: '#ff9ed4', Bitsy: '#e8e4de' }
 // In normalized model coordinates; each face has its own proportions and direction.
 const faces = {
@@ -62,11 +76,13 @@ for (const [species, color] of Object.entries(colors)) {
   root.add(mouth)
   root.name = `${species}_OpenMouth`
   root.userData.description = 'Stylized open-mouth variant with separate cavity and tongue meshes; source model credits remain applicable.'
-  const result = await new GLTFExporter().parseAsync(root, {binary: true})
-  await fs.writeFile(`public/models/open-mouth/${species}.glb`, Buffer.from(result))
+  if (process.env.MOUTH_FULL_EXPORT === '1') {
+    const result = await new GLTFExporter().parseAsync(root, {binary: true})
+    await fs.writeFile(`public/models/open-mouth/${species}.glb`, Buffer.from(result))
+  }
   const mouthScene = new T.Group()
   mouthScene.add(mouth.clone(true))
   const mouthOnly = await new GLTFExporter().parseAsync(mouthScene, {binary: true})
   await fs.writeFile(`public/models/open-mouth/${species}.mouth.glb`, Buffer.from(mouthOnly))
-  console.log(species, 'mouth', mouth.position.toArray().map(n=>n.toFixed(3)).join(','), 'bytes', result.byteLength)
+  console.log(species, 'mouth', mouth.position.toArray().map(n=>n.toFixed(3)).join(','), 'bytes', mouthOnly.byteLength)
 }

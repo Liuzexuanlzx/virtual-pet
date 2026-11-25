@@ -12,6 +12,7 @@ const CHAT_RADIUS = 24
 const INTERACTION_RADIUS = 8
 const PRESENCE_STALE_MS = 12_000
 const MAX_SOCKET_BUFFER_BYTES = 256 * 1024
+const SPATIAL_CELL_SIZE = Math.max(8, INTEREST_RADIUS)
 const DROPPABLE_PACKET_TYPES = new Set(['presence', 'presence-delta', 'world-meta'])
 const ALLOWED_ACTIONS = new Set(['idle', 'walk', 'run', 'wave', 'pet', 'play', 'fetch', 'sleep', 'dance', 'cheer', 'point', 'throw', 'trick'])
 const ALLOWED_MOODS = new Set(['happy', 'sleepy', 'excited'])
@@ -29,11 +30,94 @@ const telemetry = {
   presenceDeltaOut: 0,
   packetsDropped: 0,
   slowClientsClosed: 0,
+  interestQueries: 0,
+  interestCandidates: 0,
+  nearbyQueries: 0,
+  nearbyCandidates: 0,
+}
+
+class PresenceSpatialIndex {
+  constructor(cellSize, targetSessions) {
+    this.cellSize = cellSize
+    this.targetSessions = targetSessions
+    this.entries = new Map()
+    this.buckets = new Map()
+    this.zones = new Map()
+  }
+
+  cellKey(x, z) {
+    return `${Math.floor(x / this.cellSize)}:${Math.floor(z / this.cellSize)}`
+  }
+
+  cellsAround(x, z, radius) {
+    const minX = Math.floor((x - radius) / this.cellSize)
+    const maxX = Math.floor((x + radius) / this.cellSize)
+    const minZ = Math.floor((z - radius) / this.cellSize)
+    const maxZ = Math.floor((z + radius) / this.cellSize)
+    const keys = []
+    for (let gridX = minX; gridX <= maxX; gridX++) {
+      for (let gridZ = minZ; gridZ <= maxZ; gridZ++) keys.push(`${gridX}:${gridZ}`)
+    }
+    return keys
+  }
+
+  upsert(sessionId, presence) {
+    this.remove(sessionId)
+    const position = presence.player.position
+    const zoneId = presence.player.zoneId
+    const key = this.cellKey(position.x, position.z)
+    const targetIds = [presence.player.id, presence.pet.id]
+    const entry = { key, zoneId, x: position.x, z: position.z, targetIds }
+    this.entries.set(sessionId, entry)
+    if (!this.buckets.has(key)) this.buckets.set(key, new Set())
+    this.buckets.get(key).add(sessionId)
+    if (!this.zones.has(zoneId)) this.zones.set(zoneId, new Set())
+    this.zones.get(zoneId).add(sessionId)
+    for (const targetId of targetIds) this.targetSessions.set(targetId, sessionId)
+  }
+
+  remove(sessionId) {
+    const entry = this.entries.get(sessionId)
+    if (!entry) return
+    this.entries.delete(sessionId)
+    const bucket = this.buckets.get(entry.key)
+    bucket?.delete(sessionId)
+    if (bucket?.size === 0) this.buckets.delete(entry.key)
+    const zone = this.zones.get(entry.zoneId)
+    zone?.delete(sessionId)
+    if (zone?.size === 0) this.zones.delete(entry.zoneId)
+    for (const targetId of entry.targetIds) {
+      if (this.targetSessions.get(targetId) === sessionId) this.targetSessions.delete(targetId)
+    }
+  }
+
+  interestCandidates(presence) {
+    const position = presence.player.position
+    const candidates = new Set(this.zones.get(presence.player.zoneId) ?? [])
+    for (const key of this.cellsAround(position.x, position.z, this.cellSize)) {
+      for (const sessionId of this.buckets.get(key) ?? []) candidates.add(sessionId)
+    }
+    telemetry.interestQueries += 1
+    telemetry.interestCandidates += candidates.size
+    return candidates
+  }
+
+  nearbySessions(position, radius) {
+    const candidates = new Set()
+    for (const key of this.cellsAround(position.x, position.z, radius)) {
+      for (const sessionId of this.buckets.get(key) ?? []) candidates.add(sessionId)
+    }
+    telemetry.nearbyQueries += 1
+    telemetry.nearbyCandidates += candidates.size
+    return candidates
+  }
 }
 
 const clients = new Map()
 const sessionClients = new Map()
 const presenceBySession = new Map()
+const targetSessionById = new Map()
+const spatialIndex = new PresenceSpatialIndex(SPATIAL_CELL_SIZE, targetSessionById)
 const interactionLocks = new Map()
 let worldWeather = 'day'
 let worldActivity = null
@@ -87,10 +171,10 @@ const httpServer = createServer((request, response) => {
 
 const wss = new WebSocketServer({ server: httpServer, path: '/world', maxPayload: MAX_MESSAGE_BYTES })
 
-function safeSend(socket, packet) {
+function sendPayload(socket, payload, packetType) {
   if (socket.readyState !== WebSocket.OPEN) return false
   if (socket.bufferedAmount > MAX_SOCKET_BUFFER_BYTES) {
-    if (DROPPABLE_PACKET_TYPES.has(packet.type)) {
+    if (DROPPABLE_PACKET_TYPES.has(packetType)) {
       telemetry.packetsDropped += 1
       return false
     }
@@ -98,16 +182,20 @@ function safeSend(socket, packet) {
     socket.close(1013, 'Client is too slow')
     return false
   }
-  const payload = JSON.stringify(packet)
   socket.send(payload)
   telemetry.packetsOut += 1
   telemetry.bytesOut += Buffer.byteLength(payload)
   return true
 }
 
+function safeSend(socket, packet) {
+  return sendPayload(socket, JSON.stringify(packet), packet.type)
+}
+
 function broadcast(packet, except = null) {
+  const payload = JSON.stringify(packet)
   for (const client of clients.values()) {
-    if (client.socket !== except) safeSend(client.socket, packet)
+    if (client.socket !== except) sendPayload(client.socket, payload, packet.type)
   }
 }
 
@@ -131,7 +219,7 @@ function normalizeText(value, limit) {
 
 function normalizePresence(raw) {
   const presence = raw && typeof raw === 'object' ? raw : null
-  if (!presence || typeof presence.sessionId !== 'string' || presence.sessionId.length > 64) return null
+  if (!presence || typeof presence.sessionId !== 'string' || !/^[a-zA-Z0-9_-]{8,64}$/.test(presence.sessionId)) return null
   const player = presence.player
   const pet = presence.pet
   if (!player || !pet || typeof player.id !== 'string' || typeof pet.id !== 'string') return null
@@ -139,6 +227,7 @@ function normalizePresence(raw) {
   const petPosition = normalizeVector(pet.position)
   if (!playerPosition || !petPosition) return null
   if (!pet.custom || typeof pet.custom !== 'object' || typeof pet.custom.name !== 'string') return null
+  if (player.id !== presence.sessionId || pet.id !== `pet-${presence.sessionId}` || pet.ownerId !== presence.sessionId) return null
 
   return {
     ...presence,
@@ -186,6 +275,7 @@ function withinInterest(a, b) {
 
 function removeSession(sessionId, exceptSocket = null) {
   if (!sessionId) return
+  spatialIndex.remove(sessionId)
   presenceBySession.delete(sessionId)
   sessionClients.delete(sessionId)
   for (const client of clients.values()) {
@@ -232,35 +322,43 @@ function syncInterest(sourceSession) {
   const sourceClient = sessionClients.get(sourceSession)
   const sourcePresence = presenceBySession.get(sourceSession)
   if (!sourceClient || !sourcePresence) return
-  for (const otherClient of clients.values()) {
-    const otherSession = otherClient.sessionId
-    if (!otherSession || otherSession === sourceSession) continue
+  const candidates = spatialIndex.interestCandidates(sourcePresence)
+  for (const otherSession of candidates) {
+    if (otherSession === sourceSession) continue
+    const otherClient = sessionClients.get(otherSession)
     const otherPresence = presenceBySession.get(otherSession)
-    if (!otherPresence) continue
-    if (withinInterest(sourcePresence, otherPresence)) {
-      sendPresence(otherClient, sourcePresence, otherClient.observedSessions.has(sourceSession))
-      if (!sourceClient.observedSessions.has(otherSession)) {
-        sendPresence(sourceClient, otherPresence, false)
-      }
-    } else {
-      if (sourceClient.observedSessions.delete(otherSession)) {
-        safeSend(sourceClient.socket, { type: 'leave', sessionId: otherSession })
-      }
-      if (otherClient.observedSessions.delete(sourceSession)) {
-        safeSend(otherClient.socket, { type: 'leave', sessionId: sourceSession })
-      }
+    if (!otherClient || !otherPresence || !withinInterest(sourcePresence, otherPresence)) continue
+    sendPresence(otherClient, sourcePresence, otherClient.observedSessions.has(sourceSession))
+    if (!sourceClient.observedSessions.has(otherSession)) sendPresence(sourceClient, otherPresence, false)
+  }
+  for (const otherSession of [...sourceClient.observedSessions]) {
+    if (otherSession === sourceSession) continue
+    const otherPresence = presenceBySession.get(otherSession)
+    if (otherPresence && withinInterest(sourcePresence, otherPresence)) continue
+    sourceClient.observedSessions.delete(otherSession)
+    safeSend(sourceClient.socket, { type: 'leave', sessionId: otherSession })
+    const otherClient = sessionClients.get(otherSession)
+    if (otherClient?.observedSessions.delete(sourceSession)) {
+      safeSend(otherClient.socket, { type: 'leave', sessionId: sourceSession })
     }
   }
 }
 
 function broadcastNearby(packet, sourceSession, radius = CHAT_RADIUS, except = null) {
   const sourcePresence = presenceBySession.get(sourceSession)
-  for (const client of clients.values()) {
-    if (client.socket === except) continue
-    const presence = presenceBySession.get(client.sessionId)
-    if (!presence) continue
-    if (!sourcePresence || pointDistance(sourcePresence.player.position, presence.player.position) <= radius) {
-      safeSend(client.socket, packet)
+  const payload = JSON.stringify(packet)
+  if (!sourcePresence) {
+    for (const client of clients.values()) {
+      if (client.socket !== except) sendPayload(client.socket, payload, packet.type)
+    }
+    return
+  }
+  for (const sessionId of spatialIndex.nearbySessions(sourcePresence.player.position, radius)) {
+    const targetClient = sessionClients.get(sessionId)
+    const targetPresence = presenceBySession.get(sessionId)
+    if (!targetClient || targetClient.socket === except || !targetPresence) continue
+    if (pointDistance(sourcePresence.player.position, targetPresence.player.position) <= radius) {
+      sendPayload(targetClient.socket, payload, packet.type)
     }
   }
 }
@@ -335,6 +433,13 @@ wss.on('connection', socket => {
         telemetry.invalidMessages += 1
         return
       }
+      const existingClient = sessionClients.get(presence.sessionId)
+      if (existingClient && existingClient.socket !== socket) {
+        telemetry.invalidMessages += 1
+        safeSend(socket, { type: 'session-rejected', message: 'That session is already connected.' })
+        socket.close(1008, 'Session already connected')
+        return
+      }
       if (client.sessionId && client.sessionId !== presence.sessionId) {
         removeSession(client.sessionId, socket)
         client.observedSessions.clear()
@@ -343,6 +448,7 @@ wss.on('connection', socket => {
       client.lastPresenceAt = now
       sessionClients.set(presence.sessionId, client)
       presenceBySession.set(presence.sessionId, presence)
+      spatialIndex.upsert(presence.sessionId, presence)
       syncInterest(presence.sessionId)
       return
     }
@@ -394,17 +500,12 @@ wss.on('connection', socket => {
       }
       if (interaction.fromId !== client.sessionId && interaction.fromId !== `pet-${client.sessionId}`) return
       const senderPresence = presenceBySession.get(client.sessionId)
-      let targetPresence = null
-      for (const presence of presenceBySession.values()) {
-        if (presence.player.id === interaction.targetId || presence.pet.id === interaction.targetId) {
-          targetPresence = presence
-          break
-        }
-      }
-      if (senderPresence && targetPresence) {
-        const targetPosition = targetPresence.player.id === interaction.targetId
-          ? targetPresence.player.position
-          : targetPresence.pet.position
+      const targetOwnerSession = targetSessionById.get(interaction.targetId)
+      const targetOwnerPresence = targetOwnerSession ? presenceBySession.get(targetOwnerSession) : null
+      if (senderPresence && targetOwnerPresence) {
+        const targetPosition = targetOwnerPresence.player.id === interaction.targetId
+          ? targetOwnerPresence.player.position
+          : targetOwnerPresence.pet.position
         if (pointDistance(senderPresence.player.position, targetPosition) > INTERACTION_RADIUS) {
           reject(socket, interaction, 'Move closer before interacting with that companion.')
           return

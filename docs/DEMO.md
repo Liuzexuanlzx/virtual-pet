@@ -119,7 +119,7 @@ It is only a course-demo fallback. WebSocket is the primary path and owns intere
 
 ### How can it scale?
 
-Add authoritative movement, spatial grids, delta compression, network priorities, cross-process handoff, and transparent sharding. The current project has a simplified interest manager, not a production MMO architecture.
+Add authoritative movement, binary/quantized delta compression, network priorities, cross-process handoff, and transparent sharding. The current project has an in-process bucketed interest index, not a production MMO architecture.
 
 ### Why is this not commercial-quality?
 

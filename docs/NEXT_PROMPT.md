@@ -123,11 +123,10 @@ Keep the existing WebSocket protocol but move these to server authority:
 - weather/activity versioning;
 - session resume token.
 
-Add a spatial hash:
+Extend the existing interest index:
 
-- cell size around 16–24m;
-- query only local cells;
-- no full O(N²) presence scan;
+- benchmark cross-zone radius queries at larger populations;
+- add cross-process/sharded query coordination when measured demand requires it;
 - per-client bandwidth budget;
 - delta-compressed transforms;
 - priority for nearby/visible/selected entities.

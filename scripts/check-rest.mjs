@@ -1,14 +1,30 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { applyRestPose, REST_POSE } from './.rest-export.mjs'
+
+await fs.mkdir('.cache', { recursive: true })
+const restBundle = '.cache/rest-export.mjs'
+await build({
+  entryPoints: ['src/three/rest.ts'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  packages: 'external',
+  outfile: restBundle,
+})
+const { applyRestPose, REST_POSE } = await import(`${pathToFileURL(path.resolve(restBundle)).href}?v=${Date.now()}`)
 
 // Real exported pet geometries, not placeholder boxes: check the whole transition
 // at each supported user size, and verify waking restores the original transform.
 let samples = 0
 for (const species of Object.keys(REST_POSE)) {
-  const bytes=await fs.readFile(`public/models/open-mouth/${species}.glb`)
+  const bytes = await fs.readFile(`public/models/open-mouth/${species}.glb`).catch(() => {
+    throw new Error(`Full mouth export is missing for ${species}. Run MOUTH_FULL_EXPORT=1 npm run assets:mouths first.`)
+  })
   const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
   const pose=new T.Group(),model=gltf.scene
   pose.add(model)

@@ -214,7 +214,7 @@ Priority legend:
 | NET-09 | Disconnected clients are pruned. | P0 | ✅ | 1.8s stale timeout |
 | NET-10 | Reconnect restores a stable identity. | P1 | ⬜ | New tab/reload gets a new ID |
 | NET-11 | A server owns movement and interaction decisions. | P2 | 🟡 | Interaction distance/locks validated; movement remains client-authored |
-| NET-12 | A spatial index supports large player counts. | P2 | 🟡 | Zone + radius filtering works, but scan is O(N²) and not a spatial grid |
+| NET-12 | A spatial index supports large player counts. | P2 | ✅ | Zone sets + 42m radius buckets; exact distance filtering; 192-client synthetic run passed |
 | NET-13 | Interest management limits replicated entities to nearby players/pets. | P2 | ✅ | Same zone or 42m proximity set |
 | NET-14 | World sharding and seamless handoff are supported. | P2 | ⬜ | Documented future work |
 | NET-15 | Requests are idempotent and protected against replay. | P2 | ⬜ | No server authority |

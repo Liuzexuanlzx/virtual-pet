@@ -8,6 +8,6 @@ The animation uses pose transforms and species-specific tilt and compression val
 
 Validation: the build passed; 240 floor-clearance checks were performed across 10 exported pet models, 3 size levels, and 8 transition samples. Browser checks covered rest, refresh persistence, both wake-up entry points, restored lighting and decoration controls, energy increasing from 75% to 95%, and the 100% cap.
 
-Geometry validation: first run `node node_modules/esbuild/bin/esbuild src/three/rest.ts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.rest-export.mjs`, then run `node scripts/check-rest.mjs`.
+Geometry validation: run `MOUTH_FULL_EXPORT=1 npm run assets:mouths`, then run `npm run check:rest`. The bundle is generated into the ignored `.cache/` directory automatically.
 
 Primary files: `src/three/rest.ts`, `src/three/room.ts`, `src/components/RoomCanvas.tsx`, and `src/pages/Care.tsx`.

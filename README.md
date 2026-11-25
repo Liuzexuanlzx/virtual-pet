@@ -4,7 +4,7 @@ A 3D virtual-pet course project built around a **private Home care loop → shar
 
 The goal is not to imitate a commercial MMO. It is to complete the product chain that course prototypes often omit: pet appearance and care state carry into the world, multiple players and pets coexist, interactions are validated by a server, exploration creates persistent feedback, and 3D rendering has explicit budgets.
 
-> Positioning: **production-inspired course vertical slice**. The project includes a WebSocket primary path, interest management, server-side interaction locks, and a 24/48/64-client protocol load test. It still has no accounts, database, authoritative movement simulation, spatial index, transparent sharding, or content moderation, so it must not be described as a production MMO.
+> Positioning: **production-inspired course vertical slice**. The project includes a WebSocket primary path, bucketed interest management, server-side interaction locks, and 24/48/64-client protocol tests plus a 192-client isolated stress run. It still has no accounts, database, authoritative movement simulation, transparent sharding, or content moderation, so it must not be described as a production MMO.
 
 ![Virtual Pet Home](docs/screenshots/home-v5.png)
 
@@ -56,7 +56,7 @@ For the current account and password decision, see [Identity And Password Manage
 - **16 groups of deterministic residents** patrol from a shared clock, so tabs do not generate different worlds.
 - Regional content includes Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls.
 - WebSocket is the primary multiplayer transport. Same-origin BroadcastChannel remains a browser-only fallback.
-- The server supports up to 64 players and uses **42 m distance + same-zone** interest management.
+- The server supports up to 64 players in production configuration and uses **42 m distance + same-zone** interest management backed by zone and spatial-bucket candidate indexes.
 - A 24-client automated test verifies that every client shares total population while each client sees only the seven neighbors in its interest group.
 - Nearby peers receive one full presence snapshot, then compact transform/action deltas. A client that observes a delta before the snapshot requests full-state recovery.
 
@@ -137,7 +137,7 @@ npm run smoke:load
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
-- `smoke:load`: verifies synthetic clients in three distant interest groups and checks total population, near-field visibility, delta traffic, and backpressure telemetry. Set `WORLD_LOAD_CLIENTS` to exercise the 48- or 64-client protocol envelope.
+- `smoke:load`: verifies synthetic clients in three distant interest groups and checks total population, near-field visibility, indexed candidate reduction, delta traffic, and backpressure telemetry. Set `WORLD_LOAD_CLIENTS` to exercise larger isolated envelopes; the committed safety cap remains 64.
 
 Test evidence defaults to `/tmp/virtual-pet-check`, `/tmp/virtual-pet-character-check`, `/tmp/virtual-pet-ws-check`, and related temporary directories.
 
@@ -170,7 +170,7 @@ scripts/
   character-smoke.mjs           Fixed-camera character visual regression
   resolution-smoke.mjs          Adaptive-resolution test
   ws-smoke.mjs                  Two-context WebSocket test
-  ws-load.mjs                   Configurable 24/48/64-client load test
+  ws-load.mjs                   Configurable interest, delta, and backpressure load test
   validate-world-assets.mjs     GLB, skinning, clip, and triangle validation
 ```
 
@@ -207,6 +207,8 @@ A 64-item player-facing pain-point backlog with priorities and next acceptance c
 
 A stricter 50-gate release audit covering onboarding, gameplay, asset quality, surface grain, social safety, identity, and operations is kept in [docs/PM-CRITICAL-AUDIT-50.md](docs/PM-CRITICAL-AUDIT-50.md).
 
+The repository cleanup, algorithmic optimizations, payload reduction, and launch-distance estimate are documented in [docs/ENGINEERING-AUDIT.md](docs/ENGINEERING-AUDIT.md).
+
 This is still not a market-ready product. The world is primarily procedural low-poly art, and the characters remain generated skinned assets without hand-sculpted detail, production UVs, facial blend shapes, cloth simulation, a complete NavMesh, or a hand-authored animation state machine.
 
 ## Blender Assets
@@ -233,7 +235,7 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 
 - No accounts, cloud saves, cross-device identity, or persistent social graph. The low-cost GitHub OAuth and Postgres path is defined but not implemented.
 - The WebSocket server validates ranges, interaction distance, rate limits, and target locks, but movement remains client-authoritative.
-- Interest management uses zone + distance scans rather than a spatial grid; capacity is 64 clients with no transparent sharding.
+- Interest management uses zone and radius bucket indexes backed by exact distance checks; capacity remains 64 clients with no transparent sharding.
 - The world is course-scale content, not a seamless MMO.
 - Player and pet assets use generated low-poly meshes and lack hand-sculpted detail, production UVs, facial shape keys, cloth, and advanced secondary motion.
 - Only four pet body families exist; other Home species map to the closest GLB.
