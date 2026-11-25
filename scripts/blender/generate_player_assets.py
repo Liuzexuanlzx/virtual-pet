@@ -144,12 +144,44 @@ def build_armature():
     bone('eye.R', (0.07, -0.16, 1.73), (0.07, -0.22, 1.73), 'head')
 
     for side, suffix in [(-1, 'L'), (1, 'R')]:
-        bone(f'upper_arm.{suffix}', (side * 0.245, 0, 1.38), (side * 0.34, 0, 1.15), 'chest')
+        bone(f'clavicle.{suffix}', (side * 0.07, 0, 1.4), (side * 0.245, 0, 1.38), 'chest')
+        bone(f'upper_arm.{suffix}', (side * 0.245, 0, 1.38), (side * 0.34, 0, 1.15), f'clavicle.{suffix}', True)
         bone(f'forearm.{suffix}', (side * 0.34, 0, 1.15), (side * 0.39, 0, 0.91), f'upper_arm.{suffix}', True)
         bone(f'hand.{suffix}', (side * 0.39, 0, 0.91), (side * 0.4, -0.02, 0.78), f'forearm.{suffix}', True)
+        for finger in range(4):
+            finger_x = side * 0.41 + (finger - 1.5) * 0.021
+            finger_mid_z = 0.758
+            finger_tip_z = 0.72 + (finger % 2) * 0.004
+            bone(
+                f'finger{finger}.{suffix}.01',
+                (finger_x, -0.017, 0.795),
+                (finger_x, -0.021, finger_mid_z),
+                f'hand.{suffix}',
+            )
+            bone(
+                f'finger{finger}.{suffix}.02',
+                (finger_x, -0.021, finger_mid_z),
+                (finger_x, -0.025, finger_tip_z),
+                f'finger{finger}.{suffix}.01',
+                True,
+            )
+        bone(
+            f'thumb.{suffix}.01',
+            (side * 0.365, -0.018, 0.83),
+            (side * 0.352, -0.045, 0.8025),
+            f'hand.{suffix}',
+        )
+        bone(
+            f'thumb.{suffix}.02',
+            (side * 0.352, -0.045, 0.8025),
+            (side * 0.34, -0.072, 0.775),
+            f'thumb.{suffix}.01',
+            True,
+        )
         bone(f'thigh.{suffix}', (side * 0.12, 0, 0.86), (side * 0.13, 0, 0.52), 'hips')
         bone(f'shin.{suffix}', (side * 0.13, 0, 0.52), (side * 0.13, 0, 0.2), f'thigh.{suffix}', True)
         bone(f'foot.{suffix}', (side * 0.13, 0, 0.2), (side * 0.13, -0.19, 0.08), f'shin.{suffix}', True)
+        bone(f'toe.{suffix}', (side * 0.13, -0.19, 0.08), (side * 0.13, -0.29, 0.055), f'foot.{suffix}', True)
 
     bpy.ops.object.mode_set(mode='OBJECT')
     arm_obj.show_in_front = True
@@ -338,7 +370,10 @@ def add_player_geometry(rig, variant):
             radius2=0.01,
         ))
         arm_obj = join_objects([arm_obj] + finger_parts, f'ArmSkin.{suffix}')
-        assign_soft_weights(arm_obj, rig, [f'upper_arm.{suffix}', f'forearm.{suffix}', f'hand.{suffix}'])
+        arm_bones = [f'clavicle.{suffix}', f'upper_arm.{suffix}', f'forearm.{suffix}', f'hand.{suffix}']
+        arm_bones += [f'finger{finger}.{suffix}.{segment:02d}' for finger in range(4) for segment in (1, 2)]
+        arm_bones += [f'thumb.{suffix}.{segment:02d}' for segment in (1, 2)]
+        assign_soft_weights(arm_obj, rig, arm_bones)
         meshes.append(arm_obj)
 
     # Fitted shirt with overlapping elbow caps. The cloth follows both upper
@@ -413,7 +448,7 @@ def add_player_geometry(rig, variant):
         ]
         foot_obj = join_objects(foot_parts, f'Shoe.{suffix}')
         foot_obj = smooth_union(foot_obj, voxel_size=0.01, smooth_iterations=2, target_triangles=1000)
-        assign_soft_weights(foot_obj, rig, [f'shin.{suffix}', f'foot.{suffix}'])
+        assign_soft_weights(foot_obj, rig, [f'shin.{suffix}', f'foot.{suffix}', f'toe.{suffix}'])
         meshes.append(foot_obj)
 
     # Hair follows the smaller head silhouette instead of reading as a helmet.

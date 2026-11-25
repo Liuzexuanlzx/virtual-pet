@@ -100,6 +100,12 @@ if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) th
 if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')
 const localPlayer = firstView.players.find(player => player.local)
 const localPet = firstView.pets.find(pet => pet.local)
+if (!localPlayer?.joints || localPlayer.joints.boneCount < 45 || localPlayer.joints.fingers < 20 || localPlayer.joints.toes < 2 || localPlayer.joints.clavicles < 2) {
+  throw new Error(`Player joint freedom contract failed: ${JSON.stringify(localPlayer?.joints)}`)
+}
+if (!localPet?.joints || localPet.joints.boneCount < 43 || localPet.joints.tails < 5 || localPet.joints.toes < 12 || localPet.joints.earTips < 2 || !localPet.joints.secondarySpine || !localPet.joints.secondaryNeck) {
+  throw new Error(`Pet joint freedom contract failed: ${JSON.stringify(localPet?.joints)}`)
+}
 const footReferenceDrift = Math.max(
   Math.abs((localPlayer?.lowestFootHeight ?? 0) - (localPlayer?.footReferenceHeight ?? 0)),
   Math.abs((localPet?.lowestFootHeight ?? 0) - (localPet?.footReferenceHeight ?? 0)),
@@ -118,6 +124,10 @@ if (treeAudit.total < 60) throw new Error(`Tree continuity audit is incomplete: 
 if (treeAudit.bareTrunks !== 0) throw new Error(`Detected ${treeAudit.bareTrunks} trees with detached or missing canopies: ${JSON.stringify(treeAudit)}`)
 if (treeAudit.willows < 4 || treeAudit.minWillowCores < 4 || treeAudit.minWillowCards < 280) {
   throw new Error(`Willow canopy density is too low: ${JSON.stringify(treeAudit)}`)
+}
+const foliageAudit = firstView.environment.foliage
+if (foliageAudit.cards < 10000 || !foliageAudit.instanceTinted || !foliageAudit.alphaToCoverage) {
+  throw new Error(`Foliage card audit failed: ${JSON.stringify(foliageAudit)}`)
 }
 const initialOverlaps = firstView.players.filter(player => player.visible && typeof player.staticClearance === 'number' && player.staticClearance < -0.045)
 if (initialOverlaps.length) throw new Error(`Residents spawned inside static colliders: ${JSON.stringify(initialOverlaps.map(player => ({ name: player.name, clearance: player.staticClearance })))}`)
@@ -174,6 +184,7 @@ const followedPlayer = followState.players.find(player => player.local)
 const followedPet = followState.pets.find(pet => pet.local)
 const companionDistance = Math.hypot(followedPet.position.x - followedPlayer.position.x, followedPet.position.z - followedPlayer.position.z)
 if (companionDistance < 1.2 || companionDistance > 4.8) throw new Error(`First-person companion follow distance is out of range: ${companionDistance}`)
+if (followedPet.distanceToCamera < 3.5) throw new Error(`First-person companion is too close to the camera: ${followedPet.distanceToCamera}`)
 if (typeof followedPet.staticClearance !== 'number' || followedPet.staticClearance < -0.045) {
   throw new Error(`Pet penetrates a static collider after movement: ${followedPet.staticClearance}`)
 }
@@ -182,6 +193,18 @@ if (collisionTravel < 1) throw new Error(`Collision probe did not move the playe
 if (typeof followedPlayer.staticClearance !== 'number' || followedPlayer.staticClearance < -0.045) {
   throw new Error(`Player penetrates a static collider after movement: ${followedPlayer.staticClearance}`)
 }
+
+const petStressPlaced = await pageA.evaluate(() => window.__virtualPetWorldScene.debugMovePetBehind(10))
+if (!petStressPlaced) throw new Error('Could not place the local pet for catch-up testing.')
+const stressedPet = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
+if (stressedPet.teleportCount !== 0) throw new Error(`Pet teleport counter was not zero before stress: ${stressedPet.teleportCount}`)
+await pageA.waitForFunction(() => {
+  const pet = window.__virtualPetWorldScene?.debugState().pets.find(item => item.local)
+  return pet && pet.distanceToTarget < 4.6 && pet.catchUpBoost > 1.15
+}, null, { timeout: 8000 })
+const recoveredPet = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
+if (recoveredPet.teleportCount !== 0) throw new Error(`Pet used a teleport instead of catch-up movement: ${recoveredPet.teleportCount}`)
+if (recoveredPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not exercised: ${recoveredPet.catchUpBoost}`)
 
 const pageB = await context.newPage()
 watch(pageB, 'B')
@@ -339,6 +362,8 @@ console.log(JSON.stringify({
     colliders: firstView.colliders,
     playerFootHeight: localPlayer.lowestFootHeight,
     petFootHeight: localPet.lowestFootHeight,
+    playerJoints: localPlayer.joints,
+    petJoints: localPet.joints,
     collisionTravel,
     finalStaticClearance: followedPlayer.staticClearance,
     rainFogFar: rainState.environment.fogFar,
@@ -347,6 +372,10 @@ console.log(JSON.stringify({
     petMicroActions: motionPet.microActionCount,
     ambientResidents: nightState.environment.ambientResidents,
     trees: nightState.environment.trees,
+    foliage: nightState.environment.foliage,
+    petCameraDistance: followedPet.distanceToCamera,
+    petCatchUpBoost: recoveredPet.catchUpBoost,
+    petTeleportCount: recoveredPet.teleportCount,
     inputLatencyMs,
     inEngineInputLatencyMs: followStateInputLatency,
     footReferenceDrift,

@@ -71,7 +71,7 @@ function readAccessor(json, bin, accessorIndex) {
   return { accessor, values, componentCount }
 }
 
-async function validateAsset(base, directory, requiredClips) {
+async function validateAsset(base, directory, requiredClips, requiredBones, minimumJointCount) {
   const glb = path.join(directory, base + '.glb')
   const blend = path.join(source, base + '.blend')
   await stat(glb)
@@ -81,6 +81,7 @@ async function validateAsset(base, directory, requiredClips) {
   const skins = json.skins || []
   const materials = (json.materials || []).map(material => material.name)
   const jointCount = skins[0]?.joints?.length ?? 0
+  const jointNames = (skins[0]?.joints ?? []).map(index => json.nodes?.[index]?.name ?? '')
   let weightedVertices = 0
   let minWeightSum = Number.POSITIVE_INFINITY
   let maxWeightSum = 0
@@ -97,6 +98,9 @@ async function validateAsset(base, directory, requiredClips) {
   const triangleBudget = base.startsWith('player_') ? 35000 : 25000
   if (triangles > triangleBudget) throw new Error(`${base}: ${triangles} triangles exceeds budget ${triangleBudget}`)
   if (!skins.length) throw new Error(`${base}: missing skin`)
+  if (jointCount < minimumJointCount) throw new Error(`${base}: ${jointCount} joints is below the required ${minimumJointCount}`)
+  const missingBones = requiredBones.filter(name => !jointNames.includes(name))
+  if (missingBones.length) throw new Error(`${base}: missing required joints ${missingBones.join(', ')}`)
   const missing = requiredClips.filter(clip => !animations.includes(clip))
   if (missing.length) throw new Error(`${base}: missing clips ${missing.join(', ')}`)
   if (!materials.length) throw new Error(`${base}: missing materials`)
@@ -144,9 +148,20 @@ async function validateAsset(base, directory, requiredClips) {
   }
 }
 
+const playerJoints = [
+  'clavicle.L', 'clavicle.R',
+  'finger0.L.01', 'finger0.L.02', 'finger0.R.01', 'finger0.R.02',
+  'thumb.L.01', 'thumb.L.02', 'thumb.R.01', 'thumb.R.02',
+  'toe.L', 'toe.R',
+]
+const petJoints = [
+  'spine.02', 'neck.02', 'tail.01', 'tail.02', 'tail.03', 'tail.04', 'tail.05',
+  'ear.L.tip', 'ear.R.tip',
+  'toe.FL.0', 'toe.FL.1', 'toe.FL.2', 'toe.BR.0', 'toe.BR.1', 'toe.BR.2',
+]
 const results = []
-for (const base of playerFiles) results.push(await validateAsset(base, characters, playerClips))
-for (const base of petFiles) results.push(await validateAsset(base, pets, petClips))
+for (const base of playerFiles) results.push(await validateAsset(base, characters, playerClips, playerJoints, 45))
+for (const base of petFiles) results.push(await validateAsset(base, pets, petClips, petJoints, 43))
 
 console.table(results)
 console.log(`Validated ${results.length} Blender-authored world assets.`)

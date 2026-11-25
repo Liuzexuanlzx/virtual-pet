@@ -112,6 +112,8 @@ interface PetEntity {
   microActionUntil: number
   nextMicroActionAt: number
   microActionCount: number
+  catchUpBoost: number
+  teleportCount: number
   aura: THREE.Mesh
   wellbeing: PetWellbeing
   animated?: AnimatedWorldRig
@@ -169,6 +171,8 @@ function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: num
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
 const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
+const FIRST_PERSON_PET_FORWARD = 4.05
+const FIRST_PERSON_PET_RIGHT = 1.65
 
 function frameRateAlpha(rate: number, dt: number) {
   return 1 - Math.exp(-rate * dt)
@@ -428,7 +432,7 @@ export class WorldScene {
   }
 
   private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
-    const position = firstPersonCompanionPoint(spawnPointFor(this.localPlayerId), this.cameraYaw, 2.2, 1.25)
+    const position = firstPersonCompanionPoint(spawnPointFor(this.localPlayerId), this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
     this.resolvePosition(position, 0.2)
     this.addPet({
       id: this.localPetId,
@@ -569,6 +573,8 @@ export class WorldScene {
       microActionUntil: 0,
       nextMicroActionAt: performance.now() + 2400 + hashId(`${config.id}:micro`) % 3200,
       microActionCount: 0,
+      catchUpBoost: 1,
+      teleportCount: 0,
       aura,
       assetStatus: 'idle',
       animationDebt: 0,
@@ -941,7 +947,7 @@ export class WorldScene {
       const player = this.players.get(this.localPlayerId)
       const pet = this.pets.get(this.localPetId)
       if (player && pet) {
-        pet.group.position.copy(firstPersonCompanionPoint(player.group.position, this.cameraYaw, 2.65, 1.05))
+        pet.group.position.copy(firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT))
         this.resolvePosition(pet.group.position, 0.2)
         pet.target.copy(pet.group.position)
       }
@@ -1007,6 +1013,7 @@ export class WorldScene {
         actionUntil: player.actionUntil,
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],
+        joints: player.animated?.jointAudit ?? null,
         activeClip: player.animated?.activeClip ?? '',
         avatarVisible: player.animated?.root.visible ?? player.avatar.group.visible,
         fallbackVisible: player.avatar.group.visible,
@@ -1031,6 +1038,7 @@ export class WorldScene {
         wellbeing: pet.wellbeing,
         animated: !!pet.animated,
         clips: pet.animated?.clipNames ?? [],
+        joints: pet.animated?.jointAudit ?? null,
         activeClip: pet.animated?.activeClip ?? '',
         groundOffset: pet.animated?.groundOffset ?? pet.model.position.y,
         lowestFootHeight: pet.animated?.lowestFootHeight ?? null,
@@ -1038,6 +1046,10 @@ export class WorldScene {
         staticClearance: this.minStaticClearance(pet.group.position, 0.2),
         microAction: pet.microAction,
         microActionCount: pet.microActionCount,
+        catchUpBoost: pet.catchUpBoost,
+        teleportCount: pet.teleportCount,
+        distanceToTarget: pet.group.position.distanceTo(pet.target),
+        distanceToCamera: this.camera.position.distanceTo(pet.group.position),
         steerOffset: pet.steerOffset,
       })),
       fps: this.fps,
@@ -1078,8 +1090,25 @@ export class WorldScene {
             ? Math.min(...willowAudits.map(tree => tree.foliageCardCount))
             : 0,
         },
+        foliage: this.environment.foliage,
       },
     }
+  }
+
+  debugMovePetBehind(distance = 10) {
+    const player = this.players.get(this.localPlayerId)
+    const pet = this.pets.get(this.localPetId)
+    if (!player || !pet) return false
+    const behind = new THREE.Vector3(-Math.sin(player.group.rotation.y), 0, -Math.cos(player.group.rotation.y))
+    const side = new THREE.Vector3(Math.cos(player.group.rotation.y), 0, -Math.sin(player.group.rotation.y))
+    pet.group.position.copy(player.group.position)
+      .addScaledVector(behind, distance)
+      .addScaledVector(side, 0.7)
+    this.resolvePosition(pet.group.position, 0.2)
+    this.resolveDynamicOverlap(pet.id, pet.group.position, 0.24)
+    pet.target.copy(pet.group.position)
+    pet.steerOffset = 0
+    return true
   }
 
   capture() {
@@ -1269,7 +1298,7 @@ export class WorldScene {
     const pet = this.pets.get(this.localPetId)
     if (pet) {
       pet.group.position.copy(this.viewMode === 'first'
-        ? firstPersonCompanionPoint(target, this.cameraYaw, 2.65, 1.05)
+        ? firstPersonCompanionPoint(target, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
         : new THREE.Vector3(target.x + 1.1, 0, target.z + 0.8))
       this.resolvePosition(pet.group.position, 0.2)
       pet.target.copy(pet.group.position)
@@ -1283,7 +1312,7 @@ export class WorldScene {
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
     pet.group.position.copy(this.viewMode === 'first'
-      ? firstPersonCompanionPoint(player.group.position, this.cameraYaw, 2.65, 1.05)
+      ? firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
       : new THREE.Vector3(player.group.position.x + 1.1, 0, player.group.position.z + 0.8))
     this.resolvePosition(pet.group.position, 0.2)
     pet.target.copy(pet.group.position)
@@ -1819,8 +1848,12 @@ export class WorldScene {
         const busy = pet.busyUntil > nowMs
         if (firstPerson) {
           const orbit = Math.sin(this.clock.elapsedTime * 0.42 + hashId(pet.id) * 0.001) * 0.14
-          const forward = pet.wellbeing.sleeping ? 2.4 : this.localRunning ? 3.0 : 3.2 + orbit
-          const right = pet.wellbeing.sleeping ? 1.05 : 1.25 + orbit * 0.35
+          const forward = pet.wellbeing.sleeping
+            ? FIRST_PERSON_PET_FORWARD - 1.0
+            : FIRST_PERSON_PET_FORWARD + orbit - (this.localRunning ? 0.28 : 0)
+          const right = pet.wellbeing.sleeping
+            ? FIRST_PERSON_PET_RIGHT - 0.42
+            : FIRST_PERSON_PET_RIGHT + orbit * 0.35
           desired = localPlayer.group.position.clone()
             .addScaledVector(facing, forward)
             .addScaledVector(side, -right)
@@ -1868,16 +1901,16 @@ export class WorldScene {
         this.interpolateRemoteMotion(pet, dt)
       } else {
         const distance = pet.group.position.distanceTo(pet.target)
-        if (distance > 7.5) {
-          pet.group.position.set(pet.target.x + 0.7, 0, pet.target.z + 0.5)
-          pet.steerOffset = 0
-        } else if (distance > 0.15) {
+        if (distance > 0.15) {
           const steering = this.steerDirection(pet.group.position, pet.target, 0.2, pet.steerOffset)
           pet.steerOffset = steering.offset
           const direction = steering.direction
           const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
           const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
-          const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed
+          pet.catchUpBoost = distance > 4.4
+            ? THREE.MathUtils.clamp(1.15 + (distance - 4.4) * 0.24, 1.15, 3.2)
+            : THREE.MathUtils.damp(pet.catchUpBoost, 1, 8, dt)
+          const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed * pet.catchUpBoost
           const travel = Math.min(distance, speed * dt)
           const substeps = Math.max(1, Math.ceil(travel / 0.12))
           for (let step = 0; step < substeps; step++) {
@@ -1888,6 +1921,7 @@ export class WorldScene {
           pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(13, dt))
         } else {
           pet.steerOffset = THREE.MathUtils.damp(pet.steerOffset, 0, 7, dt)
+          pet.catchUpBoost = THREE.MathUtils.damp(pet.catchUpBoost, 1, 8, dt)
         }
       }
       if (pet.busyUntil > 0 && nowMs > pet.busyUntil) {

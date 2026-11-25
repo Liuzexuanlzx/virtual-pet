@@ -86,12 +86,18 @@ export class AnimatedWorldRig {
   private jawBone: THREE.Bone | null
   private hipsBone: THREE.Bone | null
   private spineBone: THREE.Bone | null
+  private spineSecondaryBone: THREE.Bone | null
   private chestBone: THREE.Bone | null
   private neckBone: THREE.Bone | null
+  private neckSecondaryBone: THREE.Bone | null
+  private clavicles: THREE.Bone[]
   private upperArms: THREE.Bone[]
   private forearms: THREE.Bone[]
   private hands: THREE.Bone[]
+  private fingerBones: THREE.Bone[]
+  private toeBones: THREE.Bone[]
   private ears: THREE.Bone[]
+  private earTips: THREE.Bone[]
   private tails: THREE.Bone[]
   private footBones: THREE.Bone[]
   private restQuaternions = new Map<THREE.Bone, THREE.Quaternion>()
@@ -116,17 +122,34 @@ export class AnimatedWorldRig {
     this.jawBone = findBone(root, 'jaw')
     this.hipsBone = findBone(root, 'hips')
     this.spineBone = findBone(root, 'spine')
+    this.spineSecondaryBone = findBone(root, 'spine.02')
     this.chestBone = findBone(root, 'chest')
     this.neckBone = findBone(root, 'neck')
+    this.neckSecondaryBone = findBone(root, 'neck.02')
+    this.clavicles = [findBone(root, 'clavicle.L'), findBone(root, 'clavicle.R')].filter((bone): bone is THREE.Bone => !!bone)
     this.upperArms = [findBone(root, 'upper_arm.L'), findBone(root, 'upper_arm.R')].filter((bone): bone is THREE.Bone => !!bone)
     this.forearms = [findBone(root, 'forearm.L'), findBone(root, 'forearm.R')].filter((bone): bone is THREE.Bone => !!bone)
     this.hands = [findBone(root, 'hand.L'), findBone(root, 'hand.R')].filter((bone): bone is THREE.Bone => !!bone)
+    this.fingerBones = ['L', 'R'].flatMap(suffix => [
+      ...[0, 1, 2, 3].flatMap(finger => [
+        findBone(root, `finger${finger}.${suffix}.01`),
+        findBone(root, `finger${finger}.${suffix}.02`),
+      ]),
+      findBone(root, `thumb.${suffix}.01`),
+      findBone(root, `thumb.${suffix}.02`),
+    ]).filter((bone): bone is THREE.Bone => !!bone)
+    this.toeBones = ['toe.L', 'toe.R', 'toe.FL.0', 'toe.FL.1', 'toe.FL.2', 'toe.FR.0', 'toe.FR.1', 'toe.FR.2', 'toe.BL.0', 'toe.BL.1', 'toe.BL.2', 'toe.BR.0', 'toe.BR.1', 'toe.BR.2']
+      .map(name => findBone(root, name))
+      .filter((bone): bone is THREE.Bone => !!bone)
     this.ears = [findBone(root, 'ear.L'), findBone(root, 'ear.R')].filter((bone): bone is THREE.Bone => !!bone)
-    this.tails = [findBone(root, 'tail.01'), findBone(root, 'tail.02')].filter((bone): bone is THREE.Bone => !!bone)
+    this.earTips = [findBone(root, 'ear.L.tip'), findBone(root, 'ear.R.tip')].filter((bone): bone is THREE.Bone => !!bone)
+    this.tails = ['tail.01', 'tail.02', 'tail.03', 'tail.04', 'tail.05']
+      .map(name => findBone(root, name))
+      .filter((bone): bone is THREE.Bone => !!bone)
     this.footBones = ['foot.L', 'foot.R', 'foot.FL', 'foot.FR', 'foot.BL', 'foot.BR']
       .map(name => findBone(root, name))
       .filter((bone): bone is THREE.Bone => !!bone)
-    for (const bone of [this.headBone, this.hipsBone, this.spineBone, this.chestBone, this.neckBone, ...this.upperArms, ...this.forearms, ...this.hands, ...this.ears, ...this.tails]) {
+    for (const bone of [this.headBone, this.hipsBone, this.spineBone, this.spineSecondaryBone, this.chestBone, this.neckBone, this.neckSecondaryBone, ...this.clavicles, ...this.upperArms, ...this.forearms, ...this.hands, ...this.fingerBones, ...this.toeBones, ...this.ears, ...this.earTips, ...this.tails]) {
       if (bone) this.restQuaternions.set(bone, bone.quaternion.clone())
     }
   }
@@ -141,6 +164,22 @@ export class AnimatedWorldRig {
 
   get activeClip() {
     return this.currentName
+  }
+
+  get jointAudit() {
+    let boneCount = 0
+    this.root.traverse(object => { if (object.type === 'Bone') boneCount++ })
+    return {
+      boneCount,
+      clavicles: this.clavicles.length,
+      fingers: this.fingerBones.length,
+      toes: this.toeBones.length,
+      ears: this.ears.length,
+      earTips: this.earTips.length,
+      tails: this.tails.length,
+      secondarySpine: !!this.spineSecondaryBone,
+      secondaryNeck: !!this.neckSecondaryBone,
+    }
   }
 
   setAction(name: string, fade = 0.16) {
@@ -241,8 +280,10 @@ export class AnimatedWorldRig {
     const idleSway = moving ? 0 : Math.sin(elapsed * 0.58 + phaseOffset)
     this.rotateBone(this.chestBone, breath, idleSway * 0.006, Math.sin(elapsed * 0.72 + phaseOffset) * (moving ? 0.006 : 0.011))
     this.rotateBone(this.neckBone, -breath * 0.4, -idleSway * 0.006, 0)
+    this.rotateBone(this.neckSecondaryBone, -breath * 0.22, 0, 0)
     this.rotateBone(this.hipsBone, 0, idleSway * 0.018, idleSway * 0.026)
     this.rotateBone(this.spineBone, -idleSway * 0.008, -idleSway * 0.014, idleSway * 0.011)
+    this.rotateBone(this.spineSecondaryBone, breath * 0.35, -idleSway * 0.006, idleSway * 0.004)
 
     if (moving) {
       const stride = Math.sin(phase)
@@ -254,6 +295,7 @@ export class AnimatedWorldRig {
       this.rotateBone(this.headBone, -bounce * (running ? 0.026 : 0.013), Math.sin(phase + phaseOffset) * (running ? 0.03 : 0.018), -stride * 0.012)
       for (let index = 0; index < this.upperArms.length; index++) {
         const swing = Math.sin(phase + index * Math.PI) * (running ? 0.105 : 0.065)
+        this.rotateBone(this.clavicles[index], swing * 0.24, 0, 0)
         this.rotateBone(this.upperArms[index], swing, 0, (index === 0 ? -0.025 : 0.025) + swing * 0.16)
         this.rotateBone(this.forearms[index], 0.06 + Math.max(0, swing) * 0.34, 0, 0)
         this.rotateBone(this.hands[index], swing * 0.18, 0, 0)
@@ -262,6 +304,7 @@ export class AnimatedWorldRig {
       const idleArm = Math.sin(elapsed * 0.72 + phaseOffset)
       for (let index = 0; index < this.upperArms.length; index++) {
         const side = index === 0 ? -1 : 1
+        this.rotateBone(this.clavicles[index], idleArm * 0.006, 0, -side * 0.008)
         this.rotateBone(this.upperArms[index], idleArm * 0.018 + side * 0.008, 0, -side * 0.022)
         this.rotateBone(this.forearms[index], 0.035 + side * 0.012 + idleArm * 0.012, 0, 0)
         this.rotateBone(this.hands[index], -idleArm * 0.012, 0, side * 0.012)
@@ -280,6 +323,22 @@ export class AnimatedWorldRig {
       this.rotateBone(this.spineBone, 0.06 + windup * 0.025, -windup * 0.09, 0)
     } else if (action === 'point' || action === 'Point') {
       this.rotateBone(this.chestBone, -0.018, 0, -0.026)
+    }
+
+    const normalizedAction = action.toLowerCase()
+    const fingerCurl = normalizedAction === 'wave'
+      ? 0.15
+      : ['pet', 'throw', 'point', 'dance', 'cheer'].includes(normalizedAction)
+        ? 0.09
+        : moving ? 0.045 : 0.018
+    for (let index = 0; index < this.fingerBones.length; index++) {
+      const segment = index % 2
+      const side = index < this.fingerBones.length / 2 ? -1 : 1
+      this.rotateBone(this.fingerBones[index], 0, side * fingerCurl * (0.45 + segment * 0.35), 0)
+    }
+    for (let index = 0; index < this.toeBones.length; index++) {
+      const toeFlex = moving ? Math.sin(phase + index * 0.75) * (running ? 0.2 : 0.12) : Math.sin(elapsed * 1.8 + index) * 0.018
+      this.rotateBone(this.toeBones[index], toeFlex, 0, 0)
     }
 
     const microProgress = THREE.MathUtils.clamp(options.microProgress ?? 0, 0, 1)
@@ -304,6 +363,10 @@ export class AnimatedWorldRig {
         : 0
       const twitch = Math.sin(elapsed * 4.1 + index * 1.7 + phaseOffset) * 0.055 + (options.blink ? 0.035 : 0) + earFlick
       this.rotateBone(this.ears[index], 0, 0, (index === 0 ? 1 : -1) * twitch)
+    }
+    for (let index = 0; index < this.earTips.length; index++) {
+      const delayedTwitch = Math.sin(elapsed * 3.7 + index * 1.9 + phaseOffset - 0.45) * 0.04
+      this.rotateBone(this.earTips[index], 0, 0, (index === 0 ? 1 : -1) * delayedTwitch)
     }
     for (let index = 0; index < this.tails.length; index++) {
       const tailSpeed = options.microAction === 'head-tilt' ? 9.5 : moving ? 7.5 : 4.2
