@@ -283,6 +283,8 @@ export class WorldScene {
   private selectedId: string | null = null
   private lastZoneId = ''
   private keys = new Set<string>()
+  private inputStartedAt = 0
+  private lastInputLatencyMs = 0
   private cameraYaw = Math.PI
   private cameraPitch = 0.48
   private lookPitch = 0
@@ -310,6 +312,12 @@ export class WorldScene {
   private reduced: boolean
   private blockedNames = new Set<string>()
   private qualityReduced = false
+  private resolutionScale = 1
+  private qualityCeiling = 1
+  private smoothedFps = 60
+  private frameTimeMs = 16.7
+  private lastResolutionChange = 0
+  private shadowMapSize = 2048
   private viewWidth = 1
   private viewHeight = 1
   private windStrength = 0.45
@@ -324,9 +332,11 @@ export class WorldScene {
     this.cameraYaw = this.viewMode === 'first' ? 0 : Math.PI
     const automationQuality = navigator.webdriver === true
     this.reduced = options.reduced || automationQuality
+    this.qualityCeiling = automationQuality ? 1 : Math.min(2, Math.max(window.devicePixelRatio, 1.35))
+    this.resolutionScale = 1
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 2))
+    this.renderer.setPixelRatio(this.qualityCeiling)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -344,7 +354,7 @@ export class WorldScene {
     this.environment = buildWorldEnvironment(this.scene)
 
     this.composer = new EffectComposer(this.renderer)
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 1.75))
+    this.composer.setPixelRatio(this.qualityCeiling)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced ? 0.05 : 0.16, 0.3, 0.91)
     this.composer.addPass(this.bloom)
@@ -642,7 +652,10 @@ export class WorldScene {
     if (this.isTyping()) return
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
       event.preventDefault()
+      const movementKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
+      const hadMovement = [...this.keys].some(code => movementKeys.includes(code))
       this.keys.add(event.code)
+      if (!hadMovement) this.inputStartedAt = performance.now()
     }
   }
 
@@ -872,8 +885,12 @@ export class WorldScene {
     this.camera.updateProjectionMatrix()
     const local = this.players.get(this.localPlayerId)
     if (local) {
-      local.avatar.group.visible = !firstPerson
-      if (local.animated) local.animated.root.visible = !firstPerson
+      if (local.animated) {
+        local.animated.root.visible = !firstPerson
+        local.avatar.group.visible = false
+      } else {
+        local.avatar.group.visible = !firstPerson
+      }
       local.label.visible = false
     }
     if (firstPerson) {
@@ -942,10 +959,11 @@ export class WorldScene {
         position: plain(player.group.position),
         action: player.action,
         actionUntil: player.actionUntil,
-        avatarVisible: player.avatar.group.visible,
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],
         activeClip: player.animated?.activeClip ?? '',
+        avatarVisible: player.animated?.root.visible ?? player.avatar.group.visible,
+        fallbackVisible: player.avatar.group.visible,
         groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
         lowestFootHeight: player.animated?.lowestFootHeight ?? null,
         staticClearance: this.minStaticClearance(player.group.position, player.isLocal ? 0.33 : 0.32),
@@ -973,6 +991,12 @@ export class WorldScene {
         microActionCount: pet.microActionCount,
       })),
       fps: this.fps,
+      frameTimeMs: this.frameTimeMs,
+      lastInputLatencyMs: this.lastInputLatencyMs,
+      resolutionScale: this.resolutionScale,
+      renderPixelRatio: this.qualityCeiling * this.resolutionScale,
+      qualityCeiling: this.qualityCeiling,
+      renderSize: [Math.round(this.viewWidth * this.qualityCeiling * this.resolutionScale), Math.round(this.viewHeight * this.qualityCeiling * this.resolutionScale)],
       effects: this.effects.length,
       speeches: [...this.speech.keys()],
       colliders: this.environment.colliders.length,
@@ -1413,6 +1437,10 @@ export class WorldScene {
     this.localRunning = running
     this.localStrafe = moving ? direction.normalize().dot(right) : 0
     if (moving) {
+      if (this.inputStartedAt > 0) {
+        this.lastInputLatencyMs = performance.now() - this.inputStartedAt
+        this.inputStartedAt = 0
+      }
       const speed = running ? 6.6 : 3.9
       player.group.position.addScaledVector(direction, speed * dt)
       this.resolvePosition(player.group.position, 0.33)
@@ -2021,6 +2049,7 @@ export class WorldScene {
       ) < 0.7
       if (player.animated) {
         player.animated.root.visible = player.isLocal ? !firstPerson : !near
+        player.avatar.group.visible = false
       } else {
         player.avatar.group.visible = player.isLocal ? !firstPerson : !near
       }
@@ -2152,19 +2181,22 @@ export class WorldScene {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     const dt = Math.min(0.05, this.clock.getDelta())
+    this.frameTimeMs = THREE.MathUtils.damp(this.frameTimeMs, dt * 1000, 7, dt)
     const now = performance.now()
     this.fpsFrames++
     if (now - this.fpsStartedAt >= 1000) {
       this.fps = (this.fpsFrames * 1000) / (now - this.fpsStartedAt)
       this.fpsFrames = 0
       this.fpsStartedAt = now
-      if (document.visibilityState === 'visible' && this.fps < 34 && !this.qualityReduced && !this.reduced) {
-        this.qualityReduced = true
-        this.bloom.enabled = false
-        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.2))
-        this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.05))
-        this.composer.setSize(this.viewWidth, this.viewHeight)
-        this.renderer.setSize(this.viewWidth, this.viewHeight, false)
+      this.smoothedFps = THREE.MathUtils.damp(this.smoothedFps, this.fps, 2.4, 1)
+      if (document.visibilityState === 'visible' && !navigator.webdriver && now - this.lastResolutionChange > 1400) {
+        if (this.smoothedFps < 43 && this.resolutionScale > 0.68) {
+          this.setResolutionScale(this.resolutionScale - (this.smoothedFps < 32 ? 0.16 : 0.09))
+        } else if (this.smoothedFps < 51 && this.resolutionScale > 0.78) {
+          this.setResolutionScale(this.resolutionScale - 0.05)
+        } else if (this.smoothedFps > 58 && this.resolutionScale < 1) {
+          this.setResolutionScale(this.resolutionScale + 0.04)
+        }
       }
     }
     this.updateLocalPlayer(dt)
@@ -2184,15 +2216,38 @@ export class WorldScene {
     this.composer.render()
   }
 
+  private setResolutionScale(scale: number) {
+    const next = THREE.MathUtils.clamp(scale, 0.68, 1)
+    if (Math.abs(next - this.resolutionScale) < 0.01) return
+    this.resolutionScale = next
+    const pixelRatio = this.qualityCeiling * next
+    this.renderer.setPixelRatio(pixelRatio)
+    this.composer.setPixelRatio(pixelRatio)
+    this.renderer.setSize(this.viewWidth, this.viewHeight, false)
+    this.composer.setSize(this.viewWidth, this.viewHeight)
+    this.qualityReduced = next < 0.86
+    this.bloom.enabled = !this.reduced && !this.qualityReduced
+    const shadowSize = next < 0.8 ? 1024 : 2048
+    if (shadowSize !== this.shadowMapSize) {
+      this.shadowMapSize = shadowSize
+      this.environment.sun.shadow.mapSize.set(shadowSize, shadowSize)
+      this.environment.sun.shadow.map?.dispose()
+      this.environment.sun.shadow.map = null
+    }
+    this.lastResolutionChange = performance.now()
+  }
+
   resize(width: number, height: number) {
     this.viewWidth = width
     this.viewHeight = height
     this.camera.aspect = width / height
     this.camera.updateProjectionMatrix()
+    const pixelRatio = this.qualityCeiling * this.resolutionScale
+    this.renderer.setPixelRatio(pixelRatio)
     this.renderer.setSize(width, height, false)
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
+    this.composer.setPixelRatio(pixelRatio)
     this.composer.setSize(width, height)
-    this.sharpenPass.uniforms.resolution.value.set(width, height)
+    this.sharpenPass.uniforms.resolution.value.set(width * pixelRatio, height * pixelRatio)
   }
 
   dispose() {

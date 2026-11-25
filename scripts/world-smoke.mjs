@@ -116,12 +116,14 @@ await pageA.keyboard.press('Escape')
 await pageA.keyboard.press('v')
 await pageA.waitForFunction(() => {
   const state = window.__virtualPetWorldScene?.debugState()
-  return state?.viewMode === 'third' && state.players.find(player => player.local)?.avatarVisible === true
+  const local = state?.players.find(player => player.local)
+  return state?.viewMode === 'third' && local?.avatarVisible === true && local?.fallbackVisible === false
 }, null, { timeout: 3000 })
 await pageA.keyboard.press('v')
 await pageA.waitForFunction(() => {
   const state = window.__virtualPetWorldScene?.debugState()
-  return state?.viewMode === 'first' && state.players.find(player => player.local)?.avatarVisible === false
+  const local = state?.players.find(player => player.local)
+  return state?.viewMode === 'first' && local?.avatarVisible === false && local?.fallbackVisible === false
 }, null, { timeout: 3000 })
 const carriedWellbeing = firstView.pets.find(pet => pet.local)?.wellbeing
 if (carriedWellbeing?.fullness !== fullnessAfter) throw new Error(`World did not receive Home fullness ${fullnessAfter}: ${JSON.stringify(carriedWellbeing)}`)
@@ -131,16 +133,21 @@ await pageA.waitForFunction(() => {
 }, null, { timeout: 3000 })
 await capture(pageA, '02-world.png')
 const collisionStart = localPlayer.position
+const inputStartedAt = Date.now()
 await pageA.keyboard.down('w')
-await pageA.waitForTimeout(650)
 await pageA.waitForFunction(() => {
   const state = window.__virtualPetWorldScene?.debugState()
   return state?.players.find(player => player.local)?.activeClip === 'Walk'
-}, null, { timeout: 3000 })
+}, null, { timeout: 1500 })
+const inputLatencyMs = Date.now() - inputStartedAt
+if (inputLatencyMs > 700) throw new Error(`Movement input latency is too high: ${inputLatencyMs}ms`)
+await pageA.waitForTimeout(650)
 await pageA.waitForTimeout(1100)
 await pageA.keyboard.up('w')
 await pageA.waitForTimeout(250)
 const followState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+const followStateInputLatency = followState.lastInputLatencyMs
+if (followStateInputLatency > 250) throw new Error(`In-engine movement latency is too high: ${followStateInputLatency}ms`)
 const followedPlayer = followState.players.find(player => player.local)
 const followedPet = followState.pets.find(pet => pet.local)
 const companionDistance = Math.hypot(followedPet.position.x - followedPlayer.position.x, followedPet.position.z - followedPlayer.position.z)
@@ -279,6 +286,10 @@ console.log(JSON.stringify({
     nightPoiRings: nightState.environment.poiRings,
     petMicroActions: motionPet.microActionCount,
     ambientResidents: nightState.environment.ambientResidents,
+    inputLatencyMs,
+    inEngineInputLatencyMs: followStateInputLatency,
+    renderPixelRatio: followState.renderPixelRatio,
+    frameTimeMs: followState.frameTimeMs,
   },
   screenshots: [
     '00-home.png',
