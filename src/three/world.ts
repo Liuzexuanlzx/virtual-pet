@@ -12,6 +12,7 @@ import {
   distance2D,
   poiById,
   zoneAt,
+  type EmoteAction,
   type InteractionEvent,
   type MapEntity,
   type PeerPresence,
@@ -22,6 +23,7 @@ import {
   type WeatherMode,
   type WorldAction,
   type WorldSnapshot,
+  type WorldViewMode,
 } from '../world/worldData'
 import { buildPetRig, createRigAnim, disposeRig, tickRig, type Rig, type RigAnim } from './pet'
 import {
@@ -39,6 +41,7 @@ import {
 import type { PetCustom } from '../types/pet'
 import { AnimatedWorldRig, createPetAccessory, loadAnimatedPet, loadAnimatedPlayer } from './worldAssets'
 import { wellbeingForCustom } from '../world/petWellbeing'
+import { FirstPersonView } from './firstPersonView'
 
 interface WorldSceneOptions {
   sessionId: string
@@ -47,6 +50,7 @@ interface WorldSceneOptions {
   petCustom: PetCustom
   petWellbeing: PetWellbeing
   reduced: boolean
+  viewMode: WorldViewMode
   onSnapshot?: (snapshot: WorldSnapshot) => void
   onSelect?: (entity: SelectedEntity | null) => void
   onZoneChange?: (zoneId: string) => void
@@ -64,7 +68,7 @@ interface PlayerEntity {
   action: WorldAction
   isLocal: boolean
   isRemote: boolean
-  waveUntil: number
+  actionUntil: number
   walkPhase: number
   footstepAt: number
   lookPhase: number
@@ -269,7 +273,16 @@ export class WorldScene {
   private keys = new Set<string>()
   private cameraYaw = Math.PI
   private cameraPitch = 0.48
-  private cameraDistance = 12.2
+  private lookPitch = 0
+  private cameraDistance = 8.6
+  private viewMode: WorldViewMode
+  private firstPersonView: FirstPersonView
+  private pointerLocked = false
+  private suppressClick = false
+  private localMoving = false
+  private localRunning = false
+  private localStrafe = 0
+  private walkBobPhase = 0
   private pointerId: number | null = null
   private pointerMoved = 0
   private pointerLastX = 0
@@ -293,6 +306,8 @@ export class WorldScene {
     this.options = options
     this.localPlayerId = options.sessionId
     this.localPetId = `pet-${options.sessionId}`
+    this.viewMode = options.viewMode
+    this.cameraYaw = this.viewMode === 'first' ? 0 : Math.PI
     const automationQuality = navigator.webdriver === true
     this.reduced = options.reduced || automationQuality
 
@@ -304,8 +319,12 @@ export class WorldScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.02
 
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.12, 260)
-    this.camera.position.set(0, 8, 18)
+    this.camera = new THREE.PerspectiveCamera(this.viewMode === 'first' ? 62 : 48, 1, 0.08, 260)
+    this.camera.position.set(0, 1.65, 6)
+    this.scene.add(this.camera)
+    this.firstPersonView = new FirstPersonView(options.playerColor)
+    this.firstPersonView.group.visible = this.viewMode === 'first'
+    this.camera.add(this.firstPersonView.group)
     this.scene.background = new THREE.Color('#cfe4de')
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     this.environment = buildWorldEnvironment(this.scene)
@@ -340,6 +359,7 @@ export class WorldScene {
     this.scene.add(this.waypointRing)
 
     this.createLocalPlayer()
+    this.applyViewMode()
     this.createLocalPet(options.petCustom, options.playerName, options.petWellbeing)
     this.createBots()
     this.bindEvents()
@@ -415,7 +435,7 @@ export class WorldScene {
       action: 'idle',
       isLocal: config.isLocal,
       isRemote: config.isRemote,
-      waveUntil: 0,
+      actionUntil: 0,
       walkPhase: 0,
       footstepAt: 0,
       lookPhase: (hashId(config.id) % 1000) / 1000 * Math.PI * 2,
@@ -514,6 +534,7 @@ export class WorldScene {
       entity.assetStatus = 'loaded'
       entity.avatar.group.visible = false
       entity.group.add(animated.root)
+      if (entity.isLocal && this.viewMode === 'first') animated.root.visible = false
     }).catch(error => {
       entity.assetStatus = 'failed'
       console.warn('Blender player asset failed to load; using procedural fallback', error)
@@ -587,6 +608,8 @@ export class WorldScene {
     this.canvas.addEventListener('wheel', this.onWheel, { passive: false })
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
+    document.addEventListener('mousemove', this.onDocumentMouseMove)
+    document.addEventListener('pointerlockchange', this.onPointerLockChange)
   }
 
   private isTyping() {
@@ -608,37 +631,68 @@ export class WorldScene {
 
   private onPointerDown = (event: PointerEvent) => {
     this.canvas.focus()
+    if (this.viewMode === 'first' && event.pointerType === 'mouse' && document.pointerLockElement !== this.canvas) {
+      this.suppressClick = true
+      try { this.canvas.requestPointerLock() } catch { /* drag-to-look fallback */ }
+    }
     this.pointerId = event.pointerId
     this.pointerMoved = 0
     this.pointerLastX = event.clientX
     this.pointerLastY = event.clientY
     this.pointerStartX = event.clientX
     this.pointerStartY = event.clientY
-    this.canvas.setPointerCapture(event.pointerId)
+    try { this.canvas.setPointerCapture(event.pointerId) } catch { /* pointer lock may own capture */ }
   }
 
   private onPointerMove = (event: PointerEvent) => {
-    if (this.pointerId !== event.pointerId) return
+    if (this.pointerId !== event.pointerId || this.pointerLocked) return
     const dx = event.clientX - this.pointerLastX
     const dy = event.clientY - this.pointerLastY
     this.pointerLastX = event.clientX
     this.pointerLastY = event.clientY
     this.pointerMoved += Math.abs(dx) + Math.abs(dy)
     if (this.pointerMoved < 5) return
-    this.cameraYaw -= dx * 0.006
-    this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch - dy * 0.004, 0.2, 0.82)
+    this.cameraYaw -= dx * (this.viewMode === 'first' ? 0.0045 : 0.006)
+    if (this.viewMode === 'first') {
+      this.lookPitch = THREE.MathUtils.clamp(this.lookPitch - dy * 0.0034, -1.18, 1.18)
+    } else {
+      this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch - dy * 0.004, 0.2, 0.82)
+    }
   }
 
   private onPointerUp = (event: PointerEvent) => {
     if (this.pointerId !== event.pointerId) return
     const moved = Math.hypot(event.clientX - this.pointerStartX, event.clientY - this.pointerStartY)
     this.pointerId = null
-    if (moved < 6) this.pickAt(event.clientX, event.clientY)
+    if (this.suppressClick) {
+      this.suppressClick = false
+      return
+    }
+    if (moved < 6) {
+      if (this.pointerLocked) {
+        const rect = this.canvas.getBoundingClientRect()
+        this.pickAt(rect.left + rect.width / 2, rect.top + rect.height / 2)
+      } else {
+        this.pickAt(event.clientX, event.clientY)
+      }
+    }
+  }
+
+  private onDocumentMouseMove = (event: MouseEvent) => {
+    if (!this.pointerLocked || this.viewMode !== 'first') return
+    this.cameraYaw -= event.movementX * 0.0022
+    this.lookPitch = THREE.MathUtils.clamp(this.lookPitch - event.movementY * 0.0019, -1.18, 1.18)
+  }
+
+  private onPointerLockChange = () => {
+    this.pointerLocked = document.pointerLockElement === this.canvas
+    if (this.pointerLocked) this.pointerId = null
   }
 
   private onWheel = (event: WheelEvent) => {
     event.preventDefault()
-    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + Math.sign(event.deltaY) * 0.8, 7, 19)
+    if (this.viewMode !== 'third') return
+    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + Math.sign(event.deltaY) * 0.8, 5.2, 15)
   }
 
   private pickAt(clientX: number, clientY: number) {
@@ -649,7 +703,10 @@ export class WorldScene {
     )
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(pointer, this.camera)
-    const roots = [...this.players.values()].map(player => player.group).concat([...this.pets.values()].map(pet => pet.group))
+    const roots = [...this.players.values()]
+      .filter(player => !player.isLocal)
+      .map(player => player.group)
+      .concat([...this.pets.values()].map(pet => pet.group))
     const hit = raycaster.intersectObjects(roots, true)[0]
     if (!hit) {
       this.setSelected(null)
@@ -787,6 +844,35 @@ export class WorldScene {
     this.bloom.enabled = !reduced && !this.qualityReduced
   }
 
+  private applyViewMode() {
+    const firstPerson = this.viewMode === 'first'
+    this.firstPersonView.group.visible = firstPerson
+    this.camera.fov = firstPerson ? 62 : 48
+    this.camera.updateProjectionMatrix()
+    const local = this.players.get(this.localPlayerId)
+    if (local) {
+      local.avatar.group.visible = !firstPerson
+      if (local.animated) local.animated.root.visible = !firstPerson
+      local.label.visible = false
+    }
+    if (firstPerson) {
+      this.lookPitch = THREE.MathUtils.clamp(this.lookPitch, -1.18, 1.18)
+    } else {
+      this.cameraDistance = Math.max(6.2, this.cameraDistance)
+    }
+  }
+
+  setViewMode(mode: WorldViewMode) {
+    if (this.viewMode === mode) return
+    this.viewMode = mode
+    if (mode === 'third' && document.pointerLockElement === this.canvas) document.exitPointerLock()
+    this.applyViewMode()
+  }
+
+  setPlayerColor(color: string) {
+    this.firstPersonView.setShirtColor(color)
+  }
+
   setBlockedNames(names: string[]) {
     this.blockedNames = new Set(names)
     for (const player of this.players.values()) {
@@ -807,6 +893,11 @@ export class WorldScene {
     return {
       localPlayerId: this.localPlayerId,
       localPetId: this.localPetId,
+      viewMode: this.viewMode,
+      pointerLocked: this.pointerLocked,
+      lookPitch: this.lookPitch,
+      cameraPosition: plain(this.camera.position),
+      firstPersonView: this.firstPersonView.group.visible,
       remoteSessions: [...this.remoteSessions],
       players: [...this.players.values()].map(player => ({
         id: player.id,
@@ -816,6 +907,8 @@ export class WorldScene {
         visible: player.group.visible,
         position: plain(player.group.position),
         action: player.action,
+        actionUntil: player.actionUntil,
+        avatarVisible: player.avatar.group.visible,
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],
         activeClip: player.animated?.activeClip ?? '',
@@ -874,7 +967,9 @@ export class WorldScene {
       player.target.set(peer.player.position.x, peer.player.position.y, peer.player.position.z)
       player.zoneId = peer.player.zoneId
       player.action = peer.player.action
-      if (peer.player.action === 'wave') player.waveUntil = Date.now() + 1200
+      if (!['idle', 'walk', 'run'].includes(peer.player.action)) {
+        player.actionUntil = Date.now() + 3200
+      }
 
       let pet = this.pets.get(peer.pet.id)
       if (!pet) {
@@ -1040,7 +1135,7 @@ export class WorldScene {
     } else if (interaction.action === 'pet') {
       if (!this.isPet(source)) {
         source.action = 'pet'
-        source.waveUntil = now + interaction.duration
+        source.actionUntil = now + interaction.duration
       }
       if (this.isPet(target)) {
         target.action = 'pet'
@@ -1052,7 +1147,7 @@ export class WorldScene {
     } else {
       if (!this.isPet(source)) {
         source.action = 'wave'
-        source.waveUntil = now + interaction.duration
+        source.actionUntil = now + interaction.duration
       }
       if (this.isPet(target)) {
         target.action = 'pet'
@@ -1062,6 +1157,26 @@ export class WorldScene {
       this.spawnSparkles(sourcePosition, '#e8d7a1', 5)
     }
     if (this.selectedId === target.id) this.setSelected(target.id)
+  }
+
+  triggerEmote(action: EmoteAction) {
+    const player = this.players.get(this.localPlayerId)
+    const pet = this.pets.get(this.localPetId)
+    if (!player) return
+    const now = Date.now()
+    const duration = action === 'dance' || action === 'trick' ? 5200 : action === 'cheer' ? 3200 : 2600
+    const playerAction: WorldAction = action === 'trick' ? 'cheer' : action
+    player.action = playerAction
+    player.actionUntil = now + duration
+    if (pet && !pet.wellbeing.sleeping && pet.busyUntil < now) {
+      pet.action = action === 'trick' ? 'trick' : action === 'wave' ? 'idle' : action
+      pet.busyUntil = now + duration
+      pet.mood = 'excited'
+      pet.wanderAt = now + duration + 500
+    }
+    const position = player.group.position.clone().add(new THREE.Vector3(0, 1.15, 0))
+    this.spawnHearts(position, action === 'dance' || action === 'trick' ? 4 : 2)
+    this.spawnSparkles(position, action === 'cheer' ? '#f2c66d' : '#dfa8a0', action === 'dance' ? 10 : 5)
   }
 
   throwBall() {
@@ -1169,16 +1284,22 @@ export class WorldScene {
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) direction.add(right)
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) direction.sub(right)
     const moving = direction.lengthSq() > 0
+    const running = moving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'))
+    this.localMoving = moving
+    this.localRunning = running
+    this.localStrafe = moving ? direction.normalize().dot(right) : 0
     if (moving) {
-      direction.normalize()
-      const running = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')
       const speed = running ? 6.6 : 3.9
       player.group.position.addScaledVector(direction, speed * dt)
       this.resolvePosition(player.group.position)
-      player.group.rotation.y = angleLerp(player.group.rotation.y, Math.atan2(direction.x, direction.z), 0.18)
+      const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(direction.x, direction.z)
+      player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, this.viewMode === 'first' ? 0.28 : 0.18)
       player.action = running ? 'run' : 'walk'
-    } else if (Date.now() > player.waveUntil) {
-      player.action = 'idle'
+    } else {
+      if (this.viewMode === 'first') {
+        player.group.rotation.y = angleLerp(player.group.rotation.y, this.cameraYaw + Math.PI, 0.18)
+      }
+      if (Date.now() > player.actionUntil) player.action = 'idle'
     }
     player.target.copy(player.group.position)
     player.zoneId = zoneAt(plain(player.group.position)).id
@@ -1250,8 +1371,13 @@ export class WorldScene {
       this.spawnDust(foot, '#d9cbb4', 1)
     }
 
-    const isWaving = entity.action === 'wave' || (now < entity.waveUntil && entity.action !== 'pet')
-    const isPetting = entity.action === 'pet' && now < entity.waveUntil
+    const isWaving = entity.action === 'wave'
+    const isPetting = entity.action === 'pet'
+    const isCheering = entity.action === 'cheer' || entity.action === 'dance'
+    if (now > entity.actionUntil && !['idle', 'walk', 'run'].includes(entity.action)) {
+      entity.action = 'idle'
+      entity.actionUntil = 0
+    }
     const speaking = this.speech.has(entity.id)
     const gazeTarget = this.nearestGazeTarget(entity)
     let gazeYaw = Math.sin(this.clock.elapsedTime * 0.48 + entity.lookPhase) * 0.12
@@ -1265,11 +1391,15 @@ export class WorldScene {
 
     if (entity.animated) {
       let clip = 'Idle'
-      if (isPetting) clip = 'Pet'
+      if (entity.action === 'run') clip = 'Run'
+      else if (entity.action === 'walk') clip = 'Walk'
+      else if (entity.action === 'dance') clip = 'Dance'
+      else if (entity.action === 'cheer' || entity.action === 'trick') clip = 'Cheer'
+      else if (entity.action === 'point') clip = 'Point'
+      else if (entity.action === 'throw') clip = 'Throw'
+      else if (isPetting) clip = 'Pet'
       else if (isWaving) clip = 'Wave'
       else if (entity.action === 'play') clip = 'Play'
-      else if (entity.action === 'run') clip = 'Run'
-      else if (entity.action === 'walk') clip = 'Walk'
       else if (speaking) clip = 'Speak'
       entity.animated.setAction(clip)
       const updateInterval = localDistance > 38 ? 0.32 : localDistance > 24 ? 0.12 : 0
@@ -1310,6 +1440,11 @@ export class WorldScene {
       rightArm.upper.rotation.x = -0.72
       rightArm.upper.rotation.z = -0.78
       rightArm.lower.rotation.x = -0.62
+    } else if (isCheering) {
+      for (const arm of entity.avatar.arms) {
+        arm.upper.rotation.x = -0.1
+        arm.upper.rotation.z = arm === entity.avatar.arms[1] ? -2.05 : 2.05
+      }
     }
 
     entity.avatar.head.rotation.y = angleLerp(entity.avatar.head.rotation.y, gazeYaw, 0.08)
@@ -1339,23 +1474,33 @@ export class WorldScene {
     for (const pet of this.pets.values()) {
       let desired = pet.target
       if (pet.isLocal && localPlayer) {
+        const facing = new THREE.Vector3(Math.sin(localPlayer.group.rotation.y), 0, Math.cos(localPlayer.group.rotation.y))
+        const side = new THREE.Vector3(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
+        const firstPerson = this.viewMode === 'first'
         if (pet.busyUntil < nowMs) {
           if (pet.wellbeing.sleeping) {
-            desired = localPlayer.group.position.clone().add(new THREE.Vector3(1.15, 0, 0.65))
+            desired = localPlayer.group.position.clone().addScaledVector(facing, firstPerson ? 1.85 : 1.15).addScaledVector(side, firstPerson ? -0.8 : 0.65)
             pet.action = 'sleep'
           } else if (localPlayer.action === 'walk' || localPlayer.action === 'run') {
-            const behind = new THREE.Vector3(-Math.sin(localPlayer.group.rotation.y), 0, -Math.cos(localPlayer.group.rotation.y))
-            const side = new THREE.Vector3(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
-            desired = localPlayer.group.position.clone().addScaledVector(behind, pet.wellbeing.followDistance).addScaledVector(side, 0.7)
+            const follow = this.localRunning ? 2.35 : 2.7
+            desired = localPlayer.group.position.clone()
+              .addScaledVector(facing, firstPerson ? follow : -pet.wellbeing.followDistance)
+              .addScaledVector(side, firstPerson ? -0.9 : 0.7)
             pet.action = 'walk'
           } else {
             if (nowMs > pet.wanderAt) {
-              const angle = Math.random() * Math.PI * 2
-              pet.wanderTarget.set(
-                localPlayer.group.position.x + Math.cos(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
-                0,
-                localPlayer.group.position.z + Math.sin(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
-              )
+              if (firstPerson) {
+                pet.wanderTarget.copy(localPlayer.group.position)
+                  .addScaledVector(facing, 2.35 + Math.random() * 0.55)
+                  .addScaledVector(side, -0.95 + Math.random() * 0.32)
+              } else {
+                const angle = Math.random() * Math.PI * 2
+                pet.wanderTarget.set(
+                  localPlayer.group.position.x + Math.cos(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
+                  0,
+                  localPlayer.group.position.z + Math.sin(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
+                )
+              }
               pet.wanderAt = nowMs + 3000 + Math.random() * 4000
             }
             desired = pet.wanderTarget.clone()
@@ -1399,6 +1544,10 @@ export class WorldScene {
       if (pet.animated) {
         let clip = 'Idle'
         if (pet.wellbeing.sleeping || pet.action === 'sleep' || pet.mood === 'sleepy') clip = 'Sleep'
+        else if (pet.action === 'dance' || pet.action === 'cheer') clip = 'Dance'
+        else if (pet.action === 'trick') clip = 'Spin'
+        else if (pet.action === 'point') clip = 'Beg'
+        else if (pet.action === 'throw') clip = 'Run'
         else if (pet.action === 'pet') clip = 'Pet'
         else if (pet.action === 'play') clip = 'Play'
         else if (pet.action === 'fetch' || pet.action === 'run') clip = 'Run'
@@ -1544,6 +1693,36 @@ export class WorldScene {
   private updateCamera(dt: number) {
     const player = this.players.get(this.localPlayerId)
     if (!player) return
+    const targetFov = this.viewMode === 'first' ? (this.localRunning ? 68 : 62) : 48
+    if (Math.abs(this.camera.fov - targetFov) > 0.04) {
+      this.camera.fov = THREE.MathUtils.damp(this.camera.fov, targetFov, 7, dt)
+      this.camera.updateProjectionMatrix()
+    }
+
+    if (this.viewMode === 'first') {
+      this.walkBobPhase += dt * (this.localRunning ? 13 : this.localMoving ? 7.8 : 1.5)
+      const stride = this.localRunning ? 1.5 : this.localMoving ? 1 : 0.12
+      const bobY = Math.sin(this.walkBobPhase * 2) * 0.028 * stride + Math.sin(this.clock.elapsedTime * 1.25) * 0.0025
+      const bobX = Math.sin(this.walkBobPhase) * 0.018 * stride
+      const right = new THREE.Vector3(Math.cos(player.group.rotation.y), 0, -Math.sin(player.group.rotation.y))
+      const eye = player.group.position.clone()
+        .add(new THREE.Vector3(0, 1.64 + bobY, 0))
+        .addScaledVector(right, bobX)
+      eye.addScaledVector(new THREE.Vector3(Math.sin(player.group.rotation.y), 0, Math.cos(player.group.rotation.y)), 0.04)
+      this.camera.position.lerp(eye, Math.min(1, dt * 18))
+      const roll = -this.localStrafe * (this.localRunning ? 0.026 : 0.014) + Math.sin(this.walkBobPhase) * 0.003 * stride
+      this.camera.rotation.set(this.lookPitch, this.cameraYaw, roll, 'YXZ')
+      this.firstPersonView.update(dt, {
+        action: player.action,
+        moving: this.localMoving,
+        running: this.localRunning,
+        walkPhase: player.walkPhase,
+        elapsed: this.clock.elapsedTime,
+        reduced: this.reduced,
+      })
+      return
+    }
+
     const target = player.group.position.clone().add(new THREE.Vector3(0, 1.25, 0))
     const horizontal = Math.cos(this.cameraPitch) * this.cameraDistance
     const cameraTarget = target.clone().add(new THREE.Vector3(
@@ -1554,6 +1733,14 @@ export class WorldScene {
     const alpha = this.reduced ? 1 : Math.min(1, dt * 8)
     this.camera.position.lerp(cameraTarget, alpha)
     this.camera.lookAt(target)
+    this.firstPersonView.update(dt, {
+      action: player.action,
+      moving: this.localMoving,
+      running: this.localRunning,
+      walkPhase: player.walkPhase,
+      elapsed: this.clock.elapsedTime,
+      reduced: this.reduced,
+    })
   }
 
   private updateSelectionRing() {
@@ -1581,7 +1768,7 @@ export class WorldScene {
     for (const player of this.players.values()) {
       const distance = distance2D(plain(localPosition), plain(player.group.position))
       const selected = this.selectedId === player.id
-      const visible = !player.isLocal && (selected || distance < (player.isRemote ? 7.2 : 8.2))
+      const visible = this.viewMode === 'third' && !player.isLocal && (selected || distance < (player.isRemote ? 7.2 : 8.2))
       player.label.visible = visible
       const opacity = selected ? 1 : THREE.MathUtils.clamp(1 - Math.max(0, distance - 5) / 6, 0, 1)
       const material = player.label.material as THREE.SpriteMaterial
@@ -1590,7 +1777,7 @@ export class WorldScene {
     for (const pet of this.pets.values()) {
       const distance = distance2D(plain(localPosition), plain(pet.group.position))
       const selected = this.selectedId === pet.id
-      const visible = selected || distance < (pet.isLocal ? 4.2 : 5.8)
+      const visible = this.viewMode === 'third' && (selected || distance < (pet.isLocal ? 4.2 : 5.8))
       pet.label.visible = visible
       const opacity = selected ? 1 : THREE.MathUtils.clamp(1 - Math.max(0, distance - 3.2) / 4, 0, 1)
       const material = pet.label.material as THREE.SpriteMaterial
@@ -1598,7 +1785,7 @@ export class WorldScene {
     }
     for (const sign of this.environment.signs) {
       const distance = distance2D(plain(localPosition), plain(sign.position))
-      sign.visible = distance < 18
+      sign.visible = this.viewMode === 'third' && distance < 18
       const material = sign.material as THREE.SpriteMaterial
       material.opacity = THREE.MathUtils.clamp(1 - Math.max(0, distance - 10) / 8, 0, 1)
     }
@@ -1725,6 +1912,9 @@ export class WorldScene {
     this.canvas.removeEventListener('wheel', this.onWheel)
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
+    document.removeEventListener('mousemove', this.onDocumentMouseMove)
+    document.removeEventListener('pointerlockchange', this.onPointerLockChange)
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock()
     for (const player of this.players.values()) player.animated?.dispose()
     for (const pet of this.pets.values()) {
       pet.animated?.dispose()

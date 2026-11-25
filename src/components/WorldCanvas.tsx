@@ -2,12 +2,14 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { WorldScene } from '../three/world'
 import type { PetCustom } from '../types/pet'
 import type {
+  EmoteAction,
   InteractionEvent,
   PeerPresence,
   PetWellbeing,
   SelectedEntity,
   WeatherMode,
   WorldSnapshot,
+  WorldViewMode,
 } from '../world/worldData'
 
 export interface WorldCanvasHandle {
@@ -16,6 +18,7 @@ export interface WorldCanvasHandle {
   selectEntity: (id: string | null) => void
   recallPet: () => void
   triggerInteraction: (interaction: InteractionEvent) => void
+  triggerEmote: (action: EmoteAction) => void
   throwBall: () => void
   capture: () => string
   setBlockedNames: (names: string[]) => void
@@ -29,6 +32,7 @@ interface Props {
   petCustom: PetCustom
   petWellbeing: PetWellbeing
   reduced: boolean
+  viewMode: WorldViewMode
   remotePeers: PeerPresence[]
   blockedNames: string[]
   weather: WeatherMode
@@ -45,6 +49,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   petCustom,
   petWellbeing,
   reduced,
+  viewMode,
   remotePeers,
   blockedNames,
   weather,
@@ -80,6 +85,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
         petCustom,
         petWellbeing,
         reduced,
+        viewMode,
         onSnapshot: snapshot => snapshotRef.current(snapshot),
         onSelect: entity => selectRef.current(entity),
         onZoneChange: zoneId => zoneRef.current(zoneId),
@@ -107,6 +113,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   useEffect(() => { sceneRef.current?.setPetCustom(petCustom) }, [petCustom])
   useEffect(() => { sceneRef.current?.setPetWellbeing(petWellbeing) }, [petWellbeing])
   useEffect(() => { sceneRef.current?.setReduced(reduced) }, [reduced])
+  useEffect(() => { sceneRef.current?.setViewMode(viewMode) }, [viewMode])
   useEffect(() => { sceneRef.current?.syncRemotePeers(remotePeers) }, [remotePeers])
   useEffect(() => { sceneRef.current?.setWeather(weather) }, [weather])
   useEffect(() => { sceneRef.current?.setBlockedNames(blockedNames) }, [blockedNames])
@@ -118,6 +125,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     selectEntity: id => sceneRef.current?.setSelected(id),
     recallPet: () => sceneRef.current?.recallPet(),
     triggerInteraction: interaction => sceneRef.current?.triggerInteraction(interaction),
+    triggerEmote: action => sceneRef.current?.triggerEmote(action),
     throwBall: () => sceneRef.current?.throwBall(),
     capture: () => sceneRef.current?.capture() ?? '',
     setBlockedNames: names => sceneRef.current?.setBlockedNames(names),

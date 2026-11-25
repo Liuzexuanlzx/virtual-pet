@@ -20,7 +20,7 @@ React pages
   └─ World.tsx  (lazy-loaded)
        ├─ WorldCanvas.tsx
        │    └─ WorldScene (Three.js)
-       │         ├─ player input + third-person camera
+       │         ├─ first-person input, pointer lock and optional third-person camera
        │         ├─ local/remote players and pets
        │         ├─ animation LOD + procedural fallback
        │         ├─ zones, environment, weather and effects
@@ -52,13 +52,14 @@ server/
 
 1. `World.tsx` 为当前页面生成一个 session ID。
 2. `derivePetWellbeing()` 将 Home 的 Fullness、Energy、Sleeping 与性格参数转换成世界能力。
-3. `WorldScene` 创建本地玩家和真实 GLB 宠物，并同步读取自定义颜色、体型和附件。
+3. `WorldScene` 创建本地玩家和真实 GLB 宠物；第一人称相机、第一人称手臂与宠物跟随使用同一份角色状态。
 4. `WorldScene` 约每 220ms 生成 `WorldSnapshot`，页面据此更新 HUD、地图和 Nearby。
 5. 页面构造 `PeerPresence`，`useWorldPresence` 每 260ms 上报。
 6. WebSocket 可用时，客户端走服务端；否则自动降级到同源 `BroadcastChannel`。
 7. 服务端按“同区域或 42m 内”筛选 presence，只向相关客户端发送近场实体。
 8. 客户端收到远端 presence 后由 `syncRemotePeers()` 创建或更新角色与宠物。
 9. Chat、Interaction、Weather、Activity 使用独立 packet；世界总人数与活跃区域通过 `world-meta` 同步。
+10. Player Action 会随 presence 同步，附近客户端播放对应的玩家/宠物 Clip；第一人称动作由本地 viewmodel 呈现。
 
 ## Home → World state contract
 
@@ -86,7 +87,7 @@ Home AppState
 - 世界中 Play/Fetch 消耗 Energy；
 - 独立性与好奇心直接影响跟随和漫游；
 - 体型影响 3D 模型缩放；
-- 附件与局部染色在真实蒙皮模型上呈现。
+- 附件与局部染色在真实蒙皮模型上呈现；第一人称镜头隐藏本地全身网格，但远端玩家仍看到完整角色。
 
 ## Why WebSocket with a fallback
 
@@ -171,8 +172,8 @@ recipient receives source presence if:
 
 `src/three/worldAssets.ts` 加载 7 个 Blender 生成资产：
 
-- 3 个玩家变体：21 骨骼、10 Clip；
-- 4 个宠物基础体型：24 骨骼、9 Clip。
+- 3 个玩家变体：21 骨骼、14 Clip；
+- 4 个宠物基础体型：24 骨骼、12 Clip。
 
 运行期特性：
 

@@ -168,8 +168,8 @@ Blender 5.3 now generates and exports:
 
 | Asset family | Count | Rig | Clips |
 |---|---:|---|---|
-| Player variants | 3 | 21 bones | 10 |
-| Pet species | 4 | 24 bones | 9 |
+| Player variants | 3 | 21 bones | 14 |
+| Pet species | 4 | 24 bones | 12 |
 
 Current triangle budget:
 
