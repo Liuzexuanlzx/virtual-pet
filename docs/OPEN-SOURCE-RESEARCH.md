@@ -8,7 +8,7 @@ Sources:
 
 - GitHub repository search API across focused queries for virtual pets, Three.js games, WebGL multiplayer, character controllers, procedural worlds, and browser 3D infrastructure.
 - Hugging Face Spaces API across virtual-pet, Three.js, 3D-game, WebGL-world, and character-animation searches.
-- Twenty high-value READMEs were reviewed in detail.
+- Eighteen high-value READMEs plus official Three.js, glTF, Blender, Unity, and WebGL documentation were reviewed.
 - Remaining projects were triaged from repository metadata, topics, activity, and public status.
 
 The raw collection contained 128 unique GitHub repositories and 99 unique Hugging Face Spaces. This catalog selects the 100 most useful cases: 90 GitHub projects and 10 Hugging Face Spaces.
