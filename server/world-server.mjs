@@ -12,7 +12,7 @@ const CHAT_RADIUS = 24
 const INTERACTION_RADIUS = 8
 const PRESENCE_STALE_MS = 12_000
 const MAX_SOCKET_BUFFER_BYTES = 256 * 1024
-const DROPPABLE_PACKET_TYPES = new Set(['presence', 'world-meta'])
+const DROPPABLE_PACKET_TYPES = new Set(['presence', 'presence-delta', 'world-meta'])
 const ALLOWED_ACTIONS = new Set(['idle', 'walk', 'run', 'wave', 'pet', 'play', 'fetch', 'sleep', 'dance', 'cheer', 'point', 'throw', 'trick'])
 const ALLOWED_MOODS = new Set(['happy', 'sleepy', 'excited'])
 const ALLOWED_WEATHER = new Set(['day', 'sunset', 'rain', 'night'])
@@ -22,7 +22,11 @@ const telemetry = {
   messagesIn: 0,
   invalidMessages: 0,
   rateLimited: 0,
+  bytesIn: 0,
+  bytesOut: 0,
   packetsOut: 0,
+  fullPresenceOut: 0,
+  presenceDeltaOut: 0,
   packetsDropped: 0,
   slowClientsClosed: 0,
 }
@@ -94,8 +98,10 @@ function safeSend(socket, packet) {
     socket.close(1013, 'Client is too slow')
     return false
   }
-  socket.send(JSON.stringify(packet))
+  const payload = JSON.stringify(packet)
+  socket.send(payload)
   telemetry.packetsOut += 1
+  telemetry.bytesOut += Buffer.byteLength(payload)
   return true
 }
 
@@ -190,6 +196,38 @@ function removeSession(sessionId, exceptSocket = null) {
   broadcastWorldMeta()
 }
 
+function presenceDelta(presence) {
+  return {
+    type: 'presence-delta',
+    sessionId: presence.sessionId,
+    player: {
+      position: presence.player.position,
+      rotation: presence.player.rotation,
+      zoneId: presence.player.zoneId,
+      action: presence.player.action,
+    },
+    pet: {
+      position: presence.pet.position,
+      rotation: presence.pet.rotation,
+      zoneId: presence.pet.zoneId,
+      mood: presence.pet.mood,
+      action: presence.pet.action,
+      allowPetting: presence.pet.allowPetting,
+    },
+    weather: presence.weather,
+    sentAt: presence.sentAt,
+  }
+}
+
+function sendPresence(targetClient, presence, known) {
+  const sent = safeSend(targetClient.socket, known ? presenceDelta(presence) : { type: 'presence', presence })
+  if (sent) {
+    if (known) telemetry.presenceDeltaOut += 1
+    else telemetry.fullPresenceOut += 1
+  }
+  targetClient.observedSessions.add(presence.sessionId)
+}
+
 function syncInterest(sourceSession) {
   const sourceClient = sessionClients.get(sourceSession)
   const sourcePresence = presenceBySession.get(sourceSession)
@@ -200,12 +238,10 @@ function syncInterest(sourceSession) {
     const otherPresence = presenceBySession.get(otherSession)
     if (!otherPresence) continue
     if (withinInterest(sourcePresence, otherPresence)) {
-      safeSend(otherClient.socket, { type: 'presence', presence: sourcePresence })
+      sendPresence(otherClient, sourcePresence, otherClient.observedSessions.has(sourceSession))
       if (!sourceClient.observedSessions.has(otherSession)) {
-        safeSend(sourceClient.socket, { type: 'presence', presence: otherPresence })
+        sendPresence(sourceClient, otherPresence, false)
       }
-      sourceClient.observedSessions.add(otherSession)
-      otherClient.observedSessions.add(sourceSession)
     } else {
       if (sourceClient.observedSessions.delete(otherSession)) {
         safeSend(sourceClient.socket, { type: 'leave', sessionId: otherSession })
@@ -270,6 +306,7 @@ wss.on('connection', socket => {
 
   socket.on('message', raw => {
     telemetry.messagesIn += 1
+    telemetry.bytesIn += raw.length
     const now = Date.now()
     if (now - client.secondStartedAt >= 1000) {
       client.secondStartedAt = now
@@ -316,6 +353,16 @@ wss.on('connection', socket => {
     }
 
     if (!client.sessionId) return
+
+    if (packet.type === 'presence-request') {
+      const targetSession = normalizeText(packet.targetSessionId, 64)
+      const targetPresence = presenceBySession.get(targetSession)
+      const selfPresence = presenceBySession.get(client.sessionId)
+      if (targetPresence && selfPresence && withinInterest(selfPresence, targetPresence)) {
+        sendPresence(client, targetPresence, false)
+      }
+      return
+    }
 
     if (packet.type === 'chat') {
       const message = packet.message

@@ -116,8 +116,31 @@ export interface WorldMeta {
   serverTime: number
 }
 
+export interface PresenceDelta {
+  type: 'presence-delta'
+  sessionId: string
+  player: {
+    position: Vec3
+    rotation: number
+    zoneId: string
+    action: WorldAction
+  }
+  pet: {
+    position: Vec3
+    rotation: number
+    zoneId: string
+    mood: PetMood
+    action: WorldAction
+    allowPetting: boolean
+  }
+  weather: WeatherMode
+  sentAt: number
+}
+
 export type WorldPacket =
   | { type: 'presence'; presence: PeerPresence }
+  | PresenceDelta
+  | { type: 'presence-request'; sessionId: string; targetSessionId: string }
   | { type: 'leave'; sessionId: string }
   | { type: 'chat'; message: ChatMessage }
   | { type: 'interaction'; interaction: InteractionEvent }

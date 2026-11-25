@@ -11,12 +11,16 @@ const groups = [
 const clients = []
 const latestMeta = new Map()
 const peers = new Map()
+const presences = new Map()
 const groupsByIndex = []
+let deltaPackets = 0
 
 function presenceFor(index) {
   const group = groups[index % groups.length]
   groupsByIndex[index] = group.zoneId
   const lane = Math.floor(index / groups.length)
+  const laneX = (lane % 8) * 1.2
+  const laneZ = Math.floor(lane / 8) * 1.2
   const id = `load-${index}-${Date.now()}`
   return {
     sessionId: id,
@@ -24,7 +28,7 @@ function presenceFor(index) {
       id,
       name: `Load ${index}`,
       color: '#315f56',
-      position: { x: group.x + lane * 1.2, y: 0, z: group.z + lane * 0.8 },
+      position: { x: group.x + laneX, y: 0, z: group.z + laneZ },
       rotation: 0,
       zoneId: group.zoneId,
       action: 'idle',
@@ -44,7 +48,7 @@ function presenceFor(index) {
         traits: [50, 50, 50, 50],
         parts: {},
       },
-      position: { x: group.x + lane * 1.2 + 0.8, y: 0, z: group.z + lane * 0.8 + 0.6 },
+      position: { x: group.x + laneX + 0.8, y: 0, z: group.z + laneZ + 0.6 },
       rotation: 0,
       zoneId: group.zoneId,
       mood: 'happy',
@@ -80,6 +84,7 @@ function openClient(index) {
     socket.on('open', () => {
       clearTimeout(timeout)
       const presence = presenceFor(index)
+      presences.set(index, presence)
       socket.send(JSON.stringify({ type: 'presence', presence }))
       resolve(socket)
     })
@@ -87,22 +92,45 @@ function openClient(index) {
       const packet = JSON.parse(raw.toString())
       if (packet.type === 'world-meta') latestMeta.set(index, packet.meta)
       if (packet.type === 'presence') peers.get(index)?.add(packet.presence.sessionId)
+      if (packet.type === 'presence-delta') deltaPackets += 1
     })
     socket.on('error', reject)
     clients.push(socket)
   })
 }
 
+async function waitForWorldPopulation(expected, timeoutMs) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    const converged = Array.from({ length: clientCount }, (_, index) => latestMeta.get(index)?.totalPlayers)
+      .every(total => total === expected)
+    if (converged) return
+    await new Promise(resolve => setTimeout(resolve, 150))
+  }
+  const observed = Array.from({ length: clientCount }, (_, index) => latestMeta.get(index)?.totalPlayers ?? 0)
+  throw new Error(`World population did not converge to ${expected}: ${observed.join(',')}`)
+}
+
 try {
   await Promise.all(Array.from({ length: clientCount }, (_, index) => openClient(index)))
-  await new Promise(resolve => setTimeout(resolve, 1800))
+  await waitForWorldPopulation(clientCount, 8000)
+  await new Promise(resolve => setTimeout(resolve, 350))
+  for (let index = 0; index < clientCount; index++) {
+    const presence = presences.get(index)
+    if (!presence) continue
+    presence.player.position.x += 0.15
+    presence.pet.position.x += 0.15
+    presence.sentAt = Date.now()
+    clients[index].send(JSON.stringify({ type: 'presence', presence }))
+  }
+  await new Promise(resolve => setTimeout(resolve, 900))
   const health = await fetch(healthUrl).then(response => response.json())
-  const expectedPerClient = Math.ceil(clientCount / groups.length) - 1
   for (let index = 0; index < clientCount; index++) {
     const meta = latestMeta.get(index)
     if (!meta || meta.totalPlayers !== clientCount) {
       throw new Error(`Client ${index} saw ${meta?.totalPlayers ?? 0} players instead of ${clientCount}.`)
     }
+    const expectedPerClient = groupsByIndex.filter(zoneId => zoneId === groupsByIndex[index]).length - 1
     const visible = [...peers.get(index)]
     if (visible.length !== expectedPerClient) {
       const visibleIndexes = visible.map(id => Number(id.split('-')[1])).sort((a, b) => a - b)
@@ -115,13 +143,22 @@ try {
   if (!Number.isInteger(health.telemetry?.packetsDropped) || !Number.isInteger(health.telemetry?.slowClientsClosed)) {
     throw new Error(`Backpressure telemetry is missing: ${JSON.stringify(health.telemetry)}`)
   }
+  if (deltaPackets < clientCount || health.telemetry.presenceDeltaOut < clientCount) {
+    throw new Error(`Presence delta was not exercised under load: client=${deltaPackets}, server=${health.telemetry.presenceDeltaOut}`)
+  }
   console.log(JSON.stringify({
     ok: true,
     clients: clientCount,
     interestRadius: health.limits.interestRadius,
     groups: groups.length,
-    visiblePeersPerClient: expectedPerClient,
+    visiblePeersPerClient: Array.from(new Set(groupsByIndex.map(zoneId => (
+      groupsByIndex.filter(candidate => candidate === zoneId).length - 1
+    )))),
     activeZones: health.activeZones,
+    presenceDeltaPackets: deltaPackets,
+    presenceDeltasOut: health.telemetry.presenceDeltaOut,
+    bytesIn: health.telemetry.bytesIn,
+    bytesOut: health.telemetry.bytesOut,
     packetsDropped: health.telemetry.packetsDropped,
     slowClientsClosed: health.telemetry.slowClientsClosed,
   }, null, 2))

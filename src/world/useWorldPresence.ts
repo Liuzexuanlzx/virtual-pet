@@ -80,6 +80,26 @@ export function useWorldPresence(
           if (previous && previous.sentAt > packet.presence.sentAt) return current
           return { ...current, [packet.presence.sessionId]: packet.presence }
         })
+      } else if (packet.type === 'presence-delta') {
+        if (packet.sessionId === sessionId) return
+        setPeers(current => {
+          const previous = current[packet.sessionId]
+          if (!previous) {
+            postRef.current({ type: 'presence-request', sessionId, targetSessionId: packet.sessionId })
+            return current
+          }
+          if (previous.sentAt > packet.sentAt) return current
+          return {
+            ...current,
+            [packet.sessionId]: {
+              ...previous,
+              player: { ...previous.player, ...packet.player },
+              pet: { ...previous.pet, ...packet.pet },
+              weather: packet.weather,
+              sentAt: packet.sentAt,
+            },
+          }
+        })
       } else if (packet.type === 'leave') {
         setPeers(current => {
           if (!current[packet.sessionId]) return current

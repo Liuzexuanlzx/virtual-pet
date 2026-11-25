@@ -5,6 +5,7 @@ import path from 'node:path'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
+const healthUrl = process.env.WORLD_HEALTH_URL || 'http://127.0.0.1:8787/health'
 const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-ws-check'
 await mkdir(outputDir, { recursive: true })
 
@@ -129,5 +130,20 @@ await pageB.waitForFunction(() => {
 await pageA.bringToFront()
 await pageA.screenshot({ path: path.join(outputDir, 'websocket-world.png'), fullPage: true })
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
-console.log(JSON.stringify({ ok: true, transport: 'websocket', contexts: 2, remoteTravel, maxRemoteStep, outputDir }, null, 2))
+const health = await fetch(healthUrl).then(response => response.json())
+if (!health.telemetry || health.telemetry.presenceDeltaOut < 1 || health.telemetry.fullPresenceOut < 1) {
+  throw new Error(`Presence compression was not used: ${JSON.stringify(health.telemetry)}`)
+}
+console.log(JSON.stringify({
+  ok: true,
+  transport: 'websocket',
+  contexts: 2,
+  remoteTravel,
+  maxRemoteStep,
+  fullPresenceOut: health.telemetry.fullPresenceOut,
+  presenceDeltaOut: health.telemetry.presenceDeltaOut,
+  bytesIn: health.telemetry.bytesIn,
+  bytesOut: health.telemetry.bytesOut,
+  outputDir,
+}, null, 2))
 await browser.close()

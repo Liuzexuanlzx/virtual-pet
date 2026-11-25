@@ -27,7 +27,7 @@ jobs:
       - run: npm run verify
 
   server-smoke:
-    name: WebSocket interest-management smoke test
+    name: WebSocket 64-client protocol and backpressure test
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -53,7 +53,7 @@ jobs:
               exit 1
             fi
           done
-          npm run smoke:load
+          WORLD_LOAD_CLIENTS=64 npm run smoke:load
       - name: Upload server log
         if: always()
         uses: actions/upload-artifact@v4

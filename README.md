@@ -4,11 +4,13 @@ A 3D virtual-pet course project built around a **private Home care loop → shar
 
 The goal is not to imitate a commercial MMO. It is to complete the product chain that course prototypes often omit: pet appearance and care state carry into the world, multiple players and pets coexist, interactions are validated by a server, exploration creates persistent feedback, and 3D rendering has explicit budgets.
 
-> Positioning: **production-inspired course vertical slice**. The project includes a WebSocket primary path, interest management, server-side interaction locks, and a 24-client load test. It still has no accounts, database, authoritative movement simulation, spatial index, transparent sharding, or content moderation, so it must not be described as a production MMO.
+> Positioning: **production-inspired course vertical slice**. The project includes a WebSocket primary path, interest management, server-side interaction locks, and a 24/48/64-client protocol load test. It still has no accounts, database, authoritative movement simulation, spatial index, transparent sharding, or content moderation, so it must not be described as a production MMO.
 
 ![Virtual Pet Home](docs/screenshots/home-v5.png)
 
 ![Virtual Pet entry screen](docs/screenshots/entry-v5.png)
+
+![Virtual Pet shared world](docs/screenshots/world-v6.jpg)
 
 ## Core Experience
 
@@ -43,6 +45,7 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 - WebSocket is the primary multiplayer transport. Same-origin BroadcastChannel remains a browser-only fallback.
 - The server supports up to 64 players and uses **42 m distance + same-zone** interest management.
 - A 24-client automated test verifies that every client shares total population while each client sees only the seven neighbors in its interest group.
+- Nearby peers receive one full presence snapshot, then compact transform/action deltas. A client that observes a delta before the snapshot requests full-state recovery.
 
 ### 4. Exploration is more than a static map
 
@@ -120,8 +123,8 @@ npm run smoke:load
 - `smoke:world`: verifies Home feeding, state carry-over, world discovery, locomotion, speech, cross-tab chat, weather, and shared activity.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
-- `smoke:ws`: verifies presence, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
-- `smoke:load`: verifies 24 clients in three distant interest groups and checks total population plus near-field visibility.
+- `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
+- `smoke:load`: verifies synthetic clients in three distant interest groups and checks total population, near-field visibility, delta traffic, and backpressure telemetry. Set `WORLD_LOAD_CLIENTS` to exercise the 48- or 64-client protocol envelope.
 
 Test evidence defaults to `/tmp/virtual-pet-check`, `/tmp/virtual-pet-character-check`, `/tmp/virtual-pet-ws-check`, and related temporary directories.
 
@@ -139,7 +142,7 @@ src/
   world/
     petWellbeing.ts             Home → World care-state derivation
     useWorldDiscovery.ts        Discovery progress and persistence
-    useWorldPresence.ts         WebSocket transport, reconnect, fallback
+    useWorldPresence.ts         WebSocket snapshot/delta transport, reconnect, fallback
     worldAudio.ts               Procedural ambience
     worldData.ts                Zone, POI, resident, packet, snapshot contracts
   three/
@@ -154,7 +157,7 @@ scripts/
   character-smoke.mjs           Fixed-camera character visual regression
   resolution-smoke.mjs          Adaptive-resolution test
   ws-smoke.mjs                  Two-context WebSocket test
-  ws-load.mjs                   24-client interest-management load test
+  ws-load.mjs                   Configurable 24/48/64-client load test
   validate-world-assets.mjs     GLB, skinning, clip, and triangle validation
 ```
 
@@ -176,6 +179,12 @@ The remaining work is concentrated in accounts and persistent identity, authorit
 The open-source review is documented in [docs/OPEN-SOURCE-RESEARCH.md](docs/OPEN-SOURCE-RESEARCH.md). It catalogs roughly 100 GitHub and Hugging Face projects and separates reusable engineering patterns from visual inspiration.
 
 Rendering and character decisions are also documented in [docs/REALTIME-3D-RESEARCH.md](docs/REALTIME-3D-RESEARCH.md).
+
+## Deployment, Identity, and Capacity
+
+The recommended low-cost hosting topology, measured capacity, stability checklist, GitHub OAuth strategy, minimal Postgres schema, and multi-agent simulation decision are documented in [docs/DEPLOYMENT-AND-IDENTITY.md](docs/DEPLOYMENT-AND-IDENTITY.md).
+
+In short: host the Vite client as static files, run the WebSocket server as a separate persistent Node process, keep guest mode for demos, add GitHub OAuth plus managed Postgres when accounts are needed, and keep LLM agents off the authoritative frame loop.
 
 ## Visual Audit
 
@@ -199,13 +208,13 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 
 ## Repository Operations
 
-- CI runs English-only checks, lint, production build, asset validation, and a WebSocket server smoke test.
+- CI runs English-only checks, lint, production build, asset validation, and a 64-client WebSocket protocol/backpressure test.
 - Dependabot tracks npm and GitHub Actions updates weekly.
 - `CONTRIBUTING.md` and `SECURITY.md` define repository language, verification, and disclosure expectations.
 
 ## Known Boundaries
 
-- No accounts, cloud saves, cross-device identity, or persistent social graph.
+- No accounts, cloud saves, cross-device identity, or persistent social graph. The low-cost GitHub OAuth and Postgres path is defined but not implemented.
 - The WebSocket server validates ranges, interaction distance, rate limits, and target locks, but movement remains client-authoritative.
 - Interest management uses zone + distance scans rather than a spatial grid; capacity is 64 clients with no transparent sharding.
 - The world is course-scale content, not a seamless MMO.

@@ -153,7 +153,14 @@ if (inputLatencyMs > 700) throw new Error(`Movement input latency is too high: $
 await pageA.waitForTimeout(650)
 await pageA.waitForTimeout(1100)
 await pageA.keyboard.up('w')
-await pageA.waitForTimeout(250)
+await pageA.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  const player = state?.players.find(item => item.local)
+  const pet = state?.pets.find(item => item.local)
+  if (!player || !pet) return false
+  const distance = Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z)
+  return distance >= 1.2 && distance <= 4.8
+}, null, { timeout: 2500 })
 const followState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 const followStateInputLatency = followState.lastInputLatencyMs
 if (followStateInputLatency > 250) throw new Error(`In-engine movement latency is too high: ${followStateInputLatency}ms`)

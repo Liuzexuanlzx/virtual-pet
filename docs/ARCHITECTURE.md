@@ -37,7 +37,8 @@ React pages
             ├─ WebSocket primary transport
             ├─ BroadcastChannel fallback
             ├─ exponential reconnect with jitter
-            └─ presence / chat / interaction / weather / activity / meta
+            ├─ full presence / compact presence delta / recovery request
+            └─ chat / interaction / weather / activity / meta
 server/
   └─ world-server.mjs
        ├─ presence normalization
@@ -119,6 +120,21 @@ recipient receives source presence when:
 
 Each client tracks observed sessions. When two clients leave interest range, both receive `leave`, preventing stale entities from remaining forever.
 
+### Presence snapshot and delta protocol
+
+The first presence packet for an observed session carries the complete peer contract: player identity and appearance, pet customization and wellbeing, transform, action, and weather. Later packets use `presence-delta`, which carries only mutable transform and action fields.
+
+```text
+first observation -> presence (full state)
+later updates     -> presence-delta (mutable state)
+missing base      -> presence-request -> presence (full recovery)
+leave interest    -> leave
+```
+
+The client ignores packets older than the cached `sentAt`. If a delta arrives before the full snapshot, it asks the server for the full presence instead of rendering a partial peer. The server tracks which sessions each socket has observed and emits full state again after an interest re-entry or recovery request.
+
+This reduces steady-state bandwidth without weakening late-join or reconnect correctness. Packet-drop and slow-client metrics include full snapshots, deltas, queue drops, and closed slow clients.
+
 `world-meta` is independent of near-field presence:
 
 - `totalPlayers`: total logical population;
@@ -145,7 +161,7 @@ The server currently handles:
 - nearby chat filtering;
 - shared weather and fetch activity state;
 - slow-client backpressure and stale packet dropping;
-- `/health` and `/metrics` snapshots, including queue-drop and slow-client telemetry.
+- `/health` and `/metrics` snapshots, including byte, full-presence, delta, queue-drop, and slow-client telemetry.
 
 The server does not yet handle:
 
@@ -220,13 +236,13 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 - `smoke:character` checks isolated player and pet silhouettes across representative poses.
 - `smoke:resolution` validates adaptive-resolution behavior.
 - `smoke:ws` proves WebSocket transport and samples remote positions to reject packet-sized visual jumps.
-- `smoke:load` runs 24 clients across three interest groups.
+- `smoke:load` runs configurable synthetic populations across three interest groups and asserts population convergence, neighbor counts, delta delivery, and backpressure safety. The protocol envelope has passed at 24, 48, and 64 clients.
 
 ## Future Architecture Work
 
 - authoritative movement with client prediction and reconciliation;
 - spatial hashing or grid-based interest management;
-- binary/delta snapshot encoding and priority scheduling;
+- binary or quantized delta encoding and priority scheduling;
 - transparent sharding and cross-process handoff;
 - persistent identity, saves, moderation, and operational tooling;
 - NavMesh/flow-field navigation and foot IK;

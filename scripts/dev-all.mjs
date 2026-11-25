@@ -14,7 +14,7 @@ function launch(command, args) {
 }
 
 const world = launch(process.execPath, ['server/world-server.mjs'])
-const vite = launch('npm', ['run', 'dev', '--', '--host', '127.0.0.1'])
+const vite = launch('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', process.env.VITE_DEV_PORT || '3000'])
 
 function shutdown(signal = 'SIGINT') {
   for (const child of children) {

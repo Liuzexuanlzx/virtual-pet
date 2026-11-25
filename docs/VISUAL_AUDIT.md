@@ -8,6 +8,43 @@ This audit is intentionally critical. Feature count cannot substitute for commer
 |---|---|
 | ![World v4](screenshots/world-v4.jpg) | ![World v5](screenshots/world-v5.png) |
 
+### Latest runtime validation
+
+| Welcome Plaza | Play Garden | Nearby pet interaction |
+|---|---|---|
+| ![World v6](screenshots/world-v6.jpg) | ![Play Garden v6](screenshots/play-garden-v6.jpg) | ![Interaction v6](screenshots/interaction-v6.jpg) |
+
+The latest Playwright acceptance run checked the rendered output and the underlying scene state together. Visual inspection found connected player limbs, connected pet body parts, paw contact without an obvious floating gap, no duplicate fallback avatar, and no visible static-collider penetration in the captured interaction sequence.
+
+Measured scene checks:
+
+| Check | Result |
+|---|---:|
+| Static colliders | 208 |
+| Player lowest-foot height | 0.2169 m |
+| Pet lowest-foot height | 0.1120 m |
+| Player/pet foot-reference drift | 0.0230 m |
+| Final pet static clearance | 0.5068 m |
+| Last player static clearance | Approximately 0 m |
+| Movement input latency (browser) | 117 ms |
+| Movement input latency (in-engine) | 79.1 ms |
+| Ambient residents | 9 |
+| Observed pet micro-actions | 11 |
+
+Character silhouette regression:
+
+| Capture | IoU | Mean absolute error |
+|---|---:|---:|
+| Pet idle | 0.99676 | 0.00167 |
+| Pet play | 0.99735 | 0.00177 |
+| Pet walk | 0.99727 | 0.00149 |
+| Player idle | 0.90214 | 0.00972 |
+| Player sit | 0.92116 | 0.00724 |
+| Player walk | 0.93503 | 0.00882 |
+| Player wave | 0.90219 | 0.00968 |
+
+The character capture test reported `fallbackVisible: false` and all 14 expected player clips were present. The numeric checks reduce the chance of accepting a visibly broken character, but they still do not replace an artist review of silhouettes, contact poses, and secondary motion.
+
 ## Improvements in the Current Build
 
 - The world now includes 20 zones across roughly 136 m.
