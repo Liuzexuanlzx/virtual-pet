@@ -13,6 +13,8 @@
     "assets:build": "blender --background --factory-startup --python scripts/blender/generate_player_assets.py && blender --background --factory-startup --python scripts/blender/generate_pet_assets.py",
     "validate:assets": "node scripts/validate-world-assets.mjs",
     "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs",
+    "smoke:character": "node scripts/character-smoke.mjs",
+    "smoke:resolution": "node scripts/resolution-smoke.mjs",
     "smoke:ws": "node scripts/ws-smoke.mjs",
     "smoke:load": "node scripts/ws-load.mjs"
   },

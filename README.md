@@ -155,14 +155,18 @@ npm run lint
 npm run build
 npm run validate:assets
 npm run smoke:world
+npm run smoke:character
+npm run smoke:resolution
 npm run smoke:ws
 npm run smoke:load
 ```
 
 - `smoke:world`：Home 喂食 → Fullness 增加 → 进入世界后状态一致 → Field Notes 写入 → Walk/Pet/Speak 动画 → 双标签聊天/天气/共享活动。
+- `smoke:character`：固定机位检查玩家待机/行走/挥手/坐下、宠物待机/行走/玩耍，并执行轮廓视觉回归。
+- `smoke:resolution`：验证高 DPI 渲染上限与低帧率动态分辨率降级。
 - `smoke:ws`：两个隔离浏览器上下文通过 WebSocket 同步 presence 与聊天，而不是同源 BroadcastChannel。
 - `smoke:load`：24 个 WebSocket 客户端分布在 3 个相距超过兴趣半径的区域，验证总在线人数与近场可见集合。
-- `validate:assets`：验证 GLB、Skin、骨骼、动画 Clip、材质、三角形预算与 `.blend` 源文件。
+- `validate:assets`：验证 GLB、Skin、骨骼、动画 Clip、材质、三角形预算、逐顶点四骨权重归一化与 `.blend` 源文件。
 
 截图与测试证据默认写入 `/tmp/virtual-pet-check`、`/tmp/virtual-pet-ws-check`。
 
@@ -209,6 +213,10 @@ scripts/
 - **29** 条仍为设计/未来项
 
 剩余工作主要集中在账号与持久身份、权威移动、空间索引与分片、内容审核、生产资产、导航网格、移动端可用性、长时稳定性和商业级内容生产工具。
+
+## 实时 3D 研究记录
+
+见 [docs/REALTIME-3D-RESEARCH.md](docs/REALTIME-3D-RESEARCH.md)。本轮角色、动态分辨率、模块化与视觉回归的取舍均有外部资料依据。
 
 ## 视觉审计
 

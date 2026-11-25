@@ -160,7 +160,9 @@ Every imported asset must pass:
 7. LOD distance test;
 8. skinning deformation at elbows, knees, neck and tail;
 9. pet outfit clipping test in idle/walk/sit/sleep;
-10. browser screenshot regression.
+10. fallback avatar hidden whenever the animated GLB is active;
+11. shoulder/elbow/hip/knee/ankle seam checks in idle, walk and wave;
+12. browser screenshot regression.
 
 ## Current assets in this repository
 
@@ -175,7 +177,7 @@ Current triangle budget:
 
 | Asset | LOD0 triangles |
 |---|---:|
-| Player | ~28k |
+| Player | ~34k |
 | Pet | ~23k |
 
 Current source and export locations:
@@ -193,6 +195,6 @@ public/models/world/source/*.blend
 
 ## Current limitation
 
-The new assets are real skinned Blender assets with fused voxel-remeshed surfaces, Catmull-Clark refinement and target-driven decimation. They still do not include hand-sculpted facial detail, facial shape keys, textured fur/fabric, high-fidelity hair, cloth simulation, or per-species mesh LODs.
+The new assets are real skinned Blender assets with fused voxel-remeshed surfaces, Catmull-Clark refinement and target-driven decimation. Player skins now use a continuous core, overlapping shoulder joints and clothing overlap at all major transitions. They still do not include hand-sculpted facial detail, facial shape keys, textured fur/fabric, high-fidelity hair, cloth simulation, or per-species mesh LODs.
 
 The next milestone is therefore **asset refinement**, not another runtime-only visual pass.

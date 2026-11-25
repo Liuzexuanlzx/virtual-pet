@@ -137,19 +137,19 @@ def build_armature():
     bone('hips', (0, 0, 0.82), (0, 0, 1.0), 'root')
     bone('spine', (0, 0, 1.0), (0, 0, 1.22), 'hips', True)
     bone('chest', (0, 0, 1.22), (0, 0, 1.45), 'spine', True)
-    bone('neck', (0, 0, 1.45), (0, 0, 1.57), 'chest', True)
-    bone('head', (0, 0, 1.57), (0, 0, 1.88), 'neck', True)
-    bone('jaw', (0, -0.12, 1.66), (0, -0.2, 1.58), 'head')
-    bone('eye.L', (-0.09, -0.2, 1.74), (-0.09, -0.26, 1.74), 'head')
-    bone('eye.R', (0.09, -0.2, 1.74), (0.09, -0.26, 1.74), 'head')
+    bone('neck', (0, 0, 1.4), (0, 0, 1.55), 'chest', True)
+    bone('head', (0, 0, 1.55), (0, 0, 1.88), 'neck', True)
+    bone('jaw', (0, -0.1, 1.65), (0, -0.17, 1.58), 'head')
+    bone('eye.L', (-0.07, -0.16, 1.73), (-0.07, -0.22, 1.73), 'head')
+    bone('eye.R', (0.07, -0.16, 1.73), (0.07, -0.22, 1.73), 'head')
 
     for side, suffix in [(-1, 'L'), (1, 'R')]:
-        bone(f'upper_arm.{suffix}', (side * 0.28, 0, 1.4), (side * 0.36, 0, 1.16), 'chest')
-        bone(f'forearm.{suffix}', (side * 0.36, 0, 1.16), (side * 0.405, 0, 0.9), f'upper_arm.{suffix}', True)
-        bone(f'hand.{suffix}', (side * 0.405, 0, 0.9), (side * 0.42, -0.02, 0.78), f'forearm.{suffix}', True)
-        bone(f'thigh.{suffix}', (side * 0.14, 0, 0.87), (side * 0.15, 0, 0.53), 'hips')
-        bone(f'shin.{suffix}', (side * 0.15, 0, 0.53), (side * 0.15, 0, 0.18), f'thigh.{suffix}', True)
-        bone(f'foot.{suffix}', (side * 0.15, 0, 0.18), (side * 0.15, -0.2, 0.08), f'shin.{suffix}', True)
+        bone(f'upper_arm.{suffix}', (side * 0.245, 0, 1.38), (side * 0.34, 0, 1.15), 'chest')
+        bone(f'forearm.{suffix}', (side * 0.34, 0, 1.15), (side * 0.39, 0, 0.91), f'upper_arm.{suffix}', True)
+        bone(f'hand.{suffix}', (side * 0.39, 0, 0.91), (side * 0.4, -0.02, 0.78), f'forearm.{suffix}', True)
+        bone(f'thigh.{suffix}', (side * 0.12, 0, 0.86), (side * 0.13, 0, 0.52), 'hips')
+        bone(f'shin.{suffix}', (side * 0.13, 0, 0.52), (side * 0.13, 0, 0.2), f'thigh.{suffix}', True)
+        bone(f'foot.{suffix}', (side * 0.13, 0, 0.2), (side * 0.13, -0.19, 0.08), f'shin.{suffix}', True)
 
     bpy.ops.object.mode_set(mode='OBJECT')
     arm_obj.show_in_front = True
@@ -230,8 +230,10 @@ def assign_soft_weights(obj, rig, allowed_bones):
             ((point_segment_distance(point, start, end), name) for name, start, end in bone_segments),
             key=lambda item: item[0],
         )
-        selected = ranked[:2]
-        raw = [(name, 1.0 / ((distance + 0.025) ** 3)) for distance, name in selected]
+        # Four influences are enough for stable elbows, knees and neck while
+        # staying inside the standard JOINTS_0/WEIGHTS_0 glTF budget.
+        selected = ranked[:4]
+        raw = [(name, 1.0 / ((distance + 0.035) ** 3.2)) for distance, name in selected]
         total = sum(weight for _, weight in raw) or 1.0
         for name, weight in raw:
             obj.vertex_groups[name].add([vertex.index], weight / total, 'REPLACE')
@@ -261,132 +263,205 @@ def add_player_geometry(rig, variant):
     white = material('PlayerEyeWhite', '#fff9ef', 0.38)
     blush = material('PlayerBlush', '#de9a91', 0.65)
 
-    head_scale = [(0.24, 0.23, 0.28), (0.27, 0.24, 0.27), (0.25, 0.22, 0.29)][variant]
-    shoulder = 0.265 + variant * 0.012
+    head_scale = [(0.168, 0.158, 0.178), (0.177, 0.163, 0.173), (0.163, 0.153, 0.183)][variant]
+    shoulder = 0.255 + variant * 0.008
     meshes = []
 
-    # Shirt: a continuous fused torso + sleeves silhouette.
-    shirt_parts = [
-        sphere('Torso', (0, 0, 1.14), (0.29, 0.195, 0.38), shirt, None),
-        sphere('Chest', (0, -0.006, 1.36), (0.31, 0.195, 0.24), shirt, None),
-        sphere('Waist', (0, 0, 0.99), (0.255, 0.18, 0.17), shirt, None),
-        torus('Collar', (0, 0, 1.48), 0.16, 0.035, accent, 'chest', rotation=(math.pi / 2, 0, 0)),
+    # Single continuous skin body. It is mostly hidden by clothing, but it
+    # guarantees that shoulders, elbows, wrists, hips, knees and ankles never
+    # reveal background when the skeleton deforms.
+    core_skin_parts = [
+        cylinder_between('Neck', (0, 0, 1.38), (0, 0, 1.6), 0.064, skin, None, radius2=0.077),
+        sphere('Head', (0, 0, 1.76), head_scale, skin, None, 24, 18),
+        sphere('Ear.L', (-0.16, 0, 1.76), (0.024, 0.016, 0.038), skin, None),
+        sphere('Ear.R', (0.16, 0, 1.76), (0.024, 0.016, 0.038), skin, None),
+        sphere('Nose', (0, -0.155, 1.725), (0.019, 0.025, 0.022), skin, None),
+        sphere('TorsoSkin', (0, 0, 1.12), (0.195, 0.135, 0.29), skin, None),
+        sphere('ChestSkin', (0, -0.004, 1.32), (0.22, 0.15, 0.18), skin, None),
+        sphere('HipSkin', (0, 0, 0.88), (0.2, 0.145, 0.15), skin, None),
     ]
     for side, suffix in [(-1, 'L'), (1, 'R')]:
-        shirt_parts.append(sphere(f'Shoulder.{suffix}', (side * shoulder, 0, 1.39), (0.12, 0.12, 0.13), shirt, None))
-        shirt_parts.append(cylinder_between(f'Sleeve.{suffix}', (side * shoulder, 0, 1.39), (side * 0.36, 0, 1.16), 0.09, shirt, None, radius2=0.075))
-    shirt_obj = join_objects(shirt_parts, 'ShirtShell')
-    # The collar keeps its accent material, so only fuse the same-material shell.
-    shirt_parts_only = [obj for obj in [shirt_obj] if obj.name != 'Collar']
-    shirt_obj = smooth_union(shirt_obj, voxel_size=0.016, smooth_iterations=4, target_triangles=6500)
-    assign_soft_weights(shirt_obj, rig, ['spine', 'chest', 'upper_arm.L', 'upper_arm.R'])
-    meshes.append(shirt_obj)
+        hip_pos = (side * 0.11, 0, 0.82)
+        knee_pos = (side * 0.13, 0, 0.5)
+        ankle_pos = (side * 0.13, 0, 0.18)
+        core_skin_parts.extend([
+            cylinder_between(f'ThighSkin.{suffix}', hip_pos, knee_pos, 0.102, skin, None, radius2=0.082),
+            sphere(f'KneeSkin.{suffix}', knee_pos, (0.082, 0.084, 0.082), skin, None),
+            cylinder_between(f'ShinSkin.{suffix}', knee_pos, ankle_pos, 0.075, skin, None, radius2=0.06),
+            sphere(f'AnkleSkin.{suffix}', ankle_pos, (0.057, 0.057, 0.057), skin, None),
+        ])
+    core_skin = join_objects(core_skin_parts, 'BodyCoreSkin')
+    core_skin = smooth_union(core_skin, voxel_size=0.009, smooth_iterations=2, target_triangles=6800)
+    assign_soft_weights(core_skin, rig, [
+        'hips', 'spine', 'chest', 'neck', 'head',
+        'thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'foot.L', 'foot.R',
+    ])
+    meshes.append(core_skin)
 
-    # Pants: one continuous lower-body shell from hips to ankles.
-    pants_parts = [sphere('Hips', (0, 0, 0.89), (0.25, 0.18, 0.2), pants, None)]
+    # Arms are continuous from shoulder ball to fingers, but remain separate
+    # from the torso at the shoulder. The ball overlaps the chest so rotation
+    # never opens an armpit hole or produces a stretched skin membrane.
     for side, suffix in [(-1, 'L'), (1, 'R')]:
-        hip_pos = (side * 0.14, 0, 0.85)
-        knee_pos = (side * 0.15, 0, 0.5)
-        ankle_pos = (side * 0.15, 0, 0.2)
-        pants_parts.append(cylinder_between(f'Thigh.{suffix}', hip_pos, knee_pos, 0.12, pants, None, radius2=0.095))
-        pants_parts.append(sphere(f'Knee.{suffix}', knee_pos, (0.095, 0.1, 0.095), pants, None))
-        pants_parts.append(cylinder_between(f'Shin.{suffix}', knee_pos, ankle_pos, 0.085, pants, None, radius2=0.07))
-    pants_obj = join_objects(pants_parts, 'PantsShell')
-    pants_obj = smooth_union(pants_obj, voxel_size=0.016, smooth_iterations=4, target_triangles=5000)
-    assign_soft_weights(pants_obj, rig, ['hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'])
-    meshes.append(pants_obj)
-
-    # Head + neck skin as a fused organic shell.
-    head_parts = [
-        cylinder_between('Neck', (0, 0, 1.42), (0, 0, 1.58), 0.105, skin, None),
-        sphere('Head', (0, 0, 1.73), head_scale, skin, None, 24, 18),
-        sphere('Ear.L', (-0.24, 0, 1.72), (0.045, 0.025, 0.07), skin, None),
-        sphere('Ear.R', (0.24, 0, 1.72), (0.045, 0.025, 0.07), skin, None),
-        sphere('Nose', (0, -0.226, 1.69), (0.026, 0.035, 0.03), skin, None),
-    ]
-    head_obj = join_objects(head_parts, 'HeadSkin')
-    head_obj = smooth_union(head_obj, voxel_size=0.012, smooth_iterations=3, target_triangles=5000)
-    assign_soft_weights(head_obj, rig, ['neck', 'head'])
-    meshes.append(head_obj)
-
-    # Forearms and hands are fused per side, then smoothly weighted.
-    for side, suffix in [(-1, 'L'), (1, 'R')]:
-        upper_end = (side * 0.36, 0, 1.16)
-        lower_end = (side * 0.405, 0, 0.91)
-        hand_pos = (side * 0.42, -0.01, 0.81)
+        shoulder_pos = (side * shoulder, 0, 1.37)
+        elbow_pos = (side * 0.35, 0, 1.14)
+        wrist_pos = (side * 0.4, 0, 0.91)
+        palm_pos = (side * 0.41, -0.008, 0.81)
         arm_parts = [
-            sphere(f'Elbow.{suffix}', upper_end, (0.075, 0.08, 0.08), skin, None),
-            cylinder_between(f'Forearm.{suffix}', upper_end, lower_end, 0.07, skin, None, radius2=0.06),
-            sphere(f'Palm.{suffix}', hand_pos, (0.075, 0.058, 0.095), skin, None),
-            sphere(f'Thumb.{suffix}', (side * 0.45, -0.055, 0.83), (0.028, 0.035, 0.045), skin, None),
+            sphere(f'ShoulderSkin.{suffix}', shoulder_pos, (0.082, 0.082, 0.088), skin, None),
+            cylinder_between(f'UpperArmSkin.{suffix}', shoulder_pos, elbow_pos, 0.062, skin, None, radius2=0.053),
+            sphere(f'ElbowSkin.{suffix}', elbow_pos, (0.065, 0.068, 0.067), skin, None),
+            cylinder_between(f'ForearmSkin.{suffix}', elbow_pos, wrist_pos, 0.062, skin, None, radius2=0.047),
+            sphere(f'Wrist.{suffix}', wrist_pos, (0.048, 0.048, 0.048), skin, None),
+            sphere(f'Palm.{suffix}', palm_pos, (0.06, 0.042, 0.072), skin, None),
         ]
         arm_obj = join_objects(arm_parts, f'ArmSkin.{suffix}')
-        arm_obj = smooth_union(arm_obj, voxel_size=0.01, smooth_iterations=2, target_triangles=1800)
-        assign_soft_weights(arm_obj, rig, [f'forearm.{suffix}', f'hand.{suffix}'])
+        arm_obj = smooth_union(arm_obj, voxel_size=0.0075, smooth_iterations=2, target_triangles=2050)
+        finger_parts = []
+        for finger in range(4):
+            finger_x = side * 0.41 + (finger - 1.5) * 0.021
+            finger_parts.append(cylinder_between(
+                f'Finger{finger}.{suffix}',
+                (finger_x, -0.017, 0.795),
+                (finger_x, -0.025, 0.72 + (finger % 2) * 0.004),
+                0.0105,
+                skin,
+                None,
+                radius2=0.008,
+            ))
+        finger_parts.append(cylinder_between(
+            f'Thumb.{suffix}',
+            (side * 0.365, -0.018, 0.83),
+            (side * 0.34, -0.072, 0.775),
+            0.014,
+            skin,
+            None,
+            radius2=0.01,
+        ))
+        arm_obj = join_objects([arm_obj] + finger_parts, f'ArmSkin.{suffix}')
+        assign_soft_weights(arm_obj, rig, [f'upper_arm.{suffix}', f'forearm.{suffix}', f'hand.{suffix}'])
         meshes.append(arm_obj)
 
-    # Feet and soles.
+    # Fitted shirt with overlapping elbow caps. The cloth follows both upper
+    # arm and forearm; the continuous skin body beneath handles any seam.
+    shirt_parts = [
+        sphere('Torso', (0, 0, 1.12), (0.205, 0.155, 0.28), shirt, None),
+        sphere('Chest', (0, -0.004, 1.32), (0.23, 0.165, 0.18), shirt, None),
+        sphere('Waist', (0, 0, 0.95), (0.19, 0.148, 0.18), shirt, None),
+    ]
+    shirt_obj = join_objects(shirt_parts, 'ShirtShell')
+    shirt_obj = smooth_union(shirt_obj, voxel_size=0.012, smooth_iterations=3, target_triangles=4700)
+    assign_soft_weights(shirt_obj, rig, ['spine', 'chest'])
+    meshes.append(shirt_obj)
+
+    # Each sleeve is a separate overlapping shell. It rigidly follows the
+    # upper arm instead of being pulled back into the chest during Wave/Cheer.
+    for side, suffix in [(-1, 'L'), (1, 'R')]:
+        shoulder_pos = (side * shoulder, 0, 1.37)
+        elbow_pos = (side * 0.35, 0, 1.14)
+        sleeve_parts = [
+            sphere(f'Shoulder.{suffix}', shoulder_pos, (0.09, 0.093, 0.098), shirt, None),
+            cylinder_between(f'Sleeve.{suffix}', shoulder_pos, elbow_pos, 0.07, shirt, None, radius2=0.057),
+            sphere(f'SleeveElbow.{suffix}', elbow_pos, (0.067, 0.071, 0.073), shirt, None),
+        ]
+        sleeve_obj = join_objects(sleeve_parts, f'SleeveShell.{suffix}')
+        sleeve_obj = smooth_union(sleeve_obj, voxel_size=0.011, smooth_iterations=2, target_triangles=1800)
+        assign_soft_weights(sleeve_obj, rig, [f'upper_arm.{suffix}', f'forearm.{suffix}'])
+        meshes.append(sleeve_obj)
+
+    # Pants overlap both the continuous leg skin and the shoe ankle collars.
+    pants_parts = [
+        sphere('Hips', (0, 0, 0.9), (0.215, 0.16, 0.17), pants, None),
+        sphere('Waistband', (0, 0, 1.0), (0.2, 0.155, 0.1), pants, None),
+    ]
+    for side, suffix in [(-1, 'L'), (1, 'R')]:
+        hip_pos = (side * 0.11, 0, 0.82)
+        knee_pos = (side * 0.13, 0, 0.5)
+        ankle_pos = (side * 0.13, 0, 0.18)
+        pants_parts.append(cylinder_between(f'Thigh.{suffix}', hip_pos, knee_pos, 0.116, pants, None, radius2=0.096))
+        pants_parts.append(sphere(f'Knee.{suffix}', knee_pos, (0.096, 0.1, 0.096), pants, None))
+        pants_parts.append(cylinder_between(f'Shin.{suffix}', knee_pos, ankle_pos, 0.089, pants, None, radius2=0.075))
+        pants_parts.append(cylinder_between(
+            f'AnkleCuff.{suffix}',
+            (side * 0.13, 0, 0.16),
+            (side * 0.13, 0, 0.27),
+            0.08,
+            pants,
+            None,
+            radius2=0.078,
+        ))
+    pants_obj = join_objects(pants_parts, 'PantsShell')
+    pants_obj = smooth_union(pants_obj, voxel_size=0.013, smooth_iterations=3, target_triangles=5300)
+    assign_soft_weights(pants_obj, rig, [
+        'hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R', 'foot.L', 'foot.R',
+    ])
+    meshes.append(pants_obj)
+
+    # Shoes bridge the ankle with a tall collar.
     for side, suffix in [(-1, 'L'), (1, 'R')]:
         foot_parts = [
-            cube(f'Foot.{suffix}', (side * 0.15, -0.08, 0.09), (0.12, 0.22, 0.09), shoes, None, bevel=0.05),
-            cube(f'Sole.{suffix}', (side * 0.15, -0.09, 0.03), (0.115, 0.225, 0.025), shoes, None, bevel=0.025),
+            cube(f'Foot.{suffix}', (side * 0.13, -0.06, 0.08), (0.09, 0.18, 0.072), shoes, None, bevel=0.03),
+            cube(f'Sole.{suffix}', (side * 0.13, -0.072, 0.027), (0.088, 0.185, 0.022), shoes, None, bevel=0.018),
+            cylinder_between(
+                f'Ankle.{suffix}',
+                (side * 0.13, 0, 0.11),
+                (side * 0.13, 0, 0.26),
+                0.068,
+                shoes,
+                None,
+                radius2=0.073,
+            ),
         ]
         foot_obj = join_objects(foot_parts, f'Shoe.{suffix}')
-        foot_obj.data.calc_loop_triangles()
-        if len(foot_obj.data.loop_triangles) > 700:
-            decimate = foot_obj.modifiers.new('ShoeBudget', 'DECIMATE')
-            decimate.ratio = 700 / len(foot_obj.data.loop_triangles)
-            bpy.context.view_layer.objects.active = foot_obj
-            bpy.ops.object.modifier_apply(modifier=decimate.name)
-        assign_soft_weights(foot_obj, rig, [f'foot.{suffix}'])
+        foot_obj = smooth_union(foot_obj, voxel_size=0.01, smooth_iterations=2, target_triangles=1000)
+        assign_soft_weights(foot_obj, rig, [f'shin.{suffix}', f'foot.{suffix}'])
         meshes.append(foot_obj)
 
-    # Hair pieces are fused per style to avoid helmet-like disconnected plates.
-    hair_parts = [sphere('HairCap', (0, 0.015, 1.84), (0.275, 0.235, 0.19), hair, None)]
+    # Hair follows the smaller head silhouette instead of reading as a helmet.
+    hair_parts = [sphere('HairCap', (0, 0.01, 1.84), (0.176, 0.147, 0.12), hair, None)]
     if variant == 0:
         hair_parts += [
-            sphere('HairBang.L', (-0.12, -0.18, 1.84), (0.11, 0.08, 0.2), hair, None),
-            sphere('HairBang.R', (0.1, -0.17, 1.85), (0.12, 0.075, 0.18), hair, None),
-            sphere('HairBack', (0, 0.16, 1.67), (0.22, 0.13, 0.34), hair, None),
+            sphere('HairBang.L', (-0.075, -0.122, 1.84), (0.07, 0.043, 0.12), hair, None),
+            sphere('HairBang.R', (0.065, -0.12, 1.85), (0.075, 0.04, 0.105), hair, None),
+            sphere('HairBack', (0, 0.098, 1.74), (0.135, 0.075, 0.19), hair, None),
         ]
     elif variant == 1:
         hair_parts += [
-            sphere('HairBang', (0, -0.17, 1.88), (0.22, 0.07, 0.13), hair, None),
-            sphere('HairBun', (0, 0.19, 1.96), (0.13, 0.13, 0.13), hair, None),
-            sphere('HairSide.L', (-0.2, 0.03, 1.68), (0.07, 0.12, 0.23), hair, None),
-            sphere('HairSide.R', (0.2, 0.03, 1.68), (0.07, 0.12, 0.23), hair, None),
+            sphere('HairBang', (0, -0.12, 1.87), (0.14, 0.04, 0.078), hair, None),
+            sphere('HairBun', (0, 0.12, 1.925), (0.078, 0.078, 0.078), hair, None),
+            sphere('HairSide.L', (-0.138, 0.018, 1.745), (0.04, 0.072, 0.135), hair, None),
+            sphere('HairSide.R', (0.138, 0.018, 1.745), (0.04, 0.072, 0.135), hair, None),
         ]
     else:
         hair_parts += [
-            sphere('HairSweep', (0.04, -0.17, 1.86), (0.24, 0.08, 0.15), hair, None),
-            cube('HairTail', (0, 0.22, 1.58), (0.09, 0.11, 0.35), hair, None, rotation=(0.15, 0, 0), bevel=0.05),
+            sphere('HairSweep', (0.022, -0.118, 1.86), (0.155, 0.045, 0.095), hair, None),
+            cube('HairTail', (0, 0.14, 1.7), (0.055, 0.065, 0.2), hair, None, rotation=(0.12, 0, 0), bevel=0.035),
         ]
     hair_obj = join_objects(hair_parts, 'HairShell')
-    hair_obj = smooth_union(hair_obj, voxel_size=0.012, smooth_iterations=3, target_triangles=3000)
+    hair_obj = smooth_union(hair_obj, voxel_size=0.0085, smooth_iterations=2, target_triangles=2300)
     assign_soft_weights(hair_obj, rig, ['head'])
     meshes.append(hair_obj)
 
-    # Eyes, mouth and facial marks keep dedicated control bones.
+    # Smaller face proportions and a visible neck separate head from torso.
     face_parts = [
-        sphere('EyeWhite.L', (-0.09, -0.218, 1.74), (0.055, 0.022, 0.06), white, 'eye.L'),
-        sphere('Pupil.L', (-0.09, -0.238, 1.74), (0.026, 0.012, 0.032), dark, 'eye.L'),
-        sphere('EyeWhite.R', (0.09, -0.218, 1.74), (0.055, 0.022, 0.06), white, 'eye.R'),
-        sphere('Pupil.R', (0.09, -0.238, 1.74), (0.026, 0.012, 0.032), dark, 'eye.R'),
-        sphere('Mouth', (0, -0.223, 1.62), (0.055, 0.018, 0.018), dark, 'jaw'),
-        cube('Brow.L', (-0.095, -0.219, 1.82), (0.055, 0.012, 0.008), dark, 'head', rotation=(0, 0, -0.08), bevel=0.005),
-        cube('Brow.R', (0.095, -0.219, 1.82), (0.055, 0.012, 0.008), dark, 'head', rotation=(0, 0, 0.08), bevel=0.005),
-        sphere('Cheek.L', (-0.17, -0.205, 1.63), (0.045, 0.012, 0.025), blush, 'head'),
-        sphere('Cheek.R', (0.17, -0.205, 1.63), (0.045, 0.012, 0.025), blush, 'head'),
+        sphere('EyeWhite.L', (-0.06, -0.144, 1.755), (0.036, 0.014, 0.041), white, 'eye.L'),
+        sphere('Pupil.L', (-0.06, -0.154, 1.755), (0.017, 0.007, 0.021), dark, 'eye.L'),
+        sphere('EyeWhite.R', (0.06, -0.144, 1.755), (0.036, 0.014, 0.041), white, 'eye.R'),
+        sphere('Pupil.R', (0.06, -0.154, 1.755), (0.017, 0.007, 0.021), dark, 'eye.R'),
+        sphere('Mouth', (0, -0.16, 1.675), (0.037, 0.01, 0.011), dark, 'jaw'),
+        cube('Brow.L', (-0.062, -0.151, 1.805), (0.038, 0.007, 0.005), dark, 'head', rotation=(0, 0, -0.06), bevel=0.0035),
+        cube('Brow.R', (0.062, -0.151, 1.805), (0.038, 0.007, 0.005), dark, 'head', rotation=(0, 0, 0.06), bevel=0.0035),
+        sphere('Cheek.L', (-0.116, -0.14, 1.7), (0.03, 0.007, 0.017), blush, 'head'),
+        sphere('Cheek.R', (0.116, -0.14, 1.7), (0.03, 0.007, 0.017), blush, 'head'),
     ]
     meshes.extend(face_parts)
 
-    # Accent details.
-    meshes.append(torus('Scarf', (0, 0, 1.49), 0.18, 0.035, accent, 'chest', rotation=(math.pi / 2, 0, 0)))
-    meshes.append(cube('ScarfTail', (0.08, -0.2, 1.38), (0.08, 0.025, 0.18), accent, 'chest', rotation=(0.1, 0, 0.2), bevel=0.025))
-    meshes.append(cube('Belt', (0, 0, 0.98), (0.25, 0.19, 0.045), accent, 'hips', bevel=0.02))
+    for side, suffix in [(-1, 'L'), (1, 'R')]:
+        cuff = torus(f'Cuff.{suffix}', (side * 0.4, 0, 0.93), 0.048, 0.009, accent, f'forearm.{suffix}')
+        cuff.scale = (1, 1, 0.72)
+        meshes.append(cuff)
     if variant == 2:
-        meshes.append(cube('Satchel', (0.27, 0.08, 1.08), (0.15, 0.09, 0.17), accent, 'spine', rotation=(0, 0, -0.12), bevel=0.04))
-        meshes.append(cylinder_between('SatchelStrap', (-0.2, -0.13, 1.41), (0.27, 0.03, 1.18), 0.018, accent, 'chest'))
+        meshes.append(cube('Satchel', (0.22, 0.07, 1.07), (0.1, 0.065, 0.125), accent, 'spine', rotation=(0, 0, -0.12), bevel=0.03))
+        meshes.append(cylinder_between('SatchelStrap', (-0.16, -0.1, 1.4), (0.22, 0.025, 1.17), 0.014, accent, 'chest'))
 
     body = join_objects(meshes, 'PlayerSkinnedMesh')
     body.data.name = 'PlayerSkinnedMesh'
