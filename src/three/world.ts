@@ -1794,6 +1794,24 @@ export class WorldScene {
     }
     this.environment.waterBump.offset.x = this.clock.elapsedTime * 0.012
     this.environment.waterBump.offset.y = this.clock.elapsedTime * 0.021
+    this.environment.waterfallMaterial.uniforms.uTime.value = this.clock.elapsedTime
+    const mist = this.environment.waterfallMist
+    const mistPositions = mist.geometry.getAttribute('position') as THREE.BufferAttribute
+    for (let i = 0; i < mistPositions.count; i++) {
+      const drift = (i % 7 - 3) * 0.008
+      let y = mistPositions.getY(i) + dt * (0.1 + (i % 5) * 0.018)
+      let x = mistPositions.getX(i) + Math.sin(this.clock.elapsedTime * 0.9 + i * 1.7) * dt * 0.035 + drift * dt
+      let z = mistPositions.getZ(i) + Math.cos(this.clock.elapsedTime * 0.7 + i * 1.3) * dt * 0.02
+      if (y > 1.8) {
+        y = 0.12 + (i % 4) * 0.035
+        x = 23.4 + (Math.random() - 0.5) * 2.45
+        z = -59.3 + (Math.random() - 0.5) * 0.8
+      }
+      mistPositions.setXYZ(i, x, y, z)
+    }
+    mistPositions.needsUpdate = true
+    const mistMaterial = mist.material as THREE.PointsMaterial
+    mistMaterial.opacity = 0.2 + Math.sin(this.clock.elapsedTime * 1.35) * 0.035
     if (this.environment.rain.visible) {
       const positions = this.environment.rain.geometry.getAttribute('position') as THREE.BufferAttribute
       const player = localPlayer?.group.position
