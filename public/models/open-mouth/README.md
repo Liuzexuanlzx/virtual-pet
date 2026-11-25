@@ -1,11 +1,11 @@
-# Momo 张嘴模型
+# Momo Open-Mouth Models
 
-Fox、Bear、Rabbit、Chubby、Calico、Boo、Wisp、Bunny、Axolotl、Bitsy 各有一个完整的 `名称.glb`。
+Complete GLB files are provided for Fox, Bear, Rabbit, Chubby, Calico, Boo, Wisp, Bunny, Axolotl, and Bitsy.
 
-这些完整模型可以独立导入 Figma 支持的 3D 插件、Blender 或其他 glTF 查看器。模型已统一为 Y 轴向上并落地；Wisp 正面朝向 -X，其余朝向 +Z。
+These complete models can be imported into Figma-compatible 3D plugins, Blender, or other glTF viewers. All models use Y-up and are grounded. Wisp faces -X; the other variants face +Z.
 
-同名 `名称.mouth.glb` 仅包含口腔与舌头，供网页轻量加载使用。网页把它接到当前形象上，保留颜色、大小及饰品；通过嘴部网格的纵向缩放完成开合，喂食结束隐藏嘴部并恢复原表情。不是下颌骨骼动画，也没有重新雕刻原始头部拓扑。
+The matching `name.mouth.glb` files contain only the mouth cavity and tongue for lightweight web loading. The app attaches them to the current pet while preserving color, size, and accessories. Mouth opening is implemented by scaling the mesh vertically. This is not jaw-bone animation and does not remesh the original head topology.
 
-完整模型以原素材为基础加入口腔与舌头，原模型许可仍适用。请同时保留上一级目录中的 `downloaded-assets-credits.txt`、`bitsy.LICENSE.txt` 和 `chubby_cat.LICENSE.txt`，分发及使用范围以这些原始说明为准。
+The complete variants add a mouth cavity and tongue to the original assets; the original model licenses still apply. Keep `downloaded-assets-credits.txt`, `bitsy.LICENSE.txt`, and `chubby_cat.LICENSE.txt` from the parent directory when redistributing or reusing these files.
 
-生成入口：项目根目录 `scripts/generate-mouths.mjs`。嘴部位置与尺寸按每个形象分别设置。
+Generation entry point: `scripts/generate-mouths.mjs` at the project root. Mouth position and scale are configured per character.

@@ -155,6 +155,10 @@ function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: num
   return playerPosition.clone().addScaledVector(heading, forward).addScaledVector(shoulder, right)
 }
 
+function frameRateAlpha(rate: number, dt: number) {
+  return 1 - Math.exp(-rate * dt)
+}
+
 function angleLerp(current: number, target: number, alpha: number) {
   let delta = ((target - current + Math.PI * 3) % (Math.PI * 2)) - Math.PI
   if (Math.abs(delta) > Math.PI) delta -= Math.sign(delta) * Math.PI * 2
@@ -1442,15 +1446,19 @@ export class WorldScene {
         this.inputStartedAt = 0
       }
       const speed = running ? 6.6 : 3.9
-      player.group.position.addScaledVector(direction, speed * dt)
-      this.resolvePosition(player.group.position, 0.33)
-      this.resolveDynamicOverlap(this.localPlayerId, player.group.position, 0.33)
+      const distance = speed * dt
+      const substeps = Math.max(1, Math.ceil(distance / 0.12))
+      for (let step = 0; step < substeps; step++) {
+        player.group.position.addScaledVector(direction, distance / substeps)
+        this.resolvePosition(player.group.position, 0.33)
+        this.resolveDynamicOverlap(this.localPlayerId, player.group.position, 0.33)
+      }
       const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(direction.x, direction.z)
-      player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, this.viewMode === 'first' ? 0.28 : 0.18)
+      player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, frameRateAlpha(this.viewMode === 'first' ? 20 : 12, dt))
       player.action = running ? 'run' : 'walk'
     } else {
       if (this.viewMode === 'first') {
-        player.group.rotation.y = angleLerp(player.group.rotation.y, this.cameraYaw + Math.PI, 0.18)
+        player.group.rotation.y = angleLerp(player.group.rotation.y, this.cameraYaw + Math.PI, frameRateAlpha(12, dt))
       }
       if (Date.now() > player.actionUntil) player.action = 'idle'
     }
@@ -1466,7 +1474,7 @@ export class WorldScene {
       direction.y = 0
       const step = Math.min(distance, (entity.isRemote ? 5.8 : 1.8) * dt)
       entity.group.position.addScaledVector(direction.normalize(), step)
-      entity.group.rotation.y = angleLerp(entity.group.rotation.y, Math.atan2(direction.x, direction.z), 0.18)
+      entity.group.rotation.y = angleLerp(entity.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(12, dt))
       entity.walkPhase += dt * 7
     }
     if (!entity.isRemote) {
@@ -1610,7 +1618,7 @@ export class WorldScene {
       }
     }
 
-    entity.avatar.head.rotation.y = angleLerp(entity.avatar.head.rotation.y, gazeYaw, 0.08)
+    entity.avatar.head.rotation.y = angleLerp(entity.avatar.head.rotation.y, gazeYaw, frameRateAlpha(5, dt))
     entity.avatar.head.rotation.x = speaking ? Math.sin(this.clock.elapsedTime * 7.5) * 0.03 : Math.sin(this.clock.elapsedTime * 0.8 + entity.lookPhase) * 0.015
     entity.avatar.eyes.forEach(eye => { eye.scale.y = blink ? 0.12 : 1 })
     entity.avatar.mouth.scale.y = speaking ? 0.5 + Math.abs(Math.sin(this.clock.elapsedTime * 11)) * 1.5 : 0.5
@@ -1731,10 +1739,14 @@ export class WorldScene {
         const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
         const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
         const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed
-        pet.group.position.addScaledVector(direction.normalize(), Math.min(distance, speed * dt))
-        this.resolvePosition(pet.group.position, 0.2)
-        this.resolveDynamicOverlap(pet.id, pet.group.position, pet.isLocal ? 0.24 : 0.2)
-        pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), 0.2)
+        const travel = Math.min(distance, speed * dt)
+        const substeps = Math.max(1, Math.ceil(travel / 0.12))
+        for (let step = 0; step < substeps; step++) {
+          pet.group.position.addScaledVector(direction.normalize(), travel / substeps)
+          this.resolvePosition(pet.group.position, 0.2)
+          this.resolveDynamicOverlap(pet.id, pet.group.position, pet.isLocal ? 0.24 : 0.2)
+        }
+        pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(13, dt))
       }
       if (pet.busyUntil > 0 && nowMs > pet.busyUntil) {
         pet.busyUntil = 0
@@ -1806,7 +1818,7 @@ export class WorldScene {
       if (petGaze && pet.rig.head.children.length) {
         const desired = Math.atan2(petGaze.x - pet.group.position.x, petGaze.z - pet.group.position.z) - pet.group.rotation.y
         const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
-        pet.rig.head.rotation.y = angleLerp(pet.rig.head.rotation.y, THREE.MathUtils.clamp(wrapped, -0.5, 0.5), 0.07)
+        pet.rig.head.rotation.y = angleLerp(pet.rig.head.rotation.y, THREE.MathUtils.clamp(wrapped, -0.5, 0.5), frameRateAlpha(4.3, dt))
         pet.rig.head.rotation.x = Math.sin(this.clock.elapsedTime * 1.25 + pet.wanderAt * 0.0001) * 0.025
       }
       const auraMaterial = pet.aura.material as THREE.MeshBasicMaterial
