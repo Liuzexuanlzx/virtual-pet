@@ -265,6 +265,82 @@ function addCascadeRibbon(
   return mesh
 }
 
+function createMistTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 128
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(64, 64, 2, 64, 64, 62)
+  gradient.addColorStop(0, 'rgba(255,255,255,.85)')
+  gradient.addColorStop(0.35, 'rgba(255,255,255,.38)')
+  gradient.addColorStop(1, 'rgba(255,255,255,0)')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 128, 128)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = 'waterfall-mist-soft'
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+function createWaterfallMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uOpacity: { value: 0.72 },
+      uDeepColor: { value: new THREE.Color('#6aaeb4') },
+      uFoamColor: { value: new THREE.Color('#efffff') },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      void main() {
+        vUv = uv;
+        vec3 transformed = position;
+        transformed.x += sin(uv.y * 17.0 + uTime * 1.5) * 0.018 * (0.35 + uv.y);
+        transformed.z += sin(uv.y * 11.0 - uTime * 2.1) * 0.012;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime;
+      uniform float uOpacity;
+      uniform vec3 uDeepColor;
+      uniform vec3 uFoamColor;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float noise21(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+                   mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+
+      void main() {
+        float edge = smoothstep(0.0, 0.15, vUv.x) * smoothstep(1.0, 0.85, vUv.x);
+        float topAndBottom = smoothstep(0.0, 0.055, vUv.y) * smoothstep(1.0, 0.94, vUv.y);
+        float flowA = noise21(vec2(vUv.x * 18.0 + uTime * 0.08, vUv.y * 2.1 - uTime * 1.55));
+        float flowB = noise21(vec2(vUv.x * 43.0 - uTime * 0.16, vUv.y * 4.3 - uTime * 2.35));
+        float broad = noise21(vec2(vUv.x * 7.0, vUv.y * 1.45 - uTime * 0.72));
+        float threads = smoothstep(0.48, 0.78, flowA) * 0.68 + smoothstep(0.68, 0.9, flowB) * 0.32;
+        float splash = smoothstep(0.22, 0.0, vUv.y) * (0.3 + noise21(vec2(vUv.x * 20.0, uTime * 0.8)) * 0.7);
+        float alpha = edge * topAndBottom * (0.1 + broad * 0.1 + threads * 0.3 + splash * 0.34);
+        vec3 color = mix(uDeepColor, uFoamColor, 0.2 + threads * 0.56 + splash * 0.46);
+        gl_FragColor = vec4(color, alpha * uOpacity);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })
+}
+
 function addCliffMass(
   root: THREE.Group,
   x: number,
@@ -693,6 +769,8 @@ export interface WorldEnvironment {
   lightning: THREE.DirectionalLight
   water: THREE.Mesh
   waterBump: THREE.Texture
+  waterfallMaterial: THREE.ShaderMaterial
+  waterfallMist: THREE.Points
   rain: THREE.Points
   rainSplashes: THREE.Points
   fireflies: THREE.Points
@@ -1459,21 +1537,32 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     [16.5, 3.1, -62.4, 0, 171], [19.4, 3.45, -62.7, 2, 181], [22.4, 3.55, -62.8, 1, 191],
     [25.6, 3.5, -62.7, 0, 201], [28.7, 3.3, -62.5, 2, 211], [30.4, 2.95, -62.3, 1, 221],
   ] as const) addLeafBurst(V3(x, y, z), 0.82, tone, 18, seed)
-  const waterSheet = new THREE.MeshStandardMaterial({
-    color: '#91d1d2',
-    emissive: '#4f9fa8',
-    emissiveIntensity: 0.34,
-    roughness: 0.2,
-    metalness: 0.06,
-    transparent: true,
-    opacity: 0.34,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  })
-  for (const [x, width, height, yBottom, seed] of [
-    [22.28, 0.34, 2.15, 0.14, 0.8], [22.83, 0.48, 2.52, 0.12, 1.4],
-    [23.4, 0.68, 2.76, 0.1, 1.7], [23.98, 0.43, 2.38, 0.14, 2.2], [24.54, 0.3, 2.08, 0.16, 2.8],
-  ] as const) addCascadeRibbon(root, x, yBottom, -59.55 - (x - 23.4) * 0.05, width, height, waterSheet, seed)
+  const waterfallMaterial = createWaterfallMaterial()
+  const waterfall = addCascadeRibbon(root, 23.4, 0.1, -59.55, 1.92, 2.74, waterfallMaterial, 1.7)
+  waterfall.renderOrder = 3
+  const mistPositions = new Float32Array(110 * 3)
+  for (let i = 0; i < 110; i++) {
+    mistPositions[i * 3] = 23.4 + (pseudoRandom(i + 401) - 0.5) * 2.55
+    mistPositions[i * 3 + 1] = 0.12 + pseudoRandom(i + 439) * 1.15
+    mistPositions[i * 3 + 2] = -59.3 + (pseudoRandom(i + 473) - 0.5) * 0.82
+  }
+  const mistGeometry = new THREE.BufferGeometry()
+  mistGeometry.setAttribute('position', new THREE.BufferAttribute(mistPositions, 3))
+  const waterfallMist = new THREE.Points(
+    mistGeometry,
+    new THREE.PointsMaterial({
+      map: createMistTexture(),
+      color: '#e7ffff',
+      size: 0.24,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      alphaTest: 0.01,
+      blending: THREE.AdditiveBlending,
+    }),
+  )
+  waterfallMist.renderOrder = 4
+  root.add(waterfallMist)
   for (let i = 0; i < 5; i++) {
     addMesh(root, new THREE.RingGeometry(0.2 + i * 0.13, 0.23 + i * 0.13, 32), flatMaterial('#e5fbfa', 0.28 - i * 0.04), V3(23.4, 0.095, -59.16 + i * 0.12), undefined, new THREE.Euler(-Math.PI / 2, 0, 0)).castShadow = false
   }
@@ -1692,6 +1781,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     lightning,
     water: pond,
     waterBump: textures.waterBump,
+    waterfallMaterial,
+    waterfallMist,
     rain,
     rainSplashes,
     fireflies,
