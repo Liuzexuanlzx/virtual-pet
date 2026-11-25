@@ -138,6 +138,7 @@ const pageB = await context.newPage()
 watch(pageB, 'B')
 await enter(pageB, 'Noah')
 await pageA.waitForTimeout(1200)
+await pageA.waitForFunction(() => document.body.innerText.includes('18 online'), null, { timeout: 8000 })
 const onlineText = await pageA.locator('body').innerText()
 if (!onlineText.includes('18 online')) throw new Error(`Expected two live tabs to show 18 online. Body: ${onlineText.slice(0, 500)}`)
 
