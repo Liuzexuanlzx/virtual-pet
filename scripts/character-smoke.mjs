@@ -29,7 +29,10 @@ await page.goto(baseUrl, { waitUntil: 'networkidle' })
 await page.getByLabel('Your meadow name').fill('Character QA')
 await page.getByRole('button', { name: /Enter the meadow/i }).click()
 await page.waitForFunction(() => !!window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.animated, null, { timeout: 20000 })
-await page.waitForFunction(() => !!window.__virtualPetWorldScene?.debugState().pets.find(pet => pet.local)?.animated, null, { timeout: 20000 })
+await page.waitForFunction(() => {
+  const pet = window.__virtualPetWorldScene?.debugState().pets.find(item => item.local)
+  return pet?.animated === true && pet.visualSource === 'home'
+}, null, { timeout: 20000 })
 await page.keyboard.press('v')
 await page.waitForFunction(() => {
   const local = window.__virtualPetWorldScene?.debugState().players.find(player => player.local)
@@ -51,8 +54,9 @@ const captures = await page.evaluate(() => {
   scene.composer.setSize(720, 760)
   const localPlayer = [...scene.players.values()].find(player => player.isLocal)
   const localPet = [...scene.pets.values()].find(pet => pet.isLocal)
+  const petPoseAudit = {}
   for (const child of localPlayer.group.children) child.visible = child === localPlayer.animated.root
-  for (const child of localPet.group.children) child.visible = child === localPet.animated.root
+  for (const child of localPet.group.children) child.visible = child === localPet.model
   for (const player of scene.players.values()) {
     player.group.visible = player === localPlayer
     player.label.visible = false
@@ -61,7 +65,7 @@ const captures = await page.evaluate(() => {
   for (const pet of scene.pets.values()) {
     pet.group.visible = pet === localPet
     pet.label.visible = false
-    pet.model.visible = false
+    pet.model.visible = pet === localPet
   }
 
   const poseRig = (rig, clipName, time, options) => {
@@ -107,9 +111,8 @@ const captures = await page.evaluate(() => {
     localPet.group.visible = true
     localPet.group.position.set(0, 0, 0)
     localPet.group.rotation.y = 0
-    localPet.animated.root.visible = true
-    localPet.model.visible = false
-    poseRig(localPet.animated, clip, time, options)
+    localPet.model.visible = true
+    petPoseAudit[options.action] = scene.debugPosePet(String(options.action).toLowerCase(), time)
     scene.camera.aspect = 720 / 760
     scene.camera.position.set(0, 0.9, 2.55)
     scene.camera.fov = 38
@@ -119,7 +122,7 @@ const captures = await page.evaluate(() => {
     return scene.canvas.toDataURL('image/jpeg', 0.92)
   }
 
-  return {
+  const images = {
     'player-idle.jpg': renderPlayer('Idle', 0.9, { action: 'idle', elapsed: 1.2, phaseOffset: 0.35 }),
     'player-walk.jpg': renderPlayer('Walk', 0.45, { action: 'walk', moving: true, walkPhase: 1.35, elapsed: 1.2, phaseOffset: 0.35 }),
     'player-wave.jpg': renderPlayer('Wave', 0.42, { action: 'wave', elapsed: 0.42, phaseOffset: 0.35 }),
@@ -128,6 +131,8 @@ const captures = await page.evaluate(() => {
     'pet-walk.jpg': renderPet('Walk', 0.42, { action: 'walk', moving: true, walkPhase: 1.2, elapsed: 1.1, phaseOffset: 1.25 }),
     'pet-play.jpg': renderPet('Play', 0.35, { action: 'play', elapsed: 0.35, phaseOffset: 1.25 }),
   }
+  window.__virtualPetPoseAudit = petPoseAudit
+  return images
 })
 
 for (const [name, dataUrl] of Object.entries(captures)) {
@@ -149,6 +154,7 @@ if (updateReferences) {
 }
 
 const state = await page.evaluate(() => window.__virtualPetWorldScene.debugState())
+const petPoseAudit = await page.evaluate(() => window.__virtualPetPoseAudit)
 const local = state.players.find(player => player.local)
 const localPet = state.pets.find(pet => pet.local)
 if (!local?.animated || local.avatarVisible !== true || local.fallbackVisible !== false) {
@@ -160,6 +166,15 @@ if ((local.surfaceDetail?.coverage ?? 0) < 0.6) {
 }
 if ((localPet?.surfaceDetail?.coverage ?? 0) < 0.6) {
   throw new Error(`Pet micro-surface coverage is too low: ${JSON.stringify(localPet?.surfaceDetail)}`)
+}
+const uniquePetPoses = new Set(Object.values(petPoseAudit ?? {}).map(pose => JSON.stringify([
+  pose?.positionY?.toFixed(4),
+  pose?.rotationX?.toFixed(4),
+  pose?.rotationY?.toFixed(4),
+  pose?.rotationZ?.toFixed(4),
+])))
+if (!petPoseAudit || uniquePetPoses.size < 2) {
+  throw new Error(`Pet world-action poses are not visually distinct: ${JSON.stringify(petPoseAudit)}`)
 }
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({
@@ -175,5 +190,6 @@ console.log(JSON.stringify({
     player: local.surfaceDetail,
     pet: localPet.surfaceDetail,
   },
+  petPoseAudit,
 }, null, 2))
 await browser.close()

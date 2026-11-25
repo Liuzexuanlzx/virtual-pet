@@ -113,7 +113,7 @@ Two concurrent WebGL contexts reduce headless FPS further because they share sof
 2. **Animation remains procedurally generated.** Walk, run, turn, sit, and social actions do not have professional animator polish or full foot locking.
 3. **Crystal Falls still reads as assembled procedural rocks.** Irregular geometry helps, but it does not replace an authored cliff kit.
 4. **Lavender Farm remains symbolic.** The greenhouse lacks realistic glass reflection, mullions, soil depth, and vegetation density.
-5. **Only four pet body families exist.** Other Home species map to the closest GLB.
+5. **World-pet identity now matches all 10 Home species, but skeletal animation depth is limited.** The shared models use a procedural world-action layer rather than production clips for every species.
 6. **No NavMesh or full IK.** Pet steering and pose grounding are not commercial behavior quality.
 7. **No production mobile UX.** Small-screen usability needs dedicated testing.
 

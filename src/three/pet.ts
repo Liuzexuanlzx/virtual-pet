@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { createGLTFLoader } from './gltfLoader'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { darken, hexToHsl, hslToHex, lighten, resolvePart } from '../lib/color'
+import { getSurfaceNormalTexture } from './surfaceDetail'
 import type { AccessoryPos, PartColor, PartId, PetCustom, Species } from '../types/pet'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
@@ -27,6 +28,16 @@ function mat(color: string, roughness = 0.85, metalness = 0.0) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness })
 }
 
+function withFurDetail<T extends THREE.Material>(material: T): T {
+  const standard = material as unknown as THREE.MeshStandardMaterial
+  if (standard.isMeshStandardMaterial && !standard.normalMap) {
+    standard.normalMap = getSurfaceNormalTexture('fur', [2, 2], 73)
+    standard.normalScale.set(0.28, 0.28)
+    standard.userData.surfaceDetail = 'fur'
+  }
+  return material
+}
+
 function gradientTexture(c1: string, c2: string, dir: 'v' | 'h'): THREE.Texture {
   const c = document.createElement('canvas')
   c.width = c.height = 256
@@ -43,8 +54,8 @@ function gradientTexture(c1: string, c2: string, dir: 'v' | 'h'): THREE.Texture 
 
 /** a part material: solid color or vertical / horizontal gradient */
 function partMat(pc: PartColor, roughness = 0.85): THREE.MeshStandardMaterial {
-  if (pc.mode === 'solid') return mat(pc.c1, roughness)
-  return new THREE.MeshStandardMaterial({ map: gradientTexture(pc.c1, pc.c2, pc.mode === 'vertical' ? 'v' : 'h'), roughness })
+  if (pc.mode === 'solid') return withFurDetail(mat(pc.c1, roughness))
+  return withFurDetail(new THREE.MeshStandardMaterial({ map: gradientTexture(pc.c1, pc.c2, pc.mode === 'vertical' ? 'v' : 'h'), roughness }))
 }
 
 function shadowTexture(): THREE.Texture {
@@ -369,7 +380,7 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec): Rig {
 
     const mats = new Map<string, THREE.Material>()
     const matFor = (key: string, make: () => THREE.Material) => {
-      if (!mats.has(key)) mats.set(key, make())
+      if (!mats.has(key)) mats.set(key, withFurDetail(make()))
       return mats.get(key)!
     }
     clone.traverse(o => {
@@ -784,6 +795,55 @@ export function tickRig(rig: Rig, anim: RigAnim, t: number, dt: number, mood: Mo
 
   const lean = anim.pointer.x * 0.05
   rig.root.rotation.z += (lean * -1 - rig.root.rotation.z) * 0.05
+}
+
+export function tickWorldPetRig(
+  rig: Rig,
+  anim: RigAnim,
+  t: number,
+  dt: number,
+  mood: Mood,
+  reduced: boolean,
+  action: string,
+  moving: boolean,
+  running: boolean,
+) {
+  const calm = reduced ? 0 : 1
+  const baseYaw = (rig.root.userData.baseYaw as number | undefined) ?? rig.root.rotation.y
+  rig.root.userData.baseYaw = baseYaw
+  rig.root.position.set(0, 0, 0)
+  rig.root.rotation.set(0, baseYaw, 0)
+  tickRig(rig, anim, t, dt, mood, reduced)
+
+  const gait = moving ? Math.abs(Math.sin(t * (running ? 11 : 7))) : 0
+  rig.root.position.y += gait * (running ? 0.09 : 0.045) * calm
+  if (moving) rig.root.rotation.z += Math.sin(t * (running ? 11 : 7)) * (running ? 0.045 : 0.025) * calm
+
+  if (action === 'play') {
+    rig.root.position.y += Math.abs(Math.sin(t * 7.5)) * 0.14 * calm
+    rig.root.rotation.z += Math.sin(t * 9) * 0.09 * calm
+    if (rig.tail) rig.tail.rotation.y += Math.sin(t * 9) * 0.18 * calm
+  } else if (action === 'pet') {
+    rig.root.rotation.x = -0.06 * calm
+    rig.root.rotation.z += Math.sin(t * 2.1) * 0.035 * calm
+    if (rig.head) rig.head.rotation.z += 0.08 * calm
+  } else if (action === 'dance' || action === 'cheer') {
+    rig.root.position.y += Math.abs(Math.sin(t * 5.6)) * 0.12 * calm
+    rig.root.rotation.y = baseYaw + Math.sin(t * 4.2) * 0.38 * calm
+    rig.root.rotation.z += Math.sin(t * 8.4) * 0.1 * calm
+  } else if (action === 'trick') {
+    rig.root.position.y += Math.abs(Math.sin(t * 6.8)) * 0.08 * calm
+    rig.root.rotation.y = baseYaw + t * 5.2 * calm
+  } else if (action === 'sleep') {
+    rig.root.position.y += 0.035
+    rig.root.rotation.z = -0.13 * calm
+    if (rig.head) rig.head.rotation.z += 0.12 * calm
+  } else if (action === 'speak') {
+    if (rig.head) rig.head.rotation.x += Math.sin(t * 7.5) * 0.035 * calm
+  } else if (action === 'point' || action === 'throw') {
+    rig.root.rotation.x = -0.045 * calm
+    rig.root.rotation.z += Math.sin(t * 3.2) * 0.025 * calm
+  }
 }
 
 // ———————————————————————— standalone pet viewport ————————————————————————

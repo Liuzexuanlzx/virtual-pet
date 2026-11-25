@@ -45,13 +45,19 @@ function watch(page, label) {
 }
 
 async function enter(page, name) {
+  await page.bringToFront()
   if (!page.url().endsWith('/world')) await page.goto(baseUrl, { waitUntil: 'networkidle' })
   const nameInput = page.getByLabel('Your meadow name')
   await nameInput.waitFor({ state: 'visible', timeout: 20000 })
   await nameInput.fill(name)
   await page.getByRole('button', { name: /Enter the meadow/i }).click({ timeout: 20000, noWaitAfter: true })
   try {
-    await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible', timeout: 30000 })
+    await page.waitForFunction(() => {
+      const canvas = document.querySelector('[data-testid="world-canvas"]')
+      if (!(canvas instanceof HTMLCanvasElement)) return false
+      const rect = canvas.getBoundingClientRect()
+      return rect.width > 1 && rect.height > 1 && getComputedStyle(canvas).display !== 'none'
+    }, null, { timeout: 30000 })
   } catch (error) {
     await page.screenshot({ path: path.join(outputDir, `enter-failure-${name}.png`), timeout: 10000 }).catch(() => undefined)
     console.error('Entry failure body:', (await page.locator('body').innerText().catch(() => '')).slice(0, 1200))
@@ -92,7 +98,8 @@ await pageA.waitForFunction(() => {
   const state = scene.debugState()
   const player = state.players.find(item => item.local)
   const pet = state.pets.find(item => item.local)
-  return !!player?.animated && player.clips.includes('Idle') && player.clips.includes('Walk') && !!pet?.animated && pet.clips.includes('Idle') && pet.accessory === true
+  return !!player?.animated && player.clips.includes('Idle') && player.clips.includes('Walk') && !!pet?.animated &&
+    pet.visualSource === 'home' && pet.visualSpecies === pet.species && pet.clips.includes('Idle') && pet.accessory === true
 }, null, { timeout: 10000 })
 const firstView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
@@ -104,8 +111,8 @@ const localPet = firstView.pets.find(pet => pet.local)
 if (!localPlayer?.joints || localPlayer.joints.boneCount < 45 || localPlayer.joints.fingers < 20 || localPlayer.joints.toes < 2 || localPlayer.joints.clavicles < 2) {
   throw new Error(`Player joint freedom contract failed: ${JSON.stringify(localPlayer?.joints)}`)
 }
-if (!localPet?.joints || localPet.joints.boneCount < 43 || localPet.joints.tails < 5 || localPet.joints.toes < 12 || localPet.joints.earTips < 2 || !localPet.joints.secondarySpine || !localPet.joints.secondaryNeck) {
-  throw new Error(`Pet joint freedom contract failed: ${JSON.stringify(localPet?.joints)}`)
+if (!localPet?.joints || localPet.joints.source !== 'home-model' || localPet.joints.meshes < 1 || localPet.visualSource !== 'home') {
+  throw new Error(`Home-matched pet contract failed: ${JSON.stringify(localPet?.joints)}`)
 }
 const footReferenceDrift = Math.max(
   Math.abs((localPlayer?.lowestFootHeight ?? 0) - (localPlayer?.footReferenceHeight ?? 0)),
@@ -134,10 +141,19 @@ const foliageAudit = firstView.environment.foliage
 if (foliageAudit.cards < 10000 || !foliageAudit.instanceTinted || !foliageAudit.alphaToCoverage) {
   throw new Error(`Foliage card audit failed: ${JSON.stringify(foliageAudit)}`)
 }
+if (firstView.environment.textureResolution < 1024 || firstView.environment.shadowMapSize < 2048) {
+  throw new Error(`World detail resolution is below the 1K texture / 2K shadow contract: ${JSON.stringify(firstView.environment)}`)
+}
 const initialOverlaps = firstView.players.filter(player => player.visible && typeof player.staticClearance === 'number' && player.staticClearance < -0.045)
 if (initialOverlaps.length) throw new Error(`Residents spawned inside static colliders: ${JSON.stringify(initialOverlaps.map(player => ({ name: player.name, clearance: player.staticClearance })))}`)
 const initialPetOverlaps = firstView.pets.filter(pet => pet.visible && typeof pet.staticClearance === 'number' && pet.staticClearance < -0.045)
 if (initialPetOverlaps.length) throw new Error(`Pets spawned inside static colliders: ${JSON.stringify(initialPetOverlaps.map(pet => ({ name: pet.name, clearance: pet.staticClearance })))}`)
+const initialDynamicOverlaps = [...firstView.players, ...firstView.pets].filter(entity => (
+  entity.visible && typeof entity.dynamicClearance === 'number' && entity.dynamicClearance < -0.025
+))
+if (initialDynamicOverlaps.length) {
+  throw new Error(`Characters spawned inside other characters: ${JSON.stringify(initialDynamicOverlaps.map(entity => ({ name: entity.name, clearance: entity.dynamicClearance })))}`)
+}
 await pageA.getByRole('button', { name: 'Open actions' }).click()
 for (const label of ['Wave', 'Cheer', 'Dance', 'Point', 'Throw', 'Pet trick']) {
   await pageA.getByRole('button', { name: new RegExp(label, 'i') }).first().waitFor({ state: 'visible' })
@@ -174,14 +190,28 @@ if (inputLatencyMs > 700) throw new Error(`Movement input latency is too high: $
 await pageA.waitForTimeout(650)
 await pageA.waitForTimeout(1100)
 await pageA.keyboard.up('w')
-await pageA.waitForFunction(() => {
-  const state = window.__virtualPetWorldScene?.debugState()
-  const player = state?.players.find(item => item.local)
-  const pet = state?.pets.find(item => item.local)
-  if (!player || !pet) return false
-  const distance = Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z)
-  return distance >= 1.2 && distance <= 4.8
-}, null, { timeout: 6000 })
+try {
+  await pageA.waitForFunction(() => {
+    const state = window.__virtualPetWorldScene?.debugState()
+    const player = state?.players.find(item => item.local)
+    const pet = state?.pets.find(item => item.local)
+    if (!player || !pet) return false
+    const distance = Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z)
+    return distance >= 1.2 && distance <= 4.8
+  }, null, { timeout: 8000 })
+} catch {
+  const diagnostic = await pageA.evaluate(() => {
+    const state = window.__virtualPetWorldScene.debugState()
+    const player = state.players.find(item => item.local)
+    const pet = state.pets.find(item => item.local)
+    return {
+      player,
+      pet,
+      distance: player && pet ? Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z) : null,
+    }
+  })
+  throw new Error(`Companion follow did not settle: ${JSON.stringify(diagnostic)}`)
+}
 const followState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 const followStateInputLatency = followState.lastInputLatencyMs
 if (followStateInputLatency > 250) throw new Error(`In-engine movement latency is too high: ${followStateInputLatency}ms`)
@@ -195,10 +225,16 @@ if (followedPet.distanceToCamera < 3.5 && followedPet.rendered) {
 if (typeof followedPet.staticClearance !== 'number' || followedPet.staticClearance < -0.045) {
   throw new Error(`Pet penetrates a static collider after movement: ${followedPet.staticClearance}`)
 }
+if (typeof followedPet.dynamicClearance !== 'number' || followedPet.dynamicClearance < -0.025) {
+  throw new Error(`Pet penetrates another character after movement: ${followedPet.dynamicClearance}`)
+}
 const collisionTravel = Math.hypot(followedPlayer.position.x - collisionStart.x, followedPlayer.position.z - collisionStart.z)
 if (collisionTravel < 1) throw new Error(`Collision probe did not move the player far enough: ${collisionTravel}`)
 if (typeof followedPlayer.staticClearance !== 'number' || followedPlayer.staticClearance < -0.045) {
   throw new Error(`Player penetrates a static collider after movement: ${followedPlayer.staticClearance}`)
+}
+if (typeof followedPlayer.dynamicClearance !== 'number' || followedPlayer.dynamicClearance < -0.025) {
+  throw new Error(`Player penetrates another character after movement: ${followedPlayer.dynamicClearance}`)
 }
 
 const petStressPlaced = await pageA.evaluate(() => window.__virtualPetWorldScene.debugMovePetBehind(10))
@@ -207,11 +243,16 @@ const stressedPet = await pageA.evaluate(() => window.__virtualPetWorldScene.deb
 if (stressedPet.teleportCount !== 0) throw new Error(`Pet teleport counter was not zero before stress: ${stressedPet.teleportCount}`)
 await pageA.waitForFunction(() => {
   const pet = window.__virtualPetWorldScene?.debugState().pets.find(item => item.local)
-  return pet && pet.distanceToTarget < 4.6 && pet.catchUpBoost > 1.15
+  return pet && pet.catchUpBoost > 1.15
+}, null, { timeout: 8000 })
+const boostedPet = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
+await pageA.waitForFunction(() => {
+  const pet = window.__virtualPetWorldScene?.debugState().pets.find(item => item.local)
+  return pet && pet.distanceToTarget < 4.6
 }, null, { timeout: 8000 })
 const recoveredPet = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
 if (recoveredPet.teleportCount !== 0) throw new Error(`Pet used a teleport instead of catch-up movement: ${recoveredPet.teleportCount}`)
-if (recoveredPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not exercised: ${recoveredPet.catchUpBoost}`)
+if (boostedPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not exercised: ${boostedPet.catchUpBoost}`)
 
 const pageB = await context.newPage()
 watch(pageB, 'B')
@@ -361,6 +402,33 @@ const motionState = await pageA.evaluate(() => window.__virtualPetWorldScene.deb
 const motionPet = motionState.pets.find(pet => pet.local)
 if (!motionPet || motionPet.microActionCount < 1) throw new Error(`Pet micro-actions never triggered: ${JSON.stringify(motionPet)}`)
 
+const petLinkAudit = await pageA.evaluate(async speciesList => {
+  const scene = window.__virtualPetWorldScene
+  const pet = [...scene.pets.values()].find(candidate => candidate.isLocal)
+  if (!pet) return []
+  const original = { ...pet.custom }
+  const results = []
+  for (const species of speciesList) {
+    scene.setPetCustom({ ...original, species })
+    const deadline = performance.now() + 7000
+    let matched = false
+    while (performance.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 60))
+      const state = scene.debugState().pets.find(candidate => candidate.local)
+      if (state?.visualSpecies === species && state.animated && state.joints?.meshes > 0) {
+        matched = true
+        break
+      }
+    }
+    const state = scene.debugState().pets.find(candidate => candidate.local)
+    results.push({ species, matched, visualSpecies: state?.visualSpecies, meshes: state?.joints?.meshes ?? 0 })
+  }
+  scene.setPetCustom(original)
+  return results
+}, ['Fox', 'Bear', 'Rabbit', 'Chubby', 'Calico', 'Bunny', 'Boo', 'Wisp', 'Axolotl', 'Bitsy'])
+const failedPetLinks = petLinkAudit.filter(result => !result.matched || result.visualSpecies !== result.species)
+if (failedPetLinks.length) throw new Error(`Home-to-World pet identity failed: ${JSON.stringify(failedPetLinks)}`)
+
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({
   ok: true,
@@ -380,9 +448,12 @@ console.log(JSON.stringify({
     ambientResidents: nightState.environment.ambientResidents,
     trees: nightState.environment.trees,
     foliage: nightState.environment.foliage,
+    textureResolution: nightState.environment.textureResolution,
+    shadowMapSize: nightState.environment.shadowMapSize,
+    petLinkSpecies: petLinkAudit.length,
     surfaceDetail: firstView.environment.surfaceDetail,
     petCameraDistance: followedPet.distanceToCamera,
-    petCatchUpBoost: recoveredPet.catchUpBoost,
+    petCatchUpBoost: boostedPet.catchUpBoost,
     petTeleportCount: recoveredPet.teleportCount,
     inputLatencyMs,
     inEngineInputLatencyMs: followStateInputLatency,

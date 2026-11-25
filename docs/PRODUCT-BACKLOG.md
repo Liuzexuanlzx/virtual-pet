@@ -5,7 +5,7 @@ This backlog treats the project as a player-facing product, not as a feature che
 Status as of the current revision:
 
 - Fixed in earlier passes: PM-001, PM-002, PM-005, and PM-007.
-- Fixed in the rig, surface-detail, and engineering passes: PM-014, PM-023, PM-024, and PM-052.
+- Fixed in the rig, surface-detail, and engineering passes: PM-014, PM-023, PM-024, PM-029, and PM-052.
 - Open: all remaining items not listed as fixed above.
 - The next implementation sequence should follow severity and dependency order, not row order alone.
 
@@ -38,7 +38,7 @@ Status as of the current revision:
 | PM-018 | P2 | Faces use object-level expressions rather than a facial rig. | Emotional reactions are limited and cannot blend smoothly. | Add blink, brow, smile, jaw, and mouth-corner shape keys with additive expression controls. |
 | PM-019 | P2 | Hair and clothing have no secondary motion. | Walking and turning feel weightless. | Add spring-driven hair tips, cuffs, scarf ends, and jacket hems with bounded simulation cost. |
 | PM-020 | P0 | First-person arms can read as separate props entering from the screen edge. | The player's body lacks a continuous physical presence. | Build shared shoulder/chest anchor targets, match skin and sleeve materials, and verify arm placement across look pitch and FOV changes. |
-| PM-021 | P1 | The pet rig has 43 bones, just below the hero target, with articulated paws, spine, neck, ears, and tail. | The skeleton is credible, but contact and secondary motion still need authored polish. | Add authored deformation tests and reach the documented hero-rig target. |
+| PM-021 | P1 | Four 43-bone world-pet rigs remain available, while the default World now uses the Home-matched species model and procedural action layer. | Visual identity is consistent, but skeletal interaction depth is limited. | Retarget per-species skeletal clips onto the shared Home silhouettes without changing visual identity. |
 | PM-022 | P1 | Pet paws now have three toes per foot, but contact compression remains procedural. | Pouncing, shaking, and sniffing still lack full weight transfer. | Add paw-contact poses for idle, walk, run, play, and pet reactions. |
 | PM-023 | P1 | Fixed: pets now expose multiple spine and neck controls. | Head tilts and sniffing can form smoother curves. | Keep profile and top-down action silhouette checks in the visual suite. |
 | PM-024 | P1 | Fixed: tails now use five segments with phase-delayed motion. | Tail follow-through has enough controls for natural motion. | Preserve the compact curve and test speed-dependent stiffness at runtime. |
@@ -51,7 +51,7 @@ Status as of the current revision:
 |---|---|---|---|---|
 | PM-027 | P0 | Pet movement uses steering and push-out rather than a navigation graph. | Pets can hesitate, clip corners, or choose visibly inefficient paths. | Introduce a low-cost NavMesh or authored navigation graph with obstacle carve-outs and recovery behavior. |
 | PM-028 | P0 | A pet farther than 7.5 m teleports to its owner. | The companion appears to disappear and pop into existence. | Replace teleporting with catch-up speed, safe recall, and a last-resort fade only outside camera view. |
-| PM-029 | P1 | The first-person pet can occupy too much of the lower-right screen. | It competes with the HUD and hides nearby interactions. | Add context-aware formation offsets and camera-distance-aware pet scaling or lateral bias. |
+| PM-029 | P1 | Fixed: the first-person pet keeps a forward-right formation and hides inside 3.2m while catching up. | It no longer passes through the camera or blocks lower-right interactions. | Preserve the visibility and formation checks in world smoke. |
 | PM-030 | P1 | Ambient residents have no schedule or state transitions. | The world feels populated by mannequins rather than residents. | Add deterministic time-of-day schedules with walk, work, chat, sit, and leave states. |
 | PM-031 | P1 | Ambient resident poses are static once generated. | Nearby NPCs never respond to the player or each other. | Add gaze, greeting, conversation, and personal-space reactions using local deterministic state machines. |
 | PM-032 | P1 | Pets do not autonomously interact with each other. | Multiplayer pet presence creates visual quantity but little emergent play. | Add sniff, chase, greeting, and mirrored-play behaviors with permission and cooldown rules. |

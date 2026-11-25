@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { WORLD_POIS } from '../world/worldData'
-import { getWorldTextures, type WorldTextures } from './worldTextures'
+import { getWorldTextures, TEXTURE_SIZE, type WorldTextures } from './worldTextures'
 import { getSurfaceNormalTexture } from './surfaceDetail'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
@@ -42,6 +42,10 @@ interface WorldBuildContext {
   leafMaterials: THREE.MeshStandardMaterial[]
   leafCoreMaterials: THREE.MeshStandardMaterial[]
   grassTuftMaterial: THREE.MeshStandardMaterial
+  benchMetalMaterial: THREE.MeshStandardMaterial
+  benchCushionMaterial: THREE.MeshStandardMaterial
+  grassMaterial: THREE.MeshStandardMaterial
+  grassDarkMaterial: THREE.MeshStandardMaterial
 }
 
 let activeBuild: WorldBuildContext | null = null
@@ -525,12 +529,28 @@ function addGroundDensity(root: THREE.Group) {
 
 function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: number, phase: number) {
   const cloud = new THREE.Group()
-  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, transparent: true, opacity: 0.42, depthWrite: false })
-  const offsets = [[0, 0, 0, 1], [-1.1, -0.1, 0.15, 0.72], [1.15, -0.05, -0.1, 0.78], [-2.1, -0.2, 0.05, 0.55], [2.1, -0.22, 0, 0.58]] as const
-  for (const [ox, oy, oz, size] of offsets) {
-    const puff = addMesh(cloud, new THREE.SphereGeometry(1.2 * size, 16, 10), material, V3(ox, oy, oz), V3(1.55, 0.62, 0.9))
+  const lit = new THREE.MeshStandardMaterial({ color: '#fffef9', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.82 })
+  const shade = new THREE.MeshStandardMaterial({ color: '#e9f0ee', roughness: 1, emissive: '#e1ebe8', emissiveIntensity: 0.46 })
+  const offsets = [
+    [0, 0.08, 0, 1.02, 0], [-1.25, -0.04, 0.12, 0.78, 1], [1.28, 0, -0.08, 0.82, 0],
+    [-2.25, -0.18, 0.06, 0.58, 1], [2.28, -0.16, 0.02, 0.62, 1], [-0.58, 0.34, -0.08, 0.66, 0],
+    [0.68, 0.3, 0.02, 0.7, 0], [0, -0.24, 0.08, 0.76, 1],
+  ] as const
+  const geometryBuckets: THREE.BufferGeometry[][] = [[], []]
+  for (const [ox, oy, oz, size, materialIndex] of offsets) {
+    const geometry = new THREE.SphereGeometry(1.16 * size, 18, 12)
+    geometry.scale(1.5, 0.84, 0.98)
+    geometry.translate(ox, oy, oz)
+    geometryBuckets[materialIndex].push(geometry)
+  }
+  for (const [index, geometries] of geometryBuckets.entries()) {
+    const merged = mergeGeometries(geometries, false)
+    geometries.forEach(geometry => geometry.dispose())
+    if (!merged) continue
+    const puff = new THREE.Mesh(merged, index ? shade : lit)
     puff.castShadow = false
     puff.receiveShadow = false
+    cloud.add(puff)
   }
   cloud.position.set(x, y, z)
   cloud.scale.setScalar(scale)
@@ -842,6 +862,17 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
       Math.sin(forkAngle) * 0.34 * scale,
     ))
     addBeamBetween(root, build.barkMaterial, mid, forkEnd, (0.035 + random(branchIndex + 141) * 0.018) * scale, 6)
+    for (let twigIndex = 0; twigIndex < 2; twigIndex++) {
+      const twigBase = mid.clone().lerp(forkEnd, 0.48 + twigIndex * 0.24)
+      const twigAngle = forkAngle + (twigIndex === 0 ? -0.9 : 0.9) + (random(branchIndex + twigIndex + 151) - 0.5) * 0.35
+      const twigEnd = twigBase.clone().add(V3(
+        Math.cos(twigAngle) * (0.16 + random(branchIndex + twigIndex + 161) * 0.12) * scale,
+        (0.12 + random(branchIndex + twigIndex + 171) * 0.14) * scale,
+        Math.sin(twigAngle) * (0.16 + random(branchIndex + twigIndex + 181) * 0.12) * scale,
+      ))
+      addBeamBetween(root, build.barkMaterial, twigBase, twigEnd, (0.014 + random(branchIndex + twigIndex + 191) * 0.01) * scale, 5)
+      centers.push(twigEnd)
+    }
     centers.push(end, forkEnd)
   }
   centers.push(V3(x, trunkHeight + 0.42 * scale, z))
@@ -1023,20 +1054,91 @@ function addLeafBurst(center: THREE.Vector3, radius: number, leafIndex: number, 
 }
 
 function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0) {
-  if (!placementClear(x, z, 0.9, 'bench')) return new THREE.Group()
+  if (!placementClear(x, z, 1.0, 'bench')) return new THREE.Group()
   const wood = activeBuild?.woodMaterial ?? standardMaterial('#a47851', 0.95)
-  const metal = standardMaterial('#3f504b', 0.55, 0.15)
+  const metal = activeBuild?.benchMetalMaterial ?? standardMaterial('#3f504b', 0.55, 0.15)
+  const cushion = activeBuild?.benchCushionMaterial ?? standardMaterial('#708878', 0.94)
   const group = new THREE.Group()
   group.position.set(x, 0, z)
   group.rotation.y = rotationY
-  addBox(group, wood, 0, 0.48, 0, 1.55, 0.12, 0.45)
-  addBox(group, wood, 0, 0.82, -0.2, 1.55, 0.55, 0.1)
+  addBox(group, wood, 0, 0.4, 0, 1.72, 0.14, 0.5)
+  for (let slat = 0; slat < 5; slat++) {
+    addBox(group, wood, 0, 0.5, -0.19 + slat * 0.095, 1.52, 0.065, 0.075)
+  }
+  addBox(group, wood, 0, 0.36, 0.22, 1.65, 0.13, 0.085)
   for (const sx of [-0.58, 0.58]) {
-    for (const sz of [-0.17, 0.17]) addBox(group, metal, sx, 0.25, sz, 0.08, 0.5, 0.08)
+    for (const sz of [-0.17, 0.17]) {
+      addBox(group, metal, sx, 0.21, sz, 0.075, 0.42, 0.075)
+      addBox(group, metal, sx * 1.35, 0.2, sz, 0.07, 0.4, 0.07)
+    }
+  }
+  addBox(group, metal, 0, 0.16, 0, 1.3, 0.055, 0.055)
+  for (const sx of [-0.74, 0.74]) {
+    addBox(group, metal, sx, 0.53, -0.03, 0.09, 0.18, 0.5)
+    addBox(group, metal, sx, 0.65, -0.04, 0.12, 0.075, 0.56)
+    addBox(group, metal, sx, 0.67, 0.22, 0.075, 0.18, 0.07)
+    addBox(group, metal, sx, 0.82, -0.23, 0.075, 0.7, 0.075)
+  }
+  for (const [y, width] of [[0.73, 1.45], [0.88, 1.42], [1.02, 1.3]] as const) {
+    const rail = addMesh(group, new THREE.BoxGeometry(width, 0.085, 0.07), wood, V3(0, y, -0.24))
+    rail.rotation.x = -0.08
+  }
+  addBox(group, cushion, 0, 0.555, 0.035, 1.38, 0.055, 0.37)
+  for (const sx of [-0.8, 0.8]) {
+    addMesh(group, new THREE.SphereGeometry(0.035, 10, 8), metal, V3(sx, 0.57, 0.23))
   }
   root.add(group)
-  registerCollider(x, z, 0.9, 'bench', 1.02, 1.05)
+  registerCollider(x, z, 1.0, 'bench', 1.08, 1.1)
   return group
+}
+
+function makeRaisedPlanter(root: THREE.Group, x: number, z: number, radius = 1.35) {
+  if (!placementClear(x, z, radius + 0.15, 'structure')) return
+  const stone = activeBuild?.stoneMaterial ?? standardMaterial('#b7b3a5', 0.94)
+  const grass = activeBuild?.grassDarkMaterial ?? standardMaterial('#8ba56e', 1)
+  addCylinder(root, stone, x, 0.13, z, radius, radius * 0.94, 0.26, 28)
+  addCylinder(root, grass, x, 0.28, z, radius * 0.86, radius * 0.82, 0.1, 28)
+  const mound = addMesh(
+    root,
+    new THREE.SphereGeometry(radius * 0.88, 28, 16),
+    grass,
+    V3(x, 0.29, z),
+    V3(1, 0.3, 1),
+  )
+  mound.castShadow = true
+  mound.receiveShadow = true
+  for (let index = 0; index < 6; index++) {
+    const angle = index * Math.PI * 2 / 6 + pseudoRandom(index + x * 7 + z * 11) * 0.35
+    const distance = radius * (0.48 + pseudoRandom(index + x * 13 + z * 17) * 0.3)
+    const pebble = addMesh(
+      root,
+      new THREE.DodecahedronGeometry(0.1 + pseudoRandom(index + 211) * 0.08, 0),
+      stone,
+      V3(x + Math.cos(angle) * distance, 0.34, z + Math.sin(angle) * distance),
+    )
+    pebble.scale.set(1.2, 0.65, 0.9)
+  }
+  registerCollider(x, z, radius + 0.08, 'structure', radius + 0.25, 0.72)
+}
+
+function makeMeadowMound(root: THREE.Group, x: number, z: number, radius = 2.1, height = 0.5) {
+  if (!placementClear(x, z, radius * 0.72, 'structure')) return
+  const grass = activeBuild?.grassMaterial ?? standardMaterial('#8ea875', 1)
+  const darkGrass = activeBuild?.grassDarkMaterial ?? standardMaterial('#748f60', 1)
+  for (let index = 0; index < 3; index++) {
+    const angle = index * Math.PI * 2 / 3 + pseudoRandom(index + x * 3 + z * 5) * 0.3
+    const offset = radius * (index === 0 ? 0 : 0.28)
+    const mound = addMesh(
+      root,
+      new THREE.SphereGeometry(radius * (index === 0 ? 1 : 0.7), 28, 16),
+      index === 1 ? darkGrass : grass,
+      V3(x + Math.cos(angle) * offset, height * (index === 0 ? 0.34 : 0.23), z + Math.sin(angle) * offset),
+      V3(1, height / radius * (index === 0 ? 0.72 : 0.58), 1),
+    )
+    mound.castShadow = true
+    mound.receiveShadow = true
+  }
+  registerCollider(x, z, radius * 0.76, 'structure', radius * 0.92, height + 0.25)
 }
 
 function makeLamp(root: THREE.Group, x: number, z: number) {
@@ -1129,6 +1231,8 @@ export interface WorldEnvironment {
     instanceTinted: boolean
     alphaToCoverage: boolean
   }
+  textureResolution: number
+  shadowMapSize: number
   windUniforms: WindUniforms[]
 }
 
@@ -1335,6 +1439,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     leafMaterials,
     leafCoreMaterials,
     grassTuftMaterial,
+    benchMetalMaterial: standardMaterial('#3f504b', 0.55, 0.15),
+    benchCushionMaterial: standardMaterial('#708878', 0.94),
+    grassMaterial: grass,
+    grassDarkMaterial: grassDark,
   }
   activeBuild = build
 
@@ -1418,11 +1526,43 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   // Central fountain and meeting ring.
   addCircle(root, stone, 0, 0.055, 0, 2.8, 64)
-  addCircle(root, waterMat, 0, 0.07, 0, 2.25, 64)
+  addCylinder(root, stone, 0, 0.22, 0, 2.76, 2.82, 0.36, 64)
+  addMesh(
+    root,
+    new THREE.CylinderGeometry(2.2, 2.2, 0.26, 64, 1, true),
+    stone,
+    V3(0, 0.3, 0),
+  )
+  addMesh(
+    root,
+    new THREE.RingGeometry(2.18, 2.76, 64),
+    stone,
+    V3(0, 0.405, 0),
+    undefined,
+    new THREE.Euler(-Math.PI / 2, 0, 0),
+  )
+  addCircle(root, waterMat, 0, 0.41, 0, 2.17, 64)
   registerCollider(0, 0, 2.72, 'water')
-  addCylinder(root, stone, 0, 0.36, 0, 0.42, 0.62, 0.56, 32)
-  addCylinder(root, stone, 0, 0.72, 0, 0.62, 0.28, 0.2, 40)
-  addCylinder(root, waterMat, 0, 0.82, 0, 0.43, 0.43, 0.035, 40)
+  const pedestal = [
+    new THREE.Vector2(0.72, 0.2),
+    new THREE.Vector2(0.54, 0.42),
+    new THREE.Vector2(0.34, 0.62),
+    new THREE.Vector2(0.3, 0.82),
+    new THREE.Vector2(0.45, 1.01),
+    new THREE.Vector2(0.72, 1.11),
+  ]
+  addMesh(root, new THREE.LatheGeometry(pedestal, 48), stone, V3(0, 0.34, 0))
+  const upperBowl = [
+    new THREE.Vector2(0.12, 1.08),
+    new THREE.Vector2(0.42, 1.1),
+    new THREE.Vector2(0.72, 1.18),
+    new THREE.Vector2(0.78, 1.25),
+    new THREE.Vector2(0.66, 1.29),
+    new THREE.Vector2(0.48, 1.27),
+  ]
+  addMesh(root, new THREE.LatheGeometry(upperBowl, 48), stone, V3(0, 0.12, 0))
+  addCircle(root, waterMat, 0, 1.415, 0, 0.58, 48)
+  addMesh(root, new THREE.TorusGeometry(0.76, 0.07, 10, 48), stone, V3(0, 1.39, 0), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
   const fountainStreamMaterial = new THREE.MeshBasicMaterial({
     color: '#c8eff3',
     transparent: true,
@@ -1432,18 +1572,18 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   })
   const water = addMesh(
     root,
-    new THREE.CylinderGeometry(0.014, 0.055, 1.08, 18, 5, true),
+    new THREE.CylinderGeometry(0.014, 0.055, 0.92, 18, 5, true),
     fountainStreamMaterial,
-    V3(0, 1.42, 0),
+    V3(0, 1.86, 0),
   )
   water.castShadow = false
   const jetGeometries: THREE.BufferGeometry[] = []
   for (let jetIndex = 0; jetIndex < 10; jetIndex++) {
     const angle = jetIndex * Math.PI * 2 / 10 + 0.12
     const reach = 0.92 + (jetIndex % 3) * 0.08
-    const start = V3(0, 1.94, 0)
-    const peak = V3(Math.cos(angle) * reach * 0.46, 2.16 + (jetIndex % 2) * 0.06, Math.sin(angle) * reach * 0.46)
-    const end = V3(Math.cos(angle) * reach, 0.88, Math.sin(angle) * reach)
+    const start = V3(0, 2.28, 0)
+    const peak = V3(Math.cos(angle) * reach * 0.46, 2.5 + (jetIndex % 2) * 0.06, Math.sin(angle) * reach * 0.46)
+    const end = V3(Math.cos(angle) * reach, 1.43, Math.sin(angle) * reach)
     const curve = new THREE.CatmullRomCurve3([start, peak, end])
     jetGeometries.push(new THREE.TubeGeometry(curve, 10, 0.012, 4, false))
   }
@@ -1465,6 +1605,15 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       new THREE.Euler(-Math.PI / 2, 0, 0),
     ).castShadow = false
   }
+  for (const [x, z, radius] of [
+    [-8.5, 11.5, 1.15], [8.2, 12.2, 1.3], [-26.5, 29, 1.35], [27.5, 30, 1.25],
+    [-46, -40, 1.2], [45.5, -41, 1.35], [59, 19, 1.3], [-59, 18.5, 1.25],
+    [-7, -49, 1.2], [13, -55, 1.35],
+  ] as const) makeRaisedPlanter(root, x, z, radius)
+  for (const [x, z, radius, height] of [
+    [-15, 34, 2.2, 0.52], [16, 35, 2.4, 0.58], [-35, -10, 2.1, 0.46], [35, -9, 2.3, 0.54],
+    [-44, 46, 2.6, 0.62], [44, 45, 2.4, 0.56], [-61, -14, 2.2, 0.5], [61, -13, 2.5, 0.6],
+  ] as const) makeMeadowMound(root, x, z, radius, height)
 
   // Play garden: agility hoops, tunnel and fence.
   addCircle(root, flatMaterial('#d8ad7c', 0.32), -11, 0.045, -2, 4.8, 48)
@@ -2204,6 +2353,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     colliders: build.colliders,
     treeAudits: build.treeAudits,
     foliage,
+    textureResolution: TEXTURE_SIZE,
+    shadowMapSize: sun.shadow.mapSize.x,
     windUniforms: build.windUniforms,
   }
 }

@@ -51,6 +51,16 @@ The source cleanup removes more than 9,000 lines of unreachable UI scaffold and 
 
 ## Algorithm And Runtime Optimizations
 
+### Identity, collision, and scene fidelity
+
+- All 10 Home pet species now rebuild in the World from the same model, dye zones, size, and accessory placement. The old four-family visual substitution is removed.
+- World actions, gaze, head tilt, sniff, ear flick, and catch-up behavior run on the shared Home rig.
+- Static collision queries use an 8m spatial grid over 230 colliders instead of scanning the full world for every movement substep.
+- Players and pets are dynamic colliding bodies with species/size-aware radii. Three separation passes resolve all player-player, player-pet, and pet-pet overlaps before static push-out.
+- First-person pet visibility now hides the Home-matched model when it would obstruct the camera.
+- Detail additions include slatted benches with armrests and cushions, layered fountain geometry with a continuous stone rim, secondary twig branches, raised planters, grassy collision mounds, and opaque merged volume clouds.
+- World smoke validates all 10 pet species, static and dynamic clearance, 1024px environment textures, and a 2048px shadow map.
+
 ### Multiplayer interest queries
 
 The server previously scanned every connected presence whenever a presence changed. The new `PresenceSpatialIndex` maintains:

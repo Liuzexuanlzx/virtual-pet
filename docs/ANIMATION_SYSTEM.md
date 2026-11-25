@@ -5,7 +5,9 @@
 | Family | Files | Rig | Clips |
 |---|---|---:|---|
 | Player | `player_a/b/c.glb` | 45 bones | 14 |
-| Pet | `pet_fox/rabbit/bear/cat.glb` | 43 bones | 12 |
+| Optional world-pet rigs | `pet_fox/rabbit/bear/cat.glb` | 43 bones | 12 |
+
+The default World pet is rendered from the same model and accessory rig as Home for all 10 species. World behavior uses `tickWorldPetRig()` for procedural locomotion and interaction states; the 43-bone pet GLBs are retained as a future skeletal-action upgrade path.
 
 The runtime loader lives in `src/three/worldAssets.ts`.
 

@@ -25,7 +25,7 @@ import {
   type WorldSnapshot,
   type WorldViewMode,
 } from '../world/worldData'
-import { buildPetRig, createRigAnim, disposeRig, tickRig, type Rig, type RigAnim } from './pet'
+import { buildPetRig, createRigAnim, disposeRig, tickWorldPetRig, type Rig, type RigAnim } from './pet'
 import {
   buildWorldEnvironment,
   createHeartSprite,
@@ -39,10 +39,11 @@ import {
   type WorldEnvironment,
 } from './worldBuilders'
 import type { PetCustom } from '../types/pet'
-import { AnimatedWorldRig, createPetAccessory, loadAnimatedPet, loadAnimatedPlayer, type PetMicroAction } from './worldAssets'
+import { AnimatedWorldRig, loadAnimatedPlayer, type PetMicroAction } from './worldAssets'
 import { wellbeingForCustom } from '../world/petWellbeing'
 import { FirstPersonView } from './firstPersonView'
 import { auditSurfaceMaterials } from './surfaceDetail'
+import { CollisionGrid } from './collision'
 
 interface WorldSceneOptions {
   sessionId: string
@@ -82,6 +83,7 @@ interface PlayerEntity {
   remoteStartedAt: number
   remoteDuration: number
   lastPresenceAt: number
+  collisionRadius: number
 }
 
 interface PetEntity {
@@ -127,6 +129,7 @@ interface PetEntity {
   remoteStartedAt: number
   remoteDuration: number
   lastPresenceAt: number
+  collisionRadius: number
 }
 
 interface SpriteEffect {
@@ -175,6 +178,43 @@ const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
 const FIRST_PERSON_PET_HIDE_DISTANCE = 3.2
 const FIRST_PERSON_PET_FORWARD = 4.05
 const FIRST_PERSON_PET_RIGHT = 1.65
+const WORLD_PET_ACTIONS = ['Idle', 'Walk', 'Run', 'Play', 'Pet', 'Dance', 'Cheer', 'Point', 'Throw', 'Spin', 'Sleep', 'Speak'] as const
+
+function petActionClip(action: string) {
+  if (action === 'walk') return 'Walk'
+  if (action === 'run' || action === 'fetch' || action === 'throw') return 'Run'
+  if (action === 'play') return 'Play'
+  if (action === 'pet') return 'Pet'
+  if (action === 'dance' || action === 'cheer') return 'Dance'
+  if (action === 'point') return 'Beg'
+  if (action === 'trick') return 'Spin'
+  if (action === 'sleep') return 'Sleep'
+  if (action === 'speak') return 'Speak'
+  return 'Idle'
+}
+
+function petRigReady(rig: Rig) {
+  return !rig.chubby || rig.body.children.length > 0
+}
+
+function petRigAudit(rig: Rig) {
+  let meshes = 0
+  let bones = 0
+  rig.root.traverse((object) => {
+    if ((object as THREE.Mesh).isMesh) meshes++
+    if (object.type === 'Bone') bones++
+  })
+  return {
+    source: 'home-model',
+    meshes,
+    boneCount: bones,
+    eyes: rig.eyes.length,
+    ears: rig.ears.length,
+    tails: rig.tail ? 1 : 0,
+    chubby: !!rig.chubby,
+    frame: rig.frame ?? null,
+  }
+}
 
 function frameRateAlpha(rate: number, dt: number) {
   return 1 - Math.exp(-rate * dt)
@@ -295,6 +335,7 @@ export class WorldScene {
   private raf = 0
   private disposed = false
   private environment: WorldEnvironment
+  private collisionGrid: CollisionGrid
   private canvas: HTMLCanvasElement
   private options: WorldSceneOptions
   private players = new Map<string, PlayerEntity>()
@@ -381,6 +422,7 @@ export class WorldScene {
     this.scene.background = new THREE.Color('#cfe4de')
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     this.environment = buildWorldEnvironment(this.scene)
+    this.collisionGrid = new CollisionGrid(this.environment.colliders)
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.setPixelRatio(this.qualityCeiling)
@@ -502,6 +544,7 @@ export class WorldScene {
       remoteStartedAt: 0,
       remoteDuration: 0.18,
       lastPresenceAt: 0,
+      collisionRadius: config.isLocal ? 0.34 : 0.32,
     }
     this.players.set(config.id, entity)
     if (config.isLocal) this.ensureAnimatedPlayer(entity)
@@ -539,7 +582,7 @@ export class WorldScene {
     aura.renderOrder = 2
     group.add(aura)
     const model = new THREE.Group()
-    model.scale.setScalar(0.72 * (config.custom.size / 0.86))
+    model.scale.setScalar(0.72)
     const rig = buildPetRig(config.custom)
     model.add(rig.root)
     group.add(model)
@@ -589,9 +632,9 @@ export class WorldScene {
       remoteStartedAt: 0,
       remoteDuration: 0.18,
       lastPresenceAt: 0,
+      collisionRadius: 0.2 + config.custom.size * 0.08,
     }
     this.pets.set(config.id, entity)
-    if (config.isLocal) this.ensureAnimatedPet(entity)
     return entity
   }
 
@@ -612,34 +655,6 @@ export class WorldScene {
     }).catch(error => {
       entity.assetStatus = 'failed'
       console.warn('Blender player asset failed to load; using procedural fallback', error)
-    })
-  }
-
-  private ensureAnimatedPet(entity: PetEntity) {
-    if (this.disposed || entity.animated || entity.assetStatus === 'loading') return
-    entity.assetStatus = 'loading'
-    void loadAnimatedPet(entity.custom).then(animated => {
-      if (this.pets.get(entity.id) !== entity || this.disposed) {
-        animated.dispose()
-        return
-      }
-      entity.animated = animated
-      entity.assetStatus = 'loaded'
-      animated.root.scale.multiplyScalar(entity.custom.size / 0.86)
-      entity.model.visible = false
-      entity.group.add(animated.root)
-      if (entity.accessory) {
-        entity.accessory.removeFromParent()
-        disposeObject(entity.accessory)
-      }
-      const accessory = createPetAccessory(entity.custom)
-      if (accessory) {
-        entity.accessory = accessory
-        entity.group.add(accessory)
-      }
-    }).catch(error => {
-      entity.assetStatus = 'failed'
-      console.warn('Blender pet asset failed to load; using procedural fallback', error)
     })
   }
 
@@ -871,7 +886,7 @@ export class WorldScene {
     aura.renderOrder = 2
     group.add(aura)
     const model = new THREE.Group()
-    model.scale.setScalar(0.72 * (custom.size / 0.86))
+    model.scale.setScalar(0.72)
     const rig = buildPetRig(custom)
     model.add(rig.root)
     group.add(model)
@@ -891,7 +906,6 @@ export class WorldScene {
     local.animated?.dispose()
     local.animated = undefined
     local.assetStatus = 'idle'
-    this.ensureAnimatedPet(local)
   }
 
   speak(entityId: string, text: string, duration = 5200) {
@@ -953,7 +967,7 @@ export class WorldScene {
       const pet = this.pets.get(this.localPetId)
       if (player && pet) {
         pet.group.position.copy(firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT))
-        this.resolvePosition(pet.group.position, 0.2)
+        this.resolvePosition(pet.group.position, pet.collisionRadius)
         pet.target.copy(pet.group.position)
       }
     }
@@ -1027,31 +1041,36 @@ export class WorldScene {
         groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
         lowestFootHeight: player.animated?.lowestFootHeight ?? null,
         footReferenceHeight: player.animated?.footReferenceHeight ?? null,
-        staticClearance: this.minStaticClearance(player.group.position, player.isLocal ? 0.33 : 0.32),
+        staticClearance: this.minStaticClearance(player.group.position, player.collisionRadius),
+        dynamicClearance: this.minDynamicClearance(player.id, player.collisionRadius),
       })),
       pets: [...this.pets.values()].map(pet => ({
         id: pet.id,
         name: pet.name,
         ownerId: pet.ownerId,
         ownerName: pet.ownerName,
+        species: pet.custom.species,
         remote: pet.isRemote,
         local: pet.isLocal,
         visible: pet.group.visible,
-        rendered: pet.animated ? pet.animated.root.visible : pet.model.visible,
+        rendered: pet.model.visible,
         position: plain(pet.group.position),
         action: pet.action,
         allowPetting: pet.allowPetting,
-        accessory: !!pet.accessory,
+        accessory: pet.custom.accessory !== 'None',
         wellbeing: pet.wellbeing,
-        animated: !!pet.animated,
-        clips: pet.animated?.clipNames ?? [],
-        joints: pet.animated?.jointAudit ?? null,
-        surfaceDetail: pet.animated?.surfaceAudit ?? null,
-        activeClip: pet.animated?.activeClip ?? '',
-        groundOffset: pet.animated?.groundOffset ?? pet.model.position.y,
-        lowestFootHeight: pet.animated?.lowestFootHeight ?? null,
-        footReferenceHeight: pet.animated?.footReferenceHeight ?? null,
-        staticClearance: this.minStaticClearance(pet.group.position, 0.2),
+        animated: petRigReady(pet.rig),
+        clips: [...WORLD_PET_ACTIONS],
+        joints: petRigAudit(pet.rig),
+        surfaceDetail: auditSurfaceMaterials(pet.rig.root),
+        activeClip: this.speech.has(pet.id) ? 'Speak' : petActionClip(pet.action),
+        groundOffset: pet.model.position.y,
+        lowestFootHeight: pet.model.position.y,
+        footReferenceHeight: pet.model.position.y,
+        visualSpecies: pet.custom.species,
+        visualSource: 'home',
+        staticClearance: this.minStaticClearance(pet.group.position, pet.collisionRadius),
+        dynamicClearance: this.minDynamicClearance(pet.id, pet.collisionRadius),
         microAction: pet.microAction,
         microActionCount: pet.microActionCount,
         catchUpBoost: pet.catchUpBoost,
@@ -1099,6 +1118,8 @@ export class WorldScene {
             : 0,
         },
         foliage: this.environment.foliage,
+        textureResolution: this.environment.textureResolution,
+        shadowMapSize: this.environment.shadowMapSize,
         surfaceDetail: auditSurfaceMaterials(this.environment.root),
       },
     }
@@ -1113,11 +1134,37 @@ export class WorldScene {
     pet.group.position.copy(player.group.position)
       .addScaledVector(behind, distance)
       .addScaledVector(side, 0.7)
-    this.resolvePosition(pet.group.position, 0.2)
-    this.resolveDynamicOverlap(pet.id, pet.group.position, 0.24)
+    this.resolvePosition(pet.group.position, pet.collisionRadius)
+    this.resolveDynamicOverlap(pet.id, pet.group.position, pet.collisionRadius)
     pet.target.copy(pet.group.position)
     pet.steerOffset = 0
     return true
+  }
+
+  debugPosePet(action: WorldAction, elapsed = 0) {
+    const pet = this.pets.get(this.localPetId)
+    if (!pet) return null
+    pet.action = action
+    pet.model.visible = true
+    tickWorldPetRig(
+      pet.rig,
+      pet.anim,
+      elapsed,
+      0.016,
+      pet.mood,
+      false,
+      action,
+      action === 'walk' || action === 'run' || action === 'fetch',
+      action === 'run' || action === 'fetch',
+    )
+    pet.group.updateWorldMatrix(true, true)
+    return {
+      action,
+      positionY: pet.rig.root.position.y,
+      rotationX: pet.rig.root.rotation.x,
+      rotationY: pet.rig.root.rotation.y,
+      rotationZ: pet.rig.root.rotation.z,
+    }
   }
 
   capture() {
@@ -1309,7 +1356,7 @@ export class WorldScene {
       pet.group.position.copy(this.viewMode === 'first'
         ? firstPersonCompanionPoint(target, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
         : new THREE.Vector3(target.x + 1.1, 0, target.z + 0.8))
-      this.resolvePosition(pet.group.position, 0.2)
+      this.resolvePosition(pet.group.position, pet.collisionRadius)
       pet.target.copy(pet.group.position)
       pet.action = 'idle'
       pet.busyUntil = 0
@@ -1323,7 +1370,7 @@ export class WorldScene {
     pet.group.position.copy(this.viewMode === 'first'
       ? firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
       : new THREE.Vector3(player.group.position.x + 1.1, 0, player.group.position.z + 0.8))
-    this.resolvePosition(pet.group.position, 0.2)
+    this.resolvePosition(pet.group.position, pet.collisionRadius)
     pet.target.copy(pet.group.position)
     pet.action = 'idle'
     this.spawnHearts(pet.group.position, 2)
@@ -1489,7 +1536,7 @@ export class WorldScene {
         position.z = centerZ + (distance < 0.001 ? minDistance : dz * scale)
       }
     }
-    for (const collider of this.environment.colliders) {
+    for (const collider of this.collisionGrid.near(position.x, position.z)) {
       pushOut(collider.x, collider.z, collider.radius)
     }
     return position
@@ -1508,20 +1555,87 @@ export class WorldScene {
     }
     for (const player of this.players.values()) {
       if (player.id === id || !player.group.visible) continue
-      pushOut(player.group.position.x, player.group.position.z, player.isLocal ? 0.34 : 0.32)
+      pushOut(player.group.position.x, player.group.position.z, player.collisionRadius)
     }
     for (const pet of this.pets.values()) {
       if (pet.id === id || !pet.group.visible) continue
-      pushOut(pet.group.position.x, pet.group.position.z, pet.isLocal ? 0.25 : 0.22)
+      pushOut(pet.group.position.x, pet.group.position.z, pet.collisionRadius)
     }
     return position
   }
 
+  private resolveAllDynamicOverlaps() {
+    type Agent = {
+      id: string
+      group: THREE.Group
+      radius: number
+      locked: boolean
+    }
+    const agents: Agent[] = [
+      ...[...this.players.values()]
+        .filter(player => player.group.visible)
+        .map(player => ({ id: player.id, group: player.group, radius: player.collisionRadius, locked: player.isLocal })),
+      ...[...this.pets.values()]
+        .filter(pet => pet.group.visible)
+        .map(pet => ({ id: pet.id, group: pet.group, radius: pet.collisionRadius, locked: false })),
+    ]
+    for (let pass = 0; pass < 3; pass++) {
+      let corrected = false
+      for (let leftIndex = 0; leftIndex < agents.length; leftIndex++) {
+        const left = agents[leftIndex]
+        for (let rightIndex = leftIndex + 1; rightIndex < agents.length; rightIndex++) {
+          const right = agents[rightIndex]
+          let dx = right.group.position.x - left.group.position.x
+          let dz = right.group.position.z - left.group.position.z
+          let distance = Math.hypot(dx, dz)
+          const minDistance = left.radius + right.radius + 0.015
+          if (distance >= minDistance) continue
+          if (distance < 0.001) {
+            const angle = ((hashId(left.id) ^ hashId(right.id)) % 6283) / 1000
+            dx = Math.cos(angle)
+            dz = Math.sin(angle)
+            distance = 1
+          }
+          const overlap = minDistance - distance
+          const nx = dx / distance
+          const nz = dz / distance
+          let leftShare = 0.5
+          let rightShare = 0.5
+          if (left.locked && !right.locked) { leftShare = 0; rightShare = 1 }
+          else if (right.locked && !left.locked) { leftShare = 1; rightShare = 0 }
+          left.group.position.x -= nx * overlap * leftShare
+          left.group.position.z -= nz * overlap * leftShare
+          right.group.position.x += nx * overlap * rightShare
+          right.group.position.z += nz * overlap * rightShare
+          this.resolvePosition(left.group.position, left.radius)
+          this.resolvePosition(right.group.position, right.radius)
+          corrected = true
+        }
+      }
+      if (!corrected) break
+    }
+  }
+
   private minStaticClearance(position: THREE.Vector3, radius: number) {
     let clearance = Number.POSITIVE_INFINITY
-    for (const collider of this.environment.colliders) {
+    for (const collider of this.collisionGrid.near(position.x, position.z)) {
       const distance = Math.hypot(position.x - collider.x, position.z - collider.z)
       clearance = Math.min(clearance, distance - collider.radius - radius)
+    }
+    return Number.isFinite(clearance) ? clearance : null
+  }
+
+  private minDynamicClearance(id: string, radius: number) {
+    const entity = this.players.get(id) ?? this.pets.get(id)
+    if (!entity) return null
+    let clearance = Number.POSITIVE_INFINITY
+    for (const player of this.players.values()) {
+      if (player.id === id || !player.group.visible) continue
+      clearance = Math.min(clearance, player.group.position.distanceTo(entity.group.position) - player.collisionRadius - radius)
+    }
+    for (const pet of this.pets.values()) {
+      if (pet.id === id || !pet.group.visible) continue
+      clearance = Math.min(clearance, pet.group.position.distanceTo(entity.group.position) - pet.collisionRadius - radius)
     }
     return Number.isFinite(clearance) ? clearance : null
   }
@@ -1615,8 +1729,8 @@ export class WorldScene {
       const startZ = player.group.position.z
       for (let step = 0; step < substeps; step++) {
         player.group.position.addScaledVector(this.localVelocity, dt / substeps)
-        this.resolvePosition(player.group.position, 0.33)
-        this.resolveDynamicOverlap(this.localPlayerId, player.group.position, 0.33)
+        this.resolvePosition(player.group.position, player.collisionRadius)
+        this.resolveDynamicOverlap(this.localPlayerId, player.group.position, player.collisionRadius)
       }
       const travelled = Math.hypot(player.group.position.x - startX, player.group.position.z - startZ)
       if (travelled < distance * 0.18) this.localVelocity.multiplyScalar(0.25)
@@ -1921,16 +2035,18 @@ export class WorldScene {
           const direction = steering.direction
           const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
           const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
-          pet.catchUpBoost = distance > 4.4
-            ? THREE.MathUtils.clamp(1.15 + (distance - 4.4) * 0.24, 1.15, 3.2)
+          const ownerDistance = localPlayer && pet.isLocal ? distance2D(plain(pet.group.position), plain(localPlayer.group.position)) : distance
+          const recoveryDistance = Math.max(distance, ownerDistance)
+          pet.catchUpBoost = recoveryDistance > 4.4
+            ? THREE.MathUtils.clamp(1.15 + (recoveryDistance - 4.4) * 0.24, 1.15, 3.2)
             : THREE.MathUtils.damp(pet.catchUpBoost, 1, 8, dt)
           const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed * pet.catchUpBoost
           const travel = Math.min(distance, speed * dt)
           const substeps = Math.max(1, Math.ceil(travel / 0.12))
           for (let step = 0; step < substeps; step++) {
             pet.group.position.addScaledVector(direction, travel / substeps)
-            this.resolvePosition(pet.group.position, 0.2)
-            this.resolveDynamicOverlap(pet.id, pet.group.position, pet.isLocal ? 0.24 : 0.2)
+            this.resolvePosition(pet.group.position, pet.collisionRadius)
+            this.resolveDynamicOverlap(pet.id, pet.group.position, pet.collisionRadius)
           }
           pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(13, dt))
         } else {
@@ -1945,71 +2061,35 @@ export class WorldScene {
       }
       pet.zoneId = zoneAt(plain(pet.group.position)).id
       const petDistance = localPlayer ? distance2D(plain(pet.group.position), plain(localPlayer.group.position)) : Number.POSITIVE_INFINITY
-      if (petDistance < 24) this.ensureAnimatedPet(pet)
       const petGazeTarget = this.petGazeTarget(pet)
-      const petBlink = ((this.clock.elapsedTime + hashId(pet.id) * 0.001) % 4.4) > 4.2
-      if (pet.animated) {
-        let clip = 'Idle'
-        if (pet.wellbeing.sleeping || pet.action === 'sleep' || pet.mood === 'sleepy') clip = 'Sleep'
-        else if (pet.action === 'dance' || pet.action === 'cheer') clip = 'Dance'
-        else if (pet.action === 'trick') clip = 'Spin'
-        else if (pet.action === 'point') clip = 'Beg'
-        else if (pet.action === 'throw') clip = 'Run'
-        else if (pet.action === 'pet') clip = 'Pet'
-        else if (pet.action === 'play') clip = 'Play'
-        else if (pet.action === 'fetch' || pet.action === 'run') clip = 'Run'
-        else if (pet.action === 'walk') clip = 'Walk'
-        else if (pet.mood === 'excited') clip = 'Greet'
-        let lookYaw = Math.sin(this.clock.elapsedTime * 0.65 + pet.wanderAt * 0.0002) * 0.18
-        if (petGazeTarget) {
-          const desired = Math.atan2(petGazeTarget.x - pet.group.position.x, petGazeTarget.z - pet.group.position.z) - pet.group.rotation.y
-          lookYaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(desired), Math.cos(desired)), -0.55, 0.55)
-        }
-        pet.animated.setAction(clip)
-        const updateInterval = petDistance > 38 ? 0.32 : petDistance > 24 ? 0.12 : 0
-        pet.animationDebt += dt
-        if (updateInterval === 0 || pet.animationDebt >= updateInterval) {
-          pet.animated.update(pet.animationDebt, {
-            lookYaw,
-            blink: petBlink,
-            action: pet.action,
-            moving: pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch',
-            running: pet.action === 'run' || pet.action === 'fetch',
-            walkPhase: this.clock.elapsedTime * (pet.action === 'run' || pet.action === 'fetch' ? 9 : 6),
-            elapsed: this.clock.elapsedTime,
-            phaseOffset: (hashId(pet.id) % 1000) / 1000 * Math.PI * 2,
-            microAction: pet.microAction === 'none' ? undefined : pet.microAction,
-            microProgress: pet.microAction === 'none' ? undefined : THREE.MathUtils.clamp(
-              (nowMs - pet.microActionStartedAt) / Math.max(1, pet.microActionUntil - pet.microActionStartedAt),
-              0,
-              1,
-            ),
-          })
-          pet.animationDebt = 0
-        }
-      } else {
-        tickRig(pet.rig, pet.anim, this.clock.elapsedTime, dt, pet.mood, this.reduced)
-      }
-      if (pet.accessory && pet.animated) {
-        const head = pet.animated.headWorldPosition()
-        const localHead = pet.group.worldToLocal(head.clone())
-        localHead.x += pet.custom.accessoryPos.x * 0.075
-        localHead.y += (pet.accessory.userData.offsetY as number ?? 0.18) + pet.custom.accessoryPos.y * 0.045
-        localHead.z += 0.02
-        pet.accessory.position.lerp(localHead, frameRateAlpha(13, dt))
-      }
       const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
+      tickWorldPetRig(
+        pet.rig,
+        pet.anim,
+        this.clock.elapsedTime,
+        dt,
+        pet.mood,
+        this.reduced,
+        pet.action,
+        petMoving,
+        pet.action === 'run' || pet.action === 'fetch',
+      )
+      if (petGazeTarget && pet.rig.head) {
+        const desired = Math.atan2(petGazeTarget.x - pet.group.position.x, petGazeTarget.z - pet.group.position.z) - pet.group.rotation.y
+        const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
+        pet.rig.head.rotation.y = angleLerp(pet.rig.head.rotation.y, THREE.MathUtils.clamp(wrapped, -0.55, 0.55), frameRateAlpha(8, dt))
+      }
+      if (pet.microAction !== 'none' && pet.rig.head) {
+        const progress = THREE.MathUtils.clamp((nowMs - pet.microActionStartedAt) / Math.max(1, pet.microActionUntil - pet.microActionStartedAt), 0, 1)
+        const envelope = Math.sin(progress * Math.PI)
+        if (pet.microAction === 'head-tilt') pet.rig.head.rotation.z += envelope * 0.2
+        else if (pet.microAction === 'sniff') pet.rig.head.rotation.x += envelope * 0.16
+        else if (pet.microAction === 'ear-flick') pet.rig.ears.forEach((ear, index) => { ear.rotation.z += (index === 0 ? 1 : -1) * envelope * 0.2 })
+      }
       if (petMoving && petDistance < 28 && nowMs > pet.footstepAt) {
         pet.footstepAt = nowMs + (pet.action === 'fetch' ? 170 : 310)
         const foot = pet.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.02, (Math.random() - 0.5) * 0.28))
         this.spawnDust(foot, pet.custom.color, 1)
-      }
-      const petGaze = this.petGazeTarget(pet)
-      if (petGaze && pet.rig.head.children.length) {
-        const desired = Math.atan2(petGaze.x - pet.group.position.x, petGaze.z - pet.group.position.z) - pet.group.rotation.y
-        const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
-        pet.rig.head.rotation.y = angleLerp(pet.rig.head.rotation.y, THREE.MathUtils.clamp(wrapped, -0.5, 0.5), frameRateAlpha(4.3, dt))
-        pet.rig.head.rotation.x = Math.sin(this.clock.elapsedTime * 1.25 + pet.wanderAt * 0.0001) * 0.025
       }
       const auraMaterial = pet.aura.material as THREE.MeshBasicMaterial
       auraMaterial.opacity = 0.15 + Math.sin(this.clock.elapsedTime * 2.2 + pet.wanderAt * 0.0002) * 0.06 + (pet.mood === 'excited' ? 0.08 : 0)
@@ -2021,7 +2101,7 @@ export class WorldScene {
         const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
         this.spawnSparkles(particlePosition, particleColor, 1)
       }
-      pet.model.position.y = 0.035 + (pet.action === 'play' || pet.action === 'pet' ? Math.abs(Math.sin(this.clock.elapsedTime * 4)) * 0.06 : 0)
+      pet.model.position.y = 0.035
     }
   }
 
@@ -2170,7 +2250,9 @@ export class WorldScene {
     const denominator = fullDx * fullDx + fullDz * fullDz
     if (denominator < 0.001) return 1
     let safeT = 1
-    for (const collider of this.environment.colliders) {
+    const segmentRadius = Math.sqrt(denominator) * 0.5 + 4
+    const cameraCandidates = this.collisionGrid.near((target.x + desired.x) * 0.5, (target.z + desired.z) * 0.5, segmentRadius)
+    for (const collider of cameraCandidates) {
       if (!collider.height || collider.height < 0.2) continue
       const radius = collider.cameraRadius ?? collider.radius + 0.25
       const ox = target.x - collider.x
@@ -2260,9 +2342,7 @@ export class WorldScene {
       this.visibilityProbe.copy(pet.group.position)
       this.visibilityProbe.y += 0.46
       const near = firstPerson && this.camera.position.distanceTo(this.visibilityProbe) < FIRST_PERSON_PET_HIDE_DISTANCE
-      pet.model.visible = !pet.animated && !near
-      if (pet.animated) pet.animated.root.visible = !near
-      if (pet.accessory) pet.accessory.visible = !near
+      pet.model.visible = !near
     }
   }
 
@@ -2407,6 +2487,7 @@ export class WorldScene {
       this.updatePlayerVisual(player, dt)
     }
     this.updatePets(dt, Date.now())
+    this.resolveAllDynamicOverlaps()
     this.updateBall()
     this.updateEffects(dt)
     this.updateEnvironment(dt)

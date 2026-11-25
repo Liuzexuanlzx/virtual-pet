@@ -191,7 +191,9 @@ Adding a zone updates the map, travel points, POI icons, and Field Notes from th
 `src/three/worldAssets.ts` loads seven Blender-generated assets:
 
 - three player variants with 45 bones and 14 clips each;
-- four pet bodies with 43 bones and 12 clips each.
+- four optional world-pet bodies with 43 bones and 12 clips each.
+
+Default pet rendering uses `src/three/pet.ts` with the exact same 10 species models, dye zones, and accessory rigs as Home. `tickWorldPetRig()` adds walk, run, play, pet, dance, cheer, trick, sleep, speak, gaze, and micro-action layers without substituting a different creature model.
 
 Runtime behavior:
 

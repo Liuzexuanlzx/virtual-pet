@@ -29,6 +29,7 @@ For the current account and password decision, see [Identity And Password Manage
 
 ### 1. The same pet exists in Home and the World
 
+- All 10 Home species rebuild in the shared world from the same model, dye zones, proportions, and accessory placement used by the Home viewport.
 - Species, colors, per-part tinting, accessories, accessory colors, and size carry into the 3D world.
 - Fullness, energy, mood, and sleeping state affect the world pet in real time:
   - an overly hungry or tired pet cannot start active play or fetch;
@@ -79,7 +80,7 @@ For the current account and password decision, see [Identity And Password Manage
 ### 6. Characters and animation
 
 - Three Blender-generated skinned player variants: 45 bones, 14 clips, and about 34k triangles each.
-- Four Blender-generated pet body families: 43 bones, 12 clips, and about 23k triangles each.
+- Four optional Blender-generated world-pet rigs remain available for future skeletal locomotion research, but the player-facing world now uses the same 10 Home species models for identity continuity.
 - AnimationMixer crossfades Idle, Walk, Run, Wave, Pet, Play, Sit, Sleep, Speak, PhotoPose, and related states.
 - Procedural layers add breathing, weight shifts, shoulder/hip counter-rotation, forearm and wrist motion, and asymmetric idle poses.
 - Pets occasionally sniff, tilt their head, shake, or flick an ear while following or idling, with short speed adjustments.
@@ -215,7 +216,8 @@ This is still not a market-ready product. The world is primarily procedural low-
 
 ```text
 3 player variants: 45 bones, 14 clips each
-4 pet species:     43 bones, 12 clips each
+10 Home species:   shared with the World renderer
+4 optional world-pet rigs: 43 bones, 12 clips each
 ```
 
 ```bash
@@ -240,7 +242,7 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 - Interest management uses zone and radius bucket indexes backed by exact distance checks; capacity remains 64 clients with no transparent sharding.
 - The world is course-scale content, not a seamless MMO.
 - Player and pet assets use generated low-poly meshes and lack hand-sculpted detail, production UVs, facial shape keys, cloth, and advanced secondary motion.
-- Only four pet body families exist; other Home species map to the closest GLB.
+- Home-world identity now matches all 10 species. The remaining animation gap is that the shared Home models use a procedural world-action layer instead of per-species production skeletal clips.
 - Pet movement uses steering and collision push-out, not NavMesh or IK.
 - Chat has length/rate/server limits but no moderation or back-office workflow.
 - Most architecture is open procedural scenery and does not meet commercial close-up asset standards.
