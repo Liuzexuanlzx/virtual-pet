@@ -14,7 +14,10 @@ interface ArmRig {
   root: THREE.Group
   sleeve: THREE.Mesh
   cuff: THREE.Mesh
+  forearm: THREE.Mesh
   hand: THREE.Group
+  fingers: THREE.Mesh[]
+  thumb: THREE.Mesh
   restX: number
 }
 
@@ -58,6 +61,7 @@ function createArm(side: -1 | 1, shirtColor: string, skinColor: string) {
   palm.scale.set(0.82, 0.72, 1.2)
   palm.castShadow = false
   hand.add(palm)
+  const fingers: THREE.Mesh[] = []
   for (let finger = 0; finger < 4; finger++) {
     const tip = new THREE.Mesh(
       new THREE.CapsuleGeometry(0.009, 0.045, 3, 6),
@@ -67,6 +71,7 @@ function createArm(side: -1 | 1, shirtColor: string, skinColor: string) {
     tip.position.set((finger - 1.5) * 0.019, -0.008, -0.052)
     tip.castShadow = false
     hand.add(tip)
+    fingers.push(tip)
   }
   const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.042, 3, 6), material(skinColor, 0.8))
   thumb.rotation.z = side * 0.9
@@ -75,7 +80,7 @@ function createArm(side: -1 | 1, shirtColor: string, skinColor: string) {
   hand.add(thumb)
 
   root.add(sleeve, cuff, forearm, hand)
-  return { root, sleeve, cuff, hand, restX: root.rotation.x } satisfies ArmRig
+  return { root, sleeve, cuff, forearm, hand, fingers, thumb, restX: root.rotation.x } satisfies ArmRig
 }
 
 /**
@@ -175,11 +180,31 @@ export class FirstPersonView {
     this.right.root.position.y = -0.32 + target.rightY + breath
     this.right.root.position.x = 0.31 + (state.action === 'dance' ? Math.sin(state.elapsed * 5 + Math.PI) * 0.04 : 0)
 
+    const stride = state.moving ? Math.sin(phase) : 0
+    const idleFlex = Math.sin(state.elapsed * 0.74) * 0.018
+    const leftCurl = state.action === 'pet' || state.action === 'trick' ? 0.08 : 0.025
+    const rightCurl = state.action === 'wave' ? 0.03 : state.action === 'pet' || state.action === 'trick' ? 0.2 : 0.03
+    this.left.forearm.rotation.x = THREE.MathUtils.lerp(this.left.forearm.rotation.x, Math.PI / 2 + idleFlex - stride * 0.045, alpha)
+    this.right.forearm.rotation.x = THREE.MathUtils.lerp(this.right.forearm.rotation.x, Math.PI / 2 - idleFlex + stride * 0.045, alpha)
+    this.left.hand.rotation.x = THREE.MathUtils.lerp(this.left.hand.rotation.x, stride * 0.12 + idleFlex, alpha)
+    this.right.hand.rotation.x = THREE.MathUtils.lerp(this.right.hand.rotation.x, -stride * 0.12 - idleFlex, alpha)
+    this.left.hand.rotation.z = THREE.MathUtils.lerp(this.left.hand.rotation.z, -0.025 + idleFlex * 0.5, alpha)
+    this.right.hand.rotation.z = THREE.MathUtils.lerp(this.right.hand.rotation.z, 0.035 - idleFlex * 0.5, alpha)
+    for (let index = 0; index < this.left.fingers.length; index++) {
+      const leftTarget = Math.PI / 2 + leftCurl * (0.65 + index * 0.08) + stride * 0.012
+      const rightTarget = Math.PI / 2 + rightCurl * (0.65 + index * 0.08) - stride * 0.012
+      this.left.fingers[index].rotation.x = THREE.MathUtils.lerp(this.left.fingers[index].rotation.x, leftTarget, alpha)
+      this.right.fingers[index].rotation.x = THREE.MathUtils.lerp(this.right.fingers[index].rotation.x, rightTarget, alpha)
+    }
+    this.left.thumb.rotation.x = THREE.MathUtils.lerp(this.left.thumb.rotation.x, 0.55 + leftCurl * 0.8, alpha)
+    this.right.thumb.rotation.x = THREE.MathUtils.lerp(this.right.thumb.rotation.x, 0.55 + rightCurl * 0.8, alpha)
+
     this.group.position.set(
       Math.cos(phase * 0.5) * (state.moving ? 0.012 : 0.004),
       Math.sin(phase * 0.25) * (state.moving ? 0.009 : 0.002),
-      0,
+      -0.1 + Math.sin(state.elapsed * 1.1) * (state.moving ? 0.002 : 0.001),
     )
     this.pouch.position.y = -0.5 + Math.sin(state.elapsed * 1.8) * 0.004
+    this.pouch.rotation.z = -0.32 + stride * 0.025
   }
 }

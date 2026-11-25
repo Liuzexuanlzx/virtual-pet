@@ -9,6 +9,8 @@ export interface WorldCollider {
   x: number
   z: number
   radius: number
+  cameraRadius?: number
+  height?: number
   kind: 'tree' | 'bench' | 'lamp' | 'sign' | 'rock' | 'water' | 'structure'
 }
 
@@ -32,8 +34,15 @@ interface WorldBuildContext {
 
 let activeBuild: WorldBuildContext | null = null
 
-function registerCollider(x: number, z: number, radius: number, kind: WorldCollider['kind']) {
-  activeBuild?.colliders.push({ x, z, radius, kind })
+function registerCollider(
+  x: number,
+  z: number,
+  radius: number,
+  kind: WorldCollider['kind'],
+  cameraRadius = radius,
+  height = kind === 'tree' ? 4.6 : kind === 'bench' ? 1.05 : kind === 'lamp' ? 2.55 : kind === 'rock' ? 1.2 : 1.4,
+) {
+  activeBuild?.colliders.push({ x, z, radius, kind, cameraRadius, height })
 }
 
 function placementClear(x: number, z: number, radius: number, kind: WorldCollider['kind']) {
@@ -643,7 +652,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
     }
   }
 
-  registerCollider(x, z, trunkRadius * 1.35, 'tree')
+  registerCollider(x, z, trunkRadius * 1.35, 'tree', canopySpread * scale * 1.2, trunkHeight + 1.2 * scale)
 }
 
 function addLeafCardInstances(root: THREE.Group, build: WorldBuildContext) {
@@ -696,7 +705,7 @@ function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0) {
     for (const sz of [-0.17, 0.17]) addBox(group, metal, sx, 0.25, sz, 0.08, 0.5, 0.08)
   }
   root.add(group)
-  registerCollider(x, z, 0.9, 'bench')
+  registerCollider(x, z, 0.9, 'bench', 1.02, 1.05)
   return group
 }
 
@@ -721,7 +730,7 @@ function makeLamp(root: THREE.Group, x: number, z: number) {
   const light = new THREE.PointLight('#ffd98f', 0.65, 7, 2)
   light.position.set(x, 2.12, z)
   root.add(light)
-  registerCollider(x, z, 0.16, 'lamp')
+  registerCollider(x, z, 0.16, 'lamp', 0.22, 2.7)
   return light
 }
 
@@ -757,7 +766,7 @@ function makeRock(
   )
   rock.castShadow = true
   rock.receiveShadow = true
-  if (Math.max(scaleX, scaleZ) > 0.28) registerCollider(x, z, Math.max(scaleX, scaleZ) * 0.76, 'rock')
+  if (Math.max(scaleX, scaleZ) > 0.28) registerCollider(x, z, Math.max(scaleX, scaleZ) * 0.76, 'rock', Math.max(scaleX, scaleZ) * 0.9, scaleY * 2.15)
   return rock
 }
 
@@ -1374,6 +1383,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     addMesh(root, new THREE.SphereGeometry(0.18, 10, 8), standardMaterial('#d7aa72', 0.9), V3(x - 0.86, 0.2, z + 0.52)).castShadow = true
   }
   addCylinder(root, standardMaterial('#d7c88f', 0.9), 2, 2.25, 56, 0.09, 0.12, 4.5, 14)
+  registerCollider(2, 56, 0.18, 'structure', 0.28, 5.0)
   for (let i = 0; i < 8; i++) {
     const angle = i / 8 * Math.PI * 2
     const ribbon = addBox(root, standardMaterial(i % 2 ? '#c98783' : '#8da079', 0.92), 2 + Math.cos(angle) * 1.85, 2.1, 56 + Math.sin(angle) * 1.85, 0.055, 3.2, 0.018, -angle)

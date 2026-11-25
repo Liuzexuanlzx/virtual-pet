@@ -255,6 +255,9 @@ await pageA.waitForTimeout(450)
 const activityTextA = await pageA.locator('body').innerText()
 if (!activityTextA.includes('score 1')) throw new Error('Fetch challenge score did not update after throwing the ball.')
 await capture(pageA, '08-activity.png')
+const motionState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+const motionPet = motionState.pets.find(pet => pet.local)
+if (!motionPet || motionPet.microActionCount < 1) throw new Error(`Pet micro-actions never triggered: ${JSON.stringify(motionPet)}`)
 
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({
@@ -269,6 +272,7 @@ console.log(JSON.stringify({
     rainFogFar: rainState.environment.fogFar,
     nightLampIntensity: nightState.environment.lampIntensity,
     nightPoiRings: nightState.environment.poiRings,
+    petMicroActions: motionPet.microActionCount,
   },
   screenshots: [
     '00-home.png',
