@@ -45,6 +45,17 @@ function findBone(root: THREE.Object3D, name: string) {
   return object && object.type === 'Bone' ? object as THREE.Bone : null
 }
 
+export interface AnimatedRigUpdateOptions {
+  lookYaw?: number
+  lookPitch?: number
+  blink?: boolean
+  action?: string
+  moving?: boolean
+  running?: boolean
+  walkPhase?: number
+  elapsed?: number
+}
+
 export class AnimatedWorldRig {
   root: THREE.Group
   mixer: THREE.AnimationMixer
@@ -54,7 +65,21 @@ export class AnimatedWorldRig {
   private headBone: THREE.Bone | null
   private eyeBones: THREE.Bone[]
   private jawBone: THREE.Bone | null
+  private hipsBone: THREE.Bone | null
+  private spineBone: THREE.Bone | null
+  private chestBone: THREE.Bone | null
+  private neckBone: THREE.Bone | null
+  private upperArms: THREE.Bone[]
+  private ears: THREE.Bone[]
+  private tails: THREE.Bone[]
+  private footBones: THREE.Bone[]
+  private restQuaternions = new Map<THREE.Bone, THREE.Quaternion>()
   private look = new THREE.Quaternion()
+  private additive = new THREE.Quaternion()
+  private euler = new THREE.Euler()
+  private footWorld = new THREE.Vector3()
+  private grounded = false
+  private floorOffset = 0
 
   constructor(root: THREE.Group, clips: THREE.AnimationClip[]) {
     this.root = root
@@ -67,6 +92,19 @@ export class AnimatedWorldRig {
     this.headBone = findBone(root, 'head')
     this.eyeBones = [findBone(root, 'eye.L'), findBone(root, 'eye.R')].filter((bone): bone is THREE.Bone => !!bone)
     this.jawBone = findBone(root, 'jaw')
+    this.hipsBone = findBone(root, 'hips')
+    this.spineBone = findBone(root, 'spine')
+    this.chestBone = findBone(root, 'chest')
+    this.neckBone = findBone(root, 'neck')
+    this.upperArms = [findBone(root, 'upper_arm.L'), findBone(root, 'upper_arm.R')].filter((bone): bone is THREE.Bone => !!bone)
+    this.ears = [findBone(root, 'ear.L'), findBone(root, 'ear.R')].filter((bone): bone is THREE.Bone => !!bone)
+    this.tails = [findBone(root, 'tail.01'), findBone(root, 'tail.02')].filter((bone): bone is THREE.Bone => !!bone)
+    this.footBones = ['foot.L', 'foot.R', 'foot.FL', 'foot.FR', 'foot.BL', 'foot.BR']
+      .map(name => findBone(root, name))
+      .filter((bone): bone is THREE.Bone => !!bone)
+    for (const bone of [this.headBone, this.hipsBone, this.spineBone, this.chestBone, this.neckBone, ...this.upperArms, ...this.ears, ...this.tails]) {
+      if (bone) this.restQuaternions.set(bone, bone.quaternion.clone())
+    }
   }
 
   hasClip(name: string) {
@@ -100,19 +138,105 @@ export class AnimatedWorldRig {
     return this.headBone ? this.headBone.getWorldPosition(target) : this.root.getWorldPosition(target)
   }
 
-  update(dt: number, options: { lookYaw?: number; lookPitch?: number; blink?: boolean } = {}) {
+  alignToGround(clearance = 0.025) {
+    this.root.updateWorldMatrix(true, true)
+    const box = new THREE.Box3().setFromObject(this.root)
+    if (Number.isFinite(box.min.y)) this.root.position.y += clearance - box.min.y
+    this.floorOffset = this.root.position.y
+    this.grounded = true
+  }
+
+  get groundOffset() {
+    return this.root.position.y
+  }
+
+  get lowestFootHeight() {
+    if (!this.footBones.length) return null
+    this.root.updateWorldMatrix(true, true)
+    let lowest = Number.POSITIVE_INFINITY
+    for (const foot of this.footBones) {
+      foot.getWorldPosition(this.footWorld)
+      lowest = Math.min(lowest, this.footWorld.y)
+    }
+    return Number.isFinite(lowest) ? lowest : null
+  }
+
+  private rotateBone(bone: THREE.Bone | null, x: number, y: number, z: number) {
+    if (!bone) return
+    this.euler.set(x, y, z, 'YXZ')
+    this.additive.setFromEuler(this.euler)
+    bone.quaternion.multiply(this.additive)
+  }
+
+  private updateGrounding(dt: number) {
+    if (!this.grounded || !this.footBones.length) return
+    this.root.updateWorldMatrix(true, true)
+    let lowestFoot = Number.POSITIVE_INFINITY
+    for (const foot of this.footBones) {
+      foot.getWorldPosition(this.footWorld)
+      lowestFoot = Math.min(lowestFoot, this.footWorld.y)
+    }
+    if (!Number.isFinite(lowestFoot)) return
+    if (lowestFoot < 0.025) {
+      this.root.position.y += Math.min(0.06, (0.025 - lowestFoot) * 0.72)
+    } else {
+      this.root.position.y = THREE.MathUtils.damp(this.root.position.y, this.floorOffset, 1.8, dt)
+    }
+  }
+
+  update(dt: number, options: AnimatedRigUpdateOptions = {}) {
+    for (const [bone, rest] of this.restQuaternions) bone.quaternion.copy(rest)
     this.mixer.update(dt)
+    const phase = options.walkPhase ?? 0
+    const elapsed = options.elapsed ?? 0
+    const moving = options.moving ?? false
+    const running = options.running ?? false
+    const action = options.action ?? this.currentName
     if (this.currentName !== 'Sleep') {
       const yaw = THREE.MathUtils.clamp(options.lookYaw ?? 0, -0.6, 0.6)
       const pitch = THREE.MathUtils.clamp(options.lookPitch ?? 0, -0.2, 0.2)
-      this.look.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'))
+      this.look.setFromEuler(this.euler.set(pitch, yaw, 0, 'YXZ'))
       if (this.headBone) this.headBone.quaternion.multiply(this.look)
       const eyeScale = options.blink ? 0.16 : 1
       for (const eye of this.eyeBones) eye.scale.setScalar(eyeScale)
     }
-    if (this.jawBone) {
-      this.jawBone.scale.y = THREE.MathUtils.clamp(this.jawBone.scale.y, 0.7, 1.5)
+    const breath = Math.sin(elapsed * 1.8) * 0.014
+    this.rotateBone(this.chestBone, breath, 0, Math.sin(elapsed * 0.72) * 0.009)
+    this.rotateBone(this.neckBone, -breath * 0.45, 0, 0)
+    if (moving) {
+      const stride = Math.sin(phase)
+      const lean = running ? 0.095 : 0.038
+      this.rotateBone(this.hipsBone, 0, stride * 0.028, Math.cos(phase * 2) * (running ? 0.042 : 0.022))
+      this.rotateBone(this.spineBone, lean, -stride * 0.035, stride * (running ? 0.035 : 0.018))
+      for (let index = 0; index < this.upperArms.length; index++) {
+        this.rotateBone(this.upperArms[index], (running ? 0.05 : 0.025) * Math.sin(phase + index * Math.PI), 0, 0)
+      }
     }
+    if (action === 'dance' || action === 'Dance') {
+      this.rotateBone(this.chestBone, Math.sin(elapsed * 4.4) * 0.055, Math.sin(elapsed * 2.7) * 0.16, Math.sin(elapsed * 3.5) * 0.075)
+      this.rotateBone(this.hipsBone, 0, Math.sin(elapsed * 2.7 + Math.PI) * 0.1, 0)
+      this.rotateBone(this.headBone, 0, Math.sin(elapsed * 2.7) * 0.12, Math.sin(elapsed * 4.4) * 0.045)
+    } else if (action === 'cheer' || action === 'Cheer' || action === 'trick' || action === 'Spin') {
+      this.rotateBone(this.chestBone, -0.035, 0, Math.sin(elapsed * 6.2) * 0.06)
+      this.rotateBone(this.headBone, -0.02, Math.sin(elapsed * 3.1) * 0.08, 0)
+    } else if (action === 'throw' || action === 'Throw') {
+      const windup = Math.sin(elapsed * 7.2)
+      this.rotateBone(this.spineBone, 0.06 + windup * 0.025, -windup * 0.09, 0)
+    } else if (action === 'point' || action === 'Point') {
+      this.rotateBone(this.chestBone, -0.018, 0, -0.026)
+    }
+    for (let index = 0; index < this.ears.length; index++) {
+      const twitch = Math.sin(elapsed * 4.1 + index * 1.7) * 0.055 + (options.blink ? 0.035 : 0)
+      this.rotateBone(this.ears[index], 0, 0, (index === 0 ? 1 : -1) * twitch)
+    }
+    for (let index = 0; index < this.tails.length; index++) {
+      const wag = Math.sin(elapsed * (moving ? 7.5 : 4.2) + phase * 0.7 + index * 0.55) * (running ? 0.2 : 0.13)
+      this.rotateBone(this.tails[index], 0, wag, 0)
+    }
+    if (this.jawBone) {
+      this.jawBone.scale.y = this.currentName === 'Speak' ? 0.86 + Math.abs(Math.sin(elapsed * 11)) * 0.38 : 1
+    }
+    this.updateGrounding(dt)
   }
 
   dispose() {
@@ -141,7 +265,9 @@ export async function loadAnimatedPlayer(id: string, shirtColor: string, accentC
     PlayerAccent: accentColor,
   })
   root.scale.setScalar(0.96)
-  return new AnimatedWorldRig(root, gltf.animations)
+  const rig = new AnimatedWorldRig(root, gltf.animations)
+  rig.alignToGround(0.03)
+  return rig
 }
 
 export async function loadAnimatedPet(custom: PetCustom) {
@@ -156,7 +282,9 @@ export async function loadAnimatedPet(custom: PetCustom) {
     PetCollar: custom.accessory === 'None' ? mix(custom.color, '#f1d28a', 0.3) : accent,
   })
   root.scale.setScalar(0.82)
-  return new AnimatedWorldRig(root, gltf.animations)
+  const rig = new AnimatedWorldRig(root, gltf.animations)
+  rig.alignToGround(0.035)
+  return rig
 }
 
 export function createPetAccessory(custom: PetCustom): THREE.Group | null {

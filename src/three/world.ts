@@ -307,6 +307,7 @@ export class WorldScene {
   private qualityReduced = false
   private viewWidth = 1
   private viewHeight = 1
+  private windStrength = 0.45
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
@@ -319,12 +320,12 @@ export class WorldScene {
     this.reduced = options.reduced || automationQuality
 
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 1.6))
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 2))
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.02
+    this.renderer.toneMappingExposure = 1.04
 
     this.camera = new THREE.PerspectiveCamera(this.viewMode === 'first' ? 62 : 48, 1, 0.08, 260)
     this.camera.position.set(0, 1.65, 6)
@@ -337,7 +338,7 @@ export class WorldScene {
     this.environment = buildWorldEnvironment(this.scene)
 
     this.composer = new EffectComposer(this.renderer)
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 1.4))
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 1.75))
     this.composer.addPass(new RenderPass(this.scene, this.camera))
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced ? 0.05 : 0.16, 0.3, 0.91)
     this.composer.addPass(this.bloom)
@@ -934,6 +935,8 @@ export class WorldScene {
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],
         activeClip: player.animated?.activeClip ?? '',
+        groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
+        lowestFootHeight: player.animated?.lowestFootHeight ?? null,
       })),
       pets: [...this.pets.values()].map(pet => ({
         id: pet.id,
@@ -951,10 +954,13 @@ export class WorldScene {
         animated: !!pet.animated,
         clips: pet.animated?.clipNames ?? [],
         activeClip: pet.animated?.activeClip ?? '',
+        groundOffset: pet.animated?.groundOffset ?? pet.model.position.y,
+        lowestFootHeight: pet.animated?.lowestFootHeight ?? null,
       })),
       fps: this.fps,
       effects: this.effects.length,
       speeches: [...this.speech.keys()],
+      colliders: this.environment.colliders.length,
     }
   }
 
@@ -1085,8 +1091,15 @@ export class WorldScene {
     this.environment.sun.intensity = palette.sunIntensity
     this.environment.rim.color.set(weather === 'sunset' ? '#ffd4b5' : weather === 'night' ? '#9fbfe3' : '#e8f2ff')
     this.environment.rim.intensity = daytime ? (weather === 'sunset' ? 0.75 : 0.62) : weather === 'night' ? 0.3 : 0.28
+    this.environment.lightning.intensity = 0
+    this.windStrength = weather === 'rain' ? 1.35 : weather === 'night' ? 0.34 : weather === 'sunset' ? 0.42 : 0.56
     this.environment.rain.visible = weather === 'rain'
+    this.environment.rainSplashes.visible = weather === 'rain'
     this.environment.fireflies.visible = weather === 'night'
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = weather === 'rain' ? 30 : 52
+      this.scene.fog.far = weather === 'rain' ? 108 : weather === 'night' ? 126 : 168
+    }
     for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.45 : 1.25
   }
 
@@ -1318,10 +1331,31 @@ export class WorldScene {
         position.z = centerZ + (distance < 0.001 ? minDistance : dz * scale)
       }
     }
-    pushOut(0, 0, 2.45)
-    pushOut(0, -13, 4.35)
-    pushOut(20, 19, 2.05)
-    pushOut(-11, -2, 0.9)
+    for (const collider of this.environment.colliders) {
+      pushOut(collider.x, collider.z, collider.radius)
+    }
+    return position
+  }
+
+  private resolveDynamicOverlap(id: string, position: THREE.Vector3, radius: number) {
+    const pushOut = (centerX: number, centerZ: number, obstacleRadius: number) => {
+      const dx = position.x - centerX
+      const dz = position.z - centerZ
+      const distance = Math.hypot(dx, dz)
+      const minDistance = obstacleRadius + radius
+      if (distance >= minDistance) return
+      const scale = distance < 0.001 ? 1 : minDistance / distance
+      position.x = centerX + (distance < 0.001 ? minDistance : dx * scale)
+      position.z = centerZ + (distance < 0.001 ? minDistance : dz * scale)
+    }
+    for (const player of this.players.values()) {
+      if (player.id === id || !player.group.visible) continue
+      pushOut(player.group.position.x, player.group.position.z, player.isLocal ? 0.34 : 0.32)
+    }
+    for (const pet of this.pets.values()) {
+      if (pet.id === id || !pet.group.visible) continue
+      pushOut(pet.group.position.x, pet.group.position.z, pet.isLocal ? 0.25 : 0.22)
+    }
     return position
   }
 
@@ -1344,6 +1378,7 @@ export class WorldScene {
       const speed = running ? 6.6 : 3.9
       player.group.position.addScaledVector(direction, speed * dt)
       this.resolvePosition(player.group.position)
+      this.resolveDynamicOverlap(this.localPlayerId, player.group.position, 0.33)
       const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(direction.x, direction.z)
       player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, this.viewMode === 'first' ? 0.28 : 0.18)
       player.action = running ? 'run' : 'walk'
@@ -1457,7 +1492,15 @@ export class WorldScene {
       const updateInterval = localDistance > 38 ? 0.32 : localDistance > 24 ? 0.12 : 0
       entity.animationDebt += dt
       if (updateInterval === 0 || entity.animationDebt >= updateInterval) {
-        entity.animated.update(entity.animationDebt, { lookYaw: gazeYaw, blink })
+        entity.animated.update(entity.animationDebt, {
+          lookYaw: gazeYaw,
+          blink,
+          action: entity.action,
+          moving,
+          running: entity.action === 'run',
+          walkPhase: entity.walkPhase,
+          elapsed: this.clock.elapsedTime,
+        })
         entity.animationDebt = 0
       }
       return
@@ -1588,6 +1631,7 @@ export class WorldScene {
         const speed = baseSpeed * pet.wellbeing.speedMultiplier
         pet.group.position.addScaledVector(direction.normalize(), Math.min(distance, speed * dt))
         this.resolvePosition(pet.group.position, 0.2)
+        this.resolveDynamicOverlap(pet.id, pet.group.position, pet.isLocal ? 0.24 : 0.2)
         pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), 0.2)
       }
       if (pet.busyUntil > 0 && nowMs > pet.busyUntil) {
@@ -1621,7 +1665,15 @@ export class WorldScene {
         const updateInterval = petDistance > 38 ? 0.32 : petDistance > 24 ? 0.12 : 0
         pet.animationDebt += dt
         if (updateInterval === 0 || pet.animationDebt >= updateInterval) {
-          pet.animated.update(pet.animationDebt, { lookYaw, blink: petBlink })
+          pet.animated.update(pet.animationDebt, {
+            lookYaw,
+            blink: petBlink,
+            action: pet.action,
+            moving: pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch',
+            running: pet.action === 'run' || pet.action === 'fetch',
+            walkPhase: this.clock.elapsedTime * (pet.action === 'run' || pet.action === 'fetch' ? 9 : 6),
+            elapsed: this.clock.elapsedTime,
+          })
           pet.animationDebt = 0
         }
       } else {
@@ -1658,7 +1710,7 @@ export class WorldScene {
         const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
         this.spawnSparkles(particlePosition, particleColor, 1)
       }
-      pet.model.position.y = pet.action === 'play' || pet.action === 'pet' ? Math.abs(Math.sin(this.clock.elapsedTime * 4)) * 0.06 : 0
+      pet.model.position.y = 0.035 + (pet.action === 'play' || pet.action === 'pet' ? Math.abs(Math.sin(this.clock.elapsedTime * 4)) * 0.06 : 0)
     }
   }
 
@@ -1709,14 +1761,48 @@ export class WorldScene {
       this.environment.sun.target.position.set(localPlayer.group.position.x, 0, localPlayer.group.position.z)
       this.environment.sun.target.updateMatrixWorld()
     }
+    const gust = this.windStrength * (0.78 + Math.sin(this.clock.elapsedTime * 0.31) * 0.12 + Math.sin(this.clock.elapsedTime * 1.13) * 0.08)
+    for (const uniforms of this.environment.windUniforms) {
+      uniforms.time.value = this.clock.elapsedTime
+      uniforms.strength.value = gust
+    }
+    this.environment.waterBump.offset.x = this.clock.elapsedTime * 0.012
+    this.environment.waterBump.offset.y = this.clock.elapsedTime * 0.021
     if (this.environment.rain.visible) {
       const positions = this.environment.rain.geometry.getAttribute('position') as THREE.BufferAttribute
+      const player = localPlayer?.group.position
       for (let i = 0; i < positions.count; i++) {
-        let y = positions.getY(i) - dt * 12
-        if (y < 0) y += 17
+        let y = positions.getY(i) - dt * 14
+        if (y < 0) {
+          y += 17
+          if (player) {
+            positions.setX(i, player.x + (Math.random() - 0.5) * 42)
+            positions.setZ(i, player.z + (Math.random() - 0.5) * 42)
+          }
+        }
         positions.setY(i, y)
       }
       positions.needsUpdate = true
+
+      const splashes = this.environment.rainSplashes.geometry.getAttribute('position') as THREE.BufferAttribute
+      for (let i = 0; i < splashes.count; i++) {
+        let y = splashes.getY(i) - dt * 1.8
+        if (y < 0.015) {
+          y = 0.03 + Math.random() * 0.34
+          if (player) {
+            splashes.setX(i, player.x + (Math.random() - 0.5) * 28)
+            splashes.setZ(i, player.z + (Math.random() - 0.5) * 28)
+          }
+        }
+        splashes.setY(i, y)
+      }
+      splashes.needsUpdate = true
+      const flash = Math.max(0, Math.sin(this.clock.elapsedTime * 0.47) - 0.985) * 118
+      this.environment.lightning.intensity = flash
+      const rainMaterial = this.environment.rain.material as THREE.PointsMaterial
+      rainMaterial.opacity = 0.38 + Math.sin(this.clock.elapsedTime * 1.7) * 0.08
+    } else {
+      this.environment.lightning.intensity = 0
     }
     if (this.environment.fireflies.visible) {
       this.environment.fireflies.rotation.y += dt * 0.08
@@ -1730,7 +1816,7 @@ export class WorldScene {
     for (const cloud of this.environment.clouds) {
       const phase = cloud.userData.phase as number
       const homeX = cloud.userData.homeX as number
-      cloud.position.x = homeX + Math.sin(this.clock.elapsedTime * 0.035 + phase) * 5.5
+      cloud.position.x = homeX + Math.sin(this.clock.elapsedTime * (0.035 + this.windStrength * 0.022) + phase) * 5.5
       cloud.position.y += Math.sin(this.clock.elapsedTime * 0.22 + phase) * 0.0008
     }
     for (const butterfly of this.environment.butterflies) {
