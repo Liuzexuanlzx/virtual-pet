@@ -112,6 +112,9 @@ try {
   if (health.players !== clientCount || health.activeZones !== groups.length) {
     throw new Error(`Health snapshot mismatch: ${JSON.stringify(health)}`)
   }
+  if (!Number.isInteger(health.telemetry?.packetsDropped) || !Number.isInteger(health.telemetry?.slowClientsClosed)) {
+    throw new Error(`Backpressure telemetry is missing: ${JSON.stringify(health.telemetry)}`)
+  }
   console.log(JSON.stringify({
     ok: true,
     clients: clientCount,
@@ -119,6 +122,8 @@ try {
     groups: groups.length,
     visiblePeersPerClient: expectedPerClient,
     activeZones: health.activeZones,
+    packetsDropped: health.telemetry.packetsDropped,
+    slowClientsClosed: health.telemetry.slowClientsClosed,
   }, null, 2))
 } finally {
   for (const socket of clients) socket.close()

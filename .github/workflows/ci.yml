@@ -40,20 +40,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Start world server
-        run: npm run server:world > /tmp/world-server.log 2>&1 &
-      - name: Wait for health endpoint
+      - name: Run server smoke test
         run: |
+          npm run server:world > /tmp/world-server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do
             if curl --fail --silent http://127.0.0.1:8787/health > /tmp/world-health.json; then
               cat /tmp/world-health.json
-              exit 0
+              break
             fi
             sleep 1
+            if [ "$attempt" -eq 30 ]; then
+              cat /tmp/world-server.log
+              exit 1
+            fi
           done
-          cat /tmp/world-server.log
-          exit 1
-      - run: npm run smoke:load
+          npm run smoke:load
       - name: Upload server log
         if: always()
         uses: actions/upload-artifact@v4
