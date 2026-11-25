@@ -98,6 +98,11 @@ if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Erro
 if (firstView.players.find(player => player.local)?.avatarVisible !== false) throw new Error('Local avatar was not hidden in first-person view.')
 if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) throw new Error('Player Dance clip is missing.')
 if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')
+await pageA.getByRole('button', { name: 'Open actions' }).click()
+for (const label of ['Wave', 'Cheer', 'Dance', 'Point', 'Throw', 'Pet trick']) {
+  await pageA.getByRole('button', { name: new RegExp(label, 'i') }).first().waitFor({ state: 'visible' })
+}
+await pageA.keyboard.press('Escape')
 await pageA.keyboard.press('v')
 await pageA.waitForFunction(() => {
   const state = window.__virtualPetWorldScene?.debugState()
@@ -123,6 +128,11 @@ await pageA.waitForFunction(() => {
 }, null, { timeout: 3000 })
 await pageA.keyboard.up('w')
 await pageA.waitForTimeout(250)
+const followState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+const followedPlayer = followState.players.find(player => player.local)
+const followedPet = followState.pets.find(pet => pet.local)
+const companionDistance = Math.hypot(followedPet.position.x - followedPlayer.position.x, followedPet.position.z - followedPlayer.position.z)
+if (companionDistance < 1.2 || companionDistance > 4.8) throw new Error(`First-person companion follow distance is out of range: ${companionDistance}`)
 
 const pageB = await context.newPage()
 watch(pageB, 'B')

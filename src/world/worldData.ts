@@ -23,7 +23,7 @@ export interface PetWellbeing {
 export type WorldAction = 'idle' | 'walk' | 'run' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick'
 export type ChatChannel = 'nearby' | 'world' | 'system'
 export type InteractionAction = 'pet' | 'play' | 'wave'
-export type EmoteAction = 'wave' | 'cheer' | 'dance' | 'point' | 'trick'
+export type EmoteAction = 'wave' | 'cheer' | 'dance' | 'point' | 'throw' | 'trick'
 export type WorldViewMode = 'first' | 'third'
 
 export interface WorldZone {

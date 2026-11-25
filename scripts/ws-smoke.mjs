@@ -70,6 +70,30 @@ const chatB = await pageB.locator('body').innerText()
 if (!chatB.includes('Mia') || !chatB.includes('Hello!')) throw new Error('Chat did not cross two isolated browser contexts through the world server.')
 
 // Rich player/pet emotes replicate through presence.
+await pageA.keyboard.press('Digit4')
+await pageB.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  const player = state?.players.find(item => item.remote)
+  const pet = state?.pets.find(item => item.remote)
+  return player?.action === 'point' && player.activeClip === 'Point' && pet?.action === 'point' && pet.activeClip === 'Beg'
+}, null, { timeout: 10000 })
+
+await pageA.keyboard.press('Digit5')
+await pageB.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  const player = state?.players.find(item => item.remote)
+  const pet = state?.pets.find(item => item.remote)
+  return player?.action === 'throw' && player.activeClip === 'Throw' && pet?.action === 'throw' && pet.activeClip === 'Run'
+}, null, { timeout: 10000 })
+
+await pageA.keyboard.press('Digit6')
+await pageB.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  const player = state?.players.find(item => item.remote)
+  const pet = state?.pets.find(item => item.remote)
+  return player?.action === 'cheer' && player.activeClip === 'Cheer' && pet?.action === 'trick' && pet.activeClip === 'Spin'
+}, null, { timeout: 10000 })
+
 await pageA.keyboard.press('Digit3')
 await pageB.waitForFunction(() => {
   const state = window.__virtualPetWorldScene?.debugState()
