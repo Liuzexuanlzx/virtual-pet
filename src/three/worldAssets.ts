@@ -2,10 +2,26 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { PetCustom, Species } from '../types/pet'
+import { auditSurfaceMaterials, getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
 
 const loader = new GLTFLoader()
 const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
 const cache = new Map<string, Promise<GLTF>>()
+
+const SURFACE_DETAILS: Record<string, { kind: SurfaceDetailKind; repeat: [number, number]; strength: number; seed: number }> = {
+  PlayerSkin: { kind: 'skin', repeat: [2, 2], strength: 0.22, seed: 3 },
+  PlayerShirt: { kind: 'fabric', repeat: [4, 4], strength: 0.34, seed: 5 },
+  PlayerPants: { kind: 'fabric', repeat: [4, 4], strength: 0.3, seed: 7 },
+  PlayerShoes: { kind: 'leather', repeat: [2, 2], strength: 0.36, seed: 11 },
+  PlayerHair: { kind: 'fur', repeat: [3, 3], strength: 0.24, seed: 13 },
+  PlayerAccent: { kind: 'fabric', repeat: [3, 3], strength: 0.3, seed: 17 },
+  PetBody: { kind: 'fur', repeat: [2, 2], strength: 0.38, seed: 19 },
+  PetAccent: { kind: 'fur', repeat: [1, 1], strength: 0.16, seed: 23 },
+  PetInnerEar: { kind: 'fur', repeat: [2, 2], strength: 0.18, seed: 29 },
+  PetCollar: { kind: 'leather', repeat: [2, 2], strength: 0.38, seed: 31 },
+  PetNose: { kind: 'skin', repeat: [2, 2], strength: 0.24, seed: 37 },
+  PetBlush: { kind: 'skin', repeat: [2, 2], strength: 0.14, seed: 41 },
+}
 
 function loadAsset(url: string) {
   const existing = cache.get(url)
@@ -33,6 +49,12 @@ function cloneTinted(root: THREE.Object3D, tints: Record<string, string>) {
       const standard = next as THREE.MeshStandardMaterial
       const tint = tints[material.name]
       if (tint && standard.color) standard.color.set(tint)
+      const detail = SURFACE_DETAILS[material.name]
+      if (detail && standard.isMeshStandardMaterial && !standard.normalMap) {
+        standard.normalMap = getSurfaceNormalTexture(detail.kind, detail.repeat, detail.seed)
+        standard.normalScale.set(detail.strength, detail.strength)
+        standard.userData.surfaceDetail = detail.kind
+      }
       next.needsUpdate = true
       return next
     })
@@ -180,6 +202,10 @@ export class AnimatedWorldRig {
       secondarySpine: !!this.spineSecondaryBone,
       secondaryNeck: !!this.neckSecondaryBone,
     }
+  }
+
+  get surfaceAudit() {
+    return auditSurfaceMaterials(this.root)
   }
 
   setAction(name: string, fade = 0.16) {

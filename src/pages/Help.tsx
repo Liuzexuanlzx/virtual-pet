@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 const JOURNEYS = [
   ['Care for your companion', 'In My room, choose Feed, pick a food, and watch the fullness update. Feeding stops at 80% or more. Try a rest, or switch to Desktop view and open the room again.'],
   ['Make it yours', 'Choose a species, mix a color on the palette, add an accessory and set four personality levels. Preview freely, then Save companion. Cancel keeps your previous look; Undo restores the last saved profile.'],
+  ['Enter as a guest', 'Open Shared meadow, choose a nickname and start playing. This course prototype does not ask for a password; the guest profile and care state stay in this browser.'],
   ['Visit Sunny Meadow', 'Use WASD or the on-screen pad to walk, Shift to run, drag to look around, and click a nearby player or pet to open interactions.'],
   ['Share the world', 'Open the meadow in a second browser tab to test another player. Nearby chat, world chat, weather changes and the fetch challenge synchronize between tabs.'],
 ] as const
@@ -11,6 +12,7 @@ const DETAILS = [
   ['Fullness is a 0–100 scale', 'A fish adds 60, an apple 20, and a biscuit 15. No more food is needed at 80 or above. Values are capped at 100.'],
   ['Friendship belongs to each friend', 'Each friend has a separate score. A treat adds 5, an activity adds up to 10. A completed activity stays saved even when you skip its diary note.'],
   ['Everything stays on this device', 'States are saved locally in your browser. Time does not reduce fullness. Pets and responses are simulated; personality preferences are saved and reflected in the profile.'],
+  ['Accounts and passwords', 'There are no passwords to manage today. A public beta should use GitHub OAuth or passkeys, keep session cookies HTTP-only and secure, and issue short-lived WebSocket tickets. Custom passwords are deliberately not stored in browser storage or application logs.'],
 ] as const
 
 export default function Help() {

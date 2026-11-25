@@ -171,8 +171,8 @@ Blender 5.3 now generates and exports:
 
 | Asset family | Count | Rig | Clips |
 |---|---:|---|---|
-| Player variants | 3 | 21 bones | 14 |
-| Pet species | 4 | 24 bones | 12 |
+| Player variants | 3 | 45 bones | 14 |
+| Pet species | 4 | 43 bones | 12 |
 
 Current triangle budget:
 
@@ -196,6 +196,6 @@ public/models/world/source/*.blend
 
 ## Current limitation
 
-The new assets are real skinned Blender assets with fused voxel-remeshed surfaces, Catmull-Clark refinement and target-driven decimation. Player skins now use a continuous core, overlapping shoulder joints and clothing overlap at all major transitions. They still do not include hand-sculpted facial detail, facial shape keys, textured fur/fabric, high-fidelity hair, cloth simulation, or per-species mesh LODs.
+The new assets are real skinned Blender assets with fused voxel-remeshed surfaces, Catmull-Clark refinement and target-driven decimation. Player skins now use a continuous core, overlapping shoulder joints and clothing overlap at all major transitions. Runtime tangent-space micro-normal maps add fur, fabric, skin, leather and ground microdetail without changing mesh budgets. The assets still do not include hand-sculpted facial detail, facial shape keys, authored fur/fabric PBR sets, high-fidelity hair, cloth simulation, or per-species mesh LODs.
 
 The next milestone is therefore **asset refinement**, not another runtime-only visual pass.

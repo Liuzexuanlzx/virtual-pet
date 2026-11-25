@@ -106,8 +106,8 @@ async function validateAsset(base, directory, requiredClips, requiredBones, mini
   if (!materials.length) throw new Error(`${base}: missing materials`)
   for (const mesh of json.meshes || []) {
     for (const primitive of mesh.primitives || []) {
-      if (!primitive.attributes?.JOINTS_0 || !primitive.attributes?.WEIGHTS_0) {
-        throw new Error(`${base}: primitive missing skinning attributes`)
+      if (!primitive.attributes?.JOINTS_0 || !primitive.attributes?.WEIGHTS_0 || !primitive.attributes?.TEXCOORD_0) {
+        throw new Error(`${base}: primitive missing skinning or texture-coordinate attributes`)
       }
       const positions = readAccessor(json, bin, primitive.attributes.POSITION)
       const joints = readAccessor(json, bin, primitive.attributes.JOINTS_0)

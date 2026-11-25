@@ -83,6 +83,7 @@ await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
 await pageA.getByLabel('Your meadow name').waitFor({ state: 'visible', timeout: 20000 })
 const entryText = await pageA.locator('body').innerText()
 if (!entryText.includes('20') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 20-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
+if (!entryText.includes('Guest preview: no account or password required')) throw new Error('Guest identity and password policy is not visible before entry.')
 await capture(pageA, '01-entry.png', true)
 await enter(pageA, 'Mia')
 await pageA.waitForFunction(() => {
@@ -119,6 +120,10 @@ for (const [label, entity] of [['player', localPlayer], ['pet', localPet]]) {
   }
 }
 if (firstView.colliders < 100) throw new Error(`World collision coverage is too sparse: ${firstView.colliders}`)
+const surfaceDetail = firstView.environment.surfaceDetail
+if (!surfaceDetail || surfaceDetail.normalMapped < 5) {
+  throw new Error(`World micro-surface coverage is too low: ${JSON.stringify(surfaceDetail)}`)
+}
 const treeAudit = firstView.environment.trees
 if (treeAudit.total < 60) throw new Error(`Tree continuity audit is incomplete: ${JSON.stringify(treeAudit)}`)
 if (treeAudit.bareTrunks !== 0) throw new Error(`Detected ${treeAudit.bareTrunks} trees with detached or missing canopies: ${JSON.stringify(treeAudit)}`)
@@ -184,7 +189,9 @@ const followedPlayer = followState.players.find(player => player.local)
 const followedPet = followState.pets.find(pet => pet.local)
 const companionDistance = Math.hypot(followedPet.position.x - followedPlayer.position.x, followedPet.position.z - followedPlayer.position.z)
 if (companionDistance < 1.2 || companionDistance > 4.8) throw new Error(`First-person companion follow distance is out of range: ${companionDistance}`)
-if (followedPet.distanceToCamera < 3.5) throw new Error(`First-person companion is too close to the camera: ${followedPet.distanceToCamera}`)
+if (followedPet.distanceToCamera < 3.5 && followedPet.rendered) {
+  throw new Error(`First-person companion is too close to the camera and still rendered: ${followedPet.distanceToCamera}`)
+}
 if (typeof followedPet.staticClearance !== 'number' || followedPet.staticClearance < -0.045) {
   throw new Error(`Pet penetrates a static collider after movement: ${followedPet.staticClearance}`)
 }
@@ -373,6 +380,7 @@ console.log(JSON.stringify({
     ambientResidents: nightState.environment.ambientResidents,
     trees: nightState.environment.trees,
     foliage: nightState.environment.foliage,
+    surfaceDetail: firstView.environment.surfaceDetail,
     petCameraDistance: followedPet.distanceToCamera,
     petCatchUpBoost: recoveredPet.catchUpBoost,
     petTeleportCount: recoveredPet.teleportCount,

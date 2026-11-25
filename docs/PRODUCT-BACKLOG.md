@@ -4,8 +4,9 @@ This backlog treats the project as a player-facing product, not as a feature che
 
 Status as of the current revision:
 
-- Fixed in this pass: PM-001, PM-002, PM-005, and PM-007.
-- Open: PM-003, PM-004, PM-006, and PM-008 through PM-064.
+- Fixed in earlier passes: PM-001, PM-002, PM-005, and PM-007.
+- Fixed in the rig and surface-detail passes: PM-014, PM-023, and PM-024.
+- Open: all remaining items not listed as fixed above.
 - The next implementation sequence should follow severity and dependency order, not row order alone.
 
 ## World Visual Coherence
@@ -29,18 +30,18 @@ Status as of the current revision:
 
 | ID | Priority | Pain point | Player impact | Next increment and acceptance |
 |---|---|---|---|---|
-| PM-013 | P0 | The player rig has only 21 bones. | Shoulders, torso, hands, and feet cannot deform like a believable human. | Replace the hero player rig with a 55-85 bone rig while preserving the existing runtime clip contract. |
-| PM-014 | P1 | Hands have no articulated fingers or thumb chains. | Wave, point, throw, and petting actions look stiff. | Add finger and thumb joints with a simplified 3-bone chain per finger and gesture targets for key clips. |
-| PM-015 | P1 | Feet have no toe or ball-joint articulation. | Walk and run cycles lack toe-off and heel contact. | Add toe bones, foot roll, and contact constraints; validate foot sliding in fixed-camera walk captures. |
+| PM-013 | P1 | The player rig has 45 bones and remains below the hero target. | Shoulders and torso still need more authored correction at extreme poses. | Expand toward the 55-85 bone target while preserving the existing clip contract. |
+| PM-014 | P1 | Fixed: hands now have two-segment finger and thumb chains. | Gesture clips can pose individual digits instead of a rigid mitten. | Keep finger naming, animation, and deformation checks in asset validation. |
+| PM-015 | P1 | Feet now have toe chains, but foot roll and contact constraints are incomplete. | Walk and run still rely on procedural grounding rather than authored toe-off. | Add foot roll and contact constraints; validate foot sliding in fixed-camera walk captures. |
 | PM-016 | P1 | Shoulder and elbow deformation still shows rigid capsule behavior at extreme poses. | Raised arms and wave poses look disconnected or rubbery. | Improve shoulder topology and weights, add clavicle motion, and test 30, 60, and 90 degree arm elevations. |
 | PM-017 | P1 | Hip and knee deformation lacks natural bend volume. | Sitting, running, and turning reveal a segmented mannequin. | Add hip/knee helper bones or corrective shape keys, improve weight falloff, and test deep knee bends. |
 | PM-018 | P2 | Faces use object-level expressions rather than a facial rig. | Emotional reactions are limited and cannot blend smoothly. | Add blink, brow, smile, jaw, and mouth-corner shape keys with additive expression controls. |
 | PM-019 | P2 | Hair and clothing have no secondary motion. | Walking and turning feel weightless. | Add spring-driven hair tips, cuffs, scarf ends, and jacket hems with bounded simulation cost. |
 | PM-020 | P0 | First-person arms can read as separate props entering from the screen edge. | The player's body lacks a continuous physical presence. | Build shared shoulder/chest anchor targets, match skin and sleeve materials, and verify arm placement across look pitch and FOV changes. |
-| PM-021 | P0 | Pets use only 24 bones and have limited spine and paw articulation. | Small actions look like rigid model rotations rather than animal movement. | Raise the hero pet rig to at least 45 bones with articulated paws, spine, neck, ear, and multi-segment tail chains. |
-| PM-022 | P1 | Pet paws lack toe separation and contact compression. | Pouncing, shaking, and sniffing feel weightless. | Add toe joints and paw-contact poses for idle, walk, run, play, and pet reactions. |
-| PM-023 | P1 | Pet neck and spine cannot form smooth curves. | Head tilts and sniffing look mechanically hinged. | Add at least three spine and two neck controls, then test profile and top-down action silhouettes. |
-| PM-024 | P1 | Tails have too few controllable segments for natural follow-through. | Tail motion is a simple wag rather than delayed physical weight. | Add a four-to-six segment tail chain with phase-delayed motion and speed-dependent stiffness. |
+| PM-021 | P1 | The pet rig has 43 bones, just below the hero target, with articulated paws, spine, neck, ears, and tail. | The skeleton is credible, but contact and secondary motion still need authored polish. | Add authored deformation tests and reach the documented hero-rig target. |
+| PM-022 | P1 | Pet paws now have three toes per foot, but contact compression remains procedural. | Pouncing, shaking, and sniffing still lack full weight transfer. | Add paw-contact poses for idle, walk, run, play, and pet reactions. |
+| PM-023 | P1 | Fixed: pets now expose multiple spine and neck controls. | Head tilts and sniffing can form smoother curves. | Keep profile and top-down action silhouette checks in the visual suite. |
+| PM-024 | P1 | Fixed: tails now use five segments with phase-delayed motion. | Tail follow-through has enough controls for natural motion. | Preserve the compact curve and test speed-dependent stiffness at runtime. |
 | PM-025 | P1 | Ears and facial appendages rely on direct rotation without inertia. | Quick turns make ears look painted onto the head. | Add spring-damped ear and cheek motion tied to acceleration, landing, and head-turn velocity. |
 | PM-026 | P0 | There is no foot IK or surface adaptation. | Paws and shoes can hover, penetrate slopes, or slide on benches. | Add two-bone leg IK, toe locking, pelvis adjustment, and contact tests on flat ground, slopes, and seats. |
 

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { WORLD_POIS } from '../world/worldData'
 import { getWorldTextures, type WorldTextures } from './worldTextures'
+import { getSurfaceNormalTexture } from './surfaceDetail'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -1258,6 +1259,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     map: textures.grass,
     bumpMap: textures.grass,
     bumpScale: 0.055,
+    normalMap: getSurfaceNormalTexture('granular', [72, 72], 43),
+    normalScale: new THREE.Vector2(0.24, 0.24),
     color: '#e3eccb',
     roughness: 1,
   })
@@ -1267,6 +1270,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     map: textures.path,
     bumpMap: textures.path,
     bumpScale: 0.045,
+    normalMap: getSurfaceNormalTexture('granular', [34, 34], 47),
+    normalScale: new THREE.Vector2(0.3, 0.3),
     color: '#f0e4cf',
     roughness: 1,
   })
@@ -1274,6 +1279,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     map: textures.stone,
     bumpMap: textures.stone,
     bumpScale: 0.09,
+    normalMap: getSurfaceNormalTexture('stone', [18, 18], 53),
+    normalScale: new THREE.Vector2(0.34, 0.34),
     color: '#d8d6cb',
     roughness: 0.94,
   })
@@ -1282,6 +1289,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     map: textures.wood,
     bumpMap: textures.wood,
     bumpScale: 0.05,
+    normalMap: getSurfaceNormalTexture('wood', [12, 12], 59),
+    normalScale: new THREE.Vector2(0.24, 0.24),
     color: '#d6b99a',
     roughness: 0.91,
   })
@@ -1289,9 +1298,16 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     map: textures.bark,
     bumpMap: textures.bark,
     bumpScale: 0.14,
+    normalMap: getSurfaceNormalTexture('bark', [14, 14], 61),
+    normalScale: new THREE.Vector2(0.38, 0.38),
     color: '#c3a080',
     roughness: 1,
   })
+  grass.userData.surfaceDetail = 'granular'
+  path.userData.surfaceDetail = 'granular'
+  stone.userData.surfaceDetail = 'stone'
+  wood.userData.surfaceDetail = 'wood'
+  barkMaterial.userData.surfaceDetail = 'bark'
   const darkLeaf = standardMaterial('#547b5d', 0.95)
   const pink = standardMaterial('#d2a69c', 0.9)
   const gold = standardMaterial('#d7b26e', 0.75, 0.08)

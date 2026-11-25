@@ -42,6 +42,7 @@ import type { PetCustom } from '../types/pet'
 import { AnimatedWorldRig, createPetAccessory, loadAnimatedPet, loadAnimatedPlayer, type PetMicroAction } from './worldAssets'
 import { wellbeingForCustom } from '../world/petWellbeing'
 import { FirstPersonView } from './firstPersonView'
+import { auditSurfaceMaterials } from './surfaceDetail'
 
 interface WorldSceneOptions {
   sessionId: string
@@ -171,6 +172,7 @@ function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: num
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
 const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
+const FIRST_PERSON_PET_HIDE_DISTANCE = 3.2
 const FIRST_PERSON_PET_FORWARD = 4.05
 const FIRST_PERSON_PET_RIGHT = 1.65
 
@@ -1014,6 +1016,7 @@ export class WorldScene {
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],
         joints: player.animated?.jointAudit ?? null,
+        surfaceDetail: player.animated?.surfaceAudit ?? null,
         activeClip: player.animated?.activeClip ?? '',
         avatarVisible: player.animated?.root.visible ?? player.avatar.group.visible,
         fallbackVisible: player.avatar.group.visible,
@@ -1031,6 +1034,7 @@ export class WorldScene {
         remote: pet.isRemote,
         local: pet.isLocal,
         visible: pet.group.visible,
+        rendered: pet.animated ? pet.animated.root.visible : pet.model.visible,
         position: plain(pet.group.position),
         action: pet.action,
         allowPetting: pet.allowPetting,
@@ -1039,6 +1043,7 @@ export class WorldScene {
         animated: !!pet.animated,
         clips: pet.animated?.clipNames ?? [],
         joints: pet.animated?.jointAudit ?? null,
+        surfaceDetail: pet.animated?.surfaceAudit ?? null,
         activeClip: pet.animated?.activeClip ?? '',
         groundOffset: pet.animated?.groundOffset ?? pet.model.position.y,
         lowestFootHeight: pet.animated?.lowestFootHeight ?? null,
@@ -1091,6 +1096,7 @@ export class WorldScene {
             : 0,
         },
         foliage: this.environment.foliage,
+        surfaceDetail: auditSurfaceMaterials(this.environment.root),
       },
     }
   }
@@ -2245,7 +2251,7 @@ export class WorldScene {
     for (const pet of this.pets.values()) {
       const near = firstPerson && this.camera.position.distanceTo(
         pet.group.position.clone().add(new THREE.Vector3(0, 0.46, 0)),
-      ) < 1.3
+      ) < FIRST_PERSON_PET_HIDE_DISTANCE
       pet.model.visible = !pet.animated && !near
       if (pet.animated) pet.animated.root.visible = !near
       if (pet.accessory) pet.accessory.visible = !near

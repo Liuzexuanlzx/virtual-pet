@@ -949,7 +949,7 @@ function EntryScreen({
             </button>
           </div>
           <p className="mt-3 text-[10.5px] leading-relaxed text-white/50">
-            Run <strong className="text-white/72">npm run dev:world</strong> for server-synced multiplayer; the browser fallback keeps the demo usable without it. Your pet, outfit and care state carry over from Home.
+            <strong className="text-white/72">Guest preview: no account or password required.</strong> Your pet, outfit and care state stay in this browser. Run <strong className="text-white/72">npm run dev:world</strong> for server-synced multiplayer; the browser fallback keeps the demo usable without it.
           </p>
         </div>
 

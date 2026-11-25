@@ -4,8 +4,8 @@
 
 | Family | Files | Rig | Clips |
 |---|---|---:|---|
-| Player | `player_a/b/c.glb` | 21 bones | 14 |
-| Pet | `pet_fox/rabbit/bear/cat.glb` | 24 bones | 12 |
+| Player | `player_a/b/c.glb` | 45 bones | 14 |
+| Pet | `pet_fox/rabbit/bear/cat.glb` | 43 bones | 12 |
 
 The runtime loader lives in `src/three/worldAssets.ts`.
 
