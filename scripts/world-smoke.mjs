@@ -209,6 +209,10 @@ await pageB.getByRole('button', { name: 'World', exact: true }).click()
 await pageB.waitForTimeout(1000)
 const chatTextB = await pageB.locator('body').innerText()
 if (!chatTextB.includes('Mia') || !chatTextB.includes('Hello!')) throw new Error('Cross-tab world chat did not arrive in the second world tab.')
+await pageA.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene.debugState()
+  return state.speeches.length > 0 && state.players.find(player => player.local)?.activeClip === 'Speak'
+}, null, { timeout: 4000 })
 const speechState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 if (!speechState.speeches.length) throw new Error('The 3D speech bubble was not created for the speaking player.')
 if (speechState.players.find(player => player.local)?.activeClip !== 'Speak') throw new Error('The Speak Blender animation did not activate for local chat.')
@@ -243,6 +247,7 @@ if (!nightState.environment.firefliesVisible || nightState.environment.rainVisib
 if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 20) {
   throw new Error(`Night lighting or POI coverage is invalid: ${JSON.stringify(nightState.environment)}`)
 }
+if (nightState.environment.ambientResidents < 7) throw new Error(`Static ambient residents are missing: ${nightState.environment.ambientResidents}`)
 await pageA.evaluate(mode => window.__virtualPetWorldScene.setWeather(mode), expectedWeatherMode)
 
 // Shared fetch activity visible in both tabs.
@@ -273,6 +278,7 @@ console.log(JSON.stringify({
     nightLampIntensity: nightState.environment.lampIntensity,
     nightPoiRings: nightState.environment.poiRings,
     petMicroActions: motionPet.microActionCount,
+    ambientResidents: nightState.environment.ambientResidents,
   },
   screenshots: [
     '00-home.png',

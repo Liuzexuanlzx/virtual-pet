@@ -509,6 +509,170 @@ function makeButterfly(root: THREE.Group, x: number, z: number, color: string, p
   return butterfly
 }
 
+type AmbientPose = 'stand' | 'chat' | 'sit' | 'lean' | 'garden'
+
+interface AmbientResidentConfig {
+  x: number
+  z: number
+  yaw: number
+  pose: AmbientPose
+  shirt: string
+  pants: string
+  skin: string
+  hair: string
+  accent?: string
+}
+
+function makeAmbientResident(root: THREE.Group, config: AmbientResidentConfig, materialCache: Map<string, THREE.MeshStandardMaterial>) {
+  if (!placementClear(config.x, config.z, 0.38, 'structure')) return false
+  const residentMaterial = (color: string, roughness = 0.9) => {
+    const key = `${color}:${roughness}`
+    const existing = materialCache.get(key)
+    if (existing) return existing
+    const material = standardMaterial(color, roughness)
+    materialCache.set(key, material)
+    return material
+  }
+  const shirt = residentMaterial(config.shirt, 0.88)
+  const pants = residentMaterial(config.pants, 0.94)
+  const skin = residentMaterial(config.skin, 0.82)
+  const hair = residentMaterial(config.hair, 0.96)
+  const accent = residentMaterial(config.accent ?? config.shirt, 0.7)
+  const group = new THREE.Group()
+  group.position.set(config.x, 0, config.z)
+  group.rotation.y = config.yaw
+
+  const seated = config.pose === 'sit'
+  const crouched = config.pose === 'garden'
+  const torsoY = seated ? 1.01 : crouched ? 0.78 : 1.12
+  const headY = torsoY + 0.6
+  const body = addMesh(group, new THREE.CapsuleGeometry(0.205, 0.38, 5, 12), shirt, V3(0, torsoY, 0), V3(1, 1, 0.72))
+  body.castShadow = true
+  const belt = addCylinder(group, accent, 0, torsoY - 0.19, 0, 0.205, 0.215, 0.07, 14)
+  belt.scale.z = 0.74
+  const head = addMesh(group, new THREE.SphereGeometry(0.215, 14, 10), skin, V3(0, headY, 0.005), V3(0.92, 1, 0.9))
+  head.castShadow = true
+  const hairCap = addMesh(group, new THREE.SphereGeometry(0.225, 14, 9), hair, V3(0, headY + 0.095, -0.015), V3(1, 0.58, 1))
+  hairCap.castShadow = false
+  for (const side of [-1, 1]) {
+    addMesh(group, new THREE.SphereGeometry(0.018, 8, 6), residentMaterial('#2e2926', 0.5), V3(side * 0.067, headY + 0.012, 0.19), V3(0.8, 0.8, 0.45)).castShadow = false
+    addMesh(group, new THREE.SphereGeometry(0.043, 8, 6), residentMaterial(config.skin, 0.82), V3(side * 0.205, headY, -0.005), V3(0.55, 0.9, 0.42)).castShadow = false
+  }
+  if (config.pose === 'garden') {
+    const brim = addCylinder(group, residentMaterial(config.accent ?? '#b99a67', 0.94), 0, headY + 0.19, 0, 0.31, 0.31, 0.045, 18)
+    brim.scale.z = 0.86
+    addCylinder(group, residentMaterial(config.accent ?? '#b99a67', 0.94), 0, headY + 0.27, 0, 0.16, 0.2, 0.14, 14)
+  } else if (config.pose === 'lean') {
+    addCylinder(group, hair, 0, headY + 0.16, -0.03, 0.11, 0.16, 0.15, 12)
+  }
+
+  const makeLimb = (from: THREE.Vector3, to: THREE.Vector3, material: THREE.Material, radius: number) => addBeamBetween(group, material, from, to, radius, 8)
+  if (config.pose === 'sit') {
+    for (const side of [-1, 1]) {
+      const hip = V3(side * 0.11, 0.72, 0.02)
+      const knee = V3(side * 0.12, 0.52, 0.4)
+      const foot = V3(side * 0.12, 0.12, 0.45)
+      makeLimb(hip, knee, pants, 0.075)
+      makeLimb(knee, foot, pants, 0.065)
+      addBox(group, residentMaterial('#4a4039', 0.88), side * 0.12, 0.095, 0.49, 0.14, 0.1, 0.22)
+    }
+  } else if (config.pose === 'garden') {
+    for (const side of [-1, 1]) {
+      const hip = V3(side * 0.11, 0.55, 0)
+      const knee = V3(side * 0.15, 0.25, 0.26)
+      const foot = V3(side * 0.16, 0.09, -0.03)
+      makeLimb(hip, knee, pants, 0.075)
+      makeLimb(knee, foot, pants, 0.06)
+    }
+  } else {
+    for (const side of [-1, 1]) {
+      const hip = V3(side * 0.095, 0.72, 0)
+      const foot = V3(side * 0.11, 0.12, 0.03)
+      makeLimb(hip, foot, pants, 0.073)
+      addBox(group, residentMaterial('#443a34', 0.88), side * 0.11, 0.08, 0.08, 0.14, 0.11, 0.25)
+    }
+  }
+
+  const leftShoulder = V3(-0.24, torsoY + 0.2, 0)
+  const rightShoulder = V3(0.24, torsoY + 0.2, 0)
+  let leftHand = V3(-0.33, torsoY - 0.34, 0.06)
+  let rightHand = V3(0.34, torsoY - 0.32, 0.08)
+  if (config.pose === 'chat') {
+    leftHand = V3(-0.3, torsoY - 0.22, 0.17)
+    rightHand = V3(0.15, torsoY + 0.02, 0.3)
+  } else if (config.pose === 'sit') {
+    leftHand = V3(-0.28, torsoY - 0.28, 0.28)
+    rightHand = V3(0.26, torsoY - 0.25, 0.24)
+  } else if (config.pose === 'lean') {
+    leftHand = V3(-0.38, torsoY - 0.18, 0.26)
+    rightHand = V3(0.38, torsoY - 0.2, 0.28)
+  } else if (config.pose === 'garden') {
+    leftHand = V3(-0.33, torsoY - 0.35, 0.2)
+    rightHand = V3(0.2, torsoY - 0.48, 0.34)
+  }
+  for (const [shoulder, hand] of [[leftShoulder, leftHand], [rightShoulder, rightHand]] as const) {
+    const elbow = shoulder.clone().lerp(hand, 0.52)
+    elbow.y -= config.pose === 'chat' ? 0.04 : 0.08
+    makeLimb(shoulder, elbow, shirt, 0.066)
+    makeLimb(elbow, hand, skin, 0.047)
+    addMesh(group, new THREE.SphereGeometry(0.062, 10, 8), skin, hand, V3(0.85, 0.72, 1.05))
+  }
+  if (config.pose === 'chat') {
+    addCylinder(group, residentMaterial('#ece0c7', 0.7), rightHand.x, rightHand.y - 0.025, rightHand.z + 0.045, 0.055, 0.045, 0.11, 12)
+  } else if (config.pose === 'sit') {
+    addBox(group, residentMaterial('#7a5f49', 0.9), 0, torsoY - 0.25, 0.26, 0.32, 0.035, 0.24, -0.15)
+  } else if (config.pose === 'garden') {
+    addMesh(group, new THREE.TorusGeometry(0.21, 0.025, 6, 18, Math.PI), residentMaterial('#9b7a51', 0.92), V3(-0.3, 0.18, 0.18), undefined, new THREE.Euler(0, 0.35, 0)).castShadow = true
+  }
+  root.add(group)
+  registerCollider(config.x, config.z, seated || crouched ? 0.32 : 0.3, 'structure', 0.38, headY + 0.4)
+  return true
+}
+
+function makePerchedBird(root: THREE.Group, x: number, y: number, z: number, yaw: number, color: string, seed: number) {
+  const bird = new THREE.Group()
+  bird.position.set(x, y, z)
+  bird.rotation.y = yaw
+  const feather = standardMaterial(color, 0.92)
+  const dark = standardMaterial('#3b322b', 0.7)
+  addMesh(bird, new THREE.SphereGeometry(0.075, 10, 7), feather, V3(0, 0.02, 0), V3(0.78, 0.72, 1.25))
+  addMesh(bird, new THREE.SphereGeometry(0.052, 10, 7), feather, V3(0, 0.075, 0.075), V3(0.92, 0.88, 0.92))
+  const beak = addMesh(bird, new THREE.ConeGeometry(0.018, 0.055, 6), dark, V3(0, 0.075, 0.135), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  beak.castShadow = false
+  addBox(bird, dark, 0, 0.015, -0.095, 0.075, 0.018, 0.13, 0).rotation.x = -0.18
+  for (const side of [-1, 1]) addMesh(bird, new THREE.SphereGeometry(0.008, 6, 4), dark, V3(side * 0.033, 0.09, 0.115)).castShadow = false
+  if (seed % 3 === 0) addCylinder(bird, feather, 0, 0.12, -0.005, 0.02, 0.045, 0.08, 7).rotation.z = 0.25
+  root.add(bird)
+  return bird
+}
+
+function addAmbientLife(root: THREE.Group) {
+  const materialCache = new Map<string, THREE.MeshStandardMaterial>()
+  const residents: AmbientResidentConfig[] = [
+    { x: 3.5, z: 7.35, yaw: 0.72, pose: 'chat', shirt: '#8a6553', pants: '#4e5852', skin: '#e4b58f', hair: '#4a3328', accent: '#d8b77b' },
+    { x: 4.25, z: 8.05, yaw: 3.86, pose: 'chat', shirt: '#647a8f', pants: '#596059', skin: '#cf9875', hair: '#2d3134', accent: '#d3c2a0' },
+    { x: 33.2, z: 34.3, yaw: 1.1, pose: 'stand', shirt: '#a36f67', pants: '#4f4d49', skin: '#e6b58d', hair: '#6c4a36' },
+    { x: 34.45, z: 35.0, yaw: 4.18, pose: 'chat', shirt: '#6e8169', pants: '#5a5661', skin: '#bd805f', hair: '#292724', accent: '#d1a66c' },
+    { x: -2.6, z: 51.8, yaw: 0.6, pose: 'sit', shirt: '#b28562', pants: '#4f5b55', skin: '#e6bd99', hair: '#583b2d' },
+    { x: 7.05, z: 53.0, yaw: -2.35, pose: 'sit', shirt: '#7f718f', pants: '#505057', skin: '#c68e6d', hair: '#332d2b' },
+    { x: -37.6, z: 30.1, yaw: Math.PI, pose: 'lean', shirt: '#83705c', pants: '#46504c', skin: '#d8a883', hair: '#4b372b' },
+    { x: -55.2, z: 7.15, yaw: 0.35, pose: 'garden', shirt: '#768660', pants: '#5a5442', skin: '#d4a17c', hair: '#503a2e', accent: '#c0a067' },
+    { x: 17.35, z: -49.7, yaw: 0.2, pose: 'stand', shirt: '#6d8490', pants: '#4a5157', skin: '#e2b28c', hair: '#3b302c' },
+    { x: 54.2, z: 10.6, yaw: -1.3, pose: 'stand', shirt: '#9b715d', pants: '#4b5350', skin: '#c68c68', hair: '#332a26' },
+  ]
+  let count = 0
+  for (const resident of residents) {
+    if (makeAmbientResident(root, resident, materialCache)) count++
+  }
+  const birds = [
+    [-6, 2.48, 8, 0.4, '#d5c5a7'], [6.2, 2.45, 7.8, 2.6, '#b88463'],
+    [0, 2.43, -7.7, -0.5, '#c7b28b'], [-18, 2.4, 16.8, 1.2, '#9f7c68'],
+    [25, 2.42, 22, 2.9, '#d7cdb8'], [-8.5, 2.4, -6, 0.8, '#b99572'],
+  ] as const
+  birds.forEach((bird, index) => makePerchedBird(root, bird[0], bird[1], bird[2], bird[3], bird[4], index))
+  return count
+}
+
 function textTexture(text: string, background = '#163b36', foreground = '#fffaf0') {
   const canvas = document.createElement('canvas')
   canvas.width = 640
@@ -790,6 +954,7 @@ export interface WorldEnvironment {
   clouds: THREE.Group[]
   butterflies: THREE.Group[]
   signs: THREE.Sprite[]
+  ambientResidents: number
   colliders: WorldCollider[]
   windUniforms: WindUniforms[]
 }
@@ -1780,6 +1945,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   ball.userData.keepDynamic = true
   poiRings.forEach(ring => { ring.userData.keepDynamic = true })
+  const ambientResidents = addAmbientLife(root)
   addLeafCardInstances(root, build)
   mergeStaticWorldGeometry(root)
   activeBuild = null
@@ -1803,6 +1969,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     clouds,
     butterflies,
     signs,
+    ambientResidents,
     colliders: build.colliders,
     windUniforms: build.windUniforms,
   }
