@@ -331,11 +331,11 @@ Priority legend:
 | FP-03 | Walking and running produce camera bob, lateral sway and a sprint FOV change. | P0 | ✅ | `updateCamera()` |
 | FP-04 | The local body is hidden in first person while remote players still see the full skinned avatar. | P0 | ✅ | `applyViewMode()` + remote presence |
 | FP-05 | First-person hands, sleeves and gesture poses are visible and react to movement and emotes. | P0 | ✅ | `FirstPersonView` |
-| FP-06 | The companion follows in front-left view and remains readable while walking in first person. | P0 | ✅ | First-person heel offset |
+| FP-06 | The companion follows in the forward-right view and remains readable while walking in first person. | P0 | ✅ | First-person heel offset + near-camera clearance |
 | FP-07 | Players may switch to third person with V without losing movement or multiplayer state. | P1 | ✅ | `setViewMode()` + HUD button |
-| FP-08 | Players can trigger Wave, Cheer, Dance and pet tricks from an action panel and keyboard shortcuts. | P0 | ✅ | `EmotePanel`, Digits 1–4 |
+| FP-08 | Players can trigger Wave, Cheer, Dance, Point, Throw and pet tricks from an action panel and keyboard shortcuts. | P0 | ✅ | `EmotePanel`, Digits 1–6 |
 | FP-09 | Player Dance/Cheer/Point/Throw and pet Dance/Beg/Spin are real Blender clips in GLB assets. | P0 | ✅ | 14 player / 12 pet clips validated |
-| FP-10 | Emotes replicate to nearby players and their pets through the shared world transport. | P0 | ✅ | Presence action sync + `smoke:ws` Dance assertion |
+| FP-10 | Emotes replicate to nearby players and their pets through the shared world transport. | P0 | ✅ | Presence action sync + `smoke:ws` Point/Throw/Trick/Dance assertions |
 
 
 ## Course MVP boundary

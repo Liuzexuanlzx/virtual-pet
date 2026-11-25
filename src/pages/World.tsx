@@ -353,11 +353,24 @@ export default function World() {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
-      if (event.key.toLowerCase() === 'm') setMapOpen(open => !open)
-      if (event.key.toLowerCase() === 'c') setChatOpen(open => !open)
+      if (event.key.toLowerCase() === 'm') {
+        worldRef.current?.releasePointerLock()
+        setMapOpen(open => !open)
+      }
+      if (event.key.toLowerCase() === 'c') {
+        worldRef.current?.releasePointerLock()
+        setChatOpen(open => !open)
+      }
       if (event.key.toLowerCase() === 'v') setViewMode(mode => mode === 'first' ? 'third' : 'first')
-      if (['Digit1', 'Digit2', 'Digit3', 'Digit4'].includes(event.code)) {
-        const action = ({ Digit1: 'wave', Digit2: 'cheer', Digit3: 'dance', Digit4: 'trick' } as const)[event.code as 'Digit1' | 'Digit2' | 'Digit3' | 'Digit4']
+      if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(event.code)) {
+        const action = ({
+          Digit1: 'wave',
+          Digit2: 'cheer',
+          Digit3: 'dance',
+          Digit4: 'point',
+          Digit5: 'throw',
+          Digit6: 'trick',
+        } as const)[event.code as 'Digit1' | 'Digit2' | 'Digit3' | 'Digit4' | 'Digit5' | 'Digit6']
         worldRef.current?.triggerEmote(action)
         setEmoteOpen(false)
       }
@@ -494,6 +507,8 @@ export default function World() {
         ? `You cheer with ${state.custom.name}.`
         : action === 'trick'
           ? `${state.custom.name} shows off a little trick.`
+          : action === 'throw'
+            ? 'You wind up a playful toss.'
           : action === 'point'
             ? `You point out something in the meadow.`
             : `You wave to the meadow.`
@@ -608,7 +623,10 @@ export default function World() {
         weather={weather}
         selectedId={selected?.id ?? null}
         onSnapshot={setSnapshot}
-        onSelect={setSelected}
+        onSelect={entity => {
+          setSelected(entity)
+          if (entity) worldRef.current?.releasePointerLock()
+        }}
         onZoneChange={() => { /* The snapshot already carries the live zone. */ }}
       />
       <span className="sr-only" data-testid="world-view-mode">{viewMode}</span>
@@ -664,22 +682,22 @@ export default function World() {
               <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
                 {state.quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
               </button>
-              <button className={`world-icon-button ${emoteOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setEmoteOpen(open => !open)} title="Pet and player actions" aria-label="Open actions">
+              <button className={`world-icon-button ${emoteOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
                 <Music2 size={17} />
               </button>
-              <button className="world-icon-button" onClick={() => setMapOpen(true)} title="Open map (M)">
+              <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)">
                 <MapIcon size={17} />
               </button>
-              <button className={`world-icon-button ${chatOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setChatOpen(open => !open)} title="Chat (C)">
+              <button className={`world-icon-button ${chatOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }} title="Chat (C)">
                 <MessageCircle size={17} />
               </button>
-              <button className="world-icon-button" onClick={() => setPhotoMode(true)} title="Photo mode">
+              <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode">
                 <Camera size={17} />
               </button>
-              <button className="world-icon-button" onClick={() => setHelpOpen(open => !open)} title="Help">
+              <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setHelpOpen(open => !open) }} title="Help">
                 <HelpCircle size={17} />
               </button>
-              <button className="world-icon-button hidden sm:grid" onClick={() => setDebugOpen(open => !open)} title="Debug tools">
+              <button className="world-icon-button hidden sm:grid" onClick={() => { worldRef.current?.releasePointerLock(); setDebugOpen(open => !open) }} title="Debug tools">
                 <Settings2 size={17} />
               </button>
             </div>
@@ -716,9 +734,9 @@ export default function World() {
 
           <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 md:block">
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/35 bg-[#fbf7ed]/84 p-1.5 shadow-lg backdrop-blur-xl">
-              <button className="world-bottom-button" onClick={() => setNearbyOpen(open => !open)}><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
-              <button className="world-bottom-button" onClick={() => setChatOpen(open => !open)}><MessageCircle size={15} /> Chat</button>
-              <button className="world-bottom-button" onClick={() => setMapOpen(true)}><MapIcon size={15} /> Map</button>
+              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }}><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
+              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }}><MessageCircle size={15} /> Chat</button>
+              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }}><MapIcon size={15} /> Map</button>
             </div>
           </div>
 
@@ -1163,10 +1181,12 @@ function EmotePanel({
     { action: 'wave', label: 'Wave', detail: 'A friendly hello', icon: Hand, shortcut: '1' },
     { action: 'cheer', label: 'Cheer', detail: 'Celebrate together', icon: Sparkles, shortcut: '2' },
     { action: 'dance', label: 'Dance', detail: `Dance with ${petName}`, icon: Music2, shortcut: '3' },
-    { action: 'trick', label: 'Pet trick', detail: `${petName} shows off`, icon: PawPrint, shortcut: '4' },
+    { action: 'point', label: 'Point', detail: 'Share a discovery', icon: Crosshair, shortcut: '4' },
+    { action: 'throw', label: 'Throw', detail: 'Wind up a playful toss', icon: Send, shortcut: '5' },
+    { action: 'trick', label: 'Pet trick', detail: `${petName} spins for you`, icon: PawPrint, shortcut: '6' },
   ]
   return (
-    <aside className="absolute right-4 top-[94px] z-40 w-[min(330px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/96 p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:right-6 md:top-[100px]">
+    <aside className="absolute right-4 top-[94px] z-40 w-[min(330px,calc(100%-32px))] rounded-[24px] border border-white/65 bg-[#fbf7ed] p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] md:right-6 md:top-[100px]">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">Player + pet actions</p>
@@ -1190,7 +1210,7 @@ function EmotePanel({
           </button>
         ))}
       </div>
-      <p className="mt-3 text-center text-[9.5px] leading-relaxed text-[#7d8780]">Dance and tricks are shared with nearby players through presence sync.</p>
+      <p className="mt-3 text-center text-[9.5px] leading-relaxed text-[#7d8780]">Every player and pet action is shared with nearby players through presence sync.</p>
     </aside>
   )
 }

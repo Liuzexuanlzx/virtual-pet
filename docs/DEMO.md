@@ -92,7 +92,7 @@
 
 - 展示 `docs/REQUIREMENTS.md`。
 - 当前矩阵：247 条需求，184 已实现，34 部分实现，29 设计/未来项。
-- 展示动作面板：Wave、Cheer、Dance 与 Pet trick，并指出远端宠物也会同步动作。
+- 展示动作面板：Wave、Cheer、Dance、Point、Throw 与 Pet trick，并指出远端玩家和宠物都会同步动作。
 - 明确说明：
   - 有真实 WebSocket 主链路和 24 客户端压力测试；
   - 但没有账号、数据库、权威移动、空间索引、透明分片；

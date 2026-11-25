@@ -132,15 +132,22 @@ function plain(position: THREE.Vector3): Vec3 {
   return { x: position.x, y: position.y, z: position.z }
 }
 
-const SPAWN_POINTS = Array.from({ length: 10 }, (_, index) => {
-  const angle = (index / 10) * Math.PI * 2
-  return new THREE.Vector3(Math.cos(angle) * 3.3, 0, 5.7 + Math.sin(angle) * 2.05)
-})
+// Keep the arrival crescent clear of the fountain plinth and the four plaza
+// benches. The old full ring could place a player directly behind a bench.
+const SPAWN_POINTS = [
+  [-1.5, 5.0], [-0.5, 5.0], [0.5, 5.0], [1.5, 5.0],
+  [-1.5, 5.8], [-0.5, 5.8], [0.5, 5.8], [1.5, 5.8],
+  [-1.5, 6.6], [-0.5, 6.6], [0.5, 6.6], [1.5, 6.6],
+].map(([x, z]) => new THREE.Vector3(x, 0, z))
 
 function spawnPointFor(sessionId: string) {
-  let hash = 0
-  for (let i = 0; i < sessionId.length; i++) hash = (hash * 31 + sessionId.charCodeAt(i)) >>> 0
-  return SPAWN_POINTS[hash % SPAWN_POINTS.length].clone()
+  return SPAWN_POINTS[hashId(sessionId) % SPAWN_POINTS.length].clone()
+}
+
+function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: number, forward: number, right: number) {
+  const heading = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw))
+  const shoulder = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw))
+  return playerPosition.clone().addScaledVector(heading, forward).addScaledVector(shoulder, right)
 }
 
 function angleLerp(current: number, target: number, alpha: number) {
@@ -384,12 +391,14 @@ export class WorldScene {
   }
 
   private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
+    const position = firstPersonCompanionPoint(spawnPointFor(this.localPlayerId), this.cameraYaw, 2.2, 1.25)
+    this.resolvePosition(position, 0.2)
     this.addPet({
       id: this.localPetId,
       ownerId: this.localPlayerId,
       ownerName,
       custom,
-      position: spawnPointFor(this.localPlayerId).add(new THREE.Vector3(1.05, 0, 0.65)),
+      position,
       isLocal: true,
       isRemote: false,
       allowPetting: true,
@@ -865,8 +874,21 @@ export class WorldScene {
   setViewMode(mode: WorldViewMode) {
     if (this.viewMode === mode) return
     this.viewMode = mode
-    if (mode === 'third' && document.pointerLockElement === this.canvas) document.exitPointerLock()
+    if (mode === 'third') this.releasePointerLock()
     this.applyViewMode()
+    if (mode === 'first') {
+      const player = this.players.get(this.localPlayerId)
+      const pet = this.pets.get(this.localPetId)
+      if (player && pet) {
+        pet.group.position.copy(firstPersonCompanionPoint(player.group.position, this.cameraYaw, 2.65, 1.05))
+        this.resolvePosition(pet.group.position, 0.2)
+        pet.target.copy(pet.group.position)
+      }
+    }
+  }
+
+  releasePointerLock() {
+    if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
 
   setPlayerColor(color: string) {
@@ -1085,17 +1107,41 @@ export class WorldScene {
     if (!player) return
     const travel = POI_TRAVEL_POINTS[poi.id] ?? { x: poi.position.x, y: 0, z: poi.position.z - 5 }
     const hash = hashId(this.localPlayerId)
-    const angle = (hash % 360) * Math.PI / 180
-    const offset = 0.45 + ((hash >>> 9) % 120) / 100
-    const target = new THREE.Vector3(travel.x + Math.cos(angle) * offset, 0, travel.z + Math.sin(angle) * offset)
+    const remotePositions = [...this.players.values()]
+      .filter(candidate => !candidate.isLocal && candidate.group.visible)
+      .map(candidate => candidate.group.position)
+    const preferred = hash % 12
+    let target = new THREE.Vector3(travel.x, 0, travel.z)
+    let bestScore = Number.NEGATIVE_INFINITY
+    for (let index = 0; index < 12; index++) {
+      const angle = (index / 12) * Math.PI * 2
+      const radius = 1.15 + (index % 3) * 0.45
+      const candidate = new THREE.Vector3(travel.x + Math.cos(angle) * radius, 0, travel.z + Math.sin(angle) * radius)
+      const nearest = remotePositions.length
+        ? Math.min(...remotePositions.map(position => distance2D(plain(candidate), plain(position))))
+        : 0
+      const score = remotePositions.length ? -Math.abs(nearest - 2.4) : index === preferred ? 1 : 0
+      if (score > bestScore) {
+        bestScore = score
+        target = candidate
+      }
+    }
     if (POI_CAMERA_YAW[poi.id] !== undefined) this.cameraYaw = POI_CAMERA_YAW[poi.id]
     this.resolvePosition(target, 0.4)
     player.group.position.copy(target)
     player.target.copy(target)
+    player.action = 'idle'
+    player.actionUntil = 0
+    if (this.viewMode === 'first') player.group.rotation.y = this.cameraYaw + Math.PI
     const pet = this.pets.get(this.localPetId)
     if (pet) {
-      pet.group.position.set(target.x + 1, 0, target.z + 0.7)
+      pet.group.position.copy(this.viewMode === 'first'
+        ? firstPersonCompanionPoint(target, this.cameraYaw, 2.65, 1.05)
+        : new THREE.Vector3(target.x + 1.1, 0, target.z + 0.8))
+      this.resolvePosition(pet.group.position, 0.2)
       pet.target.copy(pet.group.position)
+      pet.action = 'idle'
+      pet.busyUntil = 0
     }
   }
 
@@ -1103,7 +1149,10 @@ export class WorldScene {
     const player = this.players.get(this.localPlayerId)
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
-    pet.group.position.set(player.group.position.x + 1.1, 0, player.group.position.z + 0.8)
+    pet.group.position.copy(this.viewMode === 'first'
+      ? firstPersonCompanionPoint(player.group.position, this.cameraYaw, 2.65, 1.05)
+      : new THREE.Vector3(player.group.position.x + 1.1, 0, player.group.position.z + 0.8))
+    this.resolvePosition(pet.group.position, 0.2)
     pet.target.copy(pet.group.position)
     pet.action = 'idle'
     this.spawnHearts(pet.group.position, 2)
@@ -1168,7 +1217,10 @@ export class WorldScene {
     const playerAction: WorldAction = action === 'trick' ? 'cheer' : action
     player.action = playerAction
     player.actionUntil = now + duration
-    if (pet && !pet.wellbeing.sleeping && pet.busyUntil < now) {
+    const petCanJoinEmote = pet && !pet.wellbeing.sleeping && (
+      pet.busyUntil < now || ['idle', 'wave', 'cheer', 'dance', 'point', 'throw', 'trick'].includes(pet.action)
+    )
+    if (pet && petCanJoinEmote) {
       pet.action = action === 'trick' ? 'trick' : action === 'wave' ? 'idle' : action
       pet.busyUntil = now + duration
       pet.mood = 'excited'
@@ -1477,30 +1529,35 @@ export class WorldScene {
         const facing = new THREE.Vector3(Math.sin(localPlayer.group.rotation.y), 0, Math.cos(localPlayer.group.rotation.y))
         const side = new THREE.Vector3(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
         const firstPerson = this.viewMode === 'first'
-        if (pet.busyUntil < nowMs) {
+        const playerMoving = localPlayer.action === 'walk' || localPlayer.action === 'run'
+        if (playerMoving) pet.busyUntil = 0
+        const busy = pet.busyUntil > nowMs
+        if (firstPerson) {
+          const orbit = Math.sin(this.clock.elapsedTime * 0.42 + hashId(pet.id) * 0.001) * 0.14
+          const forward = pet.wellbeing.sleeping ? 2.4 : this.localRunning ? 3.0 : 3.2 + orbit
+          const right = pet.wellbeing.sleeping ? 1.05 : 1.25 + orbit * 0.35
+          desired = localPlayer.group.position.clone()
+            .addScaledVector(facing, forward)
+            .addScaledVector(side, -right)
+          if (pet.wellbeing.sleeping) pet.action = 'sleep'
+          else if (!busy) pet.action = pet.group.position.distanceTo(desired) < 0.2 ? 'idle' : 'walk'
+        } else if (!busy || playerMoving) {
           if (pet.wellbeing.sleeping) {
-            desired = localPlayer.group.position.clone().addScaledVector(facing, firstPerson ? 1.85 : 1.15).addScaledVector(side, firstPerson ? -0.8 : 0.65)
+            desired = localPlayer.group.position.clone().addScaledVector(facing, 1.15).addScaledVector(side, 0.65)
             pet.action = 'sleep'
-          } else if (localPlayer.action === 'walk' || localPlayer.action === 'run') {
-            const follow = this.localRunning ? 2.35 : 2.7
+          } else if (playerMoving) {
             desired = localPlayer.group.position.clone()
-              .addScaledVector(facing, firstPerson ? follow : -pet.wellbeing.followDistance)
-              .addScaledVector(side, firstPerson ? -0.9 : 0.7)
+              .addScaledVector(facing, -pet.wellbeing.followDistance)
+              .addScaledVector(side, 0.7)
             pet.action = 'walk'
           } else {
             if (nowMs > pet.wanderAt) {
-              if (firstPerson) {
-                pet.wanderTarget.copy(localPlayer.group.position)
-                  .addScaledVector(facing, 2.35 + Math.random() * 0.55)
-                  .addScaledVector(side, -0.95 + Math.random() * 0.32)
-              } else {
-                const angle = Math.random() * Math.PI * 2
-                pet.wanderTarget.set(
-                  localPlayer.group.position.x + Math.cos(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
-                  0,
-                  localPlayer.group.position.z + Math.sin(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
-                )
-              }
+              const angle = Math.random() * Math.PI * 2
+              pet.wanderTarget.set(
+                localPlayer.group.position.x + Math.cos(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
+                0,
+                localPlayer.group.position.z + Math.sin(angle) * (0.7 + Math.random() * pet.wellbeing.wanderRadius),
+              )
               pet.wanderAt = nowMs + 3000 + Math.random() * 4000
             }
             desired = pet.wanderTarget.clone()
@@ -1514,7 +1571,9 @@ export class WorldScene {
         if (owner && pet.busyUntil < nowMs) {
           const behind = new THREE.Vector3(-Math.sin(owner.group.rotation.y), 0, -Math.cos(owner.group.rotation.y))
           const side = new THREE.Vector3(Math.cos(owner.group.rotation.y), 0, -Math.sin(owner.group.rotation.y))
-          pet.target.copy(owner.group.position).addScaledVector(behind, pet.wellbeing.followDistance).addScaledVector(side, 0.55)
+          pet.target.copy(owner.group.position)
+            .addScaledVector(behind, pet.wellbeing.followDistance)
+            .addScaledVector(side, 0.82)
           pet.action = owner.action === 'walk' || owner.action === 'run' ? 'walk' : 'idle'
         }
       }
@@ -1743,6 +1802,28 @@ export class WorldScene {
     })
   }
 
+  private updateFirstPersonVisibility() {
+    const firstPerson = this.viewMode === 'first'
+    for (const player of this.players.values()) {
+      const near = firstPerson && !player.isLocal && this.camera.position.distanceTo(
+        player.group.position.clone().add(new THREE.Vector3(0, 1.02, 0)),
+      ) < 0.7
+      if (player.animated) {
+        player.animated.root.visible = player.isLocal ? !firstPerson : !near
+      } else {
+        player.avatar.group.visible = player.isLocal ? !firstPerson : !near
+      }
+    }
+    for (const pet of this.pets.values()) {
+      const near = firstPerson && this.camera.position.distanceTo(
+        pet.group.position.clone().add(new THREE.Vector3(0, 0.46, 0)),
+      ) < 1.3
+      pet.model.visible = !pet.animated && !near
+      if (pet.animated) pet.animated.root.visible = !near
+      if (pet.accessory) pet.accessory.visible = !near
+    }
+  }
+
   private updateSelectionRing() {
     if (!this.selectedId) {
       this.selectionRing.visible = false
@@ -1885,6 +1966,7 @@ export class WorldScene {
     this.updateEffects(dt)
     this.updateEnvironment(dt)
     this.updateCamera(dt)
+    this.updateFirstPersonVisibility()
     this.updateSelectionRing()
     this.updateLabels()
     this.emitSnapshot(now)
@@ -1914,7 +1996,7 @@ export class WorldScene {
     window.removeEventListener('keyup', this.onKeyUp)
     document.removeEventListener('mousemove', this.onDocumentMouseMove)
     document.removeEventListener('pointerlockchange', this.onPointerLockChange)
-    if (document.pointerLockElement === this.canvas) document.exitPointerLock()
+    this.releasePointerLock()
     for (const player of this.players.values()) player.animated?.dispose()
     for (const pet of this.pets.values()) {
       pet.animated?.dispose()

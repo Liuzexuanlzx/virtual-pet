@@ -19,6 +19,7 @@ export interface WorldCanvasHandle {
   recallPet: () => void
   triggerInteraction: (interaction: InteractionEvent) => void
   triggerEmote: (action: EmoteAction) => void
+  releasePointerLock: () => void
   throwBall: () => void
   capture: () => string
   setBlockedNames: (names: string[]) => void
@@ -126,6 +127,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     recallPet: () => sceneRef.current?.recallPet(),
     triggerInteraction: interaction => sceneRef.current?.triggerInteraction(interaction),
     triggerEmote: action => sceneRef.current?.triggerEmote(action),
+    releasePointerLock: () => sceneRef.current?.releasePointerLock(),
     throwBall: () => sceneRef.current?.throwBall(),
     capture: () => sceneRef.current?.capture() ?? '',
     setBlockedNames: names => sceneRef.current?.setBlockedNames(names),
