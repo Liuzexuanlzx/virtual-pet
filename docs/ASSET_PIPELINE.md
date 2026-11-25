@@ -162,7 +162,8 @@ Every imported asset must pass:
 9. pet outfit clipping test in idle/walk/sit/sleep;
 10. fallback avatar hidden whenever the animated GLB is active;
 11. shoulder/elbow/hip/knee/ankle seam checks in idle, walk and wave;
-12. browser screenshot regression.
+12. foot-reference drift checks in automated world smoke;
+13. browser screenshot regression.
 
 ## Current assets in this repository
 

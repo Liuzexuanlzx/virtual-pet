@@ -75,6 +75,12 @@ interface PlayerEntity {
   animated?: AnimatedWorldRig
   assetStatus: 'idle' | 'loading' | 'loaded' | 'failed'
   animationDebt: number
+  steerOffset: number
+  remoteFrom: THREE.Vector3
+  remoteTo: THREE.Vector3
+  remoteStartedAt: number
+  remoteDuration: number
+  lastPresenceAt: number
 }
 
 interface PetEntity {
@@ -112,6 +118,12 @@ interface PetEntity {
   accessory?: THREE.Group
   assetStatus: 'idle' | 'loading' | 'loaded' | 'failed'
   animationDebt: number
+  steerOffset: number
+  remoteFrom: THREE.Vector3
+  remoteTo: THREE.Vector3
+  remoteStartedAt: number
+  remoteDuration: number
+  lastPresenceAt: number
 }
 
 interface SpriteEffect {
@@ -154,6 +166,8 @@ function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: num
   const shoulder = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw))
   return playerPosition.clone().addScaledVector(heading, forward).addScaledVector(shoulder, right)
 }
+
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
 
 function frameRateAlpha(rate: number, dt: number) {
   return 1 - Math.exp(-rate * dt)
@@ -287,6 +301,7 @@ export class WorldScene {
   private selectedId: string | null = null
   private lastZoneId = ''
   private keys = new Set<string>()
+  private localVelocity = new THREE.Vector3()
   private inputStartedAt = 0
   private lastInputLatencyMs = 0
   private cameraYaw = Math.PI
@@ -471,6 +486,12 @@ export class WorldScene {
       lookPhase: (hashId(config.id) % 1000) / 1000 * Math.PI * 2,
       assetStatus: 'idle',
       animationDebt: 0,
+      steerOffset: 0,
+      remoteFrom: config.position.clone(),
+      remoteTo: config.position.clone(),
+      remoteStartedAt: 0,
+      remoteDuration: 0.18,
+      lastPresenceAt: 0,
     }
     this.players.set(config.id, entity)
     if (config.isLocal) this.ensureAnimatedPlayer(entity)
@@ -550,6 +571,12 @@ export class WorldScene {
       aura,
       assetStatus: 'idle',
       animationDebt: 0,
+      steerOffset: 0,
+      remoteFrom: config.position.clone(),
+      remoteTo: config.position.clone(),
+      remoteStartedAt: 0,
+      remoteDuration: 0.18,
+      lastPresenceAt: 0,
     }
     this.pets.set(config.id, entity)
     if (config.isLocal) this.ensureAnimatedPet(entity)
@@ -968,8 +995,10 @@ export class WorldScene {
         activeClip: player.animated?.activeClip ?? '',
         avatarVisible: player.animated?.root.visible ?? player.avatar.group.visible,
         fallbackVisible: player.avatar.group.visible,
+        steerOffset: player.steerOffset,
         groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
         lowestFootHeight: player.animated?.lowestFootHeight ?? null,
+        footReferenceHeight: player.animated?.footReferenceHeight ?? null,
         staticClearance: this.minStaticClearance(player.group.position, player.isLocal ? 0.33 : 0.32),
       })),
       pets: [...this.pets.values()].map(pet => ({
@@ -990,9 +1019,11 @@ export class WorldScene {
         activeClip: pet.animated?.activeClip ?? '',
         groundOffset: pet.animated?.groundOffset ?? pet.model.position.y,
         lowestFootHeight: pet.animated?.lowestFootHeight ?? null,
+        footReferenceHeight: pet.animated?.footReferenceHeight ?? null,
         staticClearance: this.minStaticClearance(pet.group.position, 0.2),
         microAction: pet.microAction,
         microActionCount: pet.microActionCount,
+        steerOffset: pet.steerOffset,
       })),
       fps: this.fps,
       frameTimeMs: this.frameTimeMs,
@@ -1048,7 +1079,7 @@ export class WorldScene {
           rotation: peer.player.rotation,
         })
       }
-      player.target.set(peer.player.position.x, peer.player.position.y, peer.player.position.z)
+      this.enqueueRemoteMotion(player, new THREE.Vector3(peer.player.position.x, peer.player.position.y, peer.player.position.z))
       player.zoneId = peer.player.zoneId
       player.action = peer.player.action
       if (!['idle', 'walk', 'run'].includes(peer.player.action)) {
@@ -1086,7 +1117,7 @@ export class WorldScene {
           wellbeing: peer.pet.wellbeing,
         })
       }
-      pet.target.set(peer.pet.position.x, peer.pet.position.y, peer.pet.position.z)
+      this.enqueueRemoteMotion(pet, new THREE.Vector3(peer.pet.position.x, peer.pet.position.y, peer.pet.position.z))
       pet.zoneId = peer.pet.zoneId
       pet.mood = peer.pet.mood
       pet.action = peer.pet.action
@@ -1200,6 +1231,7 @@ export class WorldScene {
     this.resolvePosition(target, 0.4)
     player.group.position.copy(target)
     player.target.copy(target)
+    this.localVelocity.set(0, 0, 0)
     player.action = 'idle'
     player.actionUntil = 0
     if (this.viewMode === 'first') player.group.rotation.y = this.cameraYaw + Math.PI
@@ -1425,6 +1457,62 @@ export class WorldScene {
     return Number.isFinite(clearance) ? clearance : null
   }
 
+  private enqueueRemoteMotion(entity: PlayerEntity | PetEntity, position: THREE.Vector3) {
+    const now = performance.now()
+    entity.remoteFrom.copy(entity.group.position)
+    entity.remoteTo.copy(position)
+    entity.target.copy(position)
+    entity.remoteStartedAt = now
+    const interval = entity.lastPresenceAt > 0 ? (now - entity.lastPresenceAt) / 1000 : 0.18
+    entity.remoteDuration = THREE.MathUtils.clamp(interval, 0.08, 0.42)
+    entity.lastPresenceAt = now
+  }
+
+  private interpolateRemoteMotion(entity: PlayerEntity | PetEntity, dt: number) {
+    if (entity.remoteStartedAt <= 0) return false
+    const elapsed = (performance.now() - entity.remoteStartedAt) / 1000
+    const progress = THREE.MathUtils.clamp(elapsed / entity.remoteDuration, 0, 1)
+    const eased = progress * progress * (3 - 2 * progress)
+    const dx = entity.remoteTo.x - entity.remoteFrom.x
+    const dz = entity.remoteTo.z - entity.remoteFrom.z
+    entity.group.position.lerpVectors(entity.remoteFrom, entity.remoteTo, eased)
+    if (Math.hypot(dx, dz) > 0.015) {
+      entity.group.rotation.y = angleLerp(entity.group.rotation.y, Math.atan2(dx, dz), frameRateAlpha(14, dt))
+      if ('walkPhase' in entity) entity.walkPhase += dt * 7
+      return true
+    }
+    return false
+  }
+
+  private steerDirection(position: THREE.Vector3, target: THREE.Vector3, radius: number, previousOffset: number) {
+    const desired = target.clone().sub(position)
+    desired.y = 0
+    if (desired.lengthSq() < 0.0001) return { direction: desired, offset: 0 }
+    desired.normalize()
+    const probe = Math.min(0.8, Math.max(0.42, position.distanceTo(target) * 0.35))
+    const directProbe = position.clone().addScaledVector(desired, probe)
+    const directClearance = this.minStaticClearance(directProbe, radius + 0.08) ?? Number.POSITIVE_INFINITY
+    if (directClearance > 0.03) return { direction: desired, offset: 0 }
+
+    const bestDirection = desired.clone()
+    const candidate = new THREE.Vector3()
+    const candidateProbe = new THREE.Vector3()
+    let bestOffset = 0
+    let bestScore = Number.NEGATIVE_INFINITY
+    for (const offset of [0.28, -0.28, 0.55, -0.55, 0.85, -0.85, 1.2, -1.2, 1.55, -1.55]) {
+      candidate.copy(desired).applyAxisAngle(Y_AXIS, offset)
+      candidateProbe.copy(position).addScaledVector(candidate, probe)
+      const clearance = this.minStaticClearance(candidateProbe, radius) ?? Number.POSITIVE_INFINITY
+      const score = clearance - Math.abs(offset) * 0.22 - Math.abs(offset - previousOffset) * 0.08 + candidate.dot(desired) * 0.18
+      if (score > bestScore) {
+        bestScore = score
+        bestDirection.copy(candidate)
+        bestOffset = offset
+      }
+    }
+    return { direction: bestDirection, offset: bestOffset }
+  }
+
   private updateLocalPlayer(dt: number) {
     const player = this.players.get(this.localPlayerId)
     if (!player) return
@@ -1435,27 +1523,37 @@ export class WorldScene {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) direction.sub(forward)
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) direction.add(right)
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) direction.sub(right)
-    const moving = direction.lengthSq() > 0
-    const running = moving && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'))
-    this.localMoving = moving
-    this.localRunning = running
-    this.localStrafe = moving ? direction.normalize().dot(right) : 0
-    if (moving) {
+    const hasInput = direction.lengthSq() > 0
+    const wantsRun = hasInput && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'))
+    if (hasInput) direction.normalize()
+    const targetVelocity = hasInput ? direction.clone().multiplyScalar(wantsRun ? 6.6 : 3.9) : new THREE.Vector3()
+    const response = hasInput ? (wantsRun ? 9.5 : 12) : 18
+    this.localVelocity.lerp(targetVelocity, frameRateAlpha(response, dt))
+    if (!hasInput && this.localVelocity.lengthSq() < 0.0009) this.localVelocity.set(0, 0, 0)
+    const actualSpeed = this.localVelocity.length()
+    const actualMoving = actualSpeed > 0.12
+    this.localMoving = actualMoving
+    this.localRunning = actualMoving && actualSpeed > 4.8
+    this.localStrafe = actualMoving ? this.localVelocity.dot(right) / Math.max(actualSpeed, 0.001) : 0
+    if (actualMoving) {
       if (this.inputStartedAt > 0) {
         this.lastInputLatencyMs = performance.now() - this.inputStartedAt
         this.inputStartedAt = 0
       }
-      const speed = running ? 6.6 : 3.9
-      const distance = speed * dt
+      const distance = actualSpeed * dt
       const substeps = Math.max(1, Math.ceil(distance / 0.12))
+      const startX = player.group.position.x
+      const startZ = player.group.position.z
       for (let step = 0; step < substeps; step++) {
-        player.group.position.addScaledVector(direction, distance / substeps)
+        player.group.position.addScaledVector(this.localVelocity, dt / substeps)
         this.resolvePosition(player.group.position, 0.33)
         this.resolveDynamicOverlap(this.localPlayerId, player.group.position, 0.33)
       }
-      const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(direction.x, direction.z)
+      const travelled = Math.hypot(player.group.position.x - startX, player.group.position.z - startZ)
+      if (travelled < distance * 0.18) this.localVelocity.multiplyScalar(0.25)
+      const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(this.localVelocity.x, this.localVelocity.z)
       player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, frameRateAlpha(this.viewMode === 'first' ? 20 : 12, dt))
-      player.action = running ? 'run' : 'walk'
+      player.action = this.localRunning ? 'run' : 'walk'
     } else {
       if (this.viewMode === 'first') {
         player.group.rotation.y = angleLerp(player.group.rotation.y, this.cameraYaw + Math.PI, frameRateAlpha(12, dt))
@@ -1468,19 +1566,24 @@ export class WorldScene {
 
   private updateRemotePlayer(entity: PlayerEntity, dt: number) {
     if (entity.isLocal) return
+    if (entity.isRemote) {
+      this.interpolateRemoteMotion(entity, dt)
+      return
+    }
     const distance = entity.group.position.distanceTo(entity.target)
     if (distance > 0.03) {
-      const direction = entity.target.clone().sub(entity.group.position)
-      direction.y = 0
-      const step = Math.min(distance, (entity.isRemote ? 5.8 : 1.8) * dt)
-      entity.group.position.addScaledVector(direction.normalize(), step)
+      const steering = this.steerDirection(entity.group.position, entity.target, 0.32, entity.steerOffset)
+      entity.steerOffset = steering.offset
+      const direction = steering.direction
+      const step = Math.min(distance, 1.8 * dt)
+      entity.group.position.addScaledVector(direction, step)
       entity.group.rotation.y = angleLerp(entity.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(12, dt))
       entity.walkPhase += dt * 7
+    } else {
+      entity.steerOffset = THREE.MathUtils.damp(entity.steerOffset, 0, 7, dt)
     }
-    if (!entity.isRemote) {
-      this.resolvePosition(entity.group.position, 0.32)
-      this.updateBotPlayer(entity)
-    }
+    this.resolvePosition(entity.group.position, 0.32)
+    this.updateBotPlayer(entity)
   }
 
   private updateBotPlayer(entity: PlayerEntity) {
@@ -1730,23 +1833,31 @@ export class WorldScene {
       }
 
       this.updatePetMicroAction(pet, nowMs)
-      const distance = pet.group.position.distanceTo(pet.target)
-      if (distance > 7.5) {
-        pet.group.position.set(pet.target.x + 0.7, 0, pet.target.z + 0.5)
-      } else if (distance > 0.15) {
-        const direction = pet.target.clone().sub(pet.group.position)
-        direction.y = 0
-        const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
-        const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
-        const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed
-        const travel = Math.min(distance, speed * dt)
-        const substeps = Math.max(1, Math.ceil(travel / 0.12))
-        for (let step = 0; step < substeps; step++) {
-          pet.group.position.addScaledVector(direction.normalize(), travel / substeps)
-          this.resolvePosition(pet.group.position, 0.2)
-          this.resolveDynamicOverlap(pet.id, pet.group.position, pet.isLocal ? 0.24 : 0.2)
+      if (pet.isRemote) {
+        this.interpolateRemoteMotion(pet, dt)
+      } else {
+        const distance = pet.group.position.distanceTo(pet.target)
+        if (distance > 7.5) {
+          pet.group.position.set(pet.target.x + 0.7, 0, pet.target.z + 0.5)
+          pet.steerOffset = 0
+        } else if (distance > 0.15) {
+          const steering = this.steerDirection(pet.group.position, pet.target, 0.2, pet.steerOffset)
+          pet.steerOffset = steering.offset
+          const direction = steering.direction
+          const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
+          const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
+          const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed
+          const travel = Math.min(distance, speed * dt)
+          const substeps = Math.max(1, Math.ceil(travel / 0.12))
+          for (let step = 0; step < substeps; step++) {
+            pet.group.position.addScaledVector(direction, travel / substeps)
+            this.resolvePosition(pet.group.position, 0.2)
+            this.resolveDynamicOverlap(pet.id, pet.group.position, pet.isLocal ? 0.24 : 0.2)
+          }
+          pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(13, dt))
+        } else {
+          pet.steerOffset = THREE.MathUtils.damp(pet.steerOffset, 0, 7, dt)
         }
-        pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(13, dt))
       }
       if (pet.busyUntil > 0 && nowMs > pet.busyUntil) {
         pet.busyUntil = 0
@@ -1806,7 +1917,7 @@ export class WorldScene {
         localHead.x += pet.custom.accessoryPos.x * 0.075
         localHead.y += (pet.accessory.userData.offsetY as number ?? 0.18) + pet.custom.accessoryPos.y * 0.045
         localHead.z += 0.02
-        pet.accessory.position.lerp(localHead, 0.28)
+        pet.accessory.position.lerp(localHead, frameRateAlpha(13, dt))
       }
       const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
       if (petMoving && petDistance < 28 && nowMs > pet.footstepAt) {
@@ -1865,7 +1976,7 @@ export class WorldScene {
     for (const effect of finished) {
       this.scene.remove(effect.sprite)
       const material = effect.sprite.material as THREE.SpriteMaterial
-      material.map?.dispose()
+      if (!material.map?.userData.shared) material.map?.dispose()
       material.dispose()
     }
     this.effects = this.effects.filter(effect => effect.life <= effect.ttl)
@@ -2239,6 +2350,7 @@ export class WorldScene {
     this.composer.setSize(this.viewWidth, this.viewHeight)
     this.qualityReduced = next < 0.86
     this.bloom.enabled = !this.reduced && !this.qualityReduced
+    this.sharpenPass.enabled = !this.qualityReduced
     const shadowSize = next < 0.8 ? 1024 : 2048
     if (shadowSize !== this.shadowMapSize) {
       this.shadowMapSize = shadowSize

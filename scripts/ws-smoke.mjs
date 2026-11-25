@@ -61,6 +61,30 @@ await pageB.waitForFunction(() => window.__virtualPetWorldScene?.debugState().re
 const bodyA = await pageA.locator('body').innerText()
 if (!bodyA.includes('18 online')) throw new Error('WebSocket clients did not see the expected shared world population.')
 
+const remoteSamples = []
+await pageB.keyboard.down('w')
+for (let sample = 0; sample < 12; sample++) {
+  await new Promise(resolve => setTimeout(resolve, 100))
+  remoteSamples.push(await pageA.evaluate(() => {
+    const remote = window.__virtualPetWorldScene.debugState().players.find(player => player.remote)
+    return remote?.position ?? null
+  }))
+}
+await pageB.keyboard.up('w')
+const validSamples = remoteSamples.filter(Boolean)
+if (validSamples.length !== remoteSamples.length) throw new Error('Remote player disappeared during interpolation sampling.')
+let remoteTravel = 0
+let maxRemoteStep = 0
+for (let index = 1; index < validSamples.length; index++) {
+  const previous = validSamples[index - 1]
+  const current = validSamples[index]
+  const step = Math.hypot(current.x - previous.x, current.z - previous.z)
+  remoteTravel += step
+  maxRemoteStep = Math.max(maxRemoteStep, step)
+}
+if (remoteTravel < 0.2) throw new Error(`Remote player did not visibly move: ${remoteTravel}`)
+if (maxRemoteStep > 0.9) throw new Error(`Remote interpolation jumped ${maxRemoteStep}m in one sample.`)
+
 await pageA.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
 await pageA.getByRole('button', { name: 'World', exact: true }).click()
 await pageA.getByRole('button', { name: 'Hello!' }).click()
@@ -105,5 +129,5 @@ await pageB.waitForFunction(() => {
 await pageA.bringToFront()
 await pageA.screenshot({ path: path.join(outputDir, 'websocket-world.png'), fullPage: true })
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
-console.log(JSON.stringify({ ok: true, transport: 'websocket', contexts: 2, outputDir }, null, 2))
+console.log(JSON.stringify({ ok: true, transport: 'websocket', contexts: 2, remoteTravel, maxRemoteStep, outputDir }, null, 2))
 await browser.close()

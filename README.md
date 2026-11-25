@@ -32,6 +32,8 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 - Players can use Wave, Cheer, Dance, Point, and Throw. Pets can use Dance, Beg, Spin, and related actions.
 - The action bar exposes `Wave / Cheer / Dance / Point / Throw / Pet trick` with shortcuts `1–6`; remote actions synchronize through presence.
 - Third-person camera collision shortens the boom when trees, benches, lamps, or large props would block the view.
+- Local movement uses acceleration/deceleration, bounded collision substeps, and frame-rate-independent turning.
+- Resident and pet steering probes nearby static colliders and chooses a low-cost angled path around obstacles.
 
 ### 3. One persistent shared world
 
@@ -101,6 +103,7 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 ```bash
 npm run check:english
 npm run lint
+npm run check:data
 npm run build
 npm run validate:assets
 npm run smoke:world
@@ -111,12 +114,13 @@ npm run smoke:load
 ```
 
 - `check:english`: rejects CJK text in tracked source, documentation, UI strings, and repository-facing configuration.
+- `check:data`: validates zone, POI, resident, route, map, weather, and chat contracts.
 - `validate:assets`: validates GLB structure, skins, clips, materials, triangle budgets, per-vertex four-bone weight normalization, joint indices, and Blender source files.
 - `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
 - `smoke:world`: verifies Home feeding, state carry-over, world discovery, locomotion, speech, cross-tab chat, weather, and shared activity.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
-- `smoke:ws`: verifies presence and chat across isolated browser contexts through WebSocket.
+- `smoke:ws`: verifies presence, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:load`: verifies 24 clients in three distant interest groups and checks total population plus near-field visibility.
 
 Test evidence defaults to `/tmp/virtual-pet-check`, `/tmp/virtual-pet-character-check`, `/tmp/virtual-pet-ws-check`, and related temporary directories.

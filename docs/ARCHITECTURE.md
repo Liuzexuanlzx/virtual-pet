@@ -55,12 +55,13 @@ server/
 2. `derivePetWellbeing()` converts Home fullness, energy, sleep state, and personality traits into world capabilities.
 3. `WorldScene` creates the local player and animated pet. First-person view, world body, and pet follow state share the same runtime entity.
 4. `WorldScene` emits a `WorldSnapshot` about every 220 ms for HUD, map, and Nearby updates.
-5. The page constructs `PeerPresence`; `useWorldPresence` reports it every 260 ms.
+5. The page constructs `PeerPresence`; `useWorldPresence` reports it every 260 ms when visible and every 1 s when hidden.
 6. WebSocket is used when available; otherwise the page falls back to same-origin `BroadcastChannel`.
 7. The server filters presence by same zone or a 42 m radius.
 8. `syncRemotePeers()` creates or updates remote players and pets from accepted presence.
-9. Chat, interactions, weather, and activity use separate packets. Population and active-zone counts use `world-meta`.
-10. Player actions travel through presence so nearby clients can play matching player and pet clips.
+9. Remote player and pet targets are interpolated between accepted presence snapshots instead of jumping to each packet.
+10. Chat, interactions, weather, and activity use separate packets. Population and active-zone counts use `world-meta`.
+11. Player actions travel through presence so nearby clients can play matching player and pet clips.
 
 ## Home → World State Contract
 
@@ -144,7 +145,7 @@ The server currently handles:
 - nearby chat filtering;
 - shared weather and fetch activity state;
 - slow-client backpressure and stale packet dropping;
-- `/health` and `/metrics` snapshots.
+- `/health` and `/metrics` snapshots, including queue-drop and slow-client telemetry.
 
 The server does not yet handle:
 
@@ -198,6 +199,10 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 
 ## Rendering Budgets
 
+- Local movement accelerates and decelerates smoothly while retaining bounded collision substeps.
+- Resident and pet steering probes nearby static colliders and chooses a low-cost angled path instead of walking straight into obstacles.
+- Remote players and pets interpolate between accepted snapshots instead of jumping to packet positions.
+- Soft particle and heart textures are cached; short-lived sprite materials remain independently disposable.
 - The shadow camera follows the local player and covers the near field only.
 - Static geometry is batched by material and topology.
 - The renderer starts from a high-DPI ceiling of at least 1.35× on non-automation browsers.
@@ -209,11 +214,12 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 
 ## Testing Strategy
 
+- `check:data` validates world IDs, bounds, POIs, resident routes, map projections, weather labels, and chat payload limits.
 - `validate:assets` reads each GLB binary chunk and verifies skin accessors, weight sums, joint indices, clips, materials, and triangle budgets.
 - `smoke:world` covers Home-to-World state propagation and the core social loop.
 - `smoke:character` checks isolated player and pet silhouettes across representative poses.
 - `smoke:resolution` validates adaptive-resolution behavior.
-- `smoke:ws` uses isolated browser contexts to prove WebSocket transport.
+- `smoke:ws` proves WebSocket transport and samples remote positions to reject packet-sized visual jumps.
 - `smoke:load` runs 24 clients across three interest groups.
 
 ## Future Architecture Work

@@ -101,6 +101,7 @@ export class AnimatedWorldRig {
   private footWorld = new THREE.Vector3()
   private grounded = false
   private floorOffset = 0
+  private footGroundHeight = 0
 
   constructor(root: THREE.Group, clips: THREE.AnimationClip[]) {
     this.root = root
@@ -166,6 +167,8 @@ export class AnimatedWorldRig {
     const box = new THREE.Box3().setFromObject(this.root)
     if (Number.isFinite(box.min.y)) this.root.position.y += clearance - box.min.y
     this.floorOffset = this.root.position.y
+    this.root.updateWorldMatrix(true, true)
+    this.footGroundHeight = this.lowestFootWorldHeight()
     this.grounded = true
   }
 
@@ -173,15 +176,24 @@ export class AnimatedWorldRig {
     return this.root.position.y
   }
 
-  get lowestFootHeight() {
-    if (!this.footBones.length) return null
+  private lowestFootWorldHeight() {
+    if (!this.footBones.length) return Number.NaN
     this.root.updateWorldMatrix(true, true)
     let lowest = Number.POSITIVE_INFINITY
     for (const foot of this.footBones) {
       foot.getWorldPosition(this.footWorld)
       lowest = Math.min(lowest, this.footWorld.y)
     }
+    return Number.isFinite(lowest) ? lowest : Number.NaN
+  }
+
+  get lowestFootHeight() {
+    const lowest = this.lowestFootWorldHeight()
     return Number.isFinite(lowest) ? lowest : null
+  }
+
+  get footReferenceHeight() {
+    return Number.isFinite(this.footGroundHeight) ? this.footGroundHeight : null
   }
 
   private rotateBone(bone: THREE.Bone | null, x: number, y: number, z: number) {
@@ -191,19 +203,15 @@ export class AnimatedWorldRig {
     bone.quaternion.multiply(this.additive)
   }
 
-  private updateGrounding(dt: number) {
-    if (!this.grounded || !this.footBones.length) return
-    this.root.updateWorldMatrix(true, true)
-    let lowestFoot = Number.POSITIVE_INFINITY
-    for (const foot of this.footBones) {
-      foot.getWorldPosition(this.footWorld)
-      lowestFoot = Math.min(lowestFoot, this.footWorld.y)
-    }
+  private updateGrounding(dt: number, moving: boolean) {
+    if (!this.grounded || !this.footBones.length || !Number.isFinite(this.footGroundHeight)) return
+    const lowestFoot = this.lowestFootWorldHeight()
     if (!Number.isFinite(lowestFoot)) return
-    if (lowestFoot < 0.025) {
-      this.root.position.y += Math.min(0.06, (0.025 - lowestFoot) * 0.72)
-    } else {
-      this.root.position.y = THREE.MathUtils.damp(this.root.position.y, this.floorOffset, 1.8, dt)
+    const penetration = this.footGroundHeight - lowestFoot
+    if (penetration > 0.006) {
+      this.root.position.y = Math.min(this.floorOffset + 0.1, this.root.position.y + Math.min(0.08, penetration * 0.75))
+    } else if (!moving || lowestFoot > this.footGroundHeight + 0.16) {
+      this.root.position.y = THREE.MathUtils.damp(this.root.position.y, this.floorOffset, 2.4, dt)
     }
   }
 
@@ -306,7 +314,7 @@ export class AnimatedWorldRig {
     if (this.jawBone) {
       this.jawBone.scale.y = this.currentName === 'Speak' ? 0.86 + Math.abs(Math.sin(elapsed * 11)) * 0.38 : 1
     }
-    this.updateGrounding(dt)
+    this.updateGrounding(dt, moving)
   }
 
   dispose() {

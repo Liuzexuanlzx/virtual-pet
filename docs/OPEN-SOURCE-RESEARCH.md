@@ -89,7 +89,10 @@ The glTF specification defines linear-blend skinning and normalized joint weight
 | P0 | English-only repository and CI | Open-source maintenance norms | Implemented |
 | P0 | Backpressure and stale-packet dropping | geckos.io, Colyseus | Implemented |
 | P1 | Bounded movement substeps | meshwalk, ecctrl | Implemented |
+| P1 | Snapshot interpolation and steering avoidance | meshwalk, Colyseus, geckos.io | Implemented |
 | P1 | Frame-rate-independent damping | ecctrl, maath | Implemented |
+| P1 | World-data contract tests | xr843/insect-world | Implemented |
+| P1 | Cached VFX textures and bounded effects | Three.js examples, ecctrl | Implemented |
 | P1 | Binary skin-weight validation | glTF, engine practice | Implemented |
 | P2 | NavMesh pathfinding | three-pathfinding, recast-navigation-js | Evaluate before replacing steering |
 | P2 | BVH picking and camera queries | three-mesh-bvh | Evaluate after profiling |

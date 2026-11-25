@@ -174,7 +174,23 @@ export function useWorldPresence(
     }
     connect()
 
-    const stateTimer = window.setInterval(sendPresence, 260)
+    let stateTimer = 0
+    const schedulePresence = () => {
+      window.clearTimeout(stateTimer)
+      const delay = document.visibilityState === 'hidden' ? 1000 : 260
+      stateTimer = window.setTimeout(() => {
+        if (stopped) return
+        sendPresence()
+        schedulePresence()
+      }, delay)
+    }
+    const handleVisibilityChange = () => {
+      if (stopped) return
+      if (document.visibilityState === 'visible') sendPresence()
+      schedulePresence()
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    schedulePresence()
     const pruneTimer = window.setInterval(() => {
       const now = Date.now()
       setPeers(current => {
@@ -190,9 +206,10 @@ export function useWorldPresence(
 
     return () => {
       stopped = true
-      window.clearInterval(stateTimer)
+      window.clearTimeout(stateTimer)
       window.clearInterval(pruneTimer)
       window.clearTimeout(reconnectTimer)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       postRef.current({ type: 'leave', sessionId })
       window.setTimeout(() => {
         socketRef.current?.close()

@@ -100,14 +100,23 @@ if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) th
 if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')
 const localPlayer = firstView.players.find(player => player.local)
 const localPet = firstView.pets.find(pet => pet.local)
+const footReferenceDrift = Math.max(
+  Math.abs((localPlayer?.lowestFootHeight ?? 0) - (localPlayer?.footReferenceHeight ?? 0)),
+  Math.abs((localPet?.lowestFootHeight ?? 0) - (localPet?.footReferenceHeight ?? 0)),
+)
 for (const [label, entity] of [['player', localPlayer], ['pet', localPet]]) {
   if (typeof entity?.lowestFootHeight !== 'number' || entity.lowestFootHeight < 0.02 || entity.lowestFootHeight > 0.35) {
     throw new Error(`${label} foot grounding is invalid: ${entity?.lowestFootHeight}`)
+  }
+  if (typeof entity?.footReferenceHeight !== 'number' || Math.abs(entity.lowestFootHeight - entity.footReferenceHeight) > 0.25) {
+    throw new Error(`${label} foot reference drift is invalid: ${entity?.lowestFootHeight} / ${entity?.footReferenceHeight}`)
   }
 }
 if (firstView.colliders < 100) throw new Error(`World collision coverage is too sparse: ${firstView.colliders}`)
 const initialOverlaps = firstView.players.filter(player => player.visible && typeof player.staticClearance === 'number' && player.staticClearance < -0.045)
 if (initialOverlaps.length) throw new Error(`Residents spawned inside static colliders: ${JSON.stringify(initialOverlaps.map(player => ({ name: player.name, clearance: player.staticClearance })))}`)
+const initialPetOverlaps = firstView.pets.filter(pet => pet.visible && typeof pet.staticClearance === 'number' && pet.staticClearance < -0.045)
+if (initialPetOverlaps.length) throw new Error(`Pets spawned inside static colliders: ${JSON.stringify(initialPetOverlaps.map(pet => ({ name: pet.name, clearance: pet.staticClearance })))}`)
 await pageA.getByRole('button', { name: 'Open actions' }).click()
 for (const label of ['Wave', 'Cheer', 'Dance', 'Point', 'Throw', 'Pet trick']) {
   await pageA.getByRole('button', { name: new RegExp(label, 'i') }).first().waitFor({ state: 'visible' })
@@ -152,6 +161,9 @@ const followedPlayer = followState.players.find(player => player.local)
 const followedPet = followState.pets.find(pet => pet.local)
 const companionDistance = Math.hypot(followedPet.position.x - followedPlayer.position.x, followedPet.position.z - followedPlayer.position.z)
 if (companionDistance < 1.2 || companionDistance > 4.8) throw new Error(`First-person companion follow distance is out of range: ${companionDistance}`)
+if (typeof followedPet.staticClearance !== 'number' || followedPet.staticClearance < -0.045) {
+  throw new Error(`Pet penetrates a static collider after movement: ${followedPet.staticClearance}`)
+}
 const collisionTravel = Math.hypot(followedPlayer.position.x - collisionStart.x, followedPlayer.position.z - collisionStart.z)
 if (collisionTravel < 1) throw new Error(`Collision probe did not move the player far enough: ${collisionTravel}`)
 if (typeof followedPlayer.staticClearance !== 'number' || followedPlayer.staticClearance < -0.045) {
@@ -179,7 +191,32 @@ await pageB.getByRole('button', { name: 'Set destination to Fetch field' }).clic
 await pageB.getByRole('button', { name: 'Demo travel' }).click()
 await pageB.waitForTimeout(1200)
 await pageA.bringToFront()
-await pageA.waitForTimeout(1800)
+await pageA.waitForTimeout(1200)
+let approachDistance = Number.POSITIVE_INFINITY
+for (let attempt = 0; attempt < 4 && approachDistance > 4.2; attempt++) {
+  approachDistance = await pageA.evaluate(() => {
+    const scene = window.__virtualPetWorldScene
+    const state = scene.debugState()
+    const local = state.players.find(player => player.local)
+    const remotePets = state.pets.filter(pet => pet.remote)
+    if (!local || !remotePets.length) return Number.POSITIVE_INFINITY
+    const nearest = remotePets.reduce((best, pet) => {
+      const distance = Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z)
+      return distance < best.distance ? { distance, pet } : best
+    }, { distance: Number.POSITIVE_INFINITY, pet: remotePets[0] })
+    if (nearest.distance > 4.2) {
+      const dx = nearest.pet.position.x - local.position.x
+      const dz = nearest.pet.position.z - local.position.z
+      scene.cameraYaw = Math.atan2(-dx, -dz)
+    }
+    return nearest.distance
+  })
+  if (approachDistance <= 4.2) break
+  await pageA.keyboard.down('w')
+  await pageA.waitForTimeout(550)
+  await pageA.keyboard.up('w')
+  await pageA.waitForTimeout(180)
+}
 await pageA.waitForFunction(() => {
   const scene = window.__virtualPetWorldScene
   if (!scene) return false
@@ -288,6 +325,9 @@ console.log(JSON.stringify({
     ambientResidents: nightState.environment.ambientResidents,
     inputLatencyMs,
     inEngineInputLatencyMs: followStateInputLatency,
+    footReferenceDrift,
+    remoteApproachDistance: approachDistance,
+    finalPetStaticClearance: followedPet.staticClearance,
     renderPixelRatio: followState.renderPixelRatio,
     frameTimeMs: followState.frameTimeMs,
   },

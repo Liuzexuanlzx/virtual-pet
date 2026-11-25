@@ -2138,21 +2138,29 @@ export function createPlayerAvatar(color: string, seed = color): PlayerAvatarPar
   return { group, legs, arms, torso, body, head, headMesh, eyes, mouth, shadow, accent: accentColor }
 }
 
+const softParticleTextures = new Map<string, THREE.CanvasTexture>()
+let heartTexture: THREE.CanvasTexture | null = null
+
 export function createSoftParticleSprite(color: string) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 96
-  canvas.height = 96
-  const ctx = canvas.getContext('2d')!
-  const gradient = ctx.createRadialGradient(48, 48, 2, 48, 48, 44)
-  gradient.addColorStop(0, color)
-  gradient.addColorStop(0.42, color)
-  gradient.addColorStop(1, 'rgba(255,255,255,0)')
-  ctx.fillStyle = gradient
-  ctx.beginPath()
-  ctx.arc(48, 48, 44, 0, Math.PI * 2)
-  ctx.fill()
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
+  let texture = softParticleTextures.get(color)
+  if (!texture) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 96
+    canvas.height = 96
+    const ctx = canvas.getContext('2d')!
+    const gradient = ctx.createRadialGradient(48, 48, 2, 48, 48, 44)
+    gradient.addColorStop(0, color)
+    gradient.addColorStop(0.42, color)
+    gradient.addColorStop(1, 'rgba(255,255,255,0)')
+    ctx.fillStyle = gradient
+    ctx.beginPath()
+    ctx.arc(48, 48, 44, 0, Math.PI * 2)
+    ctx.fill()
+    texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.userData.shared = true
+    softParticleTextures.set(color, texture)
+  }
   return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
 }
 
@@ -2205,21 +2213,24 @@ export function createSpeechBubbleSprite(text: string) {
 }
 
 export function createHeartSprite() {
-  const canvas = document.createElement('canvas')
-  canvas.width = 128
-  canvas.height = 128
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#ef8c80'
-  ctx.beginPath()
-  ctx.moveTo(64, 108)
-  ctx.bezierCurveTo(44, 88, 18, 70, 18, 42)
-  ctx.bezierCurveTo(18, 18, 46, 10, 64, 30)
-  ctx.bezierCurveTo(82, 10, 110, 18, 110, 42)
-  ctx.bezierCurveTo(110, 70, 84, 88, 64, 108)
-  ctx.fill()
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
+  if (!heartTexture) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 128
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#ef8c80'
+    ctx.beginPath()
+    ctx.moveTo(64, 108)
+    ctx.bezierCurveTo(44, 88, 18, 70, 18, 42)
+    ctx.bezierCurveTo(18, 18, 46, 10, 64, 30)
+    ctx.bezierCurveTo(82, 10, 110, 18, 110, 42)
+    ctx.bezierCurveTo(110, 70, 84, 88, 64, 108)
+    ctx.fill()
+    heartTexture = new THREE.CanvasTexture(canvas)
+    heartTexture.colorSpace = THREE.SRGBColorSpace
+    heartTexture.userData.shared = true
+  }
+  return new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture, transparent: true, depthWrite: false }))
 }
 
 export { addBox, addCircle, addCylinder, addMesh, flatMaterial, makeSoftShadow, makeTree }

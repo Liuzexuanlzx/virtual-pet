@@ -25,6 +25,7 @@ npm run dev:world
 ```bash
 npm run check:english
 npm run lint
+npm run check:data
 npm run build
 npm run validate:assets
 ```
