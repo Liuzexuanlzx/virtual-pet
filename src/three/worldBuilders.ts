@@ -14,6 +14,16 @@ export interface WorldCollider {
   kind: 'tree' | 'bench' | 'lamp' | 'sign' | 'rock' | 'water' | 'structure'
 }
 
+export interface TreeAudit {
+  x: number
+  z: number
+  kind: 'broadleaf' | 'willow'
+  trunkTop: number
+  canopyBottom: number
+  canopyCoreCount: number
+  foliageCardCount: number
+}
+
 interface WindUniforms {
   time: { value: number }
   strength: { value: number }
@@ -22,6 +32,7 @@ interface WindUniforms {
 interface WorldBuildContext {
   textures: WorldTextures
   colliders: WorldCollider[]
+  treeAudits: TreeAudit[]
   leafBuckets: THREE.Matrix4[][]
   windUniforms: WindUniforms[]
   barkMaterial: THREE.MeshStandardMaterial
@@ -287,6 +298,52 @@ function createMistTexture() {
   ctx.fillRect(0, 0, 128, 128)
   const texture = new THREE.CanvasTexture(canvas)
   texture.name = 'waterfall-mist-soft'
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+function createRainTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 32
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, 32, 128)
+  const gradient = ctx.createLinearGradient(0, 6, 0, 122)
+  gradient.addColorStop(0, 'rgba(224,242,247,0)')
+  gradient.addColorStop(0.18, 'rgba(224,242,247,.22)')
+  gradient.addColorStop(0.78, 'rgba(235,249,252,.72)')
+  gradient.addColorStop(1, 'rgba(235,249,252,0)')
+  ctx.strokeStyle = gradient
+  ctx.lineWidth = 4
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.moveTo(16, 8)
+  ctx.lineTo(16, 120)
+  ctx.stroke()
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = 'rain-streak'
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+function createSplashTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, 64, 64)
+  ctx.strokeStyle = 'rgba(225,246,249,.82)'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.ellipse(32, 39, 18, 7, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.strokeStyle = 'rgba(225,246,249,.42)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.ellipse(32, 39, 25, 11, 0, 0, Math.PI * 2)
+  ctx.stroke()
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = 'rain-splash-ring'
   texture.colorSpace = THREE.SRGBColorSpace
   return texture
 }
@@ -790,15 +847,18 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
 
   const leafIndex = (tone + variant) % build.leafBuckets.length
   const cardCount = 16 + variant * 4
+  const canopyBottoms: number[] = []
   for (const center of centers) {
     const clusterRadius = (0.52 + random(centers.indexOf(center) + 171) * 0.23) * scale
+    const clusterScaleY = 0.78 + random(centers.indexOf(center) + 181) * 0.24
     const core = addMesh(
       root,
       new THREE.IcosahedronGeometry(clusterRadius, 1),
       build.leafCoreMaterials[leafIndex],
       center,
-      V3(1.2, 0.78 + random(centers.indexOf(center) + 181) * 0.24, 1.08),
+      V3(1.2, clusterScaleY, 1.08),
     )
+    canopyBottoms.push(center.y - clusterRadius * clusterScaleY * 0.92)
     core.castShadow = true
     for (let cardIndex = 0; cardIndex < cardCount; cardIndex++) {
       const theta = random(centers.indexOf(center) * 1000 + cardIndex * 7 + 201) * Math.PI * 2
@@ -816,7 +876,98 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
     }
   }
 
+  build.treeAudits.push({
+    x,
+    z,
+    kind: 'broadleaf',
+    trunkTop: trunkHeight,
+    canopyBottom: Math.min(...canopyBottoms),
+    canopyCoreCount: centers.length,
+    foliageCardCount: centers.length * cardCount,
+  })
+
   registerCollider(x, z, trunkRadius * 1.35, 'tree', canopySpread * scale * 1.2, trunkHeight + 1.2 * scale)
+}
+
+function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) {
+  const build = activeBuild
+  if (!build) return
+  const seed = Math.floor(pseudoRandom(x * 2.71 + z * 4.13 + tone * 11.7 + 907) * 1_000_000)
+  const random = (offset: number) => pseudoRandom(seed + offset)
+  const trunkRadius = (0.25 + random(1) * 0.05) * scale
+  if (!placementClear(x, z, trunkRadius * 1.5, 'tree')) return
+  const trunkHeight = (2.65 + random(3) * 0.42) * scale
+  const trunk = addCylinder(root, build.barkMaterial, x, trunkHeight / 2, z, trunkRadius * 0.62, trunkRadius, trunkHeight, 14)
+  trunk.rotation.z = (random(5) - 0.5) * 0.08
+  trunk.castShadow = true
+  trunk.receiveShadow = true
+
+  const trunkTop = V3(x, trunkHeight, z)
+  for (let rootIndex = 0; rootIndex < 5; rootIndex++) {
+    const angle = rootIndex * Math.PI * 2 / 5 + random(rootIndex + 11) * 0.45
+    const end = V3(
+      x + Math.cos(angle) * (0.46 + random(rootIndex + 21) * 0.28) * scale,
+      0.035,
+      z + Math.sin(angle) * (0.46 + random(rootIndex + 31) * 0.28) * scale,
+    )
+    addBeamBetween(root, build.barkMaterial, V3(x, 0.28 * scale, z), end, 0.055 * scale, 7)
+  }
+
+  const leafIndex = (tone + 1) % build.leafBuckets.length
+  const coreCenters = [
+    trunkTop.clone().add(V3(0, 0.24 * scale, 0)),
+    trunkTop.clone().add(V3(0.58 * scale, 0.12 * scale, 0.18 * scale)),
+    trunkTop.clone().add(V3(-0.52 * scale, 0.18 * scale, -0.2 * scale)),
+    trunkTop.clone().add(V3(-0.1 * scale, 0.34 * scale, 0.56 * scale)),
+    trunkTop.clone().add(V3(0.12 * scale, 0.3 * scale, -0.54 * scale)),
+  ]
+  const canopyBottoms: number[] = []
+  let foliageCardCount = 0
+  coreCenters.forEach((center, index) => {
+    const radius = (0.72 + random(index + 41) * 0.18) * scale
+    const scaleY = 0.58 + random(index + 51) * 0.14
+    const core = addMesh(
+      root,
+      new THREE.IcosahedronGeometry(radius, 1),
+      build.leafCoreMaterials[leafIndex],
+      center,
+      V3(1.25, scaleY, 1.15),
+    )
+    core.castShadow = true
+    canopyBottoms.push(center.y - radius * scaleY * 0.94)
+    const cards = 30 + index * 2
+    addLeafBurst(center, radius * 1.2, leafIndex, cards, seed + index * 67)
+    foliageCardCount += cards
+  })
+
+  for (let frondIndex = 0; frondIndex < 12; frondIndex++) {
+    const angle = frondIndex * Math.PI * 2 / 12 + random(frondIndex + 71) * 0.36
+    const origin = trunkTop.clone().add(V3(
+      Math.cos(angle) * 0.38 * scale,
+      0.16 * scale + random(frondIndex + 81) * 0.18 * scale,
+      Math.sin(angle) * 0.38 * scale,
+    ))
+    const reach = (1.2 + random(frondIndex + 91) * 0.62) * scale
+    const drop = (1.0 + random(frondIndex + 101) * 1.05) * scale
+    const mid = origin.clone().add(V3(Math.cos(angle) * reach * 0.55, -drop * 0.38, Math.sin(angle) * reach * 0.55))
+    const end = origin.clone().add(V3(Math.cos(angle) * reach, -drop, Math.sin(angle) * reach))
+    addBeamBetween(root, build.leafCoreMaterials[leafIndex], origin, mid, 0.022 * scale, 5)
+    addBeamBetween(root, build.leafCoreMaterials[leafIndex], mid, end, 0.014 * scale, 5)
+    addLeafBurst(mid, 0.28 * scale, leafIndex, 12, seed + frondIndex * 101 + 3)
+    addLeafBurst(end, 0.22 * scale, leafIndex, 8, seed + frondIndex * 103 + 7)
+    foliageCardCount += 20
+  }
+
+  build.treeAudits.push({
+    x,
+    z,
+    kind: 'willow',
+    trunkTop: trunkHeight,
+    canopyBottom: Math.min(...canopyBottoms),
+    canopyCoreCount: coreCenters.length,
+    foliageCardCount,
+  })
+  registerCollider(x, z, trunkRadius * 1.5, 'tree', 2.15 * scale, trunkHeight + 1.5 * scale)
 }
 
 function addLeafCardInstances(root: THREE.Group, build: WorldBuildContext) {
@@ -956,6 +1107,7 @@ export interface WorldEnvironment {
   signs: THREE.Sprite[]
   ambientResidents: number
   colliders: WorldCollider[]
+  treeAudits: TreeAudit[]
   windUniforms: WindUniforms[]
 }
 
@@ -1137,6 +1289,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const build: WorldBuildContext = {
     textures,
     colliders: [],
+    treeAudits: [],
     leafBuckets: [[], [], []],
     windUniforms,
     barkMaterial,
@@ -1233,14 +1386,48 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addCylinder(root, stone, 0, 0.36, 0, 0.42, 0.62, 0.56, 32)
   addCylinder(root, stone, 0, 0.72, 0, 0.62, 0.28, 0.2, 40)
   addCylinder(root, waterMat, 0, 0.82, 0, 0.43, 0.43, 0.035, 40)
+  const fountainStreamMaterial = new THREE.MeshBasicMaterial({
+    color: '#c8eff3',
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
   const water = addMesh(
     root,
-    new THREE.CylinderGeometry(0.035, 0.07, 1.45, 20),
-    new THREE.MeshBasicMaterial({ color: '#bde9ef', transparent: true, opacity: 0.7 }),
-    V3(0, 1.2, 0),
+    new THREE.CylinderGeometry(0.014, 0.055, 1.08, 18, 5, true),
+    fountainStreamMaterial,
+    V3(0, 1.42, 0),
   )
   water.castShadow = false
-  addMesh(root, new THREE.SphereGeometry(0.09, 14, 10), flatMaterial('#dff8f7'), V3(0, 1.92, 0)).castShadow = false
+  const jetGeometries: THREE.BufferGeometry[] = []
+  for (let jetIndex = 0; jetIndex < 10; jetIndex++) {
+    const angle = jetIndex * Math.PI * 2 / 10 + 0.12
+    const reach = 0.92 + (jetIndex % 3) * 0.08
+    const start = V3(0, 1.94, 0)
+    const peak = V3(Math.cos(angle) * reach * 0.46, 2.16 + (jetIndex % 2) * 0.06, Math.sin(angle) * reach * 0.46)
+    const end = V3(Math.cos(angle) * reach, 0.88, Math.sin(angle) * reach)
+    const curve = new THREE.CatmullRomCurve3([start, peak, end])
+    jetGeometries.push(new THREE.TubeGeometry(curve, 10, 0.012, 4, false))
+  }
+  const fountainJetsGeometry = mergeGeometries(jetGeometries, false)
+  jetGeometries.forEach(geometry => geometry.dispose())
+  if (fountainJetsGeometry) {
+    const jets = new THREE.Mesh(fountainJetsGeometry, fountainStreamMaterial)
+    jets.castShadow = false
+    jets.receiveShadow = false
+    root.add(jets)
+  }
+  for (const [radius, opacity] of [[0.72, 0.16], [1.05, 0.1]] as const) {
+    addMesh(
+      root,
+      new THREE.RingGeometry(radius, radius + 0.035, 48),
+      new THREE.MeshBasicMaterial({ color: '#e3fbfb', transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }),
+      V3(0, 0.086, 0),
+      undefined,
+      new THREE.Euler(-Math.PI / 2, 0, 0),
+    ).castShadow = false
+  }
 
   // Play garden: agility hoops, tunnel and fence.
   addCircle(root, flatMaterial('#d8ad7c', 0.32), -11, 0.045, -2, 4.8, 48)
@@ -1420,16 +1607,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     rail.castShadow = true
   }
   for (const [x, z, scale] of [[-27.8, -18.8, 1.3], [-15.6, -20.7, 1.2], [-25.6, -12.5, 1.0], [-13.2, -17.7, 0.95]] as const) {
-    const trunk = addCylinder(root, standardMaterial('#6f5a45', 1), x, 1.5 * scale, z, 0.16 * scale, 0.28 * scale, 3 * scale, 10)
-    trunk.rotation.z = 0.08
-    for (let i = 0; i < 7; i++) {
-      const angle = i * 2.39996
-      const stem = addCylinder(root, darkLeaf, x + Math.cos(angle) * (1 + i * 0.05), (2.9 + (i % 3) * 0.4) * scale, z + Math.sin(angle) * (0.8 + i * 0.04), 0.025, 0.04, 2.2 * scale, 6)
-      stem.rotation.z = Math.cos(angle) * 0.18
-    }
-    const seed = Math.abs(Math.round(x * 100 + z * 73))
-    addLeafBurst(V3(x, 3.45 * scale, z), 1.3 * scale, 0, 24, seed)
-    addLeafBurst(V3(x, 4.2 * scale, z), 1.55 * scale, 2, 34, seed + 53)
+    makeWillowTree(root, x, z, scale, Math.abs(Math.round(x + z)) % 3)
   }
   for (let i = 0; i < 25; i++) {
     const x = -28 + (i % 10) * 1.2
@@ -1841,7 +2019,15 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3))
   const rain = new THREE.Points(
     rainGeometry,
-    new THREE.PointsMaterial({ color: '#dce8eb', size: 0.045, transparent: true, opacity: 0.42, depthWrite: false }),
+    new THREE.PointsMaterial({
+      color: '#dce8eb',
+      map: createRainTexture(),
+      size: 0.14,
+      transparent: true,
+      opacity: 0.36,
+      alphaTest: 0.02,
+      depthWrite: false,
+    }),
   )
   rain.visible = false
   root.add(rain)
@@ -1856,7 +2042,15 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   splashGeometry.setAttribute('position', new THREE.BufferAttribute(splashPositions, 3))
   const rainSplashes = new THREE.Points(
     splashGeometry,
-    new THREE.PointsMaterial({ color: '#d9eef2', size: 0.085, transparent: true, opacity: 0.55, depthWrite: false }),
+    new THREE.PointsMaterial({
+      color: '#d9eef2',
+      map: createSplashTexture(),
+      size: 0.13,
+      transparent: true,
+      opacity: 0.5,
+      alphaTest: 0.02,
+      depthWrite: false,
+    }),
   )
   rainSplashes.visible = false
   root.add(rainSplashes)
@@ -1971,6 +2165,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     signs,
     ambientResidents,
     colliders: build.colliders,
+    treeAudits: build.treeAudits,
     windUniforms: build.windUniforms,
   }
 }
@@ -2233,4 +2428,4 @@ export function createHeartSprite() {
   return new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture, transparent: true, depthWrite: false }))
 }
 
-export { addBox, addCircle, addCylinder, addMesh, flatMaterial, makeSoftShadow, makeTree }
+export { addBox, addCircle, addCylinder, addMesh, flatMaterial, makeSoftShadow, makeTree, makeWillowTree }

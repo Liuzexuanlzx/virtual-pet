@@ -47,10 +47,9 @@ const pageA = await enter(contextA, 'Mia', 'A')
 const pageB = await enter(contextB, 'Noah', 'B')
 
 for (const [page, label] of [[pageA, 'A'], [pageB, 'B']]) {
-  const mode = await page.locator('[data-testid="world-view-mode"]').textContent()
-  if (mode !== 'first') throw new Error(`${label} did not enter in first-person mode: ${mode}`)
   const view = await page.evaluate(() => window.__virtualPetWorldScene.debugState())
   const local = view.players.find(player => player.local)
+  if (view.viewMode !== 'first') throw new Error(`${label} did not enter in first-person mode: ${view.viewMode}`)
   if (!view.firstPersonView || local?.avatarVisible !== false || local?.fallbackVisible !== false) {
     throw new Error(`${label} first-person avatar/viewmodel state is incorrect.`)
   }
@@ -64,7 +63,7 @@ if (!bodyA.includes('18 online')) throw new Error('WebSocket clients did not see
 
 const remoteSamples = []
 await pageB.keyboard.down('w')
-for (let sample = 0; sample < 12; sample++) {
+for (let sample = 0; sample < 24; sample++) {
   await new Promise(resolve => setTimeout(resolve, 100))
   remoteSamples.push(await pageA.evaluate(() => {
     const remote = window.__virtualPetWorldScene.debugState().players.find(player => player.remote)

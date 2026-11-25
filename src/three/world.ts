@@ -168,6 +168,7 @@ function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: num
 }
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
+const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
 
 function frameRateAlpha(rate: number, dt: number) {
   return 1 - Math.exp(-rate * dt)
@@ -972,6 +973,14 @@ export class WorldScene {
   }
 
   debugState() {
+    const treeAudits = this.environment.treeAudits
+    const bareTrunks = treeAudits.filter(tree => (
+      tree.canopyCoreCount < 2 || tree.canopyBottom > tree.trunkTop + 0.18
+    ))
+    const willowAudits = treeAudits.filter(tree => tree.kind === 'willow')
+    const visibleRemotePlayerDistances = [...this.players.values()]
+      .filter(player => !player.isLocal && (player.animated?.root.visible ?? player.avatar.group.visible))
+      .map(player => this.camera.position.distanceTo(player.group.position.clone().add(new THREE.Vector3(0, 1.02, 0))))
     return {
       localPlayerId: this.localPlayerId,
       localPetId: this.localPetId,
@@ -980,6 +989,12 @@ export class WorldScene {
       lookPitch: this.lookPitch,
       cameraPosition: plain(this.camera.position),
       firstPersonView: this.firstPersonView.group.visible,
+      firstPersonOccluders: this.viewMode === 'first'
+        ? visibleRemotePlayerDistances.filter(distance => distance < FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE).length
+        : 0,
+      minVisibleRemotePlayerDistance: visibleRemotePlayerDistances.length
+        ? Math.min(...visibleRemotePlayerDistances)
+        : null,
       remoteSessions: [...this.remoteSessions],
       players: [...this.players.values()].map(player => ({
         id: player.id,
@@ -1039,6 +1054,8 @@ export class WorldScene {
       environment: {
         rainVisible: this.environment.rain.visible,
         splashesVisible: this.environment.rainSplashes.visible,
+        rainTexture: (this.environment.rain.material as THREE.PointsMaterial).map?.name ?? '',
+        splashTexture: (this.environment.rainSplashes.material as THREE.PointsMaterial).map?.name ?? '',
         firefliesVisible: this.environment.fireflies.visible,
         sunIntensity: this.environment.sun.intensity,
         hemiIntensity: this.environment.hemi.intensity,
@@ -1047,6 +1064,20 @@ export class WorldScene {
         fogFar: this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : null,
         poiRings: this.environment.poiRings.size,
         ambientResidents: this.environment.ambientResidents,
+        trees: {
+          total: treeAudits.length,
+          willows: willowAudits.length,
+          bareTrunks: bareTrunks.length,
+          minCanopyOverlap: treeAudits.length
+            ? Math.min(...treeAudits.map(tree => tree.trunkTop - tree.canopyBottom))
+            : 0,
+          minWillowCores: willowAudits.length
+            ? Math.min(...willowAudits.map(tree => tree.canopyCoreCount))
+            : 0,
+          minWillowCards: willowAudits.length
+            ? Math.min(...willowAudits.map(tree => tree.foliageCardCount))
+            : 0,
+        },
       },
     }
   }
@@ -2169,7 +2200,7 @@ export class WorldScene {
     for (const player of this.players.values()) {
       const near = firstPerson && !player.isLocal && this.camera.position.distanceTo(
         player.group.position.clone().add(new THREE.Vector3(0, 1.02, 0)),
-      ) < 0.7
+      ) < FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE
       if (player.animated) {
         player.animated.root.visible = player.isLocal ? !firstPerson : !near
         player.avatar.group.visible = false

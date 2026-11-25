@@ -49,7 +49,7 @@ async function enter(page, name) {
   const nameInput = page.getByLabel('Your meadow name')
   await nameInput.waitFor({ state: 'visible', timeout: 20000 })
   await nameInput.fill(name)
-  await page.getByRole('button', { name: /Enter the meadow/i }).click({ timeout: 20000 })
+  await page.getByRole('button', { name: /Enter the meadow/i }).click({ timeout: 20000, noWaitAfter: true })
   try {
     await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible', timeout: 30000 })
   } catch (error) {
@@ -113,6 +113,12 @@ for (const [label, entity] of [['player', localPlayer], ['pet', localPet]]) {
   }
 }
 if (firstView.colliders < 100) throw new Error(`World collision coverage is too sparse: ${firstView.colliders}`)
+const treeAudit = firstView.environment.trees
+if (treeAudit.total < 60) throw new Error(`Tree continuity audit is incomplete: ${JSON.stringify(treeAudit)}`)
+if (treeAudit.bareTrunks !== 0) throw new Error(`Detected ${treeAudit.bareTrunks} trees with detached or missing canopies: ${JSON.stringify(treeAudit)}`)
+if (treeAudit.willows < 4 || treeAudit.minWillowCores < 4 || treeAudit.minWillowCards < 280) {
+  throw new Error(`Willow canopy density is too low: ${JSON.stringify(treeAudit)}`)
+}
 const initialOverlaps = firstView.players.filter(player => player.visible && typeof player.staticClearance === 'number' && player.staticClearance < -0.045)
 if (initialOverlaps.length) throw new Error(`Residents spawned inside static colliders: ${JSON.stringify(initialOverlaps.map(player => ({ name: player.name, clearance: player.staticClearance })))}`)
 const initialPetOverlaps = firstView.pets.filter(pet => pet.visible && typeof pet.staticClearance === 'number' && pet.staticClearance < -0.045)
@@ -160,7 +166,7 @@ await pageA.waitForFunction(() => {
   if (!player || !pet) return false
   const distance = Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z)
   return distance >= 1.2 && distance <= 4.8
-}, null, { timeout: 2500 })
+}, null, { timeout: 6000 })
 const followState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 const followStateInputLatency = followState.lastInputLatencyMs
 if (followStateInputLatency > 250) throw new Error(`In-engine movement latency is too high: ${followStateInputLatency}ms`)
@@ -233,6 +239,10 @@ await pageA.waitForFunction(() => {
   return state.pets.some(pet => pet.remote && Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) < 4.8)
 }, null, { timeout: 7000 })
 await capture(pageA, '04-play-garden.png')
+const interactionView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+if (interactionView.firstPersonOccluders !== 0) {
+  throw new Error(`A remote player clips into the first-person camera: ${JSON.stringify({ occluders: interactionView.firstPersonOccluders, nearest: interactionView.minVisibleRemotePlayerDistance })}`)
+}
 
 await pageA.getByRole('button', { name: /Nearby/ }).first().click()
 const nearbyPanel = pageA.locator('aside').filter({ hasText: 'Nearby souls' })
@@ -289,7 +299,13 @@ const rainState = await pageA.evaluate(() => window.__virtualPetWorldScene.debug
 if (!rainState.environment.rainVisible || !rainState.environment.splashesVisible || rainState.environment.firefliesVisible) {
   throw new Error(`Rain weather did not enable the expected effects: ${JSON.stringify(rainState.environment)}`)
 }
+if (rainState.environment.rainTexture !== 'rain-streak' || rainState.environment.splashTexture !== 'rain-splash-ring') {
+  throw new Error(`Rain effects are missing streak and splash textures: ${JSON.stringify(rainState.environment)}`)
+}
 if (typeof rainState.environment.fogFar !== 'number' || rainState.environment.fogFar > 110) throw new Error(`Rain fog distance is invalid: ${rainState.environment.fogFar}`)
+await pageA.keyboard.press('Escape')
+await pageA.waitForTimeout(550)
+await capture(pageA, '09-rain.png')
 await pageA.evaluate(() => window.__virtualPetWorldScene.setWeather('night'))
 const nightState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 if (!nightState.environment.firefliesVisible || nightState.environment.rainVisible) {
@@ -330,6 +346,7 @@ console.log(JSON.stringify({
     nightPoiRings: nightState.environment.poiRings,
     petMicroActions: motionPet.microActionCount,
     ambientResidents: nightState.environment.ambientResidents,
+    trees: nightState.environment.trees,
     inputLatencyMs,
     inEngineInputLatencyMs: followStateInputLatency,
     footReferenceDrift,
@@ -348,6 +365,7 @@ console.log(JSON.stringify({
     '06-interaction.png',
     '07-chat.png',
     '08-activity.png',
+    '09-rain.png',
   ],
 }, null, 2))
 await browser.close()

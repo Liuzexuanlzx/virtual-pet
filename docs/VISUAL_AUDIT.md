@@ -10,26 +10,41 @@ This audit is intentionally critical. Feature count cannot substitute for commer
 
 ### Latest runtime validation
 
-| Welcome Plaza | Play Garden | Nearby pet interaction |
-|---|---|---|
-| ![World v6](screenshots/world-v6.jpg) | ![Play Garden v6](screenshots/play-garden-v6.jpg) | ![Interaction v6](screenshots/interaction-v6.jpg) |
+| Welcome Plaza | Play Garden | Nearby pet interaction | Rain |
+|---|---|---|---|
+| ![World v7](screenshots/world-v7.jpg) | ![Play Garden v7](screenshots/play-garden-v7.jpg) | ![Interaction v7](screenshots/interaction-v7.jpg) | ![Rain v7](screenshots/rain-v7.jpg) |
 
-The latest Playwright acceptance run checked the rendered output and the underlying scene state together. Visual inspection found connected player limbs, connected pet body parts, paw contact without an obvious floating gap, no duplicate fallback avatar, and no visible static-collider penetration in the captured interaction sequence.
+The v6 screenshot set was rejected after visual review because four willow trees appeared as tall exposed trunks with insufficient canopy attachment. The v7 run adds continuous willow crowns, hanging fronds, near-camera remote-player clipping protection, textured rain, and a rebuilt fountain.
+
+The latest Playwright acceptance run checked the rendered output and the underlying scene state together. Visual inspection found connected tree trunks and canopies, connected player limbs, connected pet body parts, paw contact without an obvious floating gap, no duplicate fallback avatar, no remote-player face clipping into the first-person camera, and no visible static-collider penetration in the captured interaction sequence.
 
 Measured scene checks:
 
 | Check | Result |
 |---|---:|
-| Static colliders | 208 |
-| Player lowest-foot height | 0.2169 m |
-| Pet lowest-foot height | 0.1120 m |
-| Player/pet foot-reference drift | 0.0230 m |
-| Final pet static clearance | 0.5068 m |
+| Static colliders | 212 |
+| Audited trees | 86 |
+| Audited willow trees | 4 |
+| Trees with detached or missing canopies | 0 |
+| Willow canopy cores per tree | At least 5 |
+| Willow foliage cards per tree | At least 410 |
+| First-person remote-player occluders | 0 |
+| Player lowest-foot height | 0.2161 m |
+| Pet lowest-foot height | 0.0988 m |
+| Player/pet foot-reference drift | 0.0097 m |
+| Final pet static clearance | 0.0161 m |
 | Last player static clearance | Approximately 0 m |
-| Movement input latency (browser) | 117 ms |
-| Movement input latency (in-engine) | 79.1 ms |
+| Movement input latency (browser) | 76 ms |
+| Movement input latency (in-engine) | 60.8 ms |
 | Ambient residents | 9 |
-| Observed pet micro-actions | 11 |
+| Observed pet micro-actions | 10 |
+
+Visual regression rules now enforced by automation:
+
+- Every tree must have at least two canopy cores and no trunk-to-canopy gap larger than 0.18 m.
+- Every willow must have at least five canopy cores and at least 280 foliage cards.
+- No visible remote player may be closer than 1.55 m to the first-person camera.
+- Rain must use the named streak texture and splash-ring texture rather than untextured square points.
 
 Character silhouette regression:
 
@@ -64,6 +79,10 @@ The character capture test reported `fallbackVisible: false` and all 14 expected
 - Deterministic residents, perched birds, and pet micro-actions add life without desynchronizing clients.
 - A high-DPI render ceiling works with frame-rate-driven dynamic resolution.
 - New zones have distinct composition, color, and interaction anchors.
+- Willow trunks now terminate inside multi-core, high-cardinality canopies with hanging fronds; tree connectivity is audited automatically.
+- First-person rendering hides overly close remote avatars to prevent face and torso clipping through the camera.
+- Rain uses a streak texture and ring-shaped ground splashes instead of square untextured particles.
+- The central fountain uses a tapered water column, ten merged arc jets, and impact rings instead of a floating orb.
 
 ## Automated Performance Evidence
 

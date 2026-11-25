@@ -1,0 +1,120 @@
+# Product Manager Pain-Point Backlog
+
+This backlog treats the project as a player-facing product, not as a feature checklist. Each item describes a visible or operational problem, the user impact, and the next measurable increment. Priority reflects the current course-to-beta stage: P0 blocks credible visual or interaction quality, P1 materially weakens the experience, and P2 is important later scale or operations work.
+
+Status as of the current revision:
+
+- Fixed in this pass: PM-001, PM-002, PM-005, and PM-007.
+- Open: PM-003, PM-004, PM-006, and PM-008 through PM-064.
+- The next implementation sequence should follow severity and dependency order, not row order alone.
+
+## World Visual Coherence
+
+| ID | Priority | Pain point | Player impact | Next increment and acceptance |
+|---|---|---|---|---|
+| PM-001 | P0 | Willow Creek had tall exposed trunks with only sparse leaf cards. | Trees looked like floating poles and broke the scene's physical credibility. | Fixed: four willows now have five overlapping canopy cores, hanging fronds, at least 410 foliage cards, and zero audited trunk-to-canopy gaps. |
+| PM-002 | P0 | A remote player could clip into the first-person camera, producing a giant partial face and torso. | The view became obstructed and visually broken during social approaches. | Fixed: remote players inside 1.55 m are hidden in first person; the smoke test now requires zero near-camera occluders. |
+| PM-003 | P0 | Leaf cards often read as black spikes or detached paper fragments at middle distance. | Foliage still looks noisy rather than soft or natural. | Add normal/roughness variation, reduced card edge contrast, and a distance blend to denser crown impostors; capture day, sunset, rain, and night comparisons. |
+| PM-004 | P1 | Broadleaf crowns repeat similar rounded silhouettes across most zones. | The world feels procedurally stamped instead of authored. | Introduce at least four crown archetypes with distinct aspect ratio, branch rhythm, leaf density, and seasonal palette. |
+| PM-005 | P0 | Rain presented as visible square sprites rather than coherent streaks or droplets. | Weather felt like a debug effect and immediately reduced immersion. | Fixed: square points now use a named rain-streak texture and ring-shaped splash texture. Dedicated rain capture is required; velocity variation remains available for a later polish pass. |
+| PM-006 | P1 | Water surfaces, banks, and shoreline props do not share a believable depth model. | Ponds and creeks look painted onto the ground and can read as holes. | Add layered shallow/deep color, shoreline foam, submerged stones, refraction approximation, and consistent edge meshes. |
+| PM-007 | P0 | The plaza fountain used a uniform translucent column and a floating top orb. | The main landmark looked like a placeholder rather than flowing water. | Fixed: the floating orb is removed; the fountain now uses a tapered water column, ten merged arc jets, and water-impact rings. |
+| PM-008 | P1 | Ground textures repeat visibly across large lawns and paths. | Movement exposes tiling and makes the terrain feel synthetic. | Add macro color variation, decal clusters, path-edge wear, and distance-based texture blends. |
+| PM-009 | P1 | Several buildings and market props are recognizable box assemblies. | Close-range exploration reveals construction rather than architecture. | Add trim, doors, windows, awnings, supports, roof silhouette variation, and authored modular kits for hero zones. |
+| PM-010 | P1 | Prop scale and material language vary between zones. | The world lacks a consistent visual rule set. | Define a world scale sheet and a shared material palette, then audit benches, lamps, signs, fences, and buildings against it. |
+| PM-011 | P2 | Fog and distant hills hide the horizon but also flatten depth cues. | Far views can look like a backdrop card rather than a continuous landscape. | Add layered atmospheric depth, silhouette landmarks, and local contrast that survives rain and sunset palettes. |
+| PM-012 | P1 | Golden-hour lighting is attractive but often washes character and foliage detail together. | Players lose pose readability and material definition. | Tune per-weather key/fill ratios, add subtle ground bounce, and verify character separation in fixed camera shots. |
+
+## Character And Creature Quality
+
+| ID | Priority | Pain point | Player impact | Next increment and acceptance |
+|---|---|---|---|---|
+| PM-013 | P0 | The player rig has only 21 bones. | Shoulders, torso, hands, and feet cannot deform like a believable human. | Replace the hero player rig with a 55-85 bone rig while preserving the existing runtime clip contract. |
+| PM-014 | P1 | Hands have no articulated fingers or thumb chains. | Wave, point, throw, and petting actions look stiff. | Add finger and thumb joints with a simplified 3-bone chain per finger and gesture targets for key clips. |
+| PM-015 | P1 | Feet have no toe or ball-joint articulation. | Walk and run cycles lack toe-off and heel contact. | Add toe bones, foot roll, and contact constraints; validate foot sliding in fixed-camera walk captures. |
+| PM-016 | P1 | Shoulder and elbow deformation still shows rigid capsule behavior at extreme poses. | Raised arms and wave poses look disconnected or rubbery. | Improve shoulder topology and weights, add clavicle motion, and test 30, 60, and 90 degree arm elevations. |
+| PM-017 | P1 | Hip and knee deformation lacks natural bend volume. | Sitting, running, and turning reveal a segmented mannequin. | Add hip/knee helper bones or corrective shape keys, improve weight falloff, and test deep knee bends. |
+| PM-018 | P2 | Faces use object-level expressions rather than a facial rig. | Emotional reactions are limited and cannot blend smoothly. | Add blink, brow, smile, jaw, and mouth-corner shape keys with additive expression controls. |
+| PM-019 | P2 | Hair and clothing have no secondary motion. | Walking and turning feel weightless. | Add spring-driven hair tips, cuffs, scarf ends, and jacket hems with bounded simulation cost. |
+| PM-020 | P0 | First-person arms can read as separate props entering from the screen edge. | The player's body lacks a continuous physical presence. | Build shared shoulder/chest anchor targets, match skin and sleeve materials, and verify arm placement across look pitch and FOV changes. |
+| PM-021 | P0 | Pets use only 24 bones and have limited spine and paw articulation. | Small actions look like rigid model rotations rather than animal movement. | Raise the hero pet rig to at least 45 bones with articulated paws, spine, neck, ear, and multi-segment tail chains. |
+| PM-022 | P1 | Pet paws lack toe separation and contact compression. | Pouncing, shaking, and sniffing feel weightless. | Add toe joints and paw-contact poses for idle, walk, run, play, and pet reactions. |
+| PM-023 | P1 | Pet neck and spine cannot form smooth curves. | Head tilts and sniffing look mechanically hinged. | Add at least three spine and two neck controls, then test profile and top-down action silhouettes. |
+| PM-024 | P1 | Tails have too few controllable segments for natural follow-through. | Tail motion is a simple wag rather than delayed physical weight. | Add a four-to-six segment tail chain with phase-delayed motion and speed-dependent stiffness. |
+| PM-025 | P1 | Ears and facial appendages rely on direct rotation without inertia. | Quick turns make ears look painted onto the head. | Add spring-damped ear and cheek motion tied to acceleration, landing, and head-turn velocity. |
+| PM-026 | P0 | There is no foot IK or surface adaptation. | Paws and shoes can hover, penetrate slopes, or slide on benches. | Add two-bone leg IK, toe locking, pelvis adjustment, and contact tests on flat ground, slopes, and seats. |
+
+## Behavior, Animation, And Social Interaction
+
+| ID | Priority | Pain point | Player impact | Next increment and acceptance |
+|---|---|---|---|---|
+| PM-027 | P0 | Pet movement uses steering and push-out rather than a navigation graph. | Pets can hesitate, clip corners, or choose visibly inefficient paths. | Introduce a low-cost NavMesh or authored navigation graph with obstacle carve-outs and recovery behavior. |
+| PM-028 | P0 | A pet farther than 7.5 m teleports to its owner. | The companion appears to disappear and pop into existence. | Replace teleporting with catch-up speed, safe recall, and a last-resort fade only outside camera view. |
+| PM-029 | P1 | The first-person pet can occupy too much of the lower-right screen. | It competes with the HUD and hides nearby interactions. | Add context-aware formation offsets and camera-distance-aware pet scaling or lateral bias. |
+| PM-030 | P1 | Ambient residents have no schedule or state transitions. | The world feels populated by mannequins rather than residents. | Add deterministic time-of-day schedules with walk, work, chat, sit, and leave states. |
+| PM-031 | P1 | Ambient resident poses are static once generated. | Nearby NPCs never respond to the player or each other. | Add gaze, greeting, conversation, and personal-space reactions using local deterministic state machines. |
+| PM-032 | P1 | Pets do not autonomously interact with each other. | Multiplayer pet presence creates visual quantity but little emergent play. | Add sniff, chase, greeting, and mirrored-play behaviors with permission and cooldown rules. |
+| PM-033 | P1 | Pet micro-actions are time-random rather than context-aware. | A pet may sniff or shake while sitting in water or beside a wall. | Gate actions by zone, surface, nearby entities, owner action, and collision clearance. |
+| PM-034 | P1 | Pet, Play, Wave, and fetch cover a narrow interaction vocabulary. | Social play becomes repetitive quickly. | Add context actions such as treat sharing, photo pose, follow invitation, and pet-to-pet introduction. |
+| PM-035 | P1 | Interaction locks explain conflict but not who is interacting or for how long. | Players may repeatedly click unavailable actions without understanding why. | Show the active interaction owner and remaining lock time, with a local cooldown indicator. |
+| PM-036 | P1 | Fetch challenge is a short score loop without spatial or social variation. | The shared activity loses novelty after one attempt. | Add throw arcs, target zones, assists, pet-specific behavior, and rotating challenge modifiers. |
+| PM-037 | P2 | There are no low-frequency ambient events. | The world has no memorable surprises between authored interactions. | Add deterministic random events such as birds landing, fireflies gathering, petals drifting, or a resident announcement. |
+| PM-038 | P1 | Multiple speech bubbles and labels can overlap in crowded scenes. | Conversation becomes unreadable and occludes 3D subjects. | Add screen-space decluttering, priority, fade timing, and maximum concurrent bubble counts. |
+
+## UI, Onboarding, Accessibility, And Trust
+
+| ID | Priority | Pain point | Player impact | Next increment and acceptance |
+|---|---|---|---|---|
+| PM-039 | P0 | A first-time player is not given one clear goal after entering the world. | The scene is impressive but players may not know what to do first. | Add a lightweight three-step first-session path: meet a resident, discover a zone, and care for the pet. |
+| PM-040 | P1 | The HUD exposes many icons and overlays at once. | The world competes with controls for attention. | Introduce progressive disclosure and reduce persistent chrome after onboarding. |
+| PM-041 | P1 | Top toolbar actions rely heavily on icons. | New users must hover or guess what controls mean. | Add labels on first use, stronger tooltips, and grouped action hierarchy. |
+| PM-042 | P1 | Map labels and zone hierarchy become hard to scan on smaller screens. | Wayfinding slows down and the map feels crowded. | Add zoom-aware labels, landmark prioritization, and a mobile list fallback. |
+| PM-043 | P1 | Mobile movement and camera ergonomics have not been validated on real devices. | Touch players may struggle to move, look, and interact simultaneously. | Run device tests and redesign thumb zones, gesture conflicts, and action sizing. |
+| PM-044 | P1 | Pointer-lock controls are not consistently discoverable. | Desktop players may click the world without understanding view capture. | Add contextual instructions, an unobtrusive pointer-lock prompt, and clearer escape feedback. |
+| PM-045 | P1 | Focus order, keyboard navigation, and screen-reader coverage are incomplete. | Assistive-technology users cannot reliably operate the product. | Audit every interactive overlay, add focus traps/restoration, and test with keyboard-only navigation. |
+| PM-046 | P1 | Contrast and color-only status cues are not audited. | Low-vision and colorblind players may miss state changes. | Add icon/text redundancy, contrast checks, and color-blind simulations for core HUD states. |
+| PM-047 | P1 | Reconnect feedback is not a complete recovery flow. | Players may not know whether their pet or interaction state survived. | Add a persistent connection banner, retry status, and post-reconnect state reconciliation message. |
+| PM-048 | P2 | Errors do not return players to the exact task they were performing. | A failed load or reconnect can force context rebuilding. | Preserve last zone, selected entity, and overlay state across recoverable failures. |
+| PM-049 | P1 | Signs and labels can occlude subjects or nearby scenery. | Important landmarks and interactions become visually blocked. | Add occlusion-aware label fading and a prominence budget per screen region. |
+| PM-050 | P2 | Safety controls are discoverable only after entering social UI. | Players may not know how to hide or block another user. | Surface privacy and safety controls in onboarding and the nearby card. |
+
+## Performance, Networking, And Stability
+
+| ID | Priority | Pain point | Player impact | Next increment and acceptance |
+|---|---|---|---|---|
+| PM-051 | P0 | Movement is client-authoritative. | A modified client can move too fast or through boundaries. | Add server movement envelopes and collision checks; later add prediction and reconciliation. |
+| PM-052 | P1 | Interest management still uses O(N²) distance scans. | More players will increase server CPU sharply. | Add a spatial grid with same-zone buckets and benchmark at 64 and 128 synthetic clients. |
+| PM-053 | P2 | The Three.js production chunk remains above 500 kB minified. | Initial world load is slower on weak networks. | Split optional renderer features and lazy-load photo, map, and advanced effects. |
+| PM-054 | P0 | Real-device GPU performance is not yet measured. | The team cannot promise responsive play on target laptops or phones. | Establish desktop and mobile frame-time budgets with 1, 8, and 24 visible peers. |
+| PM-055 | P1 | Headless SwiftShader captures run far below interactive frame rates. | Automated tests can miss rendering bottlenecks while still passing functional assertions. | Add a separate performance lane with representative hardware and frame-time percentiles. |
+| PM-056 | P1 | No 30-minute multiplayer soak test exists. | Memory leaks, socket drift, and long-session degradation can reach users. | Run reconnect, chat, interaction, and weather traffic for 30 minutes with memory and packet telemetry. |
+| PM-057 | P2 | Presence still uses JSON rather than binary or quantized snapshots. | Bandwidth scales faster than necessary in crowded zones. | Prototype quantized transform fields and benchmark CPU, bytes, and browser compatibility. |
+| PM-058 | P1 | Draw calls and triangle budgets are not enforced by CI. | Scene additions can silently regress frame time. | Record per-zone draw calls, triangles, textures, and frame-time budgets in the smoke output. |
+
+## Identity, Deployment, Moderation, And Operations
+
+| ID | Priority | Pain point | Player impact | Next increment and acceptance |
+|---|---|---|---|---|
+| PM-059 | P0 | The project has no public deployment URL. | Players cannot actually enter unless they run the repository locally. | Deploy static frontend and persistent WebSocket service to a documented public staging URL. |
+| PM-060 | P1 | There are no user accounts. | Identity, trust, and cross-session ownership are impossible. | Add GitHub OAuth through Auth.js or Supabase Auth with short-lived WebSocket tickets. |
+| PM-061 | P1 | Saves are browser-local only and cannot be exported or deleted. | Users lose progress across devices and lack data control. | Add managed Postgres saves, schema versions, export, and deletion. |
+| PM-062 | P1 | Reports are local records with no moderation workflow. | Abuse cannot be investigated or acted on in public multiplayer. | Add server-side report evidence, moderator queue, mute, kick, and ban controls. |
+| PM-063 | P2 | There is no production database backup or migration policy. | Account or pet data could be lost during an update. | Add automated backups, restore drills, and versioned migrations with rollback instructions. |
+| PM-064 | P1 | Monitoring, alerting, feature flags, and kill switches are not operationalized. | Operators may learn about outages too late and cannot isolate regressions quickly. | Add external health checks, error tracking, latency alerts, and feature flags for expensive visual effects. |
+
+## Recommended Next Ten
+
+The next ten changes should be sequenced by visible payoff and dependency risk:
+
+1. PM-026 foot IK and surface contact.
+2. PM-003 foliage card shading.
+3. PM-028 pet teleport removal.
+4. PM-027 navigation graph.
+5. PM-029 companion camera framing.
+6. PM-039 first-session goal path.
+7. PM-021 and PM-013 hero rig bone upgrades.
+8. PM-006 shoreline depth and foam.
+9. PM-051 movement validation.
+10. PM-054 real-device performance baselines.
+
+The rig replacement is deliberately not the first code change because it requires coordinated Blender, animation, weighting, and runtime work. The lower-risk visual and movement fixes should land first while maintaining a working test baseline.

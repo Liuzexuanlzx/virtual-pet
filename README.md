@@ -10,7 +10,7 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 
 ![Virtual Pet entry screen](docs/screenshots/entry-v5.png)
 
-![Virtual Pet shared world](docs/screenshots/world-v6.jpg)
+![Virtual Pet shared world](docs/screenshots/world-v7.jpg)
 
 ## Core Experience
 
@@ -120,7 +120,7 @@ npm run smoke:load
 - `check:data`: validates zone, POI, resident, route, map, weather, and chat contracts.
 - `validate:assets`: validates GLB structure, skins, clips, materials, triangle budgets, per-vertex four-bone weight normalization, joint indices, and Blender source files.
 - `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
-- `smoke:world`: verifies Home feeding, state carry-over, world discovery, locomotion, speech, cross-tab chat, weather, and shared activity.
+- `smoke:world`: verifies Home feeding, state carry-over, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, speech, cross-tab chat, weather, and shared activity.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
@@ -189,6 +189,8 @@ In short: host the Vite client as static files, run the WebSocket server as a se
 ## Visual Audit
 
 A deliberately critical quality review is kept in [docs/VISUAL_AUDIT.md](docs/VISUAL_AUDIT.md).
+
+A 64-item player-facing pain-point backlog with priorities and next acceptance checks is kept in [docs/PRODUCT-BACKLOG.md](docs/PRODUCT-BACKLOG.md).
 
 This is still not a market-ready product. The world is primarily procedural low-poly art, and the characters remain generated skinned assets without hand-sculpted detail, production UVs, facial blend shapes, cloth simulation, a complete NavMesh, or a hand-authored animation state machine.
 
