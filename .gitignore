@@ -20,5 +20,7 @@ playwright-report/
 test-results/
 tmp/
 
-# Blender backup files
+# Python and Blender generated files
+__pycache__/
+*.pyc
 *.blend1

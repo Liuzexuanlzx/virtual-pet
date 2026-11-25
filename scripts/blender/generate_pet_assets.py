@@ -9,6 +9,17 @@ OUT_SOURCE = os.path.join(ROOT, 'public', 'models', 'world', 'source')
 os.makedirs(OUT_PETS, exist_ok=True)
 os.makedirs(OUT_SOURCE, exist_ok=True)
 
+# Five deform joints share one compact, upward-curling tail envelope. Keeping
+# the curve here prevents the armature and the fitted mesh from drifting apart.
+TAIL_CURVE = (
+    (0.0, 0.34, 0.35),
+    (0.0, 0.48, 0.40),
+    (0.012, 0.60, 0.47),
+    (0.026, 0.69, 0.57),
+    (0.038, 0.72, 0.67),
+    (0.030, 0.67, 0.76),
+)
+
 
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -128,11 +139,8 @@ def build_armature():
     bone('neck.02', (0, -0.48, 0.47), (0, -0.52, 0.51), 'neck', True)
     bone('head', (0, -0.52, 0.51), (0, -0.72, 0.59), 'neck.02', True)
     bone('jaw', (0, -0.65, 0.51), (0, -0.77, 0.47), 'head')
-    bone('tail.01', (0, 0.34, 0.35), (0, 0.55, 0.41), 'spine')
-    bone('tail.02', (0, 0.55, 0.41), (0, 0.76, 0.51), 'tail.01', True)
-    bone('tail.03', (0, 0.76, 0.51), (0, 0.92, 0.58), 'tail.02', True)
-    bone('tail.04', (0, 0.92, 0.58), (0, 1.05, 0.6), 'tail.03', True)
-    bone('tail.05', (0, 1.05, 0.6), (0, 1.15, 0.58), 'tail.04', True)
+    for index, (head, tail) in enumerate(zip(TAIL_CURVE, TAIL_CURVE[1:]), 1):
+        bone(f'tail.{index:02d}', head, tail, 'spine' if index == 1 else f'tail.{index - 1:02d}', index > 1)
     bone('ear.L', (-0.14, -0.55, 0.71), (-0.22, -0.55, 0.93), 'head')
     bone('ear.R', (0.14, -0.55, 0.71), (0.22, -0.55, 0.93), 'head')
     bone('ear.L.tip', (-0.22, -0.55, 0.93), (-0.26, -0.54, 1.02), 'ear.L', True)
@@ -233,12 +241,24 @@ def assign_soft_weights(obj, rig, allowed_bones):
         if obj.vertex_groups.get(name) is None:
             obj.vertex_groups.new(name=name)
     for vertex in obj.data.vertices:
+        # Joined accessories carry rigid groups from their source primitives.
+        # Clear them before fitting the shared soft weights so totals stay at 1.
+        for membership in list(vertex.groups):
+            obj.vertex_groups[membership.group].remove([vertex.index])
         ranked = sorted(((point_segment_distance(vertex.co, start, end), name) for name, start, end in segments), key=lambda item: item[0])
         selected = ranked[:2]
         raw = [(name, 1.0 / ((distance + 0.025) ** 3)) for distance, name in selected]
         total = sum(weight for _, weight in raw) or 1.0
         for name, weight in raw:
             obj.vertex_groups[name].add([vertex.index], weight / total, 'REPLACE')
+
+
+def assert_normalized_weights(obj):
+    for vertex in obj.data.vertices:
+        weights = [membership.weight for membership in vertex.groups if membership.weight > 0.0001]
+        total = sum(weights)
+        if not 1 <= len(weights) <= 4 or abs(total - 1.0) > 0.0001:
+            raise RuntimeError(f'{obj.name} vertex {vertex.index} has {len(weights)} influences summing to {total}')
 
 
 def weighted_group(name, parts, rig, allowed_bones, voxel=False):
@@ -275,9 +295,8 @@ def add_pet_geometry(rig, species):
     if species == 'fox':
         for side, suffix in [(-1, 'L'), (1, 'R')]:
             body_parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.56, 0.74), (side * 0.24, -0.54, 1.02), 0.14, body_mat, None, vertices=4, radius2=0.015))
-        body_parts.append(sphere('TailBase', (0, 0.56, 0.44), (0.16, 0.3, 0.16), body_mat, None))
-        body_parts.append(sphere('TailEnd', (0, 0.82, 0.54), (0.12, 0.2, 0.12), body_mat, None))
-        body_parts.append(sphere('TailTip', (0, 1.03, 0.59), (0.075, 0.12, 0.075), body_mat, None, segments=12, rings=8))
+        for index, scale in zip(range(1, 6), ((0.16, 0.20, 0.16), (0.145, 0.155, 0.15), (0.115, 0.125, 0.135), (0.09, 0.10, 0.12), (0.065, 0.075, 0.085))):
+            body_parts.append(sphere(f'Tail.{index}', TAIL_CURVE[index], scale, body_mat, None))
     elif species == 'rabbit':
         for side, suffix in [(-1, 'L'), (1, 'R')]:
             body_parts.append(sphere(f'Ear.{suffix}', (side * 0.12, -0.57, 0.91), (0.085, 0.07, 0.31), body_mat, None))
@@ -289,9 +308,16 @@ def add_pet_geometry(rig, species):
     else:
         for side, suffix in [(-1, 'L'), (1, 'R')]:
             body_parts.append(cylinder_between(f'Ear.{suffix}', (side * 0.13, -0.55, 0.76), (side * 0.21, -0.54, 0.95), 0.12, body_mat, None, vertices=4, radius2=0.016))
-        body_parts.append(cylinder_between('TailBase', (0, 0.42, 0.37), (0, 0.64, 0.48), 0.055, body_mat, None, radius2=0.042))
-        body_parts.append(cylinder_between('TailMid', (0, 0.64, 0.48), (0.03, 0.84, 0.57), 0.043, body_mat, None, radius2=0.031))
-        body_parts.append(cylinder_between('TailEnd', (0.03, 0.84, 0.57), (0.06, 1.04, 0.6), 0.032, body_mat, None, radius2=0.018))
+        for index, radius in zip(range(1, 6), (0.055, 0.050, 0.042, 0.034, 0.026)):
+            body_parts.append(cylinder_between(
+                f'Tail.{index}',
+                TAIL_CURVE[index - 1],
+                TAIL_CURVE[index],
+                radius,
+                body_mat,
+                None,
+                radius2=(0.050, 0.042, 0.034, 0.026, 0.014)[index - 1],
+            ))
 
     for suffix, x, y in [('FL', -0.18, -0.24), ('FR', 0.18, -0.24), ('BL', -0.18, 0.22), ('BR', 0.18, 0.22)]:
         body_parts.append(cylinder_between(f'UpperLeg.{suffix}', (x, y, 0.32), (x, y, 0.18), 0.085, body_mat, None, radius2=0.065))
@@ -334,14 +360,14 @@ def add_pet_geometry(rig, species):
             ))
     if species == 'fox':
         accent_parts += [sphere('InnerEar.L', (-0.14, -0.59, 0.81), (0.07, 0.023, 0.2), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.14, -0.59, 0.81), (0.07, 0.023, 0.2), ear_inner, 'ear.R')]
-        accent_parts.append(sphere('TailTip', (0, 1.08, 0.59), (0.075, 0.11, 0.075), accent, 'tail.05'))
+        accent_parts.append(sphere('TailTip', TAIL_CURVE[-1], (0.072, 0.082, 0.092), accent, 'tail.05'))
     elif species == 'rabbit':
         accent_parts += [sphere('InnerEar.L', (-0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.12, -0.625, 0.93), (0.045, 0.018, 0.22), ear_inner, 'ear.R')]
     elif species == 'bear':
         accent_parts += [sphere('InnerEar.L', (-0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.2, -0.6, 0.79), (0.065, 0.022, 0.07), ear_inner, 'ear.R')]
     else:
         accent_parts += [sphere('InnerEar.L', (-0.135, -0.58, 0.79), (0.06, 0.018, 0.14), ear_inner, 'ear.L'), sphere('InnerEar.R', (0.135, -0.58, 0.79), (0.06, 0.018, 0.14), ear_inner, 'ear.R')]
-        accent_parts.append(sphere('TailTip', (0.07, 1.07, 0.6), (0.035, 0.06, 0.035), accent, 'tail.05'))
+        accent_parts.append(sphere('TailTip', TAIL_CURVE[-1], (0.04, 0.05, 0.05), accent, 'tail.05'))
     accent_obj = join_objects(accent_parts, 'PetAccentShell')
     toe_bones = [f'toe.{suffix}.{toe_index}' for suffix in ('FL', 'FR', 'BL', 'BR') for toe_index in range(3)]
     assign_soft_weights(accent_obj, rig, [
@@ -355,6 +381,7 @@ def add_pet_geometry(rig, species):
 
     body = join_objects(meshes, 'PetSkinnedMesh')
     body.data.name = 'PetSkinnedMesh'
+    assert_normalized_weights(body)
     mod = body.modifiers.new('Armature', 'ARMATURE')
     mod.object = rig
     body.parent = rig
