@@ -16,7 +16,9 @@
     "smoke:character": "node scripts/character-smoke.mjs",
     "smoke:resolution": "node scripts/resolution-smoke.mjs",
     "smoke:ws": "node scripts/ws-smoke.mjs",
-    "smoke:load": "node scripts/ws-load.mjs"
+    "smoke:load": "node scripts/ws-load.mjs",
+    "check:english": "node scripts/check-english-only.mjs",
+    "verify": "npm run check:english && npm run lint && npm run build && npm run validate:assets"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -90,5 +92,8 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

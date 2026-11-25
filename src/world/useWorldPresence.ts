@@ -75,7 +75,11 @@ export function useWorldPresence(
       if (!packet || typeof packet !== 'object') return
       if (packet.type === 'presence') {
         if (packet.presence.sessionId === sessionId) return
-        setPeers(current => ({ ...current, [packet.presence.sessionId]: packet.presence }))
+        setPeers(current => {
+          const previous = current[packet.presence.sessionId]
+          if (previous && previous.sentAt > packet.presence.sentAt) return current
+          return { ...current, [packet.presence.sessionId]: packet.presence }
+        })
       } else if (packet.type === 'leave') {
         setPeers(current => {
           if (!current[packet.sessionId]) return current
@@ -117,6 +121,9 @@ export function useWorldPresence(
     const post = (packet: WorldPacket) => {
       const socket = socketRef.current
       if (socket?.readyState === WebSocket.OPEN) {
+        // Presence is replaceable state. Drop it instead of queueing stale
+        // snapshots behind a congested socket.
+        if (packet.type === 'presence' && socket.bufferedAmount > 64 * 1024) return
         socket.send(JSON.stringify(packet))
       } else {
         channel?.postMessage(packet)

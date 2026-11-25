@@ -1,93 +1,95 @@
 # Visual Quality Audit
 
-这份审计有意保持挑剔。功能数量不能替代商业级视觉质量。
+This audit is intentionally critical. Feature count cannot substitute for commercial visual quality.
 
-## Current comparison
+## Current Comparison
 
-| v4 — fused Blender characters | v5 — 20 zones, batching and LOD |
+| v4 — fused Blender characters | v5 — 20 zones, batching, and LOD |
 |---|---|
 | ![World v4](screenshots/world-v4.jpg) | ![World v5](screenshots/world-v5.png) |
 
-## v5 improvements
+## Improvements in the Current Build
 
-- 世界扩展到 20 区、约 136m 直径；
-- 新增 Festival Green、Lavender Farm、Sunrise Terrace、Crystal Falls；
-- 静态场景按材质合批，树木、石块、围栏与装饰不再产生数百个独立 draw call；
-- 阴影相机跟随玩家，只覆盖近场；
-- GLB 角色按距离加载，远端使用低成本 fallback；
-- 玩家、宠物、路牌标签都有距离裁剪；
-- 粒子有总数上限，远处角色不生成脚步与情绪粒子；
-- 初始相机距离提高，并用碰撞体扫掠自动收近，减少角色与标牌近景遮挡；
-- Home readiness 与 Field Notes 进入世界 HUD；
-- 世界路由按需加载，Home 首屏不再加载全部世界逻辑；
-- 新增程序化环境声音；
-- Crystal Falls 使用不规则岩块、动态水束 Shader、泡沫与循环水雾；
-- 玩家使用连续核心皮肤、独立连续手臂、四骨权重和肩部重叠球关节；
-- 修复第三人称切换时程序化 fallback 与 GLB 同时显示的双模型重叠；
-- 固定种子环境居民、灯柱小鸟与宠物微动作增加场景生命感；
-- 高 DPI 渲染上限配合帧率驱动的动态分辨率；
-- 四个新区域有各自的构图、色彩与互动热点。
+- The world now includes 20 zones across roughly 136 m.
+- Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls were added.
+- Static scenery batches by material, so trees, rocks, fences, and decorations no longer require hundreds of independent draw calls.
+- The shadow camera follows the player and covers only the near field.
+- GLB characters load by distance; low-cost fallbacks cover remote or loading states.
+- Player, pet, and sign labels use distance culling.
+- Particles are bounded, and distant characters do not emit footstep or mood effects.
+- The initial camera distance was increased and now uses collider sweeps to avoid near-field tree and sign intersections.
+- Home readiness and Field Notes feed the World HUD.
+- The World route is lazy-loaded, so the Home screen does not load all world logic.
+- Procedural environmental audio was added.
+- Crystal Falls uses irregular rocks, a dynamic water-ribbon shader, foam, and looping mist.
+- Players use a continuous core skin, continuous arms, four-bone weights, and overlapping shoulder ball joints.
+- The procedural fallback and GLB player can no longer render simultaneously in third-person mode.
+- Deterministic residents, perched birds, and pet micro-actions add life without desynchronizing clients.
+- A high-DPI render ceiling works with frame-rate-driven dynamic resolution.
+- New zones have distinct composition, color, and interaction anchors.
 
-## Automated performance evidence
+## Automated Performance Evidence
 
-测试环境为 macOS + 无头 Google Chrome + SwiftShader/WebGL，**不代表真实独显性能**。
+The test environment is macOS with headless Google Chrome and SwiftShader/WebGL. It does not represent a discrete GPU.
 
-单上下文区域采样：
+Single-context zone samples:
 
 | Zone | Headless FPS |
 |---|---:|
-| Festival Green | 约 19–22 |
-| Lavender Farm | 约 16–23 |
-| Sunrise Terrace | 约 16–25 |
-| Crystal Falls | 约 6–12 |
+| Festival Green | about 19–22 |
+| Lavender Farm | about 16–23 |
+| Sunrise Terrace | about 16–25 |
+| Crystal Falls | about 6–12 |
 
-双上下文并行测试时无头 FPS 会进一步下降，因为两个 WebGL 场景共享软件渲染资源。当前项目没有资格声称“商业设备 60 FPS”；只能声称静态合批与 LOD 已显著减少先前版本的开销，并建立了继续压测的基线。
+Two concurrent WebGL contexts reduce headless FPS further because they share software rendering resources. The project does not claim 60 FPS on commercial hardware. It claims that batching, LOD, fallback hiding, and adaptive quality reduced previous costs and created a measurable baseline.
 
-## Still not market quality
+## Still Not Market Quality
 
-### Severity 1 — blocks a premium claim
+### Severity 1 — Blocks a Premium Claim
 
-1. **Blender 角色仍是生成式低模。** 没有手工雕刻、生产级 UV、面部 BlendShape、毛发/布料和精细次级运动。
-2. **动画仍是程序化生成的 Clip。** 步态、脚底锁定、转身、坐姿与社交动作缺少专业动画师的手感。
-3. **Crystal Falls 悬崖仍能看出 Box 与岩石拼装。** 不规则岩块只能缓解，不能替代手工 cliff kit。
-4. **Lavender Farm 温室与作物仍偏符号化。** 缺少真实玻璃反射、结构 mullion、土壤与植被层次。
-5. **Only four pet base families.** Home 的其他物种仍映射到最近 GLB。
-6. **没有 NavMesh / IK。** 宠物移动、坐姿和 paw contact 依旧达不到商业行为质量。
-7. **没有生产级移动端 UI。** 小屏仍需专项可用性测试。
+1. **Blender characters remain generated low-poly assets.** They lack hand sculpting, production UVs, facial blend shapes, hair/cloth simulation, and detailed secondary motion.
+2. **Animation remains procedurally generated.** Walk, run, turn, sit, and social actions do not have professional animator polish or full foot locking.
+3. **Crystal Falls still reads as assembled procedural rocks.** Irregular geometry helps, but it does not replace an authored cliff kit.
+4. **Lavender Farm remains symbolic.** The greenhouse lacks realistic glass reflection, mullions, soil depth, and vegetation density.
+5. **Only four pet body families exist.** Other Home species map to the closest GLB.
+6. **No NavMesh or full IK.** Pet steering and pose grounding are not commercial behavior quality.
+7. **No production mobile UX.** Small-screen usability needs dedicated testing.
 
-### Severity 2 — clearly visible gaps
+### Severity 2 — Clearly Visible Gaps
 
-8. 树冠仍以少量 Icosahedron 叠层构成，近景轮廓会暴露低模结构。
-9. 水面仍缺少深度、泡沫、折射与真实反射。
-10. 世界光照主要是一组继承式 daylight/weather palette，没有局部烘焙或室内光照。
-11. 道路和地面纹理在近距离重复感明显。
-12. NPC 仍可能在广场局部聚集。
-13. 大多数建筑是开放布景，不能进入，也缺少门、窗、内部空间和真实碰撞。
-14. 程序化风声/鸟鸣是氛围补充，不是完整音频设计系统。
-15. 角色和宠物特效仍以 Sprite 为主，缺少材质级 VFX。
-16. 相机没有障碍物 raycast，树木/建筑仍可能在部分角度遮挡视线。
+8. Tree canopies still expose low-poly structure at close range.
+9. Water lacks advanced depth, foam-field, refraction, and reflection systems.
+10. Lighting is mostly a weather palette; there is no local baked or interior GI.
+11. Ground and path textures repeat at close range.
+12. Residents can still cluster in a few areas.
+13. Most buildings are open scenery without enterable interiors.
+14. Procedural wind and bird audio are ambience, not a complete sound design system.
+15. Character and pet VFX remain sprite-based rather than material-level VFX.
+16. Camera collision uses simplified collider sweeps, not full mesh raycasts. Dense branches and architecture can still intersect.
+17. Characters do not have complete IK or foot locking; contact relies on animation plus simplified grounding correction.
+18. Clothing and skin are layered shells. This is stable for the course asset, but not production-grade garment topology.
 
-### Severity 3 — product scale
+### Severity 3 — Product-Scale Work
 
-18. 没有权威移动和反作弊。
-19. 没有空间哈希、透明分片和跨进程 handoff。
-20. 没有账号、云存档和稳定身份。
-21. 没有内容审核后台与举报证据存储。
-22. 没有长时 soak test、崩溃恢复和版本化活动内容。
-23. 没有内容制作工具与商业化运营需求。
+19. No authoritative movement or anti-cheat.
+20. No spatial hash, transparent sharding, or cross-process handoff.
+21. No accounts, cloud saves, or stable identity.
+22. No moderation console or report evidence storage.
+23. No long-running soak test, crash recovery, or versioned live operations.
+24. No content-authoring tools or commercial operations requirements.
 
-## Next visual acceptance bar
+## Next Visual Acceptance Bar
 
-下一轮不应继续加 HUD，而应满足：
+The next visual pass should not add more HUD. It should satisfy:
 
-- 至少 1 个手工雕刻玩家与 1 个手工雕刻宠物；
-- 面部 shape keys、3 LOD、PBR 纹理；
-- Welcome Plaza / Crystal Falls / Festival Green / Lavender Farm 的 authored-art pass；
-- 初始镜头无前景树或路牌遮挡；
-- NavMesh/导航图和碰撞回归测试；
-- 单场景 draw calls 预算；
-- 固定机位角色轮廓与动作视觉回归；
-- GLB 二进制权重归一化与关节索引校验；
-- 真实设备 45–60 FPS 证据；
-- 10 分钟多客户端稳定性测试；
-- 明确区分“强课程作品”与“商业级成品”。
+- at least one hand-sculpted player and one hand-sculpted pet;
+- facial shape keys, three LODs, and PBR textures;
+- authored passes for Welcome Plaza, Crystal Falls, Festival Green, and Lavender Farm;
+- no foreground tree or sign obstruction in the initial frame;
+- NavMesh/navigation and collision regression coverage;
+- per-scene draw-call budgets;
+- fixed-camera character silhouette and action regression;
+- GLB binary weight normalization and joint-index validation;
+- real-device 45–60 FPS evidence;
+- a ten-minute multi-client stability test;
+- clear separation between a strong course project and a commercial product.

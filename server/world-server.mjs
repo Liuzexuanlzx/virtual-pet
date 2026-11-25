@@ -11,6 +11,8 @@ const INTEREST_RADIUS = Number(process.env.WORLD_INTEREST_RADIUS || 42)
 const CHAT_RADIUS = 24
 const INTERACTION_RADIUS = 8
 const PRESENCE_STALE_MS = 12_000
+const MAX_SOCKET_BUFFER_BYTES = 256 * 1024
+const DROPPABLE_PACKET_TYPES = new Set(['presence', 'world-meta'])
 const ALLOWED_ACTIONS = new Set(['idle', 'walk', 'run', 'wave', 'pet', 'play', 'fetch', 'sleep', 'dance', 'cheer', 'point', 'throw', 'trick'])
 const ALLOWED_MOODS = new Set(['happy', 'sleepy', 'excited'])
 const ALLOWED_WEATHER = new Set(['day', 'sunset', 'rain', 'night'])
@@ -21,6 +23,8 @@ const telemetry = {
   invalidMessages: 0,
   rateLimited: 0,
   packetsOut: 0,
+  packetsDropped: 0,
+  slowClientsClosed: 0,
 }
 
 const clients = new Map()
@@ -81,6 +85,15 @@ const wss = new WebSocketServer({ server: httpServer, path: '/world', maxPayload
 
 function safeSend(socket, packet) {
   if (socket.readyState !== WebSocket.OPEN) return false
+  if (socket.bufferedAmount > MAX_SOCKET_BUFFER_BYTES) {
+    if (DROPPABLE_PACKET_TYPES.has(packet.type)) {
+      telemetry.packetsDropped += 1
+      return false
+    }
+    telemetry.slowClientsClosed += 1
+    socket.close(1013, 'Client is too slow')
+    return false
+  }
   socket.send(JSON.stringify(packet))
   telemetry.packetsOut += 1
   return true

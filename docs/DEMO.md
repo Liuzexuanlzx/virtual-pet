@@ -1,127 +1,126 @@
-# 7-Minute Course Demo
+# Seven-Minute Demo Script
 
 ## Preparation
 
-1. Run `npm run dev:world`.
-2. 打开 Home：`http://127.0.0.1:3000/`。
-3. 准备第二个浏览器上下文或窗口打开 `/world`。
-4. 保持浏览器缩放 100%，窗口至少 1280px 宽。
-5. 确认 `http://127.0.0.1:8787/health` 返回 `ok: true`。
+- Run `npm run dev:world`.
+- Open one Home window and one separate browser context for multiplayer.
+- Start from a states that can demonstrate fullness or energy affecting World actions.
+- Open `docs/REQUIREMENTS.md` in a second tab if the evaluator asks about coverage.
 
-## 0:00–0:40 — Home：照护与探索摘要
+## 0:00–0:40 — Home and Pet Identity
 
-- 从 **My room** 开始。
-- 喂食 Fresh fish，指出 Fullness 从较低值升高。
-- 指出 **World readiness**：Fullness、Energy、55% 等 readiness 信息。
-- 指向 **Field Notes**：`0/20` 或当前探索进度，以及下一个空白区域。
-- 打开 Customize，简单展示颜色、附件和体型；强调这些数据会进入 3D 世界。
+- Open Home and point out Fullness, Energy, Mood, Sleep, and Field Notes.
+- Feed the pet and show the mouth animation and fullness result.
+- Open Customize briefly and show color, accessory, and size controls.
+- State that these values are carried into the 3D world.
 
-## 0:40–1:20 — 入口：状态确实被携带
+## 0:40–1:20 — Entry State
 
-- 回到 Home，点击 **Take Momo outside**。
-- 入口页展示：
-  - 20 garden zones；
-  - 16 resident pairs；
-  - 当前 Fullness / Energy / readiness；
-  - `Outfit + care synced`；
-  - 下一个 Field Notes 目标。
-- 输入昵称并进入世界。
+- Return Home and select **Take Momo outside**.
+- On the entry screen, identify:
+  - 20 garden zones;
+  - 16 resident groups;
+  - current Fullness / Energy / readiness;
+  - `Outfit + care synced`;
+  - next Field Notes target.
+- Enter a name and continue.
 
-## 1:20–2:10 — 世界、镜头与宠物状态
+## 1:20–2:10 — World, Camera, and Pet State
 
-- 指出 136m 共享世界和默认第一人称镜头；点击画布捕获鼠标，`V` 可切换第三人称。
-- 展示 Blender 蒙皮角色、宠物附件、头看向、脚步粒子。
-- 打开顶部音量按钮，展示程序化风声/鸟鸣，再静音。
-- 指出 HUD：
-  - 服务端连接状态 `SERVER`；
-  - 全服 online 人数；
-  - FPS；
-  - 当前 Zone / Weather；
-  - Mood / Fullness / Energy / Field Notes。
-- 说明当前宠物的体型、颜色和附件来自 Home。
+- Point out the 136 m shared world and first-person default.
+- Click the canvas to capture the pointer, then use `V` to show third person.
+- Show the Blender-skinned player, pet accessory, gaze, and footstep particles.
+- Open the volume button to demonstrate procedural wind and birds.
+- Identify HUD information:
+  - server transport;
+  - global online population;
+  - FPS;
+  - zone and weather;
+  - mood, fullness, energy, and Field Notes.
+- Explain that the pet's size, colors, and accessory came from Home.
 
-## 2:10–3:00 — 双客户端与兴趣管理
+## 2:10–3:00 — Two Clients and Interest Management
 
-- 在第二个浏览器上下文进入世界。
-- 两端应看到总在线人数增加，并在广场附近看到彼此。
-- 说明服务端不是向所有人广播全部位置：
-  - 同区域或 42m 内才同步 presence；
-  - 总人数由独立的 `world-meta` 维护；
-  - 服务端最大 64 客户端。
-- 如果时间允许，运行 `npm run smoke:load` 展示 24 客户端、3 个远距离兴趣组。
+- Enter the world from a second isolated browser context.
+- Confirm both clients see the higher total population and nearby peers.
+- Explain that the server does not broadcast every position to everyone:
+  - same zone or within 42 m;
+  - total population is carried by `world-meta`;
+  - capacity is 64 clients.
+- If time permits, run `npm run smoke:load` to show 24 clients in three distant groups.
 
-## 3:00–3:50 — Map 与探索进度
+## 3:00–3:50 — Map and Exploration
 
-- 打开 `M`。
-- 展示 20 个区域、POI、玩家/宠物 marker。
-- 指出未发现区域为低饱和状态，右侧有 Field Notes 进度。
-- 选择 **Fetch field**，显示 waypoint line。
-- 使用 **Demo travel** 跳到 Play Garden。
-- 说明新区域：Festival Green、Lavender Farm、Sunrise Terrace、Crystal Falls。
+- Open the map with `M`.
+- Show the 20 zones, POIs, and player/pet markers.
+- Point out desaturated undiscovered areas and Field Notes progress.
+- Select **Fetch field** and show the waypoint line.
+- Use **Demo travel** to reach Play Garden.
+- Mention Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls.
 
-## 3:50–4:40 — 宠物互动与服务端锁
+## 3:50–4:40 — Pet Interaction and Server Lock
 
-- 用 Nearby 选中另一个玩家的宠物。
-- 展示 Fullness / Energy / 距离 / 权限状态。
-- 点击 **Pet**：
-  - 3D heart / sparkle；
-  - 宠物 Pet 动画；
-  - 服务端 target lock；
-  - 第二个客户端收到同步互动。
-- 说明服务端会拒绝过远互动与并发占用。
-- 如果当前状态过低，返回 Home 喂食或休息后再试。
+- Use Nearby to select another player's pet.
+- Show fullness, energy, distance, and permission state.
+- Select **Pet**:
+  - 3D hearts and sparkles;
+  - pet reaction clip;
+  - server target lock;
+  - synchronized interaction on the second client.
+- Explain that the server rejects interactions that are too far away or already locked.
+- If readiness is low, return Home, feed or rest, then retry.
 
-## 4:40–5:30 — Chat、天气与共享活动
+## 4:40–5:30 — Chat, Weather, and Shared Activity
 
-- 打开 Chat，发送 `Hello!` 到 World。
-- 第二个客户端收到消息；说话者播放 Speak Clip 与 3D 气泡。
-- 切换天气到 Golden hour，两个客户端共享变化。
-- 开始 45 秒 fetch challenge，投球并展示共享 score。
-- 说明 Shared fetch 仍是单一活动原型，生产版需要活动实例、奖励与反作弊。
+- Open chat and send `Hello!` to World.
+- Confirm the second client receives it and the speaker plays Speak with a 3D bubble.
+- Switch the weather to Golden hour and show both clients receiving the change.
+- Start the 45-second fetch challenge, throw the ball, and show the shared score.
+- State that shared fetch is a single-activity prototype; production requires activity instances, rewards, and anti-cheat.
 
-## 5:30–6:10 — 新增区域与视觉工程
+## 5:30–6:10 — New Zones and Rendering Engineering
 
-- 用 debug console 快速传送到：
-  - **Festival Green**：maypole、bunting、picnic blankets；
-  - **Lavender Farm**：windmill、greenhouse、lavender rows；
-  - **Sunrise Terrace**：layered lookout、telescope、sundial；
-  - **Crystal Falls**：cliffs、waterfall、pool、ferns。
-- 说明静态场景已按材质合批，阴影相机跟随玩家，远处角色使用资产/动画 LOD。
+- Use demo travel to visit:
+  - **Festival Green**: maypole, bunting, picnic blankets;
+  - **Lavender Farm**: windmill, greenhouse, lavender rows;
+  - **Sunrise Terrace**: layered lookout, telescope, sundial;
+  - **Crystal Falls**: cliffs, water ribbons, pool, ferns.
+- Explain static batching, player-following shadows, animal/pet LOD, and adaptive resolution.
 
-## 6:10–7:00 — 需求、限制与结论
+## 6:10–7:00 — Requirements, Limits, and Conclusion
 
-- 展示 `docs/REQUIREMENTS.md`。
-- 当前矩阵：247 条需求，184 已实现，34 部分实现，29 设计/未来项。
-- 展示动作面板：Wave、Cheer、Dance、Point、Throw 与 Pet trick，并指出远端玩家和宠物都会同步动作。
-- 明确说明：
-  - 有真实 WebSocket 主链路和 24 客户端压力测试；
-  - 但没有账号、数据库、权威移动、空间索引、透明分片；
-  - 角色仍是生成式低模，不是商业级手工资产；
-  - 宠物移动是 steering，不是 NavMesh/IK。
-- 结束在 Crystal Falls 或双人宠物互动画面。
+- Open `docs/REQUIREMENTS.md`.
+- Summarize the matrix: 247 requirements, 184 implemented, 34 partial, 29 design/future items.
+- Show the action bar: Wave, Cheer, Dance, Point, Throw, and Pet trick. Point out remote synchronization.
+- State clearly:
+  - WebSocket and a 24-client load test exist;
+  - accounts, database, authoritative movement, spatial index, and transparent sharding do not;
+  - characters are generated low-poly assets, not commercial handcrafted art;
+  - pet movement is steering, not NavMesh/IK.
+- End on Crystal Falls or a two-player pet interaction.
 
-## Failure recovery
+## Failure Recovery
 
-- 宠物卡住：debug console → **Recall pet**。
-- 位置错误：Map → POI → **Demo travel**。
-- WebSocket 无法连接：页面会显示 `Retrying` 并降级到浏览器通信。
-- 服务端崩溃：重新运行 `npm run dev:world`，客户端会指数退避重连。
-- 双客户端现场失败：用 `npm run smoke:ws` 的证据截图继续说明。
+- Pet stuck: use the debug console's **Recall pet** action.
+- Wrong position: Map → POI → **Demo travel**.
+- WebSocket unavailable: the page shows `Retrying` and falls back to browser communication.
+- Server stopped: run `npm run dev:world`; clients reconnect with exponential backoff.
+- Two-client demo fails: use the screenshots from `npm run smoke:ws` as evidence.
 
-## Questions to expect
+## Questions to Expect
 
-### 这是一个世界还是很多房间？
+### One world or many rooms?
 
-面向用户只有一个逻辑公共世界。未来可以为了容量做透明技术分片，但用户不创建或选择房间。
+One logical public world is visible to users. Future capacity work may use transparent technical shards, but users do not create or select rooms.
 
-### 为什么还需要 BroadcastChannel？
+### Why keep BroadcastChannel?
 
-它只是课程演示降级路径。正式演示主链路是 WebSocket；服务端负责兴趣管理、互动距离校验、锁、限流和可观测指标。
+It is only a course-demo fallback. WebSocket is the primary path and owns interest management, interaction distance checks, locks, rate limiting, and observability.
 
-### 如何扩展到更多玩家？
+### How can it scale?
 
-使用权威移动、空间网格、delta compression、网络优先级、跨进程 handoff 和透明分片。当前项目已经实现了简化版兴趣管理，但不是生产 MMO 架构。
+Add authoritative movement, spatial grids, delta compression, network priorities, cross-process handoff, and transparent sharding. The current project has a simplified interest manager, not a production MMO architecture.
 
-### 为什么不能称为商业级成品？
+### Why is this not commercial-quality?
 
-因为世界内容量、角色美术、面部/布料/IK、账号与审核、权威网络、长期运营工具和移动端体验仍不足。项目应称为 production-inspired course vertical slice。
+World content, character art, facial/cloth/IK systems, accounts, moderation, authoritative networking, live operations, and mobile UX are still below a commercial bar. It is a production-inspired course vertical slice.
