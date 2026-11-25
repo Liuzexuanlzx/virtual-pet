@@ -14,6 +14,7 @@ const generatedPatterns = [
   /^scripts\/\..*-export\.mjs$/,
   /\.blend1$/,
   /^public\/models\/open-mouth\/(?!.*\.mouth\.glb$).+\.glb$/,
+  /^public\/models\/world\/source\/.+\.blend$/,
 ]
 
 const hashes = new Map()

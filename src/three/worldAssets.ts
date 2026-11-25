@@ -1,10 +1,11 @@
 import * as THREE from 'three'
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { PetCustom, Species } from '../types/pet'
 import { auditSurfaceMaterials, getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
+import { createGLTFLoader } from './gltfLoader'
 
-const loader = new GLTFLoader()
+const loader = createGLTFLoader()
 const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
 const cache = new Map<string, Promise<GLTF>>()
 

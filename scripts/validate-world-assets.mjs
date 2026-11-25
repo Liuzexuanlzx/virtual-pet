@@ -1,15 +1,35 @@
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
+import { MeshoptDecoder } from 'meshoptimizer'
 
 const root = process.cwd()
 const characters = path.join(root, 'public/models/world/characters')
 const pets = path.join(root, 'public/models/world/pets')
-const source = path.join(root, 'public/models/world/source')
+const source = path.join(root, 'assets/blender-source')
 
 const playerClips = ['Idle', 'Walk', 'Run', 'Wave', 'Pet', 'Play', 'Sit', 'Sleep', 'Speak', 'PhotoPose', 'Dance', 'Cheer', 'Point', 'Throw']
 const petClips = ['Idle', 'Walk', 'Run', 'Sit', 'Sleep', 'Greet', 'Play', 'Pet', 'Speak', 'Dance', 'Beg', 'Spin']
 const playerFiles = ['player_a', 'player_b', 'player_c']
 const petFiles = ['pet_fox', 'pet_rabbit', 'pet_bear', 'pet_cat']
+await MeshoptDecoder.ready
+
+async function decodeBufferViews(json, bin) {
+  const views = []
+  for (const [index, view] of (json.bufferViews || []).entries()) {
+    const extension = view.extensions?.EXT_meshopt_compression
+    if (!extension) {
+      if ((view.buffer ?? 0) !== 0) throw new Error(`Buffer view ${index} references unsupported external buffer ${view.buffer}`)
+      views.push(bin.subarray(view.byteOffset || 0, (view.byteOffset || 0) + view.byteLength))
+      continue
+    }
+    if (extension.buffer !== 0) throw new Error(`Compressed buffer view ${index} references unsupported buffer ${extension.buffer}`)
+    const compressed = bin.subarray(extension.byteOffset, extension.byteOffset + extension.byteLength)
+    const decoded = new Uint8Array(view.byteLength)
+    await MeshoptDecoder.decodeGltfBuffer(decoded, extension.count, extension.byteStride, compressed, extension.mode, extension.filter)
+    views.push(Buffer.from(decoded))
+  }
+  return views
+}
 
 async function readGlb(file) {
   const bytes = await readFile(file)
@@ -24,10 +44,13 @@ async function readGlb(file) {
   if (binType !== 0x004E4942) throw new Error(`${file} has no BIN chunk`)
   const binOffset = binHeader + 8
   if (binOffset + binLength > bytes.length) throw new Error(`${file} has a truncated BIN chunk`)
+  const json = JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength))
+  const bin = bytes.subarray(binOffset, binOffset + binLength)
   return {
     version,
-    json: JSON.parse(bytes.toString('utf8', 20, 20 + jsonLength)),
-    bin: bytes.subarray(binOffset, binOffset + binLength),
+    json,
+    bin,
+    views: await decodeBufferViews(json, bin),
     bytes: bytes.length,
   }
 }
@@ -41,24 +64,26 @@ const componentInfo = {
   5126: { bytes: 4, read: (buffer, offset) => buffer.readFloatLE(offset) },
 }
 
-function readAccessor(json, bin, accessorIndex) {
+function readAccessor(json, views, accessorIndex) {
   const accessor = json.accessors?.[accessorIndex]
   if (!accessor) throw new Error(`Missing accessor ${accessorIndex}`)
   if (accessor.sparse) throw new Error(`Sparse accessor ${accessorIndex} is not supported by this validator`)
   const view = json.bufferViews?.[accessor.bufferView]
   if (!view) throw new Error(`Accessor ${accessorIndex} has no buffer view`)
+  const viewData = views[accessor.bufferView]
+  if (!viewData) throw new Error(`Accessor ${accessorIndex} has no decoded buffer view`)
   const info = componentInfo[accessor.componentType]
   if (!info) throw new Error(`Unsupported component type ${accessor.componentType}`)
   const componentCount = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 }[accessor.type]
   if (!componentCount) throw new Error(`Unsupported accessor type ${accessor.type}`)
   const elementBytes = info.bytes * componentCount
   const stride = view.byteStride || elementBytes
-  const start = (view.byteOffset || 0) + (accessor.byteOffset || 0)
+  const start = accessor.byteOffset || 0
   const values = []
   for (let index = 0; index < accessor.count; index++) {
     const elementOffset = start + index * stride
     for (let component = 0; component < componentCount; component++) {
-      let value = info.read(bin, elementOffset + component * info.bytes)
+      let value = info.read(viewData, elementOffset + component * info.bytes)
       if (accessor.normalized) {
         if (accessor.componentType === 5121) value /= 255
         else if (accessor.componentType === 5123) value /= 65535
@@ -76,7 +101,7 @@ async function validateAsset(base, directory, requiredClips, requiredBones, mini
   const blend = path.join(source, base + '.blend')
   await stat(glb)
   await stat(blend)
-  const { version, json, bin, bytes } = await readGlb(glb)
+  const { version, json, views, bytes } = await readGlb(glb)
   const animations = (json.animations || []).map(animation => animation.name)
   const skins = json.skins || []
   const materials = (json.materials || []).map(material => material.name)
@@ -109,9 +134,9 @@ async function validateAsset(base, directory, requiredClips, requiredBones, mini
       if (!primitive.attributes?.JOINTS_0 || !primitive.attributes?.WEIGHTS_0 || !primitive.attributes?.TEXCOORD_0) {
         throw new Error(`${base}: primitive missing skinning or texture-coordinate attributes`)
       }
-      const positions = readAccessor(json, bin, primitive.attributes.POSITION)
-      const joints = readAccessor(json, bin, primitive.attributes.JOINTS_0)
-      const weights = readAccessor(json, bin, primitive.attributes.WEIGHTS_0)
+      const positions = readAccessor(json, views, primitive.attributes.POSITION)
+      const joints = readAccessor(json, views, primitive.attributes.JOINTS_0)
+      const weights = readAccessor(json, views, primitive.attributes.WEIGHTS_0)
       if (joints.accessor.count !== positions.accessor.count || weights.accessor.count !== positions.accessor.count) {
         throw new Error(`${base}: skinning accessor count mismatch`)
       }

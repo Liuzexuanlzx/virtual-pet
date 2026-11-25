@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { createGLTFLoader } from './gltfLoader'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { darken, hexToHsl, hslToHex, lighten, resolvePart } from '../lib/color'
 import type { AccessoryPos, PartColor, PartId, PetCustom, Species } from '../types/pet'
@@ -306,7 +306,7 @@ function loadGlb(spec: GlbSpec): Promise<GlbModel> {
   const p = (async (): Promise<GlbModel> => {
     const scene = spec.file.endsWith('.fbx')
       ? await new FBXLoader().loadAsync('/models/' + spec.file)
-      : (await new GLTFLoader().loadAsync('/models/' + spec.file)).scene
+      : (await createGLTFLoader().loadAsync('/models/' + spec.file)).scene
 
     const freq = new Map<PartId, Map<string, number>>()
     scene.traverse(o => {

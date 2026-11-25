@@ -191,8 +191,27 @@ public/models/world/pets/pet_fox.glb
 public/models/world/pets/pet_rabbit.glb
 public/models/world/pets/pet_bear.glb
 public/models/world/pets/pet_cat.glb
-public/models/world/source/*.blend
+assets/blender-source/*.blend
 ```
+
+## Runtime Compression
+
+`npm run assets:build` now runs the optimizer automatically. To recompress existing exports independently, run:
+
+```bash
+npm run assets:optimize
+npm run check:compression
+```
+
+The optimizer applies prune, deduplication, welding, and Meshopt high compression. UV attributes are retained because character micro-normal maps depend on them. The browser loader registers Three.js `MeshoptDecoder` for Home pets, world pets, world players, and mouth assets.
+
+Latest compression pass:
+
+| Package | Before | After | Reduction |
+|---|---:|---:|---:|
+| 12 runtime GLBs above 128 KiB | 33.14 MiB | 8.44 MiB | 74.5% |
+
+Keep `.blend` sources under `assets/blender-source/`, never under `public/`.
 
 ## Current limitation
 

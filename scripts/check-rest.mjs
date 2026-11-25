@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'meshoptimizer'
 
 await fs.mkdir('.cache', { recursive: true })
 const restBundle = '.cache/rest-export.mjs'
@@ -17,6 +18,8 @@ await build({
   outfile: restBundle,
 })
 const { applyRestPose, REST_POSE } = await import(`${pathToFileURL(path.resolve(restBundle)).href}?v=${Date.now()}`)
+await MeshoptDecoder.ready
+const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
 // Real exported pet geometries, not placeholder boxes: check the whole transition
 // at each supported user size, and verify waking restores the original transform.
@@ -25,7 +28,7 @@ for (const species of Object.keys(REST_POSE)) {
   const bytes = await fs.readFile(`public/models/open-mouth/${species}.glb`).catch(() => {
     throw new Error(`Full mouth export is missing for ${species}. Run MOUTH_FULL_EXPORT=1 npm run assets:mouths first.`)
   })
-  const gltf=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+  const gltf=await gltfLoader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
   const pose=new T.Group(),model=gltf.scene
   pose.add(model)
   model.rotation.y=species==='Wisp'?Math.PI/2-.27:-.15

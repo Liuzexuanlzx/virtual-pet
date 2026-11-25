@@ -27,7 +27,7 @@ public/models/world/pets/pet_fox.glb
 public/models/world/pets/pet_rabbit.glb
 public/models/world/pets/pet_bear.glb
 public/models/world/pets/pet_cat.glb
-public/models/world/source/*.blend
+assets/blender-source/*.blend
 ```
 
 Validate the generated assets:

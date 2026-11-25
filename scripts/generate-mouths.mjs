@@ -6,6 +6,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
+import { MeshoptDecoder } from 'meshoptimizer'
 
 globalThis.FileReader = class {
   readAsArrayBuffer(blob) { blob.arrayBuffer().then(v => { this.result = v; this.onloadend?.() }) }
@@ -22,6 +23,8 @@ await build({
   outfile: petBundle,
 })
 const { buildPetRig, GLB_SPECIES } = await import(`${pathToFileURL(path.resolve(petBundle)).href}?v=${Date.now()}`)
+await MeshoptDecoder.ready
+const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
 const colors = { Fox: '#ebab63', Bear: '#b08872', Rabbit: '#e6e2dc', Chubby: '#f5f2ec', Calico: '#ffffff', Boo: '#eceae6', Wisp: '#d2e7ce', Bunny: '#fdf1da', Axolotl: '#ff9ed4', Bitsy: '#e8e4de' }
 // In normalized model coordinates; each face has its own proportions and direction.
@@ -38,7 +41,7 @@ for (const [species, color] of Object.entries(colors)) {
   if (spec) {
     const bytes = await fs.readFile('public/models/' + spec.file)
     const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)
-    const scene = spec.file.endsWith('.fbx') ? new FBXLoader().parse(ab, '') : (await new GLTFLoader().parseAsync(ab, '')).scene
+    const scene = spec.file.endsWith('.fbx') ? new FBXLoader().parse(ab, '') : (await gltfLoader.parseAsync(ab, '')).scene
     const holder = new T.Group()
     holder.rotation.set(spec.rotX ?? 0, spec.rotY ?? 0, spec.rotZ ?? 0)
     holder.add(scene)

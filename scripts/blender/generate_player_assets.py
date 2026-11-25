@@ -5,7 +5,7 @@ from mathutils import Vector
 
 ROOT = os.getcwd()
 OUT_CHARACTERS = os.path.join(ROOT, 'public', 'models', 'world', 'characters')
-OUT_SOURCE = os.path.join(ROOT, 'public', 'models', 'world', 'source')
+OUT_SOURCE = os.path.join(ROOT, 'assets', 'blender-source')
 os.makedirs(OUT_CHARACTERS, exist_ok=True)
 os.makedirs(OUT_SOURCE, exist_ok=True)
 

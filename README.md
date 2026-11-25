@@ -220,6 +220,8 @@ This is still not a market-ready product. The world is primarily procedural low-
 
 ```bash
 npm run assets:build
+npm run assets:optimize
+npm run check:compression
 npm run validate:assets
 ```
 

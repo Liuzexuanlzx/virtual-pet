@@ -28,6 +28,7 @@ npm run lint
 npm run check:data
 npm run check:hunger
 npm run check:hygiene
+npm run check:compression
 npm run build
 npm run validate:assets
 ```

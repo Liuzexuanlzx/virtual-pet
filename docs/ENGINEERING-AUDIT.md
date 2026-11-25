@@ -14,8 +14,8 @@ The prototype is stronger as an engineering artifact, but it is still not safe t
 
 | Artifact | Before | After | Change |
 |---|---:|---:|---:|
-| `public/` payload | about 89 MB | about 42 MB | about 53% smaller |
-| Production `dist/` | about 103 MB | about 51 MB | about 50% smaller |
+| `public/` payload | about 89 MB | 11.2 MiB | about 87% smaller |
+| Production `dist/` | about 103 MB | 12.7 MiB | about 88% smaller |
 | Documentation screenshots | about 19 MB | about 4.6 MB | about 76% smaller |
 | Main CSS bundle | 132.45 KB | 72.50 KB | about 45% smaller |
 | Source tree | about 976 KB | about 660 KB | about 32% smaller |
@@ -39,6 +39,9 @@ The source cleanup removes more than 9,000 lines of unreachable UI scaffold and 
 - Removed 24 stale documentation screenshots and verified every retained screenshot is referenced.
 - Stopped shipping 10 complete open-mouth GLBs, about 25 MB total. The app now ships only the 10 runtime mouth assets, about 0.75 MB.
 - Complete mouth exports remain reproducible with `MOUTH_FULL_EXPORT=1 npm run assets:mouths`.
+- Blender `.blend` sources moved from the public web root to `assets/blender-source/`, removing 6.2 MB of files browsers never request.
+- Twelve runtime GLBs were processed with prune, dedup, weld, and Meshopt high compression: 33.14 MiB to 8.44 MiB, a 74.5% reduction.
+- UV attributes are explicitly preserved because runtime normal maps depend on them.
 - Removed local `.blend1` backups and added repository hygiene checks to prevent generated or duplicate large files from returning.
 
 ### Production boundary
@@ -88,6 +91,7 @@ Completed successfully:
 - `npm run check:data`
 - `npm run check:hunger`
 - `npm run check:hygiene`
+- `npm run check:compression`
 - `npm run build`
 - `npm run validate:assets`
 - `npm run smoke:character`
@@ -97,6 +101,7 @@ Completed successfully:
 - 24/64/192-client synthetic load runs
 - 240 rest-pose geometry checks with temporary full mouth exports
 - Duplicate-session rejection in the 64- and 192-client load suites
+- Browser rendering, animation, skinning, and UV checks for all Meshopt-compressed runtime GLBs
 
 The English-only repository check remains blocked by two historical commit subjects already pushed to `origin/main`. Fixing that requires explicit approval for a message-only history rewrite and `force-with-lease`; it is not a source-code failure.
 

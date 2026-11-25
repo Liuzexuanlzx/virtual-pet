@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { createGLTFLoader } from './gltfLoader'
 import type { Rig } from './pet'
 
 /** Full GLB variants are also usable independently in a 3D editor.
@@ -7,7 +7,7 @@ import type { Rig } from './pet'
  */
 export function prepareMouth(rig: Rig) {
   if (!rig.species) return
-  new GLTFLoader().load(`/models/open-mouth/${rig.species}.mouth.glb`, gltf => {
+  createGLTFLoader().load(`/models/open-mouth/${rig.species}.mouth.glb`, gltf => {
     if (rig.root.userData.disposed) {
       gltf.scene.traverse(o => {
         const mesh = o as THREE.Mesh
