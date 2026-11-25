@@ -99,6 +99,7 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 ## Verification
 
 ```bash
+npm run check:english
 npm run lint
 npm run build
 npm run validate:assets
@@ -109,7 +110,9 @@ npm run smoke:ws
 npm run smoke:load
 ```
 
+- `check:english`: rejects CJK text in tracked source, documentation, UI strings, and repository-facing configuration.
 - `validate:assets`: validates GLB structure, skins, clips, materials, triangle budgets, per-vertex four-bone weight normalization, joint indices, and Blender source files.
+- `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
 - `smoke:world`: verifies Home feeding, state carry-over, world discovery, locomotion, speech, cross-tab chat, weather, and shared activity.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
@@ -189,6 +192,12 @@ npm run validate:assets
 ```
 
 See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md](docs/ANIMATION_SYSTEM.md), and [scripts/blender/README.md](scripts/blender/README.md).
+
+## Repository Operations
+
+- CI runs English-only checks, lint, production build, asset validation, and a WebSocket server smoke test.
+- Dependabot tracks npm and GitHub Actions updates weekly.
+- `CONTRIBUTING.md` and `SECURITY.md` define repository language, verification, and disclosure expectations.
 
 ## Known Boundaries
 

@@ -49,7 +49,8 @@ for (const [page, label] of [[pageA, 'A'], [pageB, 'B']]) {
   const mode = await page.locator('[data-testid="world-view-mode"]').textContent()
   if (mode !== 'first') throw new Error(`${label} did not enter in first-person mode: ${mode}`)
   const view = await page.evaluate(() => window.__virtualPetWorldScene.debugState())
-  if (!view.firstPersonView || view.players.find(player => player.local)?.avatarVisible !== false) {
+  const local = view.players.find(player => player.local)
+  if (!view.firstPersonView || local?.avatarVisible !== false || local?.fallbackVisible !== false) {
     throw new Error(`${label} first-person avatar/viewmodel state is incorrect.`)
   }
 }
