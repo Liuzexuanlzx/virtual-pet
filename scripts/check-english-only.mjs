@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -38,6 +39,19 @@ async function walk(directory) {
 }
 
 await walk(root)
+
+try {
+  const commits = execFileSync('git', ['log', 'HEAD', '--format=%H%x09%s'], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 })
+  for (const line of commits.split(/\r?\n/)) {
+    if (!line) continue
+    const [hash, ...subjectParts] = line.split('\t')
+    const subject = subjectParts.join('\t')
+    if (cjkPattern.test(subject)) violations.push(`commit ${hash.slice(0, 12)}: ${subject}`)
+  }
+} catch {
+  // Standalone archive snapshots may not include Git metadata.
+}
+
 if (violations.length) {
   console.error('Repository English-only check failed:')
   for (const violation of violations) console.error(`- ${violation}`)
