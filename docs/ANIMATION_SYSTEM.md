@@ -9,6 +9,8 @@
 
 The default World pet is rendered from the same model and accessory rig as Home for all 10 species. World behavior uses `tickWorldPetRig()` for procedural locomotion and interaction states; the 43-bone pet GLBs are retained as a future skeletal-action upgrade path.
 
+Movement is data-driven in `src/three/petMotion.ts`: Fox trots, Rabbit and Bunny hop, Bear and Chubby waddle, Calico prowls, Boo and Wisp hover, Axolotl wriggles, and Bitsy scurries. Each profile controls speed, gait rate, bob, sway, lean, float height, turn rate and tail cadence.
+
 The runtime loader lives in `src/three/worldAssets.ts`.
 
 ## Loading

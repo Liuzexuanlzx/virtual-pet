@@ -227,6 +227,17 @@ Successful Hugging Face Space searches:
 | 99 | Hugging Face | [JohnVeds15/code-drawn-virtual-pet](https://huggingface.co/spaces/JohnVeds15/code-drawn-virtual-pet) | 0 | Hugging Face demo | Reference | Use procedural silhouettes and no-texture visuals as a resilient fallback strategy. |
 | 100 | Hugging Face | [awacke1/HTML5-ThreeJS-3D](https://huggingface.co/spaces/awacke1/HTML5-ThreeJS-3D) | 5 | Hugging Face demo | Trial | Use the demo collection as a catalogue of small camera, input, and interaction experiments. |
 
+## Applied Water And Wind Patterns
+
+The current water and wind pass borrows design patterns, not copied application code:
+
+- `three/examples/jsm/objects/Water.js` (Three.js, MIT): reflection, distortion, animated water normals, and sun-highlight structure. This project adopts the lightweight animated-normal and specular ideas, while postponing a second mirror render pass because it conflicts with the current 4K capture and latency budgets.
+- `stas4000/luminous-lake` (MIT): separation of transparent water, wind-driven surface changes, and environmental motion. The project applies the same separation with dynamic bump scale, roughness modulation, shore foam, and bounded ripple rings.
+- `StarKnightt/tiny-planet` (MIT): shoreline and wind-aware world dressing. The project uses the pattern for edge foam and periodic leaf gusts.
+- Hugging Face `v-mkrtumy/threejs-smoke-plume-study`: bounded density and overdraw. Wind leaves use a 42-particle cap and shared textures instead of allocating an unbounded emitter.
+
+Any future direct code reuse must retain the upstream MIT notice and pass the same browser, memory, and 4K capture checks.
+
 ## Limitations
 
 - Most projects were triaged from metadata rather than a full source audit.

@@ -33,6 +33,7 @@ import {
   createPlayerAvatar,
   createSoftParticleSprite,
   createSpeechBubbleSprite,
+  createWindLeafSprite,
   makeSoftShadow,
   standardMaterial,
   type PlayerAvatarParts,
@@ -44,6 +45,7 @@ import { wellbeingForCustom } from '../world/petWellbeing'
 import { FirstPersonView } from './firstPersonView'
 import { auditSurfaceMaterials } from './surfaceDetail'
 import { CollisionGrid } from './collision'
+import { petMotionFor, PET_ACTION_LIBRARY } from './petMotion'
 
 interface WorldSceneOptions {
   sessionId: string
@@ -147,6 +149,16 @@ interface BallFlight {
   duration: number
 }
 
+interface WindLeaf {
+  sprite: THREE.Sprite
+  velocity: THREE.Vector3
+  spin: number
+  flutter: number
+  life: number
+  ttl: number
+  baseScale: number
+}
+
 function vec(position: Vec3) {
   return new THREE.Vector3(position.x, position.y, position.z)
 }
@@ -178,8 +190,6 @@ const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
 const FIRST_PERSON_PET_HIDE_DISTANCE = 3.2
 const FIRST_PERSON_PET_FORWARD = 4.05
 const FIRST_PERSON_PET_RIGHT = 1.65
-const WORLD_PET_ACTIONS = ['Idle', 'Walk', 'Run', 'Play', 'Pet', 'Dance', 'Cheer', 'Point', 'Throw', 'Spin', 'Sleep', 'Speak'] as const
-
 function petActionClip(action: string) {
   if (action === 'walk') return 'Walk'
   if (action === 'run' || action === 'fetch' || action === 'throw') return 'Run'
@@ -212,6 +222,7 @@ function petRigAudit(rig: Rig) {
     ears: rig.ears.length,
     tails: rig.tail ? 1 : 0,
     chubby: !!rig.chubby,
+    hiddenHomeParts: rig.root.userData.homeOnlyPartsHidden ?? false,
     frame: rig.frame ?? null,
   }
 }
@@ -344,6 +355,8 @@ export class WorldScene {
   private selectionRing: THREE.Mesh
   private waypointRing: THREE.Mesh
   private effects: SpriteEffect[] = []
+  private windLeaves: WindLeaf[] = []
+  private nextWindGustAt = performance.now() + 7000
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
   private ballFlight: BallFlight | null = null
   private selectedId: string | null = null
@@ -583,7 +596,7 @@ export class WorldScene {
     group.add(aura)
     const model = new THREE.Group()
     model.scale.setScalar(0.72)
-    const rig = buildPetRig(config.custom)
+    const rig = buildPetRig(config.custom, { forWorld: true })
     model.add(rig.root)
     group.add(model)
     const label = createLabelSprite(config.custom.name, 'rgba(102,73,52,.84)', '#fff8ed')
@@ -887,7 +900,7 @@ export class WorldScene {
     group.add(aura)
     const model = new THREE.Group()
     model.scale.setScalar(0.72)
-    const rig = buildPetRig(custom)
+    const rig = buildPetRig(custom, { forWorld: true })
     model.add(rig.root)
     group.add(model)
     const label = createLabelSprite(custom.name, 'rgba(102,73,52,.84)', '#fff8ed')
@@ -1060,7 +1073,7 @@ export class WorldScene {
         accessory: pet.custom.accessory !== 'None',
         wellbeing: pet.wellbeing,
         animated: petRigReady(pet.rig),
-        clips: [...WORLD_PET_ACTIONS],
+        clips: [...PET_ACTION_LIBRARY],
         joints: petRigAudit(pet.rig),
         surfaceDetail: auditSurfaceMaterials(pet.rig.root),
         activeClip: this.speech.has(pet.id) ? 'Speak' : petActionClip(pet.action),
@@ -1069,6 +1082,7 @@ export class WorldScene {
         footReferenceHeight: pet.model.position.y,
         visualSpecies: pet.custom.species,
         visualSource: 'home',
+        motionProfile: petMotionFor(pet.custom.species),
         staticClearance: this.minStaticClearance(pet.group.position, pet.collisionRadius),
         dynamicClearance: this.minDynamicClearance(pet.id, pet.collisionRadius),
         microAction: pet.microAction,
@@ -1086,6 +1100,8 @@ export class WorldScene {
       renderPixelRatio: this.qualityCeiling * this.resolutionScale,
       qualityCeiling: this.qualityCeiling,
       renderSize: [Math.round(this.viewWidth * this.qualityCeiling * this.resolutionScale), Math.round(this.viewHeight * this.qualityCeiling * this.resolutionScale)],
+      capture4k: true,
+      windLeaves: this.windLeaves.length,
       effects: this.effects.length,
       speeches: [...this.speech.keys()],
       colliders: this.environment.colliders.length,
@@ -1096,6 +1112,9 @@ export class WorldScene {
         rainTexture: (this.environment.rain.material as THREE.PointsMaterial).map?.name ?? '',
         splashTexture: (this.environment.rainSplashes.material as THREE.PointsMaterial).map?.name ?? '',
         firefliesVisible: this.environment.fireflies.visible,
+        shoreFoam: this.environment.shoreFoam.length,
+        waterRipples: this.environment.waterRipples.length,
+        waterBumpScale: (this.environment.water.material as THREE.MeshPhysicalMaterial).bumpScale,
         sunIntensity: this.environment.sun.intensity,
         hemiIntensity: this.environment.hemi.intensity,
         lampIntensity: this.environment.lampLights[0]?.intensity ?? 0,
@@ -1167,9 +1186,30 @@ export class WorldScene {
     }
   }
 
-  capture() {
+  capture(width = this.viewWidth, height = this.viewHeight) {
+    const renderWidth = Math.max(1, Math.round(width))
+    const renderHeight = Math.max(1, Math.round(height))
+    this.renderer.setPixelRatio(1)
+    this.composer.setPixelRatio(1)
+    this.renderer.setSize(renderWidth, renderHeight, false)
+    this.composer.setSize(renderWidth, renderHeight)
+    this.camera.aspect = renderWidth / renderHeight
+    this.camera.updateProjectionMatrix()
     this.composer.render()
-    return this.canvas.toDataURL('image/png')
+    const image = this.canvas.toDataURL('image/png')
+    const pixelRatio = this.qualityCeiling * this.resolutionScale
+    this.renderer.setPixelRatio(pixelRatio)
+    this.composer.setPixelRatio(pixelRatio)
+    this.renderer.setSize(this.viewWidth, this.viewHeight, false)
+    this.composer.setSize(this.viewWidth, this.viewHeight)
+    this.camera.aspect = this.viewWidth / this.viewHeight
+    this.camera.updateProjectionMatrix()
+    this.composer.render()
+    return image
+  }
+
+  capture4k() {
+    return this.capture(3840, 2160)
   }
 
   syncRemotePeers(peers: PeerPresence[]) {
@@ -1522,6 +1562,62 @@ export class WorldScene {
     }
   }
 
+  private spawnWindGust(count = 18) {
+    const origin = this.players.get(this.localPlayerId)?.group.position ?? this.camera.position
+    const palette = ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
+    const available = Math.max(0, 42 - this.windLeaves.length)
+    const spawnCount = Math.min(count, available)
+    for (let index = 0; index < spawnCount; index++) {
+      const angle = Math.random() * Math.PI * 2
+      const radius = 2.5 + Math.random() * 9
+      const sprite = createWindLeafSprite(palette[index % palette.length])
+      const baseScale = 0.1 + Math.random() * 0.1
+      sprite.position.set(
+        origin.x + Math.cos(angle) * radius,
+        1.8 + Math.random() * 5.2,
+        origin.z + Math.sin(angle) * radius,
+      )
+      sprite.scale.set(baseScale, baseScale * 0.72, 1)
+      sprite.material.rotation = Math.random() * Math.PI * 2
+      sprite.material.opacity = 0.76 + Math.random() * 0.24
+      this.scene.add(sprite)
+      this.windLeaves.push({
+        sprite,
+        velocity: new THREE.Vector3(1.1 + Math.random() * 1.5, -0.16 - Math.random() * 0.3, 0.25 + Math.random() * 0.7),
+        spin: (Math.random() - 0.5) * 5.5,
+        flutter: Math.random() * Math.PI * 2,
+        life: 0,
+        ttl: 4.5 + Math.random() * 3.2,
+        baseScale,
+      })
+    }
+    return spawnCount
+  }
+
+  private updateWindLeaves(dt: number) {
+    for (const leaf of this.windLeaves) {
+      leaf.life += dt
+      leaf.flutter += dt * (2.4 + leaf.spin * 0.15)
+      leaf.velocity.y = Math.max(-0.52, leaf.velocity.y - dt * 0.08)
+      leaf.sprite.position.addScaledVector(leaf.velocity, dt)
+      leaf.sprite.position.x += Math.sin(leaf.flutter * 2.1) * dt * this.windStrength * 0.5
+      leaf.sprite.position.z += Math.cos(leaf.flutter * 1.7) * dt * this.windStrength * 0.32
+      leaf.sprite.material.rotation += leaf.spin * dt
+      const pulse = 0.78 + Math.abs(Math.sin(leaf.flutter)) * 0.28
+      leaf.sprite.scale.set(leaf.baseScale * pulse, leaf.baseScale * 0.72, 1)
+    }
+    const finished = this.windLeaves.filter(leaf => leaf.life >= leaf.ttl || leaf.sprite.position.y < 0.06)
+    for (const leaf of finished) {
+      this.scene.remove(leaf.sprite)
+      leaf.sprite.material.dispose()
+    }
+    this.windLeaves = this.windLeaves.filter(leaf => leaf.life < leaf.ttl && leaf.sprite.position.y >= 0.06)
+  }
+
+  debugWindGust() {
+    return this.spawnWindGust(20)
+  }
+
   private resolvePosition(position: THREE.Vector3, radius = 0.28) {
     position.x = THREE.MathUtils.clamp(position.x, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
     position.z = THREE.MathUtils.clamp(position.z, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
@@ -1672,10 +1768,43 @@ export class WorldScene {
     desired.y = 0
     if (desired.lengthSq() < 0.0001) return { direction: desired, offset: 0 }
     desired.normalize()
-    const probe = Math.min(0.8, Math.max(0.42, position.distanceTo(target) * 0.35))
+    const targetDistance = position.distanceTo(target)
+    const probe = Math.min(1.25, Math.max(0.62, targetDistance * 0.35))
     const directProbe = position.clone().addScaledVector(desired, probe)
     const directClearance = this.minStaticClearance(directProbe, radius + 0.08) ?? Number.POSITIVE_INFINITY
     if (directClearance > 0.03) return { direction: desired, offset: 0 }
+
+    const dx = target.x - position.x
+    const dz = target.z - position.z
+    const segmentLengthSq = dx * dx + dz * dz
+    let nearestBlocker: { x: number; z: number; radius: number; t: number } | null = null
+    const midpointX = (position.x + target.x) * 0.5
+    const midpointZ = (position.z + target.z) * 0.5
+    for (const collider of this.collisionGrid.near(midpointX, midpointZ, targetDistance * 0.5 + 4)) {
+      const t = THREE.MathUtils.clamp(((collider.x - position.x) * dx + (collider.z - position.z) * dz) / segmentLengthSq, 0, 1)
+      if (t < 0.02 || t > 0.98) continue
+      const nearestX = position.x + dx * t
+      const nearestZ = position.z + dz * t
+      const clearance = Math.hypot(collider.x - nearestX, collider.z - nearestZ) - collider.radius - radius
+      if (clearance < 0.28 && (!nearestBlocker || t < nearestBlocker.t)) {
+        nearestBlocker = { x: collider.x, z: collider.z, radius: collider.radius, t }
+      }
+    }
+    if (nearestBlocker) {
+      const radialX = position.x - nearestBlocker.x
+      const radialZ = position.z - nearestBlocker.z
+      const radialLength = Math.hypot(radialX, radialZ) || 1
+      const tangentAX = -radialZ / radialLength
+      const tangentAZ = radialX / radialLength
+      const tangentBX = radialZ / radialLength
+      const tangentBZ = -radialX / radialLength
+      const scoreA = tangentAX * desired.x + tangentAZ * desired.z + Math.sign(previousOffset || 1) * 0.06
+      const scoreB = tangentBX * desired.x + tangentBZ * desired.z - Math.sign(previousOffset || 1) * 0.06
+      const tangentX = scoreA >= scoreB ? tangentAX : tangentBX
+      const tangentZ = scoreA >= scoreB ? tangentAZ : tangentBZ
+      const direction = new THREE.Vector3(tangentX * 0.86 + desired.x * 0.14, 0, tangentZ * 0.86 + desired.z * 0.14).normalize()
+      return { direction, offset: scoreA >= scoreB ? 1.2 : -1.2 }
+    }
 
     const bestDirection = desired.clone()
     const candidate = new THREE.Vector3()
@@ -1694,6 +1823,45 @@ export class WorldScene {
       }
     }
     return { direction: bestDirection, offset: bestOffset }
+  }
+
+  private pathHasClearance(from: THREE.Vector3, to: THREE.Vector3, radius: number) {
+    for (let step = 1; step <= 6; step++) {
+      const t = step / 7
+      const x = THREE.MathUtils.lerp(from.x, to.x, t)
+      const z = THREE.MathUtils.lerp(from.z, to.z, t)
+      const clearance = this.minStaticClearance(this.visibilityProbe.set(x, 0, z), radius) ?? Number.POSITIVE_INFINITY
+      if (clearance < -0.025) return false
+    }
+    return true
+  }
+
+  private reachableCompanionTarget(owner: THREE.Vector3, preferred: THREE.Vector3, radius: number) {
+    const preferredDistance = owner.distanceTo(preferred)
+    if ((this.minStaticClearance(preferred, radius) ?? Number.POSITIVE_INFINITY) > 0.04 && this.pathHasClearance(owner, preferred, radius)) {
+      return preferred
+    }
+    const offset = preferred.clone().sub(owner)
+    offset.y = 0
+    const preferredAngle = Math.atan2(offset.z, offset.x)
+    let best = preferred.clone()
+    let bestScore = Number.NEGATIVE_INFINITY
+    for (const distance of [4.2, 3.6, 3.0, 2.4]) {
+      for (const angleOffset of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0, 1.3, -1.3]) {
+        const angle = preferredAngle + angleOffset
+        const candidate = new THREE.Vector3(owner.x + Math.cos(angle) * distance, 0, owner.z + Math.sin(angle) * distance)
+        const clearance = this.minStaticClearance(candidate, radius) ?? Number.POSITIVE_INFINITY
+        if (clearance < 0.04 || !this.pathHasClearance(owner, candidate, radius)) continue
+        const score = clearance * 0.16 - Math.abs(angleOffset) * 0.9 - Math.abs(distance - preferredDistance) * 0.22
+        if (score > bestScore) {
+          bestScore = score
+          best = candidate
+        }
+      }
+    }
+    if (Number.isFinite(bestScore)) return best
+    const fallbackAngle = preferredAngle + (preferred.x >= owner.x ? 1.2 : -1.2)
+    return new THREE.Vector3(owner.x + Math.cos(fallbackAngle) * 2.8, 0, owner.z + Math.sin(fallbackAngle) * 2.8)
   }
 
   private updateLocalPlayer(dt: number) {
@@ -1967,6 +2135,7 @@ export class WorldScene {
   private updatePets(dt: number, nowMs: number) {
     const localPlayer = this.players.get(this.localPlayerId)
     for (const pet of this.pets.values()) {
+      const motionProfile = petMotionFor(pet.custom.species)
       const desired = pet.target
       if (pet.isLocal && localPlayer) {
         const facing = this.petFacing.set(Math.sin(localPlayer.group.rotation.y), 0, Math.cos(localPlayer.group.rotation.y))
@@ -2012,6 +2181,7 @@ export class WorldScene {
             else pet.action = 'walk'
           }
         }
+        desired.copy(this.reachableCompanionTarget(localPlayer.group.position, desired, pet.collisionRadius))
       } else if (!pet.isRemote) {
         const owner = this.players.get(pet.ownerId)
         if (owner && pet.busyUntil < nowMs) {
@@ -2030,10 +2200,10 @@ export class WorldScene {
       } else {
         const distance = pet.group.position.distanceTo(pet.target)
         if (distance > 0.15) {
-          const steering = this.steerDirection(pet.group.position, pet.target, 0.2, pet.steerOffset)
+          const steering = this.steerDirection(pet.group.position, pet.target, pet.collisionRadius, pet.steerOffset)
           pet.steerOffset = steering.offset
           const direction = steering.direction
-          const baseSpeed = pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4
+          const baseSpeed = (pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4) * motionProfile.speedMultiplier
           const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
           const ownerDistance = localPlayer && pet.isLocal ? distance2D(plain(pet.group.position), plain(localPlayer.group.position)) : distance
           const recoveryDistance = Math.max(distance, ownerDistance)
@@ -2048,7 +2218,7 @@ export class WorldScene {
             this.resolvePosition(pet.group.position, pet.collisionRadius)
             this.resolveDynamicOverlap(pet.id, pet.group.position, pet.collisionRadius)
           }
-          pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(13, dt))
+          pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(motionProfile.turnRate, dt))
         } else {
           pet.steerOffset = THREE.MathUtils.damp(pet.steerOffset, 0, 7, dt)
           pet.catchUpBoost = THREE.MathUtils.damp(pet.catchUpBoost, 1, 8, dt)
@@ -2142,6 +2312,11 @@ export class WorldScene {
   }
 
   private updateEnvironment(dt: number) {
+    const now = performance.now()
+    if (now >= this.nextWindGustAt) {
+      this.spawnWindGust(this.currentWeather === 'rain' ? 24 : 12 + Math.floor(Math.random() * 8))
+      this.nextWindGustAt = now + (this.currentWeather === 'rain' ? 6500 : 10500) + Math.random() * 7500
+    }
     const localPlayer = this.players.get(this.localPlayerId)
     if (localPlayer) {
       this.environment.sun.position.set(
@@ -2159,6 +2334,21 @@ export class WorldScene {
     }
     this.environment.waterBump.offset.x = this.clock.elapsedTime * 0.012
     this.environment.waterBump.offset.y = this.clock.elapsedTime * 0.021
+    const waterMaterial = this.environment.water.material as THREE.MeshPhysicalMaterial
+    waterMaterial.bumpScale = 0.062 + Math.sin(this.clock.elapsedTime * 1.1) * 0.018
+    waterMaterial.clearcoatRoughness = 0.16 + Math.sin(this.clock.elapsedTime * 0.43) * 0.05
+    waterMaterial.roughness = 0.22 + Math.sin(this.clock.elapsedTime * 0.31) * 0.04
+    for (const foam of this.environment.shoreFoam) {
+      const phase = foam.userData.phase as number
+      const material = foam.material as THREE.MeshBasicMaterial
+      material.opacity = 0.14 + (Math.sin(this.clock.elapsedTime * 1.35 + phase) * 0.5 + 0.5) * 0.12
+      foam.scale.setScalar(1 + Math.sin(this.clock.elapsedTime * 0.9 + phase) * 0.006)
+    }
+    for (const ripple of this.environment.waterRipples) {
+      const phase = ((this.clock.elapsedTime * 0.22 + (ripple.userData.phase as number)) % 1 + 1) % 1
+      ripple.scale.setScalar(0.45 + phase * 2.8)
+      ;(ripple.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.16
+    }
     this.environment.waterfallMaterial.uniforms.uTime.value = this.clock.elapsedTime
     const mist = this.environment.waterfallMist
     const mistPositions = mist.geometry.getAttribute('position') as THREE.BufferAttribute
@@ -2490,6 +2680,7 @@ export class WorldScene {
     this.resolveAllDynamicOverlaps()
     this.updateBall()
     this.updateEffects(dt)
+    this.updateWindLeaves(dt)
     this.updateEnvironment(dt)
     this.updateCamera(dt)
     this.updateFirstPersonVisibility()
@@ -2551,6 +2742,10 @@ export class WorldScene {
     for (const pet of this.pets.values()) {
       pet.animated?.dispose()
       disposeRig(pet.rig.root)
+    }
+    for (const leaf of this.windLeaves) {
+      this.scene.remove(leaf.sprite)
+      leaf.sprite.material.dispose()
     }
     disposeObject(this.scene)
     this.composer.dispose()

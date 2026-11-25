@@ -30,6 +30,7 @@ For the current account and password decision, see [Identity And Password Manage
 ### 1. The same pet exists in Home and the World
 
 - All 10 Home species rebuild in the shared world from the same model, dye zones, proportions, and accessory placement used by the Home viewport.
+- Home-only pillow/base meshes are excluded from World and the remaining body is re-grounded on the terrain.
 - Species, colors, per-part tinting, accessories, accessory colors, and size carry into the 3D world.
 - Fullness, energy, mood, and sleeping state affect the world pet in real time:
   - an overly hungry or tired pet cannot start active play or fetch;
@@ -75,7 +76,7 @@ For the current account and password decision, see [Identity And Password Manage
 - The server validates distance and uses per-target locks to prevent concurrent interaction conflicts.
 - Nearby and World chat channels with server rate/length limits and local blocking.
 - 3D speech bubbles, speaking animation, quick phrases, player hiding, and local report records.
-- Pet permission states, help panel, photo mode, and a shared fetch mini-game.
+- Pet permission states, help panel, 4K photo capture, and a shared fetch mini-game.
 
 ### 6. Characters and animation
 
@@ -90,6 +91,10 @@ For the current account and password decision, see [Identity And Password Manage
 ### 7. Scene and rendering engineering
 
 - Procedural sky, clouds, fog, grass, flowers, butterflies, rain, fireflies, lamps, and golden-hour lighting.
+- Bounded weather-aware wind gusts add fluttering leaves without unbounded particle allocation.
+- Ponds and lakes add animated roughness, moving bump detail, shore foam and expanding ripple rings.
+- Ten species use separate movement profiles: trot, hop, waddle, prowl, hover, wriggle and scurry.
+- World rendering keeps adaptive real-time resolution while the photo action renders a true 3840x2160 PNG.
 - Crystal Falls uses a dynamic water-ribbon shader, foam, looping mist, and layered rock forms.
 - Deterministic residents, perched birds, and small environmental props add life without desynchronizing clients.
 - Static meshes batch by material, reducing draw calls for trees, rocks, fences, and decorations.
@@ -209,6 +214,8 @@ A 64-item player-facing pain-point backlog with priorities and next acceptance c
 A stricter 50-gate release audit covering onboarding, gameplay, asset quality, surface grain, social safety, identity, and operations is kept in [docs/PM-CRITICAL-AUDIT-50.md](docs/PM-CRITICAL-AUDIT-50.md).
 
 The repository cleanup, algorithmic optimizations, payload reduction, and launch-distance estimate are documented in [docs/ENGINEERING-AUDIT.md](docs/ENGINEERING-AUDIT.md).
+
+A critical commercial comparison covering art, animation, physics, water, networking, identity, operations and content scale is documented in [docs/COMMERCIAL-GAP.md](docs/COMMERCIAL-GAP.md).
 
 This is still not a market-ready product. The world is primarily procedural low-poly art, and the characters remain generated skinned assets without hand-sculpted detail, production UVs, facial blend shapes, cloth simulation, a complete NavMesh, or a hand-authored animation state machine.
 

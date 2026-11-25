@@ -582,13 +582,13 @@ export default function World() {
   }
 
   function savePhoto() {
-    const data = worldRef.current?.capture()
+    const data = worldRef.current?.capture4k() ?? worldRef.current?.capture()
     if (!data) return
     const link = document.createElement('a')
     link.href = data
-    link.download = `virtual-pet-${Date.now()}.png`
+    link.download = `virtual-pet-4k-${Date.now()}.png`
     link.click()
-    toast('Snapshot saved to your downloads.')
+    toast('4K snapshot saved to your downloads.')
   }
 
   if (!entered) {
@@ -851,7 +851,7 @@ export default function World() {
         <>
           <div className="absolute inset-0 z-20 border-[10px] border-white/20" />
           <div className="absolute right-5 top-5 z-30 flex gap-2">
-            <button className="rounded-full bg-[#173d34]/90 px-4 py-2.5 text-[11px] font-semibold text-white shadow-xl backdrop-blur" onClick={savePhoto}><Camera size={14} className="mr-2 inline" /> Save snapshot</button>
+            <button className="rounded-full bg-[#173d34]/90 px-4 py-2.5 text-[11px] font-semibold text-white shadow-xl backdrop-blur" onClick={savePhoto}><Camera size={14} className="mr-2 inline" /> Save 4K snapshot</button>
             <button className="grid h-10 w-10 place-items-center rounded-full bg-white/85 text-[#24483f] shadow-xl backdrop-blur" onClick={() => setPhotoMode(false)} aria-label="Exit photo mode"><X size={17} /></button>
           </div>
           <div className="absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full bg-[#173d34]/78 px-4 py-2 text-center text-[10px] text-white/80 backdrop-blur">

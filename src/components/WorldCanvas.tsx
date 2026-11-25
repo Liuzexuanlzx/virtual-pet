@@ -22,6 +22,7 @@ export interface WorldCanvasHandle {
   releasePointerLock: () => void
   throwBall: () => void
   capture: () => string
+  capture4k: () => string
   setBlockedNames: (names: string[]) => void
   speak: (entityId: string, text: string, duration?: number) => void
 }
@@ -130,6 +131,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     releasePointerLock: () => sceneRef.current?.releasePointerLock(),
     throwBall: () => sceneRef.current?.throwBall(),
     capture: () => sceneRef.current?.capture() ?? '',
+    capture4k: () => sceneRef.current?.capture4k() ?? '',
     setBlockedNames: names => sceneRef.current?.setBlockedNames(names),
     speak: (entityId, text, duration) => sceneRef.current?.speak(entityId, text, duration),
   }), [])

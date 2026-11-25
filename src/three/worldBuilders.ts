@@ -232,6 +232,54 @@ function addPathRibbon(
   return ribbon
 }
 
+function addShoreFoamRing(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  phase: number,
+) {
+  const foam = addMesh(
+    parent,
+    new THREE.RingGeometry(radius * 0.94, radius, 64),
+    material,
+    V3(x, y, z),
+    undefined,
+    new THREE.Euler(-Math.PI / 2, 0, 0),
+  )
+  foam.castShadow = false
+  foam.receiveShadow = false
+  foam.userData.phase = phase
+  foam.renderOrder = 2
+  return foam
+}
+
+function addWaterRipple(parent: THREE.Object3D, x: number, y: number, z: number, phase: number) {
+  const material = new THREE.MeshBasicMaterial({
+    color: '#e8ffff',
+    transparent: true,
+    opacity: 0.12,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  })
+  const ripple = addMesh(
+    parent,
+    new THREE.RingGeometry(0.29, 0.34, 32),
+    material,
+    V3(x, y, z),
+    undefined,
+    new THREE.Euler(-Math.PI / 2, 0, 0),
+  )
+  ripple.userData.phase = phase
+  ripple.castShadow = false
+  ripple.receiveShadow = false
+  ripple.renderOrder = 3
+  return ripple
+}
+
 function pseudoRandom(seed: number) {
   const value = Math.sin(seed * 127.1 + 311.7) * 43758.5453
   return value - Math.floor(value)
@@ -1210,6 +1258,8 @@ export interface WorldEnvironment {
   lightning: THREE.DirectionalLight
   water: THREE.Mesh
   waterBump: THREE.Texture
+  shoreFoam: THREE.Mesh[]
+  waterRipples: THREE.Mesh[]
   waterfallMaterial: THREE.ShaderMaterial
   waterfallMist: THREE.Points
   rain: THREE.Points
@@ -1426,7 +1476,17 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     clearcoatRoughness: 0.2,
     bumpMap: textures.waterBump,
     bumpScale: 0.075,
+    roughnessMap: textures.waterBump,
   })
+  const shoreFoamMaterial = new THREE.MeshBasicMaterial({
+    color: '#e9ffff',
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
+  const shoreFoam: THREE.Mesh[] = []
+  const waterRipples: THREE.Mesh[] = []
   const build: WorldBuildContext = {
     textures,
     colliders: [],
@@ -1542,6 +1602,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     new THREE.Euler(-Math.PI / 2, 0, 0),
   )
   addCircle(root, waterMat, 0, 0.41, 0, 2.17, 64)
+  shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 0, 0.418, 0, 2.15, 0.3))
   registerCollider(0, 0, 2.72, 'water')
   const pedestal = [
     new THREE.Vector2(0.72, 0.2),
@@ -1663,6 +1724,11 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   // Pond.
   addCircle(root, stone, 0, 0.03, -13, 5.2, 64)
   const pond = addCircle(root, waterMat, 0, 0.055, -13, 4.45, 64)
+  shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 0, 0.064, -13, 4.28, 1.2))
+  for (let index = 0; index < 4; index++) {
+    const angle = index * 2.4
+    waterRipples.push(addWaterRipple(root, Math.cos(angle) * (1.1 + index * 0.45), 0.071, -13 + Math.sin(angle) * (0.9 + index * 0.35), index / 4))
+  }
   registerCollider(0, -13, 4.55, 'water')
   for (let i = 0; i < 18; i++) {
     const angle = i * 1.73
@@ -1808,6 +1874,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   // Moon Lake: a broad lake, timber dock and lantern reflections.
   addCircle(root, waterMat, 0, 0.055, -43, 10.2, 96)
+  shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 0, 0.064, -43, 9.82, 2.4))
+  for (let index = 0; index < 6; index++) {
+    const angle = index * 1.7 + 0.3
+    const radius = 2.4 + (index % 3) * 2.1
+    waterRipples.push(addWaterRipple(root, Math.cos(angle) * radius, 0.071, -43 + Math.sin(angle) * radius, index / 6))
+  }
   registerCollider(0, -43, 10.3, 'water')
   for (let i = 0; i < 26; i++) {
     const angle = i * 1.73
@@ -2018,6 +2090,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addCircle(root, flatMaterial('#b9d1cc', 0.3), 24, 0.045, -58, 9.8, 64)
   addCircle(root, stone, 24, 0.06, -58, 5.4, 64)
   addCircle(root, waterMat, 23.6, 0.08, -57.4, 4.1, 64)
+  shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 23.6, 0.089, -57.4, 3.94, 3.1))
   registerCollider(23.6, -57.4, 4.18, 'water')
   for (let i = 0; i < 15; i++) {
     const angle = i * 1.73
@@ -2337,6 +2410,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     lightning,
     water: pond,
     waterBump: textures.waterBump,
+    shoreFoam,
+    waterRipples,
     waterfallMaterial,
     waterfallMist,
     rain,
@@ -2523,6 +2598,7 @@ export function createPlayerAvatar(color: string, seed = color): PlayerAvatarPar
 }
 
 const softParticleTextures = new Map<string, THREE.CanvasTexture>()
+const windLeafTextures = new Map<string, THREE.CanvasTexture>()
 let heartTexture: THREE.CanvasTexture | null = null
 
 export function createSoftParticleSprite(color: string) {
@@ -2546,6 +2622,37 @@ export function createSoftParticleSprite(color: string) {
     softParticleTextures.set(color, texture)
   }
   return new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
+}
+
+export function createWindLeafSprite(color: string) {
+  let texture = windLeafTextures.get(color)
+  if (!texture) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 96
+    const ctx = canvas.getContext('2d')!
+    ctx.translate(48, 48)
+    ctx.rotate(-0.38)
+    ctx.fillStyle = color
+    ctx.strokeStyle = 'rgba(57,78,40,.48)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(0, -38)
+    ctx.bezierCurveTo(28, -24, 30, 18, 0, 39)
+    ctx.bezierCurveTo(-30, 18, -28, -24, 0, -38)
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(0, -31)
+    ctx.lineTo(0, 33)
+    ctx.stroke()
+    texture = new THREE.CanvasTexture(canvas)
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.userData.shared = true
+    windLeafTextures.set(color, texture)
+  }
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }))
+  sprite.renderOrder = 6
+  return sprite
 }
 
 export function createSpeechBubbleSprite(text: string) {

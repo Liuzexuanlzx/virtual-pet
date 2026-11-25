@@ -3,9 +3,14 @@ import { createGLTFLoader } from './gltfLoader'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { darken, hexToHsl, hslToHex, lighten, resolvePart } from '../lib/color'
 import { getSurfaceNormalTexture } from './surfaceDetail'
+import { petMotionFor } from './petMotion'
 import type { AccessoryPos, PartColor, PartId, PetCustom, Species } from '../types/pet'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
+
+export interface PetRigOptions {
+  forWorld?: boolean
+}
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -364,7 +369,29 @@ function loadGlb(spec: GlbSpec): Promise<GlbModel> {
   return p
 }
 
-function buildGlbRig(custom: PetCustom, spec: GlbSpec): Rig {
+function visibleMeshBounds(root: THREE.Object3D) {
+  root.updateMatrixWorld(true)
+  const box = new THREE.Box3()
+  const point = new THREE.Vector3()
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh
+    if (!mesh.isMesh || !mesh.visible) return
+    mesh.geometry.computeBoundingBox()
+    const bounds = mesh.geometry.boundingBox
+    if (!bounds) return
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const y of [bounds.min.y, bounds.max.y]) {
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          point.set(x, y, z).applyMatrix4(mesh.matrixWorld)
+          box.expandByPoint(point)
+        }
+      }
+    }
+  })
+  return box
+}
+
+function buildGlbRig(custom: PetCustom, spec: GlbSpec, options: PetRigOptions): Rig {
   const root = new THREE.Group()
   root.scale.setScalar(custom.size ?? 1)
 
@@ -383,10 +410,15 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec): Rig {
       if (!mats.has(key)) mats.set(key, withFurDetail(make()))
       return mats.get(key)!
     }
+    let removedHomeBase = false
     clone.traverse(o => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.castShadow = true
+      if (options.forWorld && m.name.toLowerCase().includes('pillow')) {
+        m.visible = false
+        removedHomeBase = true
+      }
       const zone = spec.zoneOf(m)
       if (!zone) return // original look (eyes / stripes / hat)
       m.userData.dyeZone = zone
@@ -402,6 +434,11 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec): Rig {
         m.material = matFor(zone + pc.mode, () => partMat(pc, 0.92))
       }
     })
+    if (removedHomeBase) {
+      const bounds = visibleMeshBounds(clone)
+      if (Number.isFinite(bounds.min.y)) clone.position.y -= bounds.min.y
+      root.userData.homeOnlyPartsHidden = true
+    }
     inner.add(clone)
     rig.frame = model.frame
     layoutAccessoryOn(rig, root.userData.accessoryPos ?? { x: 0, y: 0.85 })
@@ -419,9 +456,9 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec): Rig {
   return rig
 }
 
-export function buildPetRig(custom: PetCustom): Rig {
+export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig {
   const glb = GLB_SPECIES[custom.species]
-  if (glb) return buildGlbRig(custom, glb)
+  if (glb) return buildGlbRig(custom, glb, options)
   const A = ACCENT[custom.species]!
   const root = new THREE.Group()
   root.scale.setScalar(custom.size ?? 1)
@@ -809,15 +846,34 @@ export function tickWorldPetRig(
   running: boolean,
 ) {
   const calm = reduced ? 0 : 1
+  const profile = petMotionFor(rig.species ?? 'Chubby')
   const baseYaw = (rig.root.userData.baseYaw as number | undefined) ?? rig.root.rotation.y
   rig.root.userData.baseYaw = baseYaw
   rig.root.position.set(0, 0, 0)
   rig.root.rotation.set(0, baseYaw, 0)
   tickRig(rig, anim, t, dt, mood, reduced)
 
-  const gait = moving ? Math.abs(Math.sin(t * (running ? 11 : 7))) : 0
-  rig.root.position.y += gait * (running ? 0.09 : 0.045) * calm
-  if (moving) rig.root.rotation.z += Math.sin(t * (running ? 11 : 7)) * (running ? 0.045 : 0.025) * calm
+  const gaitPhase = t * profile.gaitRate * (running ? 1.28 : 1)
+  const gaitWave = Math.sin(gaitPhase)
+  const gaitHeight = profile.style === 'hop' || profile.style === 'scurry'
+    ? Math.abs(gaitWave)
+    : (gaitWave * 0.5 + 0.5)
+  if (profile.floatHeight > 0) rig.root.position.y += profile.floatHeight * calm
+  if (moving || profile.style === 'hover') {
+    rig.root.position.y += gaitHeight * profile.bobHeight * (running ? 1.35 : 1) * (calm || profile.style === 'hover' ? 1 : 0)
+    rig.root.rotation.z += gaitWave * profile.swayAmount * (running ? 0.8 : 1)
+    rig.root.rotation.x += Math.sin(gaitPhase * 0.5) * profile.leanAmount * 0.35
+  } else {
+    rig.root.position.y += Math.sin(t * profile.gaitRate * 0.32) * profile.floatHeight * 0.18 * calm
+  }
+  if (profile.style === 'hover') {
+    rig.root.rotation.z += Math.sin(t * profile.gaitRate * 0.72) * profile.swayAmount * 0.45
+    rig.root.rotation.x += Math.cos(t * profile.gaitRate * 0.5) * profile.leanAmount * 0.22
+  }
+  if (profile.style === 'wriggle') {
+    rig.root.rotation.z += Math.sin(t * profile.gaitRate * 1.35) * profile.swayAmount * 0.35
+  }
+  if (rig.tail && calm) rig.tail.rotation.y += Math.sin(t * profile.tailRate) * 0.08
 
   if (action === 'play') {
     rig.root.position.y += Math.abs(Math.sin(t * 7.5)) * 0.14 * calm

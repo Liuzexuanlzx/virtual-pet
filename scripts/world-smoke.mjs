@@ -144,6 +144,12 @@ if (foliageAudit.cards < 10000 || !foliageAudit.instanceTinted || !foliageAudit.
 if (firstView.environment.textureResolution < 1024 || firstView.environment.shadowMapSize < 2048) {
   throw new Error(`World detail resolution is below the 1K texture / 2K shadow contract: ${JSON.stringify(firstView.environment)}`)
 }
+if (firstView.environment.shoreFoam < 3 || firstView.environment.waterRipples < 6 || firstView.environment.waterBumpScale <= 0) {
+  throw new Error(`Dynamic water layers are incomplete: ${JSON.stringify(firstView.environment)}`)
+}
+const windLeavesSpawned = await pageA.evaluate(() => window.__virtualPetWorldScene.debugWindGust())
+if (windLeavesSpawned < 10) throw new Error(`Wind gust spawned too few leaves: ${windLeavesSpawned}`)
+await pageA.waitForFunction(expected => window.__virtualPetWorldScene.debugState().windLeaves >= expected, Math.min(10, windLeavesSpawned), { timeout: 3000 })
 const initialOverlaps = firstView.players.filter(player => player.visible && typeof player.staticClearance === 'number' && player.staticClearance < -0.045)
 if (initialOverlaps.length) throw new Error(`Residents spawned inside static colliders: ${JSON.stringify(initialOverlaps.map(player => ({ name: player.name, clearance: player.staticClearance })))}`)
 const initialPetOverlaps = firstView.pets.filter(pet => pet.visible && typeof pet.staticClearance === 'number' && pet.staticClearance < -0.045)
@@ -277,7 +283,7 @@ await pageB.waitForTimeout(1200)
 await pageA.bringToFront()
 await pageA.waitForTimeout(1200)
 let approachDistance = Number.POSITIVE_INFINITY
-for (let attempt = 0; attempt < 4 && approachDistance > 4.2; attempt++) {
+for (let attempt = 0; attempt < 6 && approachDistance > 4.0; attempt++) {
   approachDistance = await pageA.evaluate(() => {
     const scene = window.__virtualPetWorldScene
     const state = scene.debugState()
@@ -295,20 +301,29 @@ for (let attempt = 0; attempt < 4 && approachDistance > 4.2; attempt++) {
     }
     return nearest.distance
   })
-  if (approachDistance <= 4.2) break
+  if (approachDistance <= 4.0) break
   await pageA.keyboard.down('w')
   await pageA.waitForTimeout(550)
   await pageA.keyboard.up('w')
   await pageA.waitForTimeout(180)
 }
-await pageA.waitForFunction(() => {
-  const scene = window.__virtualPetWorldScene
-  if (!scene) return false
-  const state = scene.debugState()
+try {
+  await pageA.waitForFunction(() => {
+    const scene = window.__virtualPetWorldScene
+    if (!scene) return false
+    const state = scene.debugState()
+    const local = state.players.find(player => player.local)
+    if (!local) return false
+    return state.pets.some(pet => pet.remote && Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) < 4.8)
+  }, null, { timeout: 12000 })
+} catch {
+  const state = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
   const local = state.players.find(player => player.local)
-  if (!local) return false
-  return state.pets.some(pet => pet.remote && Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) < 4.8)
-}, null, { timeout: 7000 })
+  const remotePets = state.pets
+    .filter(pet => pet.remote)
+    .map(pet => ({ name: pet.name, distance: Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) }))
+  throw new Error(`Remote pet did not approach within 4.8m: ${JSON.stringify(remotePets)}`)
+}
 await capture(pageA, '04-play-garden.png')
 const interactionView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 if (interactionView.firstPersonOccluders !== 0) {
@@ -421,13 +436,38 @@ const petLinkAudit = await pageA.evaluate(async speciesList => {
       }
     }
     const state = scene.debugState().pets.find(candidate => candidate.local)
-    results.push({ species, matched, visualSpecies: state?.visualSpecies, meshes: state?.joints?.meshes ?? 0 })
+    results.push({
+      species,
+      matched,
+      visualSpecies: state?.visualSpecies,
+      meshes: state?.joints?.meshes ?? 0,
+      motionStyle: state?.motionProfile?.style,
+      speedMultiplier: state?.motionProfile?.speedMultiplier,
+      hiddenHomeParts: state?.joints?.hiddenHomeParts,
+    })
   }
   scene.setPetCustom(original)
   return results
 }, ['Fox', 'Bear', 'Rabbit', 'Chubby', 'Calico', 'Bunny', 'Boo', 'Wisp', 'Axolotl', 'Bitsy'])
 const failedPetLinks = petLinkAudit.filter(result => !result.matched || result.visualSpecies !== result.species)
 if (failedPetLinks.length) throw new Error(`Home-to-World pet identity failed: ${JSON.stringify(failedPetLinks)}`)
+const motionStyles = [...new Set(petLinkAudit.map(result => result.motionStyle))]
+if (motionStyles.length < 6 || petLinkAudit.some(result => !result.motionStyle || result.speedMultiplier <= 0)) {
+  throw new Error(`Per-species movement profiles failed: ${JSON.stringify(petLinkAudit)}`)
+}
+const chubbyLink = petLinkAudit.find(result => result.species === 'Chubby')
+if (!chubbyLink?.hiddenHomeParts) throw new Error(`Home-only pillow leaked into World: ${JSON.stringify(chubbyLink)}`)
+const capture4k = await pageA.evaluate(async () => {
+  const scene = window.__virtualPetWorldScene
+  const dataUrl = scene.capture4k()
+  const image = new Image()
+  image.src = dataUrl
+  await image.decode()
+  return { width: image.naturalWidth, height: image.naturalHeight, characters: dataUrl.length }
+})
+if (capture4k.width < 3840 || capture4k.height < 2160) {
+  throw new Error(`4K world capture failed: ${JSON.stringify(capture4k)}`)
+}
 
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({
@@ -450,7 +490,11 @@ console.log(JSON.stringify({
     foliage: nightState.environment.foliage,
     textureResolution: nightState.environment.textureResolution,
     shadowMapSize: nightState.environment.shadowMapSize,
+    windLeavesSpawned,
+    waterRipples: nightState.environment.waterRipples,
+    capture4k,
     petLinkSpecies: petLinkAudit.length,
+    petMotionStyles: motionStyles,
     surfaceDetail: firstView.environment.surfaceDetail,
     petCameraDistance: followedPet.distanceToCamera,
     petCatchUpBoost: boostedPet.catchUpBoost,
