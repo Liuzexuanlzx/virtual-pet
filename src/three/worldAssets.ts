@@ -40,9 +40,23 @@ function cloneTinted(root: THREE.Object3D, tints: Record<string, string>) {
   })
 }
 
+function normalizeNodeName(name: string) {
+  return name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()
+}
+
 function findBone(root: THREE.Object3D, name: string) {
-  const object = root.getObjectByName(name)
-  return object && object.type === 'Bone' ? object as THREE.Bone : null
+  const direct = root.getObjectByName(name)
+  if (direct?.type === 'Bone') return direct as THREE.Bone
+
+  // GLTFLoader sanitizes punctuation in node names (foot.L -> footL),
+  // while the Blender source keeps the readable dotted names.
+  const target = normalizeNodeName(name)
+  let match: THREE.Bone | null = null
+  root.traverse(object => {
+    if (match || object.type !== 'Bone') return
+    if (normalizeNodeName(object.name) === target) match = object as THREE.Bone
+  })
+  return match
 }
 
 export interface AnimatedRigUpdateOptions {

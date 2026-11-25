@@ -212,6 +212,10 @@ function pseudoRandom(seed: number) {
   return value - Math.floor(value)
 }
 
+function vertexNoise(seed: number, x: number, y: number, z: number) {
+  return pseudoRandom(seed * 41.37 + x * 127.1 + y * 311.7 + z * 74.7)
+}
+
 function createGrassTuftGeometry() {
   const geometries: THREE.BufferGeometry[] = []
   for (let index = 0; index < 3; index++) {
@@ -221,6 +225,83 @@ function createGrassTuftGeometry() {
     geometries.push(plane)
   }
   return mergeGeometries(geometries, false) ?? geometries[0]
+}
+
+function addCascadeRibbon(
+  root: THREE.Group,
+  x: number,
+  yBottom: number,
+  z: number,
+  width: number,
+  height: number,
+  material: THREE.Material,
+  seed: number,
+) {
+  const segments = 12
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  for (let row = 0; row <= segments; row++) {
+    const t = row / segments
+    const centerX = x + Math.sin(t * 6.4 + seed) * 0.07
+    const halfWidth = width * (0.72 + (1 - t) * 0.36) * (0.94 + Math.sin(t * 11 + seed * 1.7) * 0.055)
+    const y = yBottom + t * height + Math.sin(t * 9 + seed) * 0.025
+    const offsetZ = z + Math.sin(t * 7 + seed * 0.8) * 0.025
+    positions.push(centerX - halfWidth, y, offsetZ, centerX + halfWidth, y, offsetZ)
+    uvs.push(0, t, 1, t)
+    if (row === segments) continue
+    const index = row * 2
+    indices.push(index, index + 1, index + 2, index + 1, index + 3, index + 2)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const mesh = new THREE.Mesh(geometry, material)
+  mesh.castShadow = false
+  mesh.receiveShadow = false
+  root.add(mesh)
+  return mesh
+}
+
+function addCliffMass(
+  root: THREE.Group,
+  x: number,
+  z: number,
+  scaleX: number,
+  scaleY: number,
+  scaleZ: number,
+  seed: number,
+  material: THREE.Material,
+) {
+  const geometry = new THREE.DodecahedronGeometry(1, 4)
+  const positions = geometry.getAttribute('position') as THREE.BufferAttribute
+  for (let index = 0; index < positions.count; index++) {
+    const x = positions.getX(index)
+    const y = positions.getY(index)
+    const z = positions.getZ(index)
+    const variation = 0.9 + vertexNoise(seed, x, y, z) * 0.18
+    positions.setXYZ(
+      index,
+      x * variation,
+      y * (0.94 + vertexNoise(seed + 19, x, y, z) * 0.12),
+      z * variation,
+    )
+  }
+  positions.needsUpdate = true
+  geometry.computeVertexNormals()
+  const mesh = addMesh(
+    root,
+    geometry,
+    material,
+    V3(x, scaleY * 0.76, z),
+    V3(scaleX, scaleY, scaleZ),
+    new THREE.Euler(0, pseudoRandom(seed + 17) * Math.PI, (pseudoRandom(seed + 29) - 0.5) * 0.07),
+  )
+  mesh.castShadow = true
+  mesh.receiveShadow = true
+  return mesh
 }
 
 function addGroundDensity(root: THREE.Group) {
@@ -582,8 +663,11 @@ function makeRock(
   const geometry = new THREE.DodecahedronGeometry(1, 1)
   const positions = geometry.getAttribute('position') as THREE.BufferAttribute
   for (let index = 0; index < positions.count; index++) {
-    const variation = 0.82 + pseudoRandom(seed * 53 + index * 7) * 0.34
-    positions.setXYZ(index, positions.getX(index) * variation, positions.getY(index) * (0.88 + variation * 0.12), positions.getZ(index) * variation)
+    const x = positions.getX(index)
+    const y = positions.getY(index)
+    const z = positions.getZ(index)
+    const variation = 0.82 + vertexNoise(seed, x, y, z) * 0.34
+    positions.setXYZ(index, x * variation, y * (0.88 + variation * 0.12), z * variation)
   }
   positions.needsUpdate = true
   geometry.computeVertexNormals()
@@ -1091,6 +1175,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       const stem = addCylinder(root, darkLeaf, x + Math.cos(angle) * (1 + i * 0.05), (2.9 + (i % 3) * 0.4) * scale, z + Math.sin(angle) * (0.8 + i * 0.04), 0.025, 0.04, 2.2 * scale, 6)
       stem.rotation.z = Math.cos(angle) * 0.18
     }
+    const seed = Math.abs(Math.round(x * 100 + z * 73))
+    addLeafBurst(V3(x, 3.45 * scale, z), 1.3 * scale, 0, 24, seed)
+    addLeafBurst(V3(x, 4.2 * scale, z), 1.55 * scale, 2, 34, seed + 53)
   }
   for (let i = 0; i < 25; i++) {
     const x = -28 + (i % 10) * 1.2
@@ -1321,31 +1408,77 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     const size = 0.28 + (i % 4) * 0.06
     makeRock(root, 23.6 + Math.cos(angle) * radius, -57.4 + Math.sin(angle) * radius, size, size * (0.7 + (i % 3) * 0.16), size, angle, 900 + i)
   }
-  const cliffRock = standardMaterial('#948e7d', 1)
-  for (const [x, z, sx, sy, sz] of [
-    [23.4, -63.6, 8.8, 3.2, 2.2], [18.2, -62.7, 3.4, 2.4, 1.8], [28.8, -62.5, 3.6, 2.7, 1.9],
-  ] as const) addBox(root, cliffRock, x, sy / 2, z, sx, sy, sz)
-  for (const [x, y, z, sx, sy, sz, turn] of [
-    [17.2, 1.3, -62.1, 1.2, 1.35, .72, .3], [19.9, 2.6, -62.25, .9, .8, .62, -.2],
-    [22.2, 2.9, -62.1, .7, .62, .55, .4], [25.1, 2.5, -62.15, .95, .9, .6, -.3],
-    [27.1, 1.5, -62.05, 1.15, 1.25, .7, .25], [29.4, 2.3, -62.25, .85, .9, .58, -.4],
-  ] as const) {
-    const boulder = addMesh(root, new THREE.DodecahedronGeometry(1, 1), cliffRock, V3(x, y, z), V3(sx, sy, sz), new THREE.Euler(0, turn, .08))
-    boulder.castShadow = true
+  const cliffRock = stone.clone()
+  cliffRock.color.set('#98968b')
+  cliffRock.roughness = 1
+  for (let index = 0; index < 12; index++) {
+    const x = 14.9 + index * 1.58
+    const z = -62.35 - (index % 2) * 0.22
+    addCliffMass(
+      root,
+      x,
+      z,
+      1.28 + vertexNoise(101, x, 0, z) * 0.24,
+      1.28 + vertexNoise(117, x, 0, z) * 0.34,
+      1.55 + vertexNoise(129, x, 0, z) * 0.22,
+      131 + index,
+      cliffRock,
+    )
+  }
+  const cliffFace = stone.clone()
+  cliffFace.color.set('#b0aa98')
+  cliffFace.roughness = 1
+  for (let row = 0; row < 4; row++) {
+    const count = 10 - row
+    for (let column = 0; column < count; column++) {
+      const x = 15.8 + column * (17.2 / Math.max(1, count - 1)) + (row % 2) * 0.22
+      const y = 0.48 + row * 0.68
+      const z = -60.9 - (row % 2) * 0.24
+      const sx = 0.82 + vertexNoise(310 + row, x, y, z) * 0.5
+      const sy = 0.56 + vertexNoise(330 + row, x, y, z) * 0.38
+      const sz = 0.58 + vertexNoise(350 + row, x, y, z) * 0.3
+      const boulder = addMesh(
+        root,
+        new THREE.DodecahedronGeometry(1, 1),
+        cliffFace,
+        V3(x, y, z),
+        V3(sx, sy, sz),
+        new THREE.Euler(0, vertexNoise(370 + row, x, y, z) * Math.PI, (vertexNoise(390 + row, x, y, z) - 0.5) * 0.22),
+      )
+      boulder.castShadow = true
+      boulder.receiveShadow = true
+    }
   }
   for (let i = 0; i < 12; i++) {
     const x = 20.5 + (i % 6) * 1.2
-    const z = -62.25 + Math.floor(i / 6) * 0.35
-    addMesh(root, new THREE.IcosahedronGeometry(0.32 + (i % 3) * 0.08, 1), standardMaterial(i % 2 ? '#789d78' : '#8daa7d', 1), V3(x, 2.9 + (i % 2) * 0.25, z))
+    const z = -61.7 + Math.floor(i / 6) * 0.35
+    const moss = addMesh(root, new THREE.IcosahedronGeometry(0.32 + (i % 3) * 0.08, 1), standardMaterial(i % 2 ? '#789d78' : '#8daa7d', 1), V3(x, 3.08 + (i % 2) * 0.22, z))
+    moss.castShadow = false
   }
-  const waterSheet = new THREE.MeshBasicMaterial({ color: '#bce9ed', transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false })
-  addMesh(root, new THREE.PlaneGeometry(2.3, 3.35), waterSheet, V3(23.4, 1.7, -62.15)).castShadow = false
-  addMesh(root, new THREE.PlaneGeometry(1.3, 2.8), waterSheet, V3(25.1, 1.45, -62.05)).castShadow = false
-  for (let i = 0; i < 6; i++) {
-    addMesh(root, new THREE.RingGeometry(0.34 + i * 0.2, 0.38 + i * 0.2, 32), flatMaterial('#e5fbfa', 0.34 - i * 0.035), V3(23.6, 0.095, -56.2 + i * 0.12), undefined, new THREE.Euler(-Math.PI / 2, 0, 0)).castShadow = false
+  for (const [x, y, z, tone, seed] of [
+    [16.5, 3.1, -62.4, 0, 171], [19.4, 3.45, -62.7, 2, 181], [22.4, 3.55, -62.8, 1, 191],
+    [25.6, 3.5, -62.7, 0, 201], [28.7, 3.3, -62.5, 2, 211], [30.4, 2.95, -62.3, 1, 221],
+  ] as const) addLeafBurst(V3(x, y, z), 0.82, tone, 18, seed)
+  const waterSheet = new THREE.MeshStandardMaterial({
+    color: '#91d1d2',
+    emissive: '#4f9fa8',
+    emissiveIntensity: 0.34,
+    roughness: 0.2,
+    metalness: 0.06,
+    transparent: true,
+    opacity: 0.34,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+  for (const [x, width, height, yBottom, seed] of [
+    [22.28, 0.34, 2.15, 0.14, 0.8], [22.83, 0.48, 2.52, 0.12, 1.4],
+    [23.4, 0.68, 2.76, 0.1, 1.7], [23.98, 0.43, 2.38, 0.14, 2.2], [24.54, 0.3, 2.08, 0.16, 2.8],
+  ] as const) addCascadeRibbon(root, x, yBottom, -59.55 - (x - 23.4) * 0.05, width, height, waterSheet, seed)
+  for (let i = 0; i < 5; i++) {
+    addMesh(root, new THREE.RingGeometry(0.2 + i * 0.13, 0.23 + i * 0.13, 32), flatMaterial('#e5fbfa', 0.28 - i * 0.04), V3(23.4, 0.095, -59.16 + i * 0.12), undefined, new THREE.Euler(-Math.PI / 2, 0, 0)).castShadow = false
   }
-  for (const [x, z] of [[18.6, -54.2], [19.1, -59.6], [28.8, -54.6], [29.1, -60.2], [16.4, -56.9]]) {
-    makeTree(root, x, z, 0.92, Math.abs(x + z) % 3 | 0)
+  for (const [x, z] of [[15.7, -53.2], [16.6, -61.1], [32.0, -54.0], [31.0, -60.4], [14.4, -58.0]]) {
+    makeTree(root, x, z, 0.88, Math.abs(x + z) % 3 | 0)
     for (let i = 0; i < 5; i++) {
       addCylinder(root, standardMaterial('#547b5d', 1), x + (i - 2) * 0.22, 0.45, z + 0.8 + (i % 2) * 0.18, 0.018, 0.03, 0.9, 5)
     }
