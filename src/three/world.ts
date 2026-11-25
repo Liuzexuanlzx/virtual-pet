@@ -987,6 +987,7 @@ export class WorldScene {
         fogNear: this.scene.fog instanceof THREE.Fog ? this.scene.fog.near : null,
         fogFar: this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : null,
         poiRings: this.environment.poiRings.size,
+        ambientResidents: this.environment.ambientResidents,
       },
     }
   }
