@@ -165,6 +165,7 @@ async function validateAsset(base, directory, requiredClips, requiredBones, mini
     skins: skins.length,
     bones: skins[0]?.joints?.length ?? 0,
     clips: animations.length,
+    clipNames: animations,
     materials: materials.length,
     triangles,
     weightedVertices,
@@ -184,9 +185,101 @@ const petJoints = [
   'ear.L.tip', 'ear.R.tip',
   'toe.FL.0', 'toe.FL.1', 'toe.FL.2', 'toe.BR.0', 'toe.BR.1', 'toe.BR.2',
 ]
+
+async function validateExternalAssets() {
+  const manifestPath = path.join(root, 'assets/external-assets.json')
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
+  if (manifest.version !== 1) throw new Error(`External asset manifest version is invalid: ${manifest.version}`)
+  if (manifest.provider !== 'Poly Haven') throw new Error(`External asset provider must be Poly Haven, got ${manifest.provider}`)
+  if (manifest.license !== 'CC0-1.0') throw new Error(`External assets must be CC0-1.0, got ${manifest.license}`)
+  if (manifest.resolution !== '1k') throw new Error(`External runtime assets must use 1k textures, got ${manifest.resolution}`)
+  if (!Array.isArray(manifest.assets) || manifest.assets.length < 3) throw new Error('External asset manifest is incomplete.')
+
+  const roleBudget = {
+    bench: { triangles: 5_000, bytes: 3 * 1024 * 1024 },
+    'hero-lamp': { triangles: 40_000, bytes: 3 * 1024 * 1024 },
+    'hero-rock': { triangles: 25_000, bytes: 3 * 1024 * 1024 },
+  }
+  const results = []
+  const ids = new Set()
+  for (const asset of manifest.assets) {
+    for (const field of ['id', 'name', 'author', 'source', 'output', 'role']) {
+      if (typeof asset[field] !== 'string' || !asset[field].trim()) throw new Error(`External asset is missing ${field}.`)
+    }
+    if (ids.has(asset.id)) throw new Error(`Duplicate external asset id: ${asset.id}`)
+    ids.add(asset.id)
+    if (!asset.source.startsWith('https://polyhaven.com/a/')) throw new Error(`${asset.id}: untrusted source URL.`)
+    if (path.basename(asset.output) !== asset.output || !asset.output.endsWith('.glb')) throw new Error(`${asset.id}: unsafe output filename.`)
+    const budget = roleBudget[asset.role]
+    if (!budget) throw new Error(`${asset.id}: unsupported runtime role ${asset.role}`)
+    const file = path.join(root, 'public/models/world/props', asset.output)
+    const info = await stat(file)
+    if (info.size > budget.bytes) throw new Error(`${asset.id}: ${(info.size / 1024 / 1024).toFixed(1)} MiB exceeds the ${(budget.bytes / 1024 / 1024).toFixed(0)} MiB budget.`)
+    const glb = await readGlb(file)
+    if (glb.version !== 2) throw new Error(`${asset.id}: expected glTF 2, got ${glb.version}`)
+    if (!glb.json.extensionsUsed?.includes('EXT_meshopt_compression')) throw new Error(`${asset.id}: runtime GLB is missing Meshopt compression.`)
+    if (!glb.json.materials?.length) throw new Error(`${asset.id}: runtime GLB has no PBR materials.`)
+    if (!glb.json.images?.length) throw new Error(`${asset.id}: runtime GLB has no embedded PBR textures.`)
+    if ((glb.json.buffers || []).some(buffer => buffer.uri) || (glb.json.images || []).some(image => image.uri)) {
+      throw new Error(`${asset.id}: runtime GLB contains external buffer or image URIs.`)
+    }
+    let triangles = 0
+    for (const mesh of glb.json.meshes || []) {
+      for (const primitive of mesh.primitives || []) {
+        const mode = primitive.mode ?? 4
+        const accessorIndex = primitive.indices ?? primitive.attributes?.POSITION
+        const count = accessorIndex !== undefined ? glb.json.accessors?.[accessorIndex]?.count ?? 0 : 0
+        triangles += mode === 4 ? Math.floor(count / 3) : 0
+      }
+    }
+    if (triangles > budget.triangles) throw new Error(`${asset.id}: ${triangles} triangles exceeds the ${budget.triangles} budget.`)
+    results.push({
+      asset: asset.id,
+      role: asset.role,
+      megabytes: Number((info.size / 1024 / 1024).toFixed(2)),
+      triangles,
+      materials: glb.json.materials.length,
+      textures: glb.json.images.length,
+      license: manifest.license,
+    })
+  }
+  return results
+}
+
+async function validateWorldManifest(assetResults) {
+  const manifest = JSON.parse(await readFile(path.join(root, 'public/models/world/asset-manifest.json'), 'utf8'))
+  const entries = [...(manifest.players || []), ...(manifest.pets || [])]
+  if (entries.length !== assetResults.length) {
+    throw new Error(`World asset manifest lists ${entries.length} assets; validator found ${assetResults.length}.`)
+  }
+  for (const result of assetResults) {
+    const entry = entries.find(candidate => candidate.id === result.asset)
+    if (!entry) throw new Error(`World asset manifest is missing ${result.asset}.`)
+    const expectedGlb = `${result.asset.startsWith('player_') ? 'characters' : 'pets'}/${result.asset}.glb`
+    if (entry.glb !== expectedGlb) throw new Error(`${result.asset}: manifest glb path is stale.`)
+    if (entry.bones !== result.bones) throw new Error(`${result.asset}: manifest bones ${entry.bones} != runtime ${result.bones}.`)
+    if (entry.triangles !== result.triangles) throw new Error(`${result.asset}: manifest triangles ${entry.triangles} != runtime ${result.triangles}.`)
+    const manifestClips = [...(entry.clips || [])].sort()
+    const runtimeClips = [...result.clipNames].sort()
+    if (manifestClips.length !== runtimeClips.length || manifestClips.some((clip, index) => clip !== runtimeClips[index])) {
+      throw new Error(`${result.asset}: manifest clip list differs from the runtime GLB.`)
+    }
+    if (entry.source !== result.sourceBlend) throw new Error(`${result.asset}: manifest source path is stale.`)
+  }
+}
+
 const results = []
 for (const base of playerFiles) results.push(await validateAsset(base, characters, playerClips, playerJoints, 45))
 for (const base of petFiles) results.push(await validateAsset(base, pets, petClips, petJoints, 43))
+const externalResults = await validateExternalAssets()
+await validateWorldManifest(results)
 
-console.table(results)
+const printableResults = results.map(result => {
+  const row = { ...result }
+  delete row.clipNames
+  return row
+})
+console.table(printableResults)
 console.log(`Validated ${results.length} Blender-authored world assets.`)
+console.table(externalResults)
+console.log(`Validated ${externalResults.length} CC0 external world props, embedded textures, Meshopt compression, and size budgets.`)

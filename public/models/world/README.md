@@ -12,16 +12,14 @@ pets/
   pet_rabbit.glb
   pet_bear.glb
   pet_cat.glb
-source/
-  player_a.blend
-  player_b.blend
-  player_c.blend
-  pet_fox.blend
-  pet_rabbit.blend
-  pet_bear.blend
-  pet_cat.blend
+props/
+  bench_painted.glb
+  street_lamp_01.glb
+  rock_07.glb
 asset-manifest.json
 ```
+
+Editable Blender sources live in `assets/blender-source/`, outside the public runtime tree.
 
 Player clips:
 
@@ -46,5 +44,7 @@ Validate:
 ```bash
 npm run validate:assets
 ```
+
+The `props/` catalog contains selected CC0 Poly Haven assets with embedded 1K PBR textures and Meshopt compression. Selection rules, attribution, and size budgets are documented in `docs/EXTERNAL-ASSET-POLICY.md`.
 
 Asset rules and production targets are defined in `docs/ASSET_PIPELINE.md` and `docs/ANIMATION_SYSTEM.md`.

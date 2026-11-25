@@ -8,7 +8,7 @@
       "id": "player_a",
       "glb": "characters/player_a.glb",
       "blend": "source/player_a.blend",
-      "bones": 21,
+      "bones": 45,
       "clips": [
         "Idle",
         "Walk",
@@ -25,14 +25,15 @@
         "Point",
         "Throw"
       ],
-      "triangles": 27988,
-      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
+      "triangles": 33864,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning",
+      "source": "assets/blender-source/player_a.blend"
     },
     {
       "id": "player_b",
       "glb": "characters/player_b.glb",
       "blend": "source/player_b.blend",
-      "bones": 21,
+      "bones": 45,
       "clips": [
         "Idle",
         "Walk",
@@ -49,14 +50,15 @@
         "Point",
         "Throw"
       ],
-      "triangles": 27988,
-      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
+      "triangles": 33860,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning",
+      "source": "assets/blender-source/player_b.blend"
     },
     {
       "id": "player_c",
       "glb": "characters/player_c.glb",
       "blend": "source/player_c.blend",
-      "bones": 21,
+      "bones": 45,
       "clips": [
         "Idle",
         "Walk",
@@ -73,8 +75,9 @@
         "Point",
         "Throw"
       ],
-      "triangles": 28138,
-      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
+      "triangles": 34016,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning",
+      "source": "assets/blender-source/player_c.blend"
     }
   ],
   "pets": [
@@ -82,7 +85,7 @@
       "id": "pet_fox",
       "glb": "pets/pet_fox.glb",
       "blend": "source/pet_fox.blend",
-      "bones": 24,
+      "bones": 43,
       "clips": [
         "Idle",
         "Walk",
@@ -97,14 +100,15 @@
         "Beg",
         "Spin"
       ],
-      "triangles": 23224,
-      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
+      "triangles": 24184,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning",
+      "source": "assets/blender-source/pet_fox.blend"
     },
     {
       "id": "pet_rabbit",
       "glb": "pets/pet_rabbit.glb",
       "blend": "source/pet_rabbit.blend",
-      "bones": 24,
+      "bones": 43,
       "clips": [
         "Idle",
         "Walk",
@@ -119,14 +123,15 @@
         "Beg",
         "Spin"
       ],
-      "triangles": 22704,
-      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
+      "triangles": 23664,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning",
+      "source": "assets/blender-source/pet_rabbit.blend"
     },
     {
       "id": "pet_bear",
       "glb": "pets/pet_bear.glb",
       "blend": "source/pet_bear.blend",
-      "bones": 24,
+      "bones": 43,
       "clips": [
         "Idle",
         "Walk",
@@ -141,14 +146,15 @@
         "Beg",
         "Spin"
       ],
-      "triangles": 22704,
-      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
+      "triangles": 23664,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning",
+      "source": "assets/blender-source/pet_bear.blend"
     },
     {
       "id": "pet_cat",
       "glb": "pets/pet_cat.glb",
       "blend": "source/pet_cat.blend",
-      "bones": 24,
+      "bones": 43,
       "clips": [
         "Idle",
         "Walk",
@@ -163,12 +169,14 @@
         "Beg",
         "Spin"
       ],
-      "triangles": 23222,
-      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning"
+      "triangles": 24184,
+      "surfaceMethod": "voxel remesh + Catmull-Clark refinement + target decimation + distance-weighted skinning",
+      "source": "assets/blender-source/pet_cat.blend"
     }
   ],
   "triangleBudgets": {
     "playerLod0": 35000,
     "petLod0": 25000
-  }
+  },
+  "externalProps": "assets/external-assets.json"
 }

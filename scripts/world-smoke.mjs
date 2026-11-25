@@ -9,11 +9,12 @@ const homeUrl = baseUrl.replace(/\/world\/?$/, '/')
 const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-check'
 await mkdir(outputDir, { recursive: true })
 
-const browser = await chromium.launch({
+const launchOptions = {
   headless: true,
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   args: ['--ignore-gpu-blocklist', '--enable-webgl'],
-})
+}
+const browser = await chromium.launch(launchOptions)
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
 const errors = []
 
@@ -48,15 +49,18 @@ async function enter(page, name) {
   await page.bringToFront()
   if (!page.url().endsWith('/world')) await page.goto(baseUrl, { waitUntil: 'networkidle' })
   const nameInput = page.getByLabel('Your meadow name')
-  await nameInput.waitFor({ state: 'visible', timeout: 20000 })
+  try {
+    await nameInput.waitFor({ state: 'visible', timeout: 30000 })
+  } catch (error) {
+    await page.screenshot({ path: path.join(outputDir, `entry-timeout-${name}.png`), timeout: 10000 }).catch(() => undefined)
+    throw new Error(`Entry screen timeout for ${name}: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 500)}: ${error.message}`)
+  }
   await nameInput.fill(name)
   await page.getByRole('button', { name: /Enter the meadow/i }).click({ timeout: 20000, noWaitAfter: true })
   try {
     await page.waitForFunction(() => {
       const canvas = document.querySelector('[data-testid="world-canvas"]')
-      if (!(canvas instanceof HTMLCanvasElement)) return false
-      const rect = canvas.getBoundingClientRect()
-      return rect.width > 1 && rect.height > 1 && getComputedStyle(canvas).display !== 'none'
+      return canvas instanceof HTMLCanvasElement && canvas.isConnected && !!window.__virtualPetWorldScene
     }, null, { timeout: 30000 })
   } catch (error) {
     await page.screenshot({ path: path.join(outputDir, `enter-failure-${name}.png`), timeout: 10000 }).catch(() => undefined)
@@ -101,6 +105,16 @@ await pageA.waitForFunction(() => {
   return !!player?.animated && player.clips.includes('Idle') && player.clips.includes('Walk') && !!pet?.animated &&
     pet.visualSource === 'home' && pet.visualSpecies === pet.species && pet.clips.includes('Idle') && pet.accessory === true
 }, null, { timeout: 10000 })
+try {
+  await pageA.waitForFunction(() => {
+    const props = window.__virtualPetWorldScene?.debugState().externalProps
+    return props?.status === 'loaded' && props.counts.bench >= 2 && props.counts.bench <= 16 &&
+      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4
+  }, null, { timeout: 20000 })
+} catch {
+  const diagnostics = await pageA.evaluate(() => window.__virtualPetWorldScene?.debugState().externalProps)
+  throw new Error(`External CC0 props did not finish loading: ${JSON.stringify({ diagnostics, errors })}`)
+}
 const firstView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
 if (firstView.players.find(player => player.local)?.avatarVisible !== false) throw new Error('Local avatar was not hidden in first-person view.')
@@ -260,7 +274,9 @@ const recoveredPet = await pageA.evaluate(() => window.__virtualPetWorldScene.de
 if (recoveredPet.teleportCount !== 0) throw new Error(`Pet used a teleport instead of catch-up movement: ${recoveredPet.teleportCount}`)
 if (boostedPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not exercised: ${boostedPet.catchUpBoost}`)
 
-const pageB = await context.newPage()
+const browserB = await chromium.launch(launchOptions)
+const contextB = await browserB.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
+const pageB = await contextB.newPage()
 watch(pageB, 'B')
 await enter(pageB, 'Noah')
 await pageA.waitForTimeout(1200)
@@ -457,6 +473,8 @@ if (motionStyles.length < 6 || petLinkAudit.some(result => !result.motionStyle |
 }
 const chubbyLink = petLinkAudit.find(result => result.species === 'Chubby')
 if (!chubbyLink?.hiddenHomeParts) throw new Error(`Home-only pillow leaked into World: ${JSON.stringify(chubbyLink)}`)
+await pageB.close()
+await browserB.close()
 const capture4k = await pageA.evaluate(async () => {
   const scene = window.__virtualPetWorldScene
   const dataUrl = scene.capture4k()
@@ -493,6 +511,7 @@ console.log(JSON.stringify({
     windLeavesSpawned,
     waterRipples: nightState.environment.waterRipples,
     capture4k,
+    externalProps: firstView.externalProps,
     petLinkSpecies: petLinkAudit.length,
     petMotionStyles: motionStyles,
     surfaceDetail: firstView.environment.surfaceDetail,

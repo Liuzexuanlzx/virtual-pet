@@ -13,9 +13,10 @@ The project now has a coherent vertical slice:
 - all 10 Home pet identities preserved in World;
 - seven movement styles and a shared action library;
 - static and dynamic collision separation;
-- 230 collidable world objects;
+- 236 collidable world objects;
 - wind, leaves, clouds, shore foam, ripples, and weather;
-- Meshopt-compressed assets and a 4K capture path;
+- curated CC0 Poly Haven hero props with embedded 1K PBR textures and procedural fallbacks;
+- Meshopt-compressed assets, background-tab throttling, and a real 4K capture path;
 - automated visual, browser, networking, and load tests.
 
 That is stronger than a typical course prototype. It is still not a maintainable public commercial service because identity, moderation, live operations, production content, and device-performance evidence are not implemented.
@@ -27,7 +28,7 @@ That is stronger than a typical course prototype. It is still not a maintainable
 | Pet identity continuity | All 10 Home species use the same model and accessory placement in World | Same avatar asset, exact animation retargeting, cosmetics and ownership across all game modes | Small to medium |
 | Pet animation | Procedural gait library with visible action states | Authored skeletons, animation blend spaces, facial controls, turn/stop/land transitions, contact IK | Large |
 | Character art | Generated low-poly meshes with runtime micro-normals | Hand-authored silhouettes, UV/PBR sets, fur cards or shells, cloth, authored LODs | Very large |
-| World art | Improved procedural hero props, foliage, mounds and clouds | Authored modular kits, consistent texel density, decals, set dressing passes, LOD/impostors | Very large |
+| World art | Improved procedural set plus selected CC0 1K PBR hero props | Authored modular kits, consistent texel density, decals, set dressing passes, LOD/impostors | Large to very large |
 | Water | Animated PBR ripples, roughness, foam and expanding rings | Screen-space or planar reflections, refraction/depth absorption, flow maps, shoreline interaction | Large |
 | Wind | Animated foliage shader plus bounded falling-leaf gusts | Layered wind fields, vegetation response, debris, cloth, audio synchronization | Medium to large |
 | Collision | 2D capsules/circles, static grid and multi-pass separation | Capsule sweep, height fields, slopes, step/seat support, dynamic prop response, server validation | Large |
@@ -48,8 +49,9 @@ That is stronger than a typical course prototype. It is still not a maintainable
 - The Home-to-World state continuity is a real product idea, not just a technical demo.
 - Species identity now survives the transition instead of collapsing into four generic rigs.
 - The server's bucketed interest index is a sensible foundation for higher population.
-- Asset compression and build hygiene show production-minded engineering.
-- The test suite covers visual silhouettes, collision, networking, compression, 4K output and common regressions.
+- The external-asset intake now has provenance, license, embedded-texture, compression and size gates rather than ad hoc downloads.
+- Asset compression, background-tab throttling and build hygiene show production-minded engineering.
+- The test suite covers visual silhouettes, collision, networking, external props, compression, 4K output and common regressions.
 
 ## What Still Prevents A Commercial Claim
 
@@ -68,7 +70,7 @@ That is stronger than a typical course prototype. It is still not a maintainable
 2. Character faces, hands, fur and clothing remain far below authored commercial assets.
 3. Terrain is mostly flat and collision does not support slopes or seats.
 4. Water does not reflect the world or refract submerged geometry.
-5. Props and terrain still reveal procedural assembly at close range.
+5. Hero props now have authored PBR detail, but most of the world still reveals procedural assembly at close range.
 6. Trees, foliage and character LODs are not production-ready.
 7. No authored quests, social progression, daily cadence, or memorable NPC narrative.
 
@@ -85,7 +87,7 @@ The existing 100-project research is useful when adopted as concrete capability,
 
 - Three.js `Water.js` (MIT): evaluate planar reflection for Moon Lake with a lower-resolution reflection target and automatic disable on low-end devices.
 - Recast Navigation: replace steering-only pet movement with a real NavMesh when terrain and authored obstacles stabilize.
-- glTF-Transform and Meshopt: continue as the required post-export pipeline; add LOD generation and texture budgets.
+- glTF-Transform and Meshopt: continue as the required post-export pipeline; external texture and size budgets are now enforced, while generated LODs remain future work.
 - Colyseus/geckos patterns: retain replaceable snapshots, bounded queues and deltas; add server movement envelopes.
 - Auth.js/Supabase/GitHub OAuth: implement identity as infrastructure rather than custom password handling.
 - HF smoke-plume and particle studies: keep particle density bounded and test overdraw on real devices.

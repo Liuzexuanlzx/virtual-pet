@@ -60,6 +60,20 @@ Minimum vertical-slice package:
 - collision meshes and environment sockets;
 - at least three LODs for trees and large props.
 
+### Curated external props
+
+High-exposure props can use vetted CC0 assets when they materially improve surface detail, silhouette, or material response. They do not replace identity characters and do not become a blanket substitute for the modular kit.
+
+- Provider and license: Poly Haven, CC0-1.0 only.
+- Runtime texture tier: 1K PBR.
+- Hero replacement scope: main route, plaza, pond, and other deliberate focal areas.
+- Fallback: procedural geometry must remain available when a request fails.
+- Catalog: `assets/external-assets.json`.
+- Fetch and optimize: `npm run assets:external`.
+- Acceptance and current exclusions: `docs/EXTERNAL-ASSET-POLICY.md`.
+
+Large source downloads are cached under `.cache/external-assets/` and never committed. Runtime GLBs, embedded textures, file-size limits, triangle limits, and Meshopt compression are enforced by `npm run validate:assets`.
+
 ## Blender conventions
 
 ```text

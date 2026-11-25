@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "provider": "Poly Haven",
+  "license": "CC0-1.0",
+  "resolution": "1k",
+  "assets": [
+    {
+      "id": "painted_wooden_bench",
+      "name": "Painted Wooden Bench",
+      "author": "Kirill Sannikov",
+      "source": "https://polyhaven.com/a/painted_wooden_bench",
+      "output": "bench_painted.glb",
+      "role": "bench"
+    },
+    {
+      "id": "street_lamp_01",
+      "name": "Street Lamp 01",
+      "author": "Josh Dean",
+      "source": "https://polyhaven.com/a/street_lamp_01",
+      "output": "street_lamp_01.glb",
+      "role": "hero-lamp"
+    },
+    {
+      "id": "rock_07",
+      "name": "Rock 07",
+      "author": "Jenelle van Heerden",
+      "source": "https://polyhaven.com/a/rock_07",
+      "output": "rock_07.glb",
+      "role": "hero-rock"
+    }
+  ]
+}

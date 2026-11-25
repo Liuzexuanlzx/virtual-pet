@@ -13,6 +13,7 @@
     "assets:build": "blender --background --factory-startup --python scripts/blender/generate_player_assets.py && blender --background --factory-startup --python scripts/blender/generate_pet_assets.py && npm run assets:optimize",
     "assets:mouths": "node scripts/generate-mouths.mjs",
     "assets:optimize": "node scripts/optimize-models.mjs",
+    "assets:external": "node scripts/fetch-external-assets.mjs && npm run assets:optimize",
     "validate:assets": "node scripts/validate-world-assets.mjs",
     "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs",
     "smoke:character": "node scripts/character-smoke.mjs",

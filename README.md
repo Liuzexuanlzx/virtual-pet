@@ -96,9 +96,11 @@ For the current account and password decision, see [Identity And Password Manage
 - Ten species use separate movement profiles: trot, hop, waddle, prowl, hover, wriggle and scurry.
 - World rendering keeps adaptive real-time resolution while the photo action renders a true 3840x2160 PNG.
 - Crystal Falls uses a dynamic water-ribbon shader, foam, looping mist, and layered rock forms.
+- Selected CC0 Poly Haven hero props add authored 1K PBR detail to two plaza/rest benches, five fountain-area lamps, and six pond/lake bank rocks while batched procedural geometry remains the fallback and distant set.
 - Deterministic residents, perched birds, and small environmental props add life without desynchronizing clients.
 - Static meshes batch by material, reducing draw calls for trees, rocks, fences, and decorations.
 - Adaptive render resolution raises the high-DPI ceiling when possible and quickly lowers render cost when FPS falls.
+- Background tabs pause world updates and composer rendering instead of competing with the foreground world for CPU, GPU memory, or WebGL command time.
 - Shadow-map size also follows the quality tier so input and animation updates do not wait for expensive rendering.
 - The third-person camera uses collider sweeps and stabilizes frame-rate-dependent interpolation.
 
@@ -137,9 +139,9 @@ npm run smoke:load
 
 - `check:english`: rejects CJK text in tracked source, documentation, UI strings, and repository-facing configuration.
 - `check:data`: validates zone, POI, resident, route, map, weather, and chat contracts.
-- `validate:assets`: validates GLB structure, skins, clips, materials, triangle budgets, per-vertex four-bone weight normalization, joint indices, and Blender source files.
+- `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K textures, Meshopt compression, triangle limits and file-size budgets for external props.
 - `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
-- `smoke:world`: verifies Home feeding, state carry-over, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, speech, cross-tab chat, weather, and shared activity.
+- `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, speech, dual-browser chat, weather, shared activity, and true 4K capture.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
@@ -169,6 +171,7 @@ src/
     firstPersonView.ts          First-person arms, cuffs, hands, action poses
     worldBuilders.ts            Environment, batching, weather, vegetation
     worldAssets.ts              GLB loading, tinting, accessories, skinning
+    worldProps.ts               Curated CC0 prop loading and fallback replacement
 server/
   world-server.mjs              Presence, interest, locks, meta, metrics
 scripts/
@@ -177,6 +180,7 @@ scripts/
   resolution-smoke.mjs          Adaptive-resolution test
   ws-smoke.mjs                  Two-context WebSocket test
   ws-load.mjs                   Configurable interest, delta, and backpressure load test
+  fetch-external-assets.mjs     Reproducible Poly Haven catalog fetch pipeline
   validate-world-assets.mjs     GLB, skinning, clip, and triangle validation
 ```
 
@@ -217,6 +221,8 @@ The repository cleanup, algorithmic optimizations, payload reduction, and launch
 
 A critical commercial comparison covering art, animation, physics, water, networking, identity, operations and content scale is documented in [docs/COMMERCIAL-GAP.md](docs/COMMERCIAL-GAP.md).
 
+External asset acceptance, provenance, rejected candidates and runtime budgets are documented in [docs/EXTERNAL-ASSET-POLICY.md](docs/EXTERNAL-ASSET-POLICY.md).
+
 This is still not a market-ready product. The world is primarily procedural low-poly art, and the characters remain generated skinned assets without hand-sculpted detail, production UVs, facial blend shapes, cloth simulation, a complete NavMesh, or a hand-authored animation state machine.
 
 ## Blender Assets
@@ -230,6 +236,7 @@ This is still not a market-ready product. The world is primarily procedural low-
 ```bash
 npm run assets:build
 npm run assets:optimize
+npm run assets:external
 npm run check:compression
 npm run validate:assets
 ```
@@ -252,7 +259,7 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 - Home-world identity now matches all 10 species. The remaining animation gap is that the shared Home models use a procedural world-action layer instead of per-species production skeletal clips.
 - Pet movement uses steering and collision push-out, not NavMesh or IK.
 - Chat has length/rate/server limits but no moderation or back-office workflow.
-- Most architecture is open procedural scenery and does not meet commercial close-up asset standards.
+- Most architecture remains open procedural scenery. Curated CC0 props improve focal areas, but the full world does not yet meet commercial close-up asset standards.
 
 ## Asset Credits
 
@@ -260,3 +267,4 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 - `public/models/bitsy.LICENSE.txt`
 - `public/models/chubby_cat.LICENSE.txt`
 - `public/models/open-mouth/README.md`
+- `assets/external-assets.json` and `docs/EXTERNAL-ASSET-POLICY.md` for CC0 Poly Haven props

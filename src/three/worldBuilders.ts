@@ -1101,14 +1101,19 @@ function addLeafBurst(center: THREE.Vector3, radius: number, leafIndex: number, 
   }
 }
 
-function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0) {
+function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0, hero = false) {
   if (!placementClear(x, z, 1.0, 'bench')) return new THREE.Group()
   const wood = activeBuild?.woodMaterial ?? standardMaterial('#a47851', 0.95)
   const metal = activeBuild?.benchMetalMaterial ?? standardMaterial('#3f504b', 0.55, 0.15)
   const cushion = activeBuild?.benchCushionMaterial ?? standardMaterial('#708878', 0.94)
   const group = new THREE.Group()
+  group.name = 'bench-fallback'
   group.position.set(x, 0, z)
   group.rotation.y = rotationY
+  if (hero) {
+    group.userData.externalReplacement = 'bench'
+    group.userData.keepDynamic = true
+  }
   addBox(group, wood, 0, 0.4, 0, 1.72, 0.14, 0.5)
   for (let slat = 0; slat < 5; slat++) {
     addBox(group, wood, 0, 0.5, -0.19 + slat * 0.095, 1.52, 0.065, 0.075)
@@ -1192,24 +1197,33 @@ function makeMeadowMound(root: THREE.Group, x: number, z: number, radius = 2.1, 
 function makeLamp(root: THREE.Group, x: number, z: number) {
   if (!placementClear(x, z, 0.16, 'lamp')) return new THREE.PointLight('#ffd98f', 0, 0, 2)
   const metal = standardMaterial('#344b47', 0.5, 0.2)
-  addCylinder(root, metal, x, 1.15, z, 0.045, 0.07, 2.3, 10)
+  const group = new THREE.Group()
+  group.position.set(x, 0, z)
+  const hero = Math.hypot(x, z) < 12
+  if (hero) {
+    group.name = 'lamp-hero-fallback'
+    group.userData.externalReplacement = 'heroLamp'
+    group.userData.keepDynamic = true
+  }
+  root.add(group)
+  addCylinder(group, metal, 0, 1.15, 0, 0.045, 0.07, 2.3, 10)
   const cap = addMesh(
-    root,
+    group,
     new THREE.ConeGeometry(0.24, 0.28, 18, 1, true),
     standardMaterial('#d9b77b', 0.55, 0.12),
-    V3(x, 2.3, z),
+    V3(0, 2.3, 0),
   )
   cap.castShadow = true
   const globe = addMesh(
-    root,
+    group,
     new THREE.SphereGeometry(0.16, 18, 12),
     new THREE.MeshStandardMaterial({ color: '#fff1bf', emissive: '#ffca6b', emissiveIntensity: 0.4, roughness: 0.3 }),
-    V3(x, 2.13, z),
+    V3(0, 2.13, 0),
   )
   globe.castShadow = false
   const light = new THREE.PointLight('#ffd98f', 0.65, 7, 2)
-  light.position.set(x, 2.12, z)
-  root.add(light)
+  light.position.set(0, 2.12, 0)
+  group.add(light)
   registerCollider(x, z, 0.16, 'lamp', 0.22, 2.7)
   return light
 }
@@ -1223,6 +1237,7 @@ function makeRock(
   scaleZ: number,
   rotationY = 0,
   seed = 0,
+  hero = false,
 ) {
   if (!placementClear(x, z, Math.max(scaleX, scaleZ) * 0.76, 'rock')) return null
   const geometry = new THREE.DodecahedronGeometry(1, 1)
@@ -1246,6 +1261,12 @@ function makeRock(
   )
   rock.castShadow = true
   rock.receiveShadow = true
+  if (hero) {
+    rock.name = 'rock-hero-fallback'
+    rock.userData.externalReplacement = 'heroRock'
+    rock.userData.keepDynamic = true
+    rock.userData.targetDiameter = Math.max(scaleX, scaleZ) * 2.35
+  }
   if (Math.max(scaleX, scaleZ) > 0.28) registerCollider(x, z, Math.max(scaleX, scaleZ) * 0.76, 'rock', Math.max(scaleX, scaleZ) * 0.9, scaleY * 2.15)
   return rock
 }
@@ -1719,7 +1740,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     new THREE.Euler(0, Math.PI / 4, 0),
   )
   canopy.rotation.y = Math.PI / 4
-  for (const x of [9.1, 11, 12.9]) makeBench(root, x, -1.4, Math.PI)
+  for (const x of [9.1, 11, 12.9]) makeBench(root, x, -1.4, Math.PI, x === 11)
 
   // Pond.
   addCircle(root, stone, 0, 0.03, -13, 5.2, 64)
@@ -1736,6 +1757,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     const size = 0.24 + (i % 4) * 0.04
     makeRock(root, Math.cos(angle) * radius, -13 + Math.sin(angle) * radius, size, size * (0.7 + (i % 3) * 0.15), size * (0.85 + (i % 2) * 0.2), angle, 600 + i)
   }
+  makeRock(root, -5.7, -13, 0.52, 0.42, 0.58, 0.4, 651, true)
+  makeRock(root, 5.7, -13, 0.5, 0.38, 0.55, -0.3, 652, true)
   for (const [x, z] of [[-1.8, -12.4], [1.7, -14.2], [0.5, -10.9]]) {
     addCircle(root, standardMaterial('#82a76f', 0.9), x, 0.075, z, 0.4 + Math.abs(x) * 0.06, 24)
     addMesh(root, new THREE.IcosahedronGeometry(0.08, 0), pink, V3(x + 0.08, 0.1, z)).castShadow = false
@@ -1887,6 +1910,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     const size = 0.28 + (i % 4) * 0.05
     makeRock(root, Math.cos(angle) * radius, -43 + Math.sin(angle) * radius, size, size * (0.62 + (i % 3) * 0.12), size * 0.9, angle, 800 + i)
   }
+  makeRock(root, -11.7, -43, 0.62, 0.48, 0.68, 0.5, 851, true)
+  makeRock(root, 11.7, -43, 0.58, 0.44, 0.64, -0.4, 852, true)
   for (let i = 0; i < 12; i++) {
     const x = -1.1 + (i % 4) * 0.72
     const z = -34.7 - Math.floor(i / 4) * 2.1
@@ -2098,6 +2123,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     const size = 0.28 + (i % 4) * 0.06
     makeRock(root, 23.6 + Math.cos(angle) * radius, -57.4 + Math.sin(angle) * radius, size, size * (0.7 + (i % 3) * 0.16), size, angle, 900 + i)
   }
+  makeRock(root, 18.2, -57.4, 0.54, 0.42, 0.6, 0.3, 951, true)
+  makeRock(root, 29, -57.4, 0.56, 0.45, 0.62, -0.25, 952, true)
   const cliffRock = stone.clone()
   cliffRock.color.set('#98968b')
   cliffRock.roughness = 1
@@ -2205,7 +2232,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   ] as const) makeTree(root, x, z, scale, tone)
 
   // Benches, lamps and signage.
-  for (const [x, z, yaw] of [[-3, 7.8, 0], [3, 4.7, Math.PI], [-4, 2.7, Math.PI], [4.8, 0.8, 0]]) makeBench(root, x, z, yaw)
+  makeBench(root, -3, 7.8, 0, true)
+  makeBench(root, 3, 4.7, Math.PI, true)
+  makeBench(root, -4, 2.7, Math.PI)
+  makeBench(root, 4.8, 0.8, 0)
   for (const [x, z] of [[-6, 8], [6.2, 7.8], [-8.5, -6], [8.7, -6.7], [-14, 12.8], [15.5, 8.3], [0, -7.7], [0, 14.8], [-18, 16.8], [25, 22], [-17, -21], [25, -21], [-24, 15], [-31.5, -31.5], [31, -31.5], [-31, 31], [31, 31], [0, -35.8], [0, -51]]) {
     lampLights.push(makeLamp(root, x, z))
   }

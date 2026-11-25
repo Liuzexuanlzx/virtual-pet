@@ -6,6 +6,7 @@ import { readFile, rename, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 const checkOnly = process.argv.includes('--check')
+const force = process.argv.includes('--force')
 const minimumBytes = 128 * 1024
 const modelRoot = path.resolve('public/models')
 
@@ -44,6 +45,10 @@ for (const file of (await walk(modelRoot)).sort()) {
   const relative = path.relative(process.cwd(), file)
   if (checkOnly) {
     if (!usesMeshopt(bytes)) failures.push(relative)
+    continue
+  }
+  if (!force && usesMeshopt(bytes)) {
+    console.log(`${relative}: already Meshopt-compressed, skipped`)
     continue
   }
   const document = await io.read(file)

@@ -1,0 +1,55 @@
+# External Asset Policy
+
+External art is used selectively. It improves close-range material quality without replacing the project's identity characters or turning the world into an inconsistent asset pack.
+
+## Acceptance Rules
+
+- Only CC0-1.0 assets from Poly Haven may enter the runtime catalog.
+- Every asset must be listed in `assets/external-assets.json` with its author and canonical Poly Haven source URL.
+- Runtime textures use the 1K tier. Larger source textures stay in the ignored download cache and are never committed.
+- A selected asset must beat the procedural fallback at normal camera distance while staying inside its triangle, file-size, and draw-call budget.
+- The procedural fallback remains in code and remains visible if loading fails.
+- Character, pet, accessory, and Home identity assets stay first-party. External props cannot replace identity-bearing content.
+- A replacement must preserve the existing collider or be accompanied by a corrected collider.
+- Reused assets are repeated only as authored variation or intentional modular kits; a single hero prop must not be cloned across every matching slot.
+
+## Current Catalog
+
+| Asset | Author | Role | Runtime triangles | GLB size | Textures |
+|---|---|---:|---:|---:|---:|
+| Painted Wooden Bench | Kirill Sannikov | 2 plaza/rest hero benches | 630 | 1.88 MiB | 3 x 1K PBR |
+| Street Lamp 01 | Josh Dean | 5 fountain-area lamps | 30,610 | 1.52 MiB | 3 x 1K PBR |
+| Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 1.75 MiB | 3 x 1K PBR |
+
+The lamp and rock are hero assets because their silhouette or surface response is visible from the main first-person route. Ordinary benches, rocks, and lamps outside those focal areas continue to use batched procedural geometry.
+
+## Rejected Candidates
+
+- `tree_small_02`: approximately 4.65 million triangles. The silhouette improvement does not justify the frame-time and memory cost.
+- `stone_01`: approximately 72,000 triangles. It is unsuitable for repeated shoreline placement under the current instancing and draw-call budget.
+
+## Pipeline
+
+```bash
+npm run assets:external
+npm run validate:assets
+```
+
+`assets:external` downloads the selected glTF source packages into `.cache/external-assets/`, writes self-contained GLBs to `public/models/world/props/`, and applies Meshopt compression. The cache is git-ignored; only the manifest, reproducible fetch script, and final runtime GLBs are committed.
+
+`validate:assets` rejects:
+
+- non-CC0 manifests or non-Poly Haven source URLs;
+- missing or externally referenced textures;
+- GLBs without PBR materials, embedded images, or Meshopt compression;
+- assets above the per-role file-size and triangle budgets;
+- unsafe output paths or duplicate catalog IDs.
+
+## Runtime Contract
+
+- External props load asynchronously after the fog and collision layout are ready.
+- A failed request leaves the procedural fallback untouched.
+- External meshes cast and receive shadows and use anisotropic 1K textures.
+- Lamp replacements hide only the fallback mesh hierarchy; the original point light remains active for predictable lighting.
+- Rocks inherit the fallback location and target diameter, then are re-grounded from their own bounds.
+- Background tabs pause world updates and composer rendering so a second world tab does not monopolize the GPU.

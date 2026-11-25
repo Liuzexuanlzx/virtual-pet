@@ -46,6 +46,7 @@ import { FirstPersonView } from './firstPersonView'
 import { auditSurfaceMaterials } from './surfaceDetail'
 import { CollisionGrid } from './collision'
 import { petMotionFor, PET_ACTION_LIBRARY } from './petMotion'
+import { loadExternalWorldProps, placeExternalProp, type ExternalWorldProps } from './worldProps'
 
 interface WorldSceneOptions {
   sessionId: string
@@ -357,6 +358,8 @@ export class WorldScene {
   private effects: SpriteEffect[] = []
   private windLeaves: WindLeaf[] = []
   private nextWindGustAt = performance.now() + 7000
+  private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
+  private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0 }
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
   private ballFlight: BallFlight | null = null
   private selectedId: string | null = null
@@ -436,6 +439,7 @@ export class WorldScene {
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     this.environment = buildWorldEnvironment(this.scene)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
+    this.loadExternalProps()
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.setPixelRatio(this.qualityCeiling)
@@ -489,6 +493,39 @@ export class WorldScene {
     })
     entity.zoneId = 'plaza'
     entity.action = 'idle'
+  }
+
+  private loadExternalProps() {
+    this.externalPropsStatus = 'loading'
+    void loadExternalWorldProps().then((templates: ExternalWorldProps) => {
+      if (this.disposed) return
+      const fallbacks: Record<keyof ExternalWorldProps, THREE.Object3D[]> = {
+        bench: [],
+        heroLamp: [],
+        heroRock: [],
+      }
+      this.environment.root.traverse(object => {
+        const role = object.userData.externalReplacement as keyof ExternalWorldProps | undefined
+        if (role && fallbacks[role]) fallbacks[role].push(object)
+      })
+      for (const [role, objects] of Object.entries(fallbacks) as Array<[keyof ExternalWorldProps, THREE.Object3D[]]>) {
+        for (const fallback of objects) {
+          placeExternalProp(this.environment.root, templates[role], fallback, role)
+          if (role === 'heroLamp') {
+            fallback.traverse(object => {
+              if ((object as THREE.Mesh).isMesh) object.visible = false
+            })
+          } else {
+            fallback.visible = false
+          }
+          this.externalPropCounts[role] += 1
+        }
+      }
+      this.externalPropsStatus = 'loaded'
+    }).catch(error => {
+      this.externalPropsStatus = 'failed'
+      console.warn('External CC0 props failed to load; keeping procedural fallbacks', error)
+    })
   }
 
   private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
@@ -1101,6 +1138,10 @@ export class WorldScene {
       qualityCeiling: this.qualityCeiling,
       renderSize: [Math.round(this.viewWidth * this.qualityCeiling * this.resolutionScale), Math.round(this.viewHeight * this.qualityCeiling * this.resolutionScale)],
       capture4k: true,
+      externalProps: {
+        status: this.externalPropsStatus,
+        counts: this.externalPropCounts,
+      },
       windLeaves: this.windLeaves.length,
       effects: this.effects.length,
       speeches: [...this.speech.keys()],
@@ -2653,6 +2694,9 @@ export class WorldScene {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     const dt = Math.min(0.05, this.clock.getDelta())
+    // Hidden tabs keep their last authoritative snapshot, but must not compete
+    // with the foreground world for CPU, GPU memory, or WebGL command time.
+    if (document.visibilityState !== 'visible') return
     this.frameTimeMs = THREE.MathUtils.damp(this.frameTimeMs, dt * 1000, 7, dt)
     const now = performance.now()
     this.fpsFrames++
