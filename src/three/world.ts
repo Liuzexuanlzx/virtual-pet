@@ -245,7 +245,7 @@ const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'festival-green': { x: 2, y: 0, z: 51.2 },
   'lavender-farm': { x: -52.4, y: 0, z: 4.2 },
   'sunrise-terrace': { x: 50.1, y: 0, z: 8.2 },
-  'crystal-falls': { x: 22.5, y: 0, z: -53.8 },
+  'crystal-falls': { x: 23.4, y: 0, z: -50.8 },
 }
 
 const POI_CAMERA_YAW: Record<string, number> = {
@@ -308,6 +308,7 @@ export class WorldScene {
   private viewWidth = 1
   private viewHeight = 1
   private windStrength = 0.45
+  private currentWeather: WeatherMode = 'day'
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
@@ -937,6 +938,7 @@ export class WorldScene {
         activeClip: player.animated?.activeClip ?? '',
         groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
         lowestFootHeight: player.animated?.lowestFootHeight ?? null,
+        staticClearance: this.minStaticClearance(player.group.position, player.isLocal ? 0.33 : 0.32),
       })),
       pets: [...this.pets.values()].map(pet => ({
         id: pet.id,
@@ -956,11 +958,24 @@ export class WorldScene {
         activeClip: pet.animated?.activeClip ?? '',
         groundOffset: pet.animated?.groundOffset ?? pet.model.position.y,
         lowestFootHeight: pet.animated?.lowestFootHeight ?? null,
+        staticClearance: this.minStaticClearance(pet.group.position, 0.2),
       })),
       fps: this.fps,
       effects: this.effects.length,
       speeches: [...this.speech.keys()],
       colliders: this.environment.colliders.length,
+      weather: this.currentWeather,
+      environment: {
+        rainVisible: this.environment.rain.visible,
+        splashesVisible: this.environment.rainSplashes.visible,
+        firefliesVisible: this.environment.fireflies.visible,
+        sunIntensity: this.environment.sun.intensity,
+        hemiIntensity: this.environment.hemi.intensity,
+        lampIntensity: this.environment.lampLights[0]?.intensity ?? 0,
+        fogNear: this.scene.fog instanceof THREE.Fog ? this.scene.fog.near : null,
+        fogFar: this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : null,
+        poiRings: this.environment.poiRings.size,
+      },
     }
   }
 
@@ -1064,19 +1079,20 @@ export class WorldScene {
   }
 
   setWeather(weather: WeatherMode) {
+    this.currentWeather = weather
     const daytime = weather === 'day' || weather === 'sunset'
     const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
       day: { background: '#cfe4de', fog: '#d4e2d9', hemiSky: '#f7f3dd', hemiGround: '#638560', sun: '#fff4d2', hemi: 1.65, sunIntensity: 2.8 },
       sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe2bc', hemiGround: '#775f4a', sun: '#ffb876', hemi: 1.35, sunIntensity: 2.5 },
       rain: { background: '#9eafb3', fog: '#aab9bb', hemiSky: '#dce7e8', hemiGround: '#566b5d', sun: '#dce7e8', hemi: 1.0, sunIntensity: 0.7 },
-      night: { background: '#1d2b36', fog: '#243440', hemiSky: '#b5d2dd', hemiGround: '#1c2d2a', sun: '#9fb6d9', hemi: 0.5, sunIntensity: 0.4 },
+      night: { background: '#243947', fog: '#2d4451', hemiSky: '#b9d0df', hemiGround: '#344940', sun: '#d7e3ff', hemi: 1.05, sunIntensity: 0.72 },
     }
     const palette = palettes[weather]
     const skies: Record<WeatherMode, { top: string; horizon: string; sun: string }> = {
       day: { top: '#79adb9', horizon: '#e7edda', sun: '#fff1be' },
       sunset: { top: '#c9877f', horizon: '#f7c997', sun: '#ffd08a' },
       rain: { top: '#677c85', horizon: '#b8c5c5', sun: '#c6d6d8' },
-      night: { top: '#0f2032', horizon: '#39515d', sun: '#9bb9e3' },
+      night: { top: '#172d3d', horizon: '#556b79', sun: '#d4e5ff' },
     }
     const sky = skies[weather]
     this.environment.skyMaterial.uniforms.topColor.value.set(sky.top)
@@ -1090,7 +1106,7 @@ export class WorldScene {
     this.environment.sun.color.set(palette.sun)
     this.environment.sun.intensity = palette.sunIntensity
     this.environment.rim.color.set(weather === 'sunset' ? '#ffd4b5' : weather === 'night' ? '#9fbfe3' : '#e8f2ff')
-    this.environment.rim.intensity = daytime ? (weather === 'sunset' ? 0.75 : 0.62) : weather === 'night' ? 0.3 : 0.28
+    this.environment.rim.intensity = daytime ? (weather === 'sunset' ? 0.75 : 0.62) : weather === 'night' ? 0.44 : 0.28
     this.environment.lightning.intensity = 0
     this.windStrength = weather === 'rain' ? 1.35 : weather === 'night' ? 0.34 : weather === 'sunset' ? 0.42 : 0.56
     this.environment.rain.visible = weather === 'rain'
@@ -1100,7 +1116,7 @@ export class WorldScene {
       this.scene.fog.near = weather === 'rain' ? 30 : 52
       this.scene.fog.far = weather === 'rain' ? 108 : weather === 'night' ? 126 : 168
     }
-    for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.45 : 1.25
+    for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.55 : 1.85
   }
 
   setWaypoint(poiId: string | null) {
@@ -1359,6 +1375,15 @@ export class WorldScene {
     return position
   }
 
+  private minStaticClearance(position: THREE.Vector3, radius: number) {
+    let clearance = Number.POSITIVE_INFINITY
+    for (const collider of this.environment.colliders) {
+      const distance = Math.hypot(position.x - collider.x, position.z - collider.z)
+      clearance = Math.min(clearance, distance - collider.radius - radius)
+    }
+    return Number.isFinite(clearance) ? clearance : null
+  }
+
   private updateLocalPlayer(dt: number) {
     const player = this.players.get(this.localPlayerId)
     if (!player) return
@@ -1377,7 +1402,7 @@ export class WorldScene {
     if (moving) {
       const speed = running ? 6.6 : 3.9
       player.group.position.addScaledVector(direction, speed * dt)
-      this.resolvePosition(player.group.position)
+      this.resolvePosition(player.group.position, 0.33)
       this.resolveDynamicOverlap(this.localPlayerId, player.group.position, 0.33)
       const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(direction.x, direction.z)
       player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, this.viewMode === 'first' ? 0.28 : 0.18)
@@ -1404,6 +1429,7 @@ export class WorldScene {
       entity.walkPhase += dt * 7
     }
     if (!entity.isRemote) {
+      this.resolvePosition(entity.group.position, 0.32)
       this.updateBotPlayer(entity)
     }
   }

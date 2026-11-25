@@ -98,6 +98,16 @@ if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Erro
 if (firstView.players.find(player => player.local)?.avatarVisible !== false) throw new Error('Local avatar was not hidden in first-person view.')
 if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) throw new Error('Player Dance clip is missing.')
 if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')
+const localPlayer = firstView.players.find(player => player.local)
+const localPet = firstView.pets.find(pet => pet.local)
+for (const [label, entity] of [['player', localPlayer], ['pet', localPet]]) {
+  if (typeof entity?.lowestFootHeight !== 'number' || entity.lowestFootHeight < 0.02 || entity.lowestFootHeight > 0.35) {
+    throw new Error(`${label} foot grounding is invalid: ${entity?.lowestFootHeight}`)
+  }
+}
+if (firstView.colliders < 100) throw new Error(`World collision coverage is too sparse: ${firstView.colliders}`)
+const initialOverlaps = firstView.players.filter(player => player.visible && typeof player.staticClearance === 'number' && player.staticClearance < -0.045)
+if (initialOverlaps.length) throw new Error(`Residents spawned inside static colliders: ${JSON.stringify(initialOverlaps.map(player => ({ name: player.name, clearance: player.staticClearance })))}`)
 await pageA.getByRole('button', { name: 'Open actions' }).click()
 for (const label of ['Wave', 'Cheer', 'Dance', 'Point', 'Throw', 'Pet trick']) {
   await pageA.getByRole('button', { name: new RegExp(label, 'i') }).first().waitFor({ state: 'visible' })
@@ -120,12 +130,14 @@ await pageA.waitForFunction(() => {
   catch { return false }
 }, null, { timeout: 3000 })
 await capture(pageA, '02-world.png')
+const collisionStart = localPlayer.position
 await pageA.keyboard.down('w')
 await pageA.waitForTimeout(650)
 await pageA.waitForFunction(() => {
   const state = window.__virtualPetWorldScene?.debugState()
   return state?.players.find(player => player.local)?.activeClip === 'Walk'
 }, null, { timeout: 3000 })
+await pageA.waitForTimeout(1100)
 await pageA.keyboard.up('w')
 await pageA.waitForTimeout(250)
 const followState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
@@ -133,6 +145,11 @@ const followedPlayer = followState.players.find(player => player.local)
 const followedPet = followState.pets.find(pet => pet.local)
 const companionDistance = Math.hypot(followedPet.position.x - followedPlayer.position.x, followedPet.position.z - followedPlayer.position.z)
 if (companionDistance < 1.2 || companionDistance > 4.8) throw new Error(`First-person companion follow distance is out of range: ${companionDistance}`)
+const collisionTravel = Math.hypot(followedPlayer.position.x - collisionStart.x, followedPlayer.position.z - collisionStart.z)
+if (collisionTravel < 1) throw new Error(`Collision probe did not move the player far enough: ${collisionTravel}`)
+if (typeof followedPlayer.staticClearance !== 'number' || followedPlayer.staticClearance < -0.045) {
+  throw new Error(`Player penetrates a static collider after movement: ${followedPlayer.staticClearance}`)
+}
 
 const pageB = await context.newPage()
 watch(pageB, 'B')
@@ -202,13 +219,31 @@ await capture(pageB, '07-chat.png')
 const weatherButton = pageB.getByTitle(/Weather:/)
 const weatherTitle = await weatherButton.getAttribute('title')
 const weatherLabels = ['Clear afternoon', 'Golden hour', 'Soft rain', 'Lantern night']
+const weatherModes = ['day', 'sunset', 'rain', 'night']
 const currentWeatherIndex = weatherLabels.findIndex(label => weatherTitle?.includes(label))
 if (currentWeatherIndex < 0) throw new Error(`Could not read current weather from: ${weatherTitle}`)
 const expectedWeather = weatherLabels[(currentWeatherIndex + 1) % weatherLabels.length]
+const expectedWeatherMode = weatherModes[(currentWeatherIndex + 1) % weatherModes.length]
 await weatherButton.click()
 await pageA.waitForTimeout(900)
 const weatherTextA = await pageA.locator('body').innerText()
 if (!weatherTextA.includes(expectedWeather)) throw new Error(`Weather change ${expectedWeather} did not synchronize to the other world tab.`)
+
+await pageA.evaluate(() => window.__virtualPetWorldScene.setWeather('rain'))
+const rainState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+if (!rainState.environment.rainVisible || !rainState.environment.splashesVisible || rainState.environment.firefliesVisible) {
+  throw new Error(`Rain weather did not enable the expected effects: ${JSON.stringify(rainState.environment)}`)
+}
+if (typeof rainState.environment.fogFar !== 'number' || rainState.environment.fogFar > 110) throw new Error(`Rain fog distance is invalid: ${rainState.environment.fogFar}`)
+await pageA.evaluate(() => window.__virtualPetWorldScene.setWeather('night'))
+const nightState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+if (!nightState.environment.firefliesVisible || nightState.environment.rainVisible) {
+  throw new Error(`Night weather did not switch to the expected effects: ${JSON.stringify(nightState.environment)}`)
+}
+if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 20) {
+  throw new Error(`Night lighting or POI coverage is invalid: ${JSON.stringify(nightState.environment)}`)
+}
+await pageA.evaluate(mode => window.__virtualPetWorldScene.setWeather(mode), expectedWeatherMode)
 
 // Shared fetch activity visible in both tabs.
 await pageA.getByRole('button', { name: /Start fetch challenge/i }).click()
@@ -225,6 +260,16 @@ if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 console.log(JSON.stringify({
   ok: true,
   outputDir,
+  quality: {
+    colliders: firstView.colliders,
+    playerFootHeight: localPlayer.lowestFootHeight,
+    petFootHeight: localPet.lowestFootHeight,
+    collisionTravel,
+    finalStaticClearance: followedPlayer.staticClearance,
+    rainFogFar: rainState.environment.fogFar,
+    nightLampIntensity: nightState.environment.lampIntensity,
+    nightPoiRings: nightState.environment.poiRings,
+  },
   screenshots: [
     '00-home.png',
     '01-entry.png',
