@@ -281,6 +281,8 @@ A critical commercial comparison covering art, animation, physics, water, networ
 
 The frame-time, visual-LOD and multiplayer load-shedding budgets are documented in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
+The long-range roadmap and runtime-admission gate are documented in [docs/LONG-RANGE-ROADMAP.md](docs/LONG-RANGE-ROADMAP.md).
+
 Audio and model acceptance findings are recorded in [docs/AUDIO-MODEL-ACCEPTANCE-2026-11-26.md](docs/AUDIO-MODEL-ACCEPTANCE-2026-11-26.md).
 
 Recent rendering papers and the methods intentionally not adopted are reviewed in [docs/RENDERING-METHODS-2026-11-26.md](docs/RENDERING-METHODS-2026-11-26.md).
