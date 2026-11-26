@@ -74,16 +74,20 @@ The asset loader now supports incremental fetching with `EXTERNAL_ASSET_IDS` and
 
 Footsteps now use synthesized surface profiles for grass, stone, wood and path. Water has proximity gain and stereo panning. Weather, interaction and mute state remain separately testable.
 
+### 6. Hero-tree impostor LOD
+
+The three authored `Island Tree 02` placements now switch from a 57,151-triangle mesh to a camera-facing four-view impostor beyond 24 m. The impostor is a single alpha-tested quad backed by a generated 1024x256 RGBA atlas (377 KiB), so it avoids transparent sorting and does not cast shadows. Detail quality keeps the previous 48 m authored-mesh range, and a missing or failed atlas request leaves the procedural tree fallback visible. `smoke:world` verifies high, mid, distant and forced-fallback states; the same-run performance smoke measured 60.07 FPS, 16.65 ms mean and 18.6 / 24.3 ms p95 / p99.
+
 ## Current Budget Evidence
 
 | Metric | Result |
 |---|---:|
-| Standalone FPS | 59.51 |
-| Frame time | 16.80 ms |
-| Environment meshes | 308 |
+| Standalone FPS | 60.07 |
+| Frame time | 16.65 ms |
+| Environment meshes | 311 |
 | Transparent meshes | 38 |
 | Shadow casters | 217 |
-| Triangles | 1,005,089 |
+| Triangles | 1,005,095 |
 | External CC0 assets | 6 |
 | World normal-mapped materials | 23 / 81 |
 | World captures | 3840×2160 |

@@ -195,6 +195,24 @@ Current triangle budget:
 | Player | ~34k |
 | Pet | ~23k |
 
+### Hero-tree LOD
+
+`Island Tree 02` now has a generated impostor tier in addition to its authored LOD0:
+
+| Tier | Runtime cost | Use |
+|---|---:|---|
+| Authored LOD0 | 57,151 triangles | within 24 m |
+| Four-view impostor | 2 triangles + 1024x256 RGBA atlas | beyond 24 m |
+| Procedural fallback | low-poly tree | atlas missing, or beyond 48 m in Detail quality |
+
+The atlas contains camera-relative 0/90/180/270-degree views at 256 px per view. It is baked offline from the existing runtime GLB, so the browser does not simplify geometry or run neural inference. Regenerate it with:
+
+```bash
+npm run assets:hero-lod
+```
+
+The impostor faces the camera around the upright axis and selects the matching view tile. It does not cast shadows. `npm run validate:assets` enforces the 1024x256 RGBA layout and a 512 KiB budget; `smoke:world` checks high, impostor, distant-impostor and procedural-fallback states, including the measured triangle drop.
+
 Current source and export locations:
 
 ```text
@@ -229,6 +247,6 @@ Keep `.blend` sources under `assets/blender-source/`, never under `public/`.
 
 ## Current limitation
 
-The new assets are real skinned Blender assets with fused voxel-remeshed surfaces, Catmull-Clark refinement and target-driven decimation. Player skins now use a continuous core, overlapping shoulder joints and clothing overlap at all major transitions. Runtime tangent-space micro-normal maps add fur, fabric, skin, leather and ground microdetail without changing mesh budgets. The assets still do not include hand-sculpted facial detail, facial shape keys, authored fur/fabric PBR sets, high-fidelity hair, cloth simulation, or per-species mesh LODs.
+The new assets are real skinned Blender assets with fused voxel-remeshed surfaces, Catmull-Clark refinement and target-driven decimation. Player skins now use a continuous core, overlapping shoulder joints and clothing overlap at all major transitions. Runtime tangent-space micro-normal maps add fur, fabric, skin, leather and ground microdetail without changing mesh budgets. Hero trees now have a measured impostor LOD; character assets still do not include hand-sculpted facial detail, facial shape keys, authored fur/fabric PBR sets, high-fidelity hair, cloth simulation, or per-species mesh LODs.
 
 The next milestone is therefore **asset refinement**, not another runtime-only visual pass.

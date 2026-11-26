@@ -116,10 +116,24 @@ try {
   throw new Error(`External CC0 props did not finish loading: ${JSON.stringify({ diagnostics, errors })}`)
 }
 const firstView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+const externalLodsMidHero = await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(-79, 38))
 const externalLodsFar = await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(0, 0))
 const externalLodsNearHero = await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(-79, 70))
-if (!externalLodsFar.length || !externalLodsNearHero.some(lod => lod.highVisible && !lod.fallbackVisible)) {
-  throw new Error(`Hero-tree LOD toggle failed: ${JSON.stringify({ externalLodsFar, externalLodsNearHero })}`)
+const externalLodsWithoutImpostor = await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(-79, 15, false))
+if (firstView.heroTreeLodPolicy !== 'impostor' || !firstView.externalLods.some(lod => lod.midReady)) {
+  throw new Error(`Hero-tree impostor atlas did not load: ${JSON.stringify(firstView.externalLods)}`)
+}
+if (!externalLodsNearHero.some(lod => lod.level === 'high' && lod.highVisible && !lod.midVisible && !lod.fallbackVisible)) {
+  throw new Error(`Hero-tree high LOD failed: ${JSON.stringify(externalLodsNearHero)}`)
+}
+if (!externalLodsMidHero.some(lod => lod.level === 'impostor' && lod.midVisible && !lod.highVisible && lod.highTriangles > lod.midTriangles * 1000)) {
+  throw new Error(`Hero-tree impostor LOD failed: ${JSON.stringify(externalLodsMidHero)}`)
+}
+if (!externalLodsFar.some(lod => lod.level === 'impostor' && lod.midVisible && !lod.fallbackVisible)) {
+  throw new Error(`Hero-tree distant impostor LOD failed: ${JSON.stringify(externalLodsFar)}`)
+}
+if (!externalLodsWithoutImpostor.some(lod => lod.level === 'fallback' && lod.fallbackVisible && !lod.midVisible)) {
+  throw new Error(`Hero-tree procedural fallback failed: ${JSON.stringify(externalLodsWithoutImpostor)}`)
 }
 await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(0, 0))
 if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
@@ -593,7 +607,13 @@ console.log(JSON.stringify({
     environmentProbeBakes: nightState.environment.environmentProbeBakes,
     capture4k,
     externalProps: firstView.externalProps,
-    externalLods: externalLodsNearHero,
+    heroTreeLodPolicy: firstView.heroTreeLodPolicy,
+    externalLods: {
+      near: externalLodsNearHero,
+      mid: externalLodsMidHero,
+      far: externalLodsFar,
+      fallback: externalLodsWithoutImpostor,
+    },
     petLinkSpecies: petLinkAudit.length,
     petMotionStyles: motionStyles,
     seatInteraction: seatAudit,
