@@ -107,11 +107,26 @@ const WATER_AUDIO_SOURCES = [
   { x: 24, z: -58, range: 16 },
 ]
 
-function waterAudioLevel(position: WorldSnapshot['player']) {
-  return WATER_AUDIO_SOURCES.reduce((level, source) => {
+function footstepSurfaceForZone(zoneId: string) {
+  if (zoneId === 'plaza' || zoneId === 'stage') return 'stone' as const
+  if (zoneId === 'market-lane' || zoneId === 'sunrise-terrace') return 'path' as const
+  if (zoneId === 'willow-creek') return 'wood' as const
+  return 'grass' as const
+}
+
+function waterAudioMix(position: WorldSnapshot['player'], rotation: number) {
+  let nearest = WATER_AUDIO_SOURCES[0]
+  let nearestDistance = Number.POSITIVE_INFINITY
+  for (const source of WATER_AUDIO_SOURCES) {
     const distance = Math.hypot(position.x - source.x, position.z - source.z)
-    return Math.max(level, Math.max(0, 1 - distance / source.range))
-  }, 0)
+    if (distance < nearestDistance) {
+      nearest = source
+      nearestDistance = distance
+    }
+  }
+  const level = Math.max(0, 1 - nearestDistance / nearest.range)
+  const angle = Math.atan2(position.x - nearest.x, position.z - nearest.z)
+  return { level, pan: Math.sin(angle - rotation) }
 }
 
 function systemMessage(text: string): ChatMessage {
@@ -174,7 +189,9 @@ export default function World() {
 
   const localPlayerEntity = snapshot.entities.find(entity => entity.id === sessionId)
   const localPetEntity = snapshot.entities.find(entity => entity.id === selectedPetId)
-  const waterLevel = waterAudioLevel(snapshot.player)
+  const waterMix = waterAudioMix(snapshot.player, snapshot.playerRotation)
+  const waterLevel = waterMix.level
+  const waterPan = waterMix.pan
   const currentZone = WORLD_ZONES.find(zone => zone.id === snapshot.zoneId) ?? WORLD_ZONES[0]
   const presenceRef = useRef<PeerPresence | null>(null)
 
@@ -317,9 +334,9 @@ export default function World() {
     if (!entered || !audio) return
     audio.setWeather(weather)
     const action = localPlayerEntity?.action
-    audio.setMotion(action === 'walk' || action === 'run', action === 'run')
-    audio.setWaterProximity(waterLevel)
-  }, [entered, localPlayerEntity?.action, waterLevel, weather])
+    audio.setMotion(action === 'walk' || action === 'run', action === 'run', footstepSurfaceForZone(snapshot.zoneId))
+    audio.setWaterProximity(waterLevel, waterPan)
+  }, [entered, localPlayerEntity?.action, snapshot.playerRotation, snapshot.zoneId, waterLevel, waterPan, weather])
 
   useEffect(() => {
     localStorage.setItem(NAME_KEY, playerName)

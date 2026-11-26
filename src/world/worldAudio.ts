@@ -3,6 +3,7 @@ import type { WeatherMode } from './worldData'
 type AudioContextConstructor = typeof AudioContext
 
 export type WorldAudioCue = 'enter' | 'wave' | 'pet' | 'play' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick' | 'seat'
+export type FootstepSurface = 'grass' | 'stone' | 'wood' | 'path'
 
 export interface WorldAudioDebugState {
   started: boolean
@@ -10,7 +11,8 @@ export interface WorldAudioDebugState {
   weather: WeatherMode
   rainActive: boolean
   waterLevel: number
-  motion: { moving: boolean; running: boolean; cadenceMs: number }
+  waterPan: number
+  motion: { moving: boolean; running: boolean; cadenceMs: number; surface: FootstepSurface }
   lastCue: WorldAudioCue | null
   cueCount: number
   footstepCount: number
@@ -65,6 +67,7 @@ export class WorldAudio {
   private waterFilter: BiquadFilterNode | null = null
   private waterGain: GainNode | null = null
   private waterSource: AudioBufferSourceNode | null = null
+  private waterPanner: StereoPannerNode | null = null
   private padGain: GainNode | null = null
   private padTone: OscillatorNode | null = null
   private chirpTimer = 0
@@ -74,8 +77,10 @@ export class WorldAudio {
   private weather: WeatherMode = 'day'
   private weatherChangeCount = 0
   private waterLevel = 0
+  private waterPan = 0
   private moving = false
   private running = false
+  private surface: FootstepSurface = 'grass'
   private lastCue: WorldAudioCue | null = null
   private cueCount = 0
   private footstepCount = 0
@@ -134,11 +139,13 @@ export class WorldAudio {
       waterFilter.Q.value = 0.8
       const waterGain = context.createGain()
       waterGain.gain.value = 0
-      water.connect(waterFilter).connect(waterGain).connect(master)
+      const waterPanner = context.createStereoPanner()
+      water.connect(waterFilter).connect(waterGain).connect(waterPanner).connect(master)
       water.start()
       this.waterSource = water
       this.waterFilter = waterFilter
       this.waterGain = waterGain
+      this.waterPanner = waterPanner
 
       const pad = context.createOscillator()
       pad.type = 'sine'
@@ -224,8 +231,14 @@ export class WorldAudio {
   private playFootstep() {
     if (!this.context || this.muted) return
     this.footstepCount += 1
-    const level = this.running ? 0.014 : 0.009
-    this.tone(105 + Math.random() * 18, 64 + Math.random() * 10, 0.07, level, 0, 'triangle')
+    const profile = {
+      grass: { level: 0.008, start: 92, end: 58, type: 'sine' as OscillatorType },
+      stone: { level: 0.012, start: 210, end: 116, type: 'triangle' as OscillatorType },
+      wood: { level: 0.011, start: 170, end: 92, type: 'triangle' as OscillatorType },
+      path: { level: 0.009, start: 132, end: 76, type: 'sine' as OscillatorType },
+    }[this.surface]
+    const level = profile.level * (this.running ? 1.35 : 1)
+    this.tone(profile.start + Math.random() * 18, profile.end + Math.random() * 10, 0.07, level, 0, profile.type)
   }
 
   private restartFootsteps() {
@@ -266,17 +279,20 @@ export class WorldAudio {
     }
   }
 
-  setWaterProximity(level: number) {
+  setWaterProximity(level: number, pan = 0) {
     this.waterLevel = Math.max(0, Math.min(1, Number.isFinite(level) ? level : 0))
+    this.waterPan = Math.max(-1, Math.min(1, Number.isFinite(pan) ? pan : 0))
     if (!this.context) return
+    if (this.waterPanner) this.waterPanner.pan.linearRampToValueAtTime(this.waterPan, this.context.currentTime + 0.35)
     this.rampGain(this.waterGain, 0.001 + this.waterLevel * 0.052, 0.7)
     if (this.waterFilter) this.waterFilter.frequency.linearRampToValueAtTime(460 + this.waterLevel * 720, this.context.currentTime + 0.7)
   }
 
-  setMotion(moving: boolean, running: boolean) {
-    if (this.moving === moving && this.running === running) return
+  setMotion(moving: boolean, running: boolean, surface: FootstepSurface = this.surface) {
+    if (this.moving === moving && this.running === running && this.surface === surface) return
     this.moving = moving
     this.running = running
+    this.surface = surface
     this.restartFootsteps()
   }
 
@@ -317,10 +333,12 @@ export class WorldAudio {
       weather: this.weather,
       rainActive: this.weather === 'rain',
       waterLevel: this.waterLevel,
+      waterPan: this.waterPan,
       motion: {
         moving: this.moving,
         running: this.running,
         cadenceMs: this.running ? 205 : 335,
+        surface: this.surface,
       },
       lastCue: this.lastCue,
       cueCount: this.cueCount,
@@ -354,6 +372,7 @@ export class WorldAudio {
     this.waterFilter = null
     this.waterGain = null
     this.waterSource = null
+    this.waterPanner = null
     this.padTone = null
     this.padGain = null
   }

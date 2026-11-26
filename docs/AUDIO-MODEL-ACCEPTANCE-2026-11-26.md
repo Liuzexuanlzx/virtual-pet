@@ -29,7 +29,7 @@ The correct course-project label is **technically complete vertical slice with v
 ### Audio gaps
 
 - No true 3D panning or HRTF; water and weather are proximity-based rather than positioned point sources.
-- No authored footstep samples for grass, stone, wood and bridge surfaces.
+- Footsteps now vary procedurally by grass, stone, wood and path, but there are no authored samples or footstep-event metadata.
 - No species-specific pet vocalisations; pitch is varied procedurally by species.
 - No music system, stingers, ambience transitions by zone, or ducking.
 - No browser autoplay/fallback matrix across Safari, iOS and muted devices.
@@ -49,26 +49,51 @@ Technical asset checks pass:
 
 Visual acceptance is more cautious. The current contact sheet shows:
 
-1. Tree canopies still read as repeated low-poly core clusters at mid and close range.
-2. Clouds are recognisable but remain soft merged blobs with limited internal detail.
-3. The first-person arms and hands are readable but have blocky cuffs and simplified finger silhouettes.
-4. The fountain water surface is a clean stylised disk; reflections, refraction and depth layering are limited.
+1. Tree canopies now use displaced organic cores with varied scale and tone; repetition is reduced, but they still read as stylised low-poly foliage.
+2. Clouds now have 8 seeded variants, 64 displaced puffs and vertex-color shading; they remain stylised soft forms rather than volumetric weather.
+3. The first-person view now uses segmented finger groups, tapered forearms, rounded palms and skin/fabric normal maps; the silhouette is improved but not hand-authored.
+4. The water surface now uses a transparent depth layer, animated bump/roughness and foam/ripples; reflection and refraction remain limited because the expensive transmission pass was removed for frame rate.
 5. Pet bodies are cohesive, but faces, fur, paws and secondary motion remain below authored commercial quality.
 6. Ground, path and stone materials are intentionally stylised and repeat at close range.
 7. The world has improved focal props, but most background buildings and vegetation remain procedural kit pieces.
 8. Simplified colliders protect gameplay, not the exact silhouette of every branch or prop.
+
+### Resolved in this pass
+
+- Procedural canopies no longer use identical regular icosahedron silhouettes.
+- Cloud geometry has deterministic per-instance deformation and vertex-color variation.
+- Water keeps a readable depth layer without the expensive transmission render pass.
+- First-person hands have eight segmented finger groups and surface normal maps.
+- Audio now has weather, proximity water, surface-aware footsteps, interaction and mute coverage with a dedicated smoke test.
 
 ### Model priority
 
 | Priority | Work | Why |
 |---|---|---|
 | P0 | One hand-authored player and one hand-authored pet with facial shape keys and three LODs | Proves the art-direction target rather than extending procedural breadth |
-| P0 | Replace the most visible near-field trees and clouds with 3–5 authored variants | Repetition is visible in every screenshot |
-| P0 | Add a real water shader pass with depth tint, reflection/refraction or a convincing stylised equivalent | The fountain is a focal object |
+| P0 | Replace the most visible near-field trees and clouds with 3–5 authored variants | Procedural variation is improved; authored hero silhouettes remain the next art leap |
+| P0 | Add a real water shader pass with depth tint, reflection/refraction or a convincing stylised equivalent | The stylised depth layer is in place; reflection/refraction remains open |
 | P1 | Add foot IK and surface contact for slopes, bridges and seats | Current grounding is corrected but not fully authored |
 | P1 | Add per-zone prop kits, decals and hand-authored foreground composition | Improves perceived density without raising global triangle count |
 | P1 | Add LOD/impostor variants for trees, buildings and distant props | Protects frame rate as visual scope grows |
 | P2 | Add authored footstep surfaces, pet vocalisations and spatial audio | Makes interaction feel materially connected |
+
+## Measured Acceptance
+
+| Check | Final result |
+|---|---:|
+| Cloud groups / puffs / variants | 8 / 64 / 8 |
+| First-person finger groups / hand meshes | 8 / 20 |
+| First-person hand normal-mapped materials | 4 / 8 |
+| World normal-mapped materials | 22 / 80 (27.5%) |
+| Water depth layer / opacity | enabled / 0.80 |
+| Environment mesh budget | 298 meshes |
+| Standalone performance test | 60.06 FPS / 16.65 ms |
+| World smoke frame time | 19.76 ms in the combined capture run |
+| Audio footstep surface in plaza | stone |
+| Audio water pan test | -0.45 stereo pan |
+
+These checks keep the visual improvement inside the existing performance budget. Water deliberately avoids `transmission`: the transmission pass reduced the standalone test to about 43 FPS, so it was replaced by a layered transparent standard material.
 
 ## Acceptance Commands
 

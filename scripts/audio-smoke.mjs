@@ -44,7 +44,7 @@ try {
   await page.keyboard.up('w')
   await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().motion.moving === false, null, { timeout: 5000 })
 
-  await page.evaluate(() => window.__virtualPetWorldAudio?.setWaterProximity(0.82))
+  await page.evaluate(() => window.__virtualPetWorldAudio?.setWaterProximity(0.82, -0.45))
   const nearWater = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
 
   const cueBefore = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState().cueCount || 0)
@@ -61,8 +61,8 @@ try {
 
   if (!initial || initial.lastCue !== 'enter') throw new Error(`Enter cue missing: ${JSON.stringify(initial)}`)
   if (!rainy?.rainActive) throw new Error(`Rain layer did not activate: ${JSON.stringify(rainy)}`)
-  if (!moving?.motion.moving) throw new Error(`Walking motion did not register: ${JSON.stringify(moving)}`)
-  if (!nearWater || nearWater.waterLevel < 0.8) throw new Error(`Water proximity did not rise: ${JSON.stringify(nearWater)}`)
+  if (!moving?.motion.moving || !moving.motion.surface) throw new Error(`Walking motion did not register: ${JSON.stringify(moving)}`)
+  if (!nearWater || nearWater.waterLevel < 0.8 || Math.abs(nearWater.waterPan + 0.45) > 0.01) throw new Error(`Water proximity/pan did not update: ${JSON.stringify(nearWater)}`)
   if (!muted?.muted) throw new Error(`Mute state did not register: ${JSON.stringify(muted)}`)
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
@@ -72,7 +72,9 @@ try {
     weather: rainy.weather,
     rainActive: rainy.rainActive,
     moving: moving.motion,
+    footstepSurface: moving.motion.surface,
     waterLevel: nearWater.waterLevel,
+    waterPan: nearWater.waterPan,
     petCue: petCue.lastCue,
     muted: muted.muted,
     outputDir,

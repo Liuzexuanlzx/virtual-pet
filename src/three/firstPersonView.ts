@@ -1,5 +1,7 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { WorldAction } from '../world/worldData'
+import { auditSurfaceMaterials, getSurfaceNormalTexture } from './surfaceDetail'
 
 interface FirstPersonState {
   action: WorldAction
@@ -16,13 +18,19 @@ interface ArmRig {
   cuff: THREE.Mesh
   forearm: THREE.Mesh
   hand: THREE.Group
-  fingers: THREE.Mesh[]
+  fingers: THREE.Group[]
   thumb: THREE.Mesh
   restX: number
 }
 
-function material(color: string, roughness = 0.72, metalness = 0) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness })
+function material(color: string, roughness = 0.72, metalness = 0, detail?: 'skin' | 'fabric' | 'leather') {
+  const next = new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  if (detail) {
+    next.normalMap = getSurfaceNormalTexture(detail, detail === 'fabric' ? [3, 3] : [2, 2], detail === 'skin' ? 7 : 11)
+    next.normalScale.set(detail === 'skin' ? 0.16 : 0.24, detail === 'skin' ? 0.16 : 0.24)
+    next.userData.surfaceDetail = detail
+  }
+  return next
 }
 
 function createArm(side: -1 | 1, shirtColor: string, skinColor: string) {
@@ -30,9 +38,13 @@ function createArm(side: -1 | 1, shirtColor: string, skinColor: string) {
   root.position.set(side * 0.31, -0.32, -0.45)
   root.rotation.set(-0.16, side * 0.06, side * -0.07)
 
+  const shirtMaterial = material(shirtColor, 0.82)
+  const skinMaterial = material(skinColor, 0.78, 0, 'skin')
+  const trimMaterial = material('#efe3cc', 0.7, 0, 'fabric')
+
   const sleeve = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.058, 0.19, 5, 10),
-    material(shirtColor, 0.82),
+    new THREE.CapsuleGeometry(0.06, 0.2, 5, 12),
+    shirtMaterial,
   )
   sleeve.rotation.x = Math.PI / 2
   sleeve.position.set(0, -0.01, -0.12)
@@ -40,43 +52,58 @@ function createArm(side: -1 | 1, shirtColor: string, skinColor: string) {
   sleeve.castShadow = false
 
   const cuff = new THREE.Mesh(
-    new THREE.TorusGeometry(0.048, 0.012, 7, 18),
-    material('#efe3cc', 0.7),
+    new THREE.CylinderGeometry(0.055, 0.05, 0.035, 14, 1, true),
+    trimMaterial,
   )
   cuff.rotation.x = Math.PI / 2
-  cuff.position.z = -0.23
+  cuff.position.z = -0.235
   cuff.castShadow = false
 
   const forearm = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.037, 0.15, 4, 9),
-    material(skinColor, 0.8),
+    new THREE.CylinderGeometry(0.034, 0.047, 0.18, 12, 1),
+    skinMaterial,
   )
   forearm.rotation.x = Math.PI / 2
-  forearm.position.set(side * 0.01, -0.016, -0.34)
+  forearm.position.set(side * 0.01, -0.016, -0.345)
   forearm.castShadow = false
 
   const hand = new THREE.Group()
   hand.position.set(side * 0.015, -0.02, -0.46)
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 9), material(skinColor, 0.78))
-  palm.scale.set(0.82, 0.72, 1.2)
+  const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.065, 4, 12), skinMaterial)
+  palm.rotation.x = Math.PI / 2
+  palm.scale.set(1.04, 0.78, 0.98)
   palm.castShadow = false
   hand.add(palm)
-  const fingers: THREE.Mesh[] = []
+
+  const fingers: THREE.Group[] = []
   for (let finger = 0; finger < 4; finger++) {
-    const tip = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.009, 0.045, 3, 6),
-      material(skinColor, 0.8),
-    )
-    tip.rotation.x = Math.PI / 2
-    tip.position.set((finger - 1.5) * 0.019, -0.008, -0.052)
-    tip.castShadow = false
-    hand.add(tip)
-    fingers.push(tip)
+    const fingerRoot = new THREE.Group()
+    fingerRoot.position.set((finger - 1.5) * 0.021, -0.006, -0.045)
+    const proximal = new THREE.CapsuleGeometry(0.0085, 0.032, 3, 6)
+    proximal.rotateX(Math.PI / 2)
+    proximal.translate(0, 0, -0.018)
+    const knuckle = new THREE.SphereGeometry(0.0105, 8, 6)
+    knuckle.translate(0, 0, -0.036)
+    const distal = new THREE.CapsuleGeometry(0.007, 0.028, 3, 6)
+    distal.rotateX(Math.PI / 2)
+    distal.translate(0, 0, -0.055)
+    const merged = mergeGeometries([proximal, knuckle, distal], false)
+    proximal.dispose()
+    knuckle.dispose()
+    distal.dispose()
+    if (merged) {
+      const fingerMesh = new THREE.Mesh(merged, skinMaterial)
+      fingerMesh.castShadow = false
+      fingerRoot.add(fingerMesh)
+    }
+    hand.add(fingerRoot)
+    fingers.push(fingerRoot)
   }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.042, 3, 6), material(skinColor, 0.8))
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.052, 3, 7), skinMaterial)
   thumb.rotation.z = side * 0.9
   thumb.rotation.x = 0.55
-  thumb.position.set(-side * 0.05, 0.004, -0.02)
+  thumb.position.set(-side * 0.052, 0.004, -0.02)
+  thumb.castShadow = false
   hand.add(thumb)
 
   root.add(sleeve, cuff, forearm, hand)
@@ -124,6 +151,16 @@ export class FirstPersonView {
     for (const arm of [this.left, this.right]) {
       const mat = arm.sleeve.material
       if (mat instanceof THREE.MeshStandardMaterial) mat.color.set(color)
+    }
+  }
+
+  debugState() {
+    let handMeshes = 0
+    this.group.traverse(object => { if ((object as THREE.Mesh).isMesh) handMeshes += 1 })
+    return {
+      fingerGroups: this.left.fingers.length + this.right.fingers.length,
+      handMeshes,
+      surfaceDetail: auditSurfaceMaterials(this.group),
     }
   }
 
@@ -191,8 +228,8 @@ export class FirstPersonView {
     this.left.hand.rotation.z = THREE.MathUtils.lerp(this.left.hand.rotation.z, -0.025 + idleFlex * 0.5, alpha)
     this.right.hand.rotation.z = THREE.MathUtils.lerp(this.right.hand.rotation.z, 0.035 - idleFlex * 0.5, alpha)
     for (let index = 0; index < this.left.fingers.length; index++) {
-      const leftTarget = Math.PI / 2 + leftCurl * (0.65 + index * 0.08) + stride * 0.012
-      const rightTarget = Math.PI / 2 + rightCurl * (0.65 + index * 0.08) - stride * 0.012
+      const leftTarget = leftCurl * (0.65 + index * 0.08) + stride * 0.012
+      const rightTarget = rightCurl * (0.65 + index * 0.08) - stride * 0.012
       this.left.fingers[index].rotation.x = THREE.MathUtils.lerp(this.left.fingers[index].rotation.x, leftTarget, alpha)
       this.right.fingers[index].rotation.x = THREE.MathUtils.lerp(this.right.fingers[index].rotation.x, rightTarget, alpha)
     }

@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { WORLD_BOUNDS, WORLD_POIS, type SeatInfo } from '../world/worldData'
 import { getWorldTextures, TEXTURE_SIZE, type WorldTextures } from './worldTextures'
-import { getSurfaceNormalTexture } from './surfaceDetail'
+import { getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -92,8 +92,24 @@ function addFoliageWind(material: THREE.MeshStandardMaterial, amount: number, un
   material.needsUpdate = true
 }
 
+
 export function standardMaterial(color: string, roughness = 0.9, metalness = 0) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness })
+}
+
+function withSurfaceDetail(
+  material: THREE.MeshStandardMaterial,
+  kind: SurfaceDetailKind,
+  repeat: [number, number],
+  strength: number,
+  seed: number,
+) {
+  if (!material.normalMap) {
+    material.normalMap = getSurfaceNormalTexture(kind, repeat, seed)
+    material.normalScale.set(strength, strength)
+    material.userData.surfaceDetail = kind
+  }
+  return material
 }
 
 function flatMaterial(color: string, opacity = 1) {
@@ -289,6 +305,23 @@ function pseudoRandom(seed: number) {
 
 function vertexNoise(seed: number, x: number, y: number, z: number) {
   return pseudoRandom(seed * 41.37 + x * 127.1 + y * 311.7 + z * 74.7)
+}
+
+function organicCanopyGeometry(radius: number, seed: number) {
+  const geometry = new THREE.IcosahedronGeometry(radius, 1)
+  const positions = geometry.getAttribute('position') as THREE.BufferAttribute
+  for (let index = 0; index < positions.count; index++) {
+    const x = positions.getX(index)
+    const y = positions.getY(index)
+    const z = positions.getZ(index)
+    const radial = 0.84 + vertexNoise(seed + index * 0.37, x, y, z) * 0.26
+    const vertical = (y < 0 ? y * 0.9 : y) * (0.9 + vertexNoise(seed + 17 + index * 0.23, x, y, z) * 0.16)
+    const skew = (vertexNoise(seed + 31, x, y, z) - 0.5) * radius * 0.12
+    positions.setXYZ(index, x * radial + skew, vertical, z * radial)
+  }
+  positions.needsUpdate = true
+  geometry.computeVertexNormals()
+  return geometry
 }
 
 function createGrassTuftGeometry() {
@@ -579,20 +612,42 @@ function addGroundDensity(root: THREE.Group) {
 
 function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: number, phase: number) {
   const cloud = new THREE.Group()
-  const lit = new THREE.MeshStandardMaterial({ color: '#fffef9', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.82 })
-  const shade = new THREE.MeshStandardMaterial({ color: '#e9f0ee', roughness: 1, emissive: '#e1ebe8', emissiveIntensity: 0.46 })
-  const offsets = [
+  const seed = Math.floor(pseudoRandom(phase * 97 + x * 0.13 + z * 0.19) * 1_000_000)
+  const random = (offset: number) => pseudoRandom(seed + offset)
+  const lit = new THREE.MeshStandardMaterial({ color: '#fffef9', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.58, vertexColors: true })
+  const shade = new THREE.MeshStandardMaterial({ color: '#e9f0ee', roughness: 1, emissive: '#e1ebe8', emissiveIntensity: 0.32, vertexColors: true })
+  const baseOffsets = [
     [0, 0.08, 0, 1.02, 0], [-1.25, -0.04, 0.12, 0.78, 1], [1.28, 0, -0.08, 0.82, 0],
     [-2.25, -0.18, 0.06, 0.58, 1], [2.28, -0.16, 0.02, 0.62, 1], [-0.58, 0.34, -0.08, 0.66, 0],
     [0.68, 0.3, 0.02, 0.7, 0], [0, -0.24, 0.08, 0.76, 1],
   ] as const
   const geometryBuckets: THREE.BufferGeometry[][] = [[], []]
-  for (const [ox, oy, oz, size, materialIndex] of offsets) {
+  baseOffsets.forEach(([baseX, baseY, baseZ, baseSize, materialIndex], index) => {
+    const ox = baseX * (0.84 + random(index + 1) * 0.32)
+    const oy = baseY + (random(index + 21) - 0.5) * 0.08
+    const oz = baseZ * (0.82 + random(index + 31) * 0.36) + (random(index + 41) - 0.5) * 0.12
+    const size = baseSize * (0.84 + random(index + 51) * 0.34)
     const geometry = new THREE.SphereGeometry(1.16 * size, 18, 12)
+    const positions = geometry.getAttribute('position') as THREE.BufferAttribute
+    const colors = new Float32Array(positions.count * 3)
+    const baseColor = new THREE.Color(materialIndex ? '#e9f0ee' : '#fffef9')
+    for (let vertex = 0; vertex < positions.count; vertex++) {
+      const vx = positions.getX(vertex)
+      const vy = positions.getY(vertex)
+      const vz = positions.getZ(vertex)
+      const radial = 0.9 + vertexNoise(seed + index * 23 + vertex * 0.17, vx, vy, vz) * 0.18
+      positions.setXYZ(vertex, vx * radial, vy * radial * (vy < 0 ? 0.88 : 1), vz * radial)
+      const brightness = 0.9 + vertexNoise(seed + index * 37 + vertex * 0.11, vx, vy, vz) * 0.1
+      colors[vertex * 3] = baseColor.r * brightness
+      colors[vertex * 3 + 1] = baseColor.g * brightness
+      colors[vertex * 3 + 2] = baseColor.b * brightness
+    }
+    positions.needsUpdate = true
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     geometry.scale(1.5, 0.84, 0.98)
     geometry.translate(ox, oy, oz)
     geometryBuckets[materialIndex].push(geometry)
-  }
+  })
   for (const [index, geometries] of geometryBuckets.entries()) {
     const merged = mergeGeometries(geometries, false)
     geometries.forEach(geometry => geometry.dispose())
@@ -603,10 +658,13 @@ function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: nu
     cloud.add(puff)
   }
   cloud.position.set(x, y, z)
-  cloud.scale.setScalar(scale)
+  cloud.scale.set(scale * (0.92 + random(71) * 0.16), scale * (0.9 + random(73) * 0.18), scale)
+  cloud.rotation.y = (random(77) - 0.5) * 0.32
   cloud.userData.phase = phase
   cloud.userData.homeX = x
   cloud.userData.keepDynamic = true
+  cloud.userData.puffCount = baseOffsets.length
+  cloud.userData.variant = Math.floor(random(79) * 1000)
   root.add(cloud)
   return cloud
 }
@@ -930,22 +988,25 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
   const leafIndex = (tone + variant) % build.leafBuckets.length
   const cardCount = 7 + variant * 2
   const canopyBottoms: number[] = []
-  for (const center of centers) {
-    const clusterRadius = (0.58 + random(centers.indexOf(center) + 171) * 0.26) * scale
-    const clusterScaleY = 0.78 + random(centers.indexOf(center) + 181) * 0.24
+  centers.forEach((center, centerIndex) => {
+    const clusterRadius = (0.58 + random(centerIndex + 171) * 0.26) * scale
+    const clusterScaleX = 1.06 + random(centerIndex + 181) * 0.3
+    const clusterScaleY = 0.7 + random(centerIndex + 191) * 0.34
+    const clusterScaleZ = 0.98 + random(centerIndex + 201) * 0.26
+    const coreIndex = (leafIndex + centerIndex) % build.leafCoreMaterials.length
     const core = addMesh(
       root,
-      new THREE.IcosahedronGeometry(clusterRadius, 1),
-      build.leafCoreMaterials[leafIndex],
+      organicCanopyGeometry(clusterRadius, seed + centerIndex * 97),
+      build.leafCoreMaterials[coreIndex],
       center,
-      V3(1.2, clusterScaleY, 1.08),
+      V3(clusterScaleX, clusterScaleY, clusterScaleZ),
     )
     canopyBottoms.push(center.y - clusterRadius * clusterScaleY * 0.92)
     core.castShadow = true
     for (let cardIndex = 0; cardIndex < cardCount; cardIndex++) {
-      const theta = random(centers.indexOf(center) * 1000 + cardIndex * 7 + 201) * Math.PI * 2
-      const radial = Math.sqrt(random(centers.indexOf(center) * 1000 + cardIndex * 9 + 211)) * clusterRadius * 1.52
-      const vertical = (random(centers.indexOf(center) * 1000 + cardIndex * 11 + 221) - 0.5) * clusterRadius * 2.15
+      const theta = random(centerIndex * 1000 + cardIndex * 7 + 201) * Math.PI * 2
+      const radial = Math.sqrt(random(centerIndex * 1000 + cardIndex * 9 + 211)) * clusterRadius * 1.52
+      const vertical = (random(centerIndex * 1000 + cardIndex * 11 + 221) - 0.5) * clusterRadius * 2.15
       const offset = V3(Math.cos(theta) * radial, vertical, Math.sin(theta) * radial)
       const quaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(
         random(cardIndex + 251 + seed % 997) * Math.PI,
@@ -956,7 +1017,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
       const bucketIndex = (leafIndex + (cardIndex % 7 === 0 ? 1 : cardIndex % 11 === 0 ? 2 : 0)) % build.leafBuckets.length
       build.leafBuckets[bucketIndex].push(new THREE.Matrix4().compose(center.clone().add(offset), quaternion, V3(cardScale, cardScale, cardScale)))
     }
-  }
+  })
 
   build.treeAudits.push({
     x,
@@ -1010,7 +1071,7 @@ function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone
     const scaleY = 0.58 + random(index + 51) * 0.14
     const core = addMesh(
       root,
-      new THREE.IcosahedronGeometry(radius, 1),
+      organicCanopyGeometry(radius, seed + index * 131),
       build.leafCoreMaterials[leafIndex],
       center,
       V3(1.25, scaleY, 1.15),
@@ -1172,7 +1233,7 @@ function makeHeroTreeFallback(root: THREE.Group, x: number, z: number, rotationY
     [-0.35, targetHeight * 0.78, 0.9, 0.96],
     [0.45, targetHeight * 0.74, -0.85, 1],
   ] as const) {
-    const core = addMesh(group, new THREE.IcosahedronGeometry(scale, 1), build.leafCoreMaterials[0], V3(ox, oy, oz), V3(1.2, 0.74, 1.08))
+    const core = addMesh(group, organicCanopyGeometry(scale, 1600 + ox * 31 + oz * 17), build.leafCoreMaterials[0], V3(ox, oy, oz), V3(1.2, 0.74, 1.08))
     core.castShadow = true
   }
   root.add(group)
@@ -1637,7 +1698,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   const textures = getWorldTextures()
   const windUniforms: WindUniforms[] = []
-  const leafMaterials = ['#d9e7bb', '#c8dda8', '#e7dfb4'].map(color => {
+  const leafMaterials = ['#d9e7bb', '#c8dda8', '#e7dfb4'].map((color, index) => {
     const material = new THREE.MeshStandardMaterial({
       map: textures.leaves,
       color,
@@ -1649,14 +1710,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       emissive: '#344c2c',
       emissiveIntensity: 0.16,
     })
+    withSurfaceDetail(material, 'granular', [3, 3], 0.16, 75 + index)
     addFoliageWind(material, 0.022, windUniforms)
     return material
   })
-  const leafCoreMaterials = ['#476b43', '#50754a', '#5d7b4b'].map(color => {
-    const material = new THREE.MeshStandardMaterial({ color, roughness: 1 })
-    return material
-  })
-  const grassTuftMaterial = new THREE.MeshStandardMaterial({
+  const leafCoreMaterials = ['#476b43', '#50754a', '#5d7b4b'].map(color => new THREE.MeshStandardMaterial({ color, roughness: 1 }))
+  const grassTuftMaterial = withSurfaceDetail(new THREE.MeshStandardMaterial({
     map: textures.grassBlades,
     color: '#e4eccb',
     roughness: 0.98,
@@ -1664,7 +1723,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     side: THREE.DoubleSide,
     emissive: '#4b6735',
     emissiveIntensity: 0.16,
-  })
+  }), 'granular', [8, 8], 0.18, 71)
   addFoliageWind(grassTuftMaterial, 0.035, windUniforms)
   const grass = new THREE.MeshStandardMaterial({
     map: textures.grass,
@@ -1724,13 +1783,20 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const pink = standardMaterial('#d2a69c', 0.9)
   const gold = standardMaterial('#d7b26e', 0.75, 0.08)
   const waterMat = new THREE.MeshStandardMaterial({
-    color: '#76b7be',
-    roughness: 0.22,
+    name: 'water-surface',
+    color: '#4f9ca6',
+    roughness: 0.18,
     metalness: 0.02,
     bumpMap: textures.waterBump,
-    bumpScale: 0.075,
+    bumpScale: 0.095,
     roughnessMap: textures.waterBump,
+    transparent: true,
+    opacity: 0.8,
+    depthWrite: false,
+    side: THREE.DoubleSide,
   })
+  waterMat.userData.preservePbr = true
+  waterMat.userData.waterDepthLayer = true
   const shoreFoamMaterial = new THREE.MeshBasicMaterial({
     color: '#e9ffff',
     transparent: true,
@@ -1754,7 +1820,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     leafCoreMaterials,
     grassTuftMaterial,
     benchMetalMaterial: standardMaterial('#3f504b', 0.55, 0.15),
-    benchCushionMaterial: standardMaterial('#708878', 0.94),
+    benchCushionMaterial: withSurfaceDetail(standardMaterial('#708878', 0.94), 'fabric', [3, 3], 0.24, 89),
     grassMaterial: grass,
     grassDarkMaterial: grassDark,
   }

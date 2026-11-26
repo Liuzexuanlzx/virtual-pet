@@ -1123,6 +1123,7 @@ export class WorldScene {
       lookPitch: this.lookPitch,
       cameraPosition: plain(this.camera.position),
       firstPersonView: this.firstPersonView.group.visible,
+      firstPersonHands: this.firstPersonView.debugState(),
       firstPersonOccluders: this.viewMode === 'first'
         ? visibleRemotePlayerDistances.filter(distance => distance < FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE).length
         : 0,
@@ -1230,9 +1231,14 @@ export class WorldScene {
         rainTexture: (this.environment.rain.material as THREE.PointsMaterial).map?.name ?? '',
         splashTexture: (this.environment.rainSplashes.material as THREE.PointsMaterial).map?.name ?? '',
         firefliesVisible: this.environment.fireflies.visible,
+        clouds: this.environment.clouds.length,
+        cloudPuffs: this.environment.clouds.reduce((count, cloud) => count + Number(cloud.userData.puffCount || 0), 0),
+        cloudVariants: new Set(this.environment.clouds.map(cloud => cloud.userData.variant)).size,
         shoreFoam: this.environment.shoreFoam.length,
         waterRipples: this.environment.waterRipples.length,
-        waterBumpScale: (this.environment.water.material as THREE.MeshPhysicalMaterial).bumpScale,
+        waterBumpScale: (this.environment.water.material as THREE.MeshStandardMaterial).bumpScale,
+        waterDepthLayer: (this.environment.water.material as THREE.MeshStandardMaterial).userData.waterDepthLayer === true,
+        waterOpacity: (this.environment.water.material as THREE.MeshStandardMaterial).opacity,
         sunIntensity: this.environment.sun.intensity,
         hemiIntensity: this.environment.hemi.intensity,
         lampIntensity: this.environment.lampLights[0]?.intensity ?? 0,

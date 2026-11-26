@@ -117,6 +117,9 @@ try {
 }
 const firstView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
 if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
+if (firstView.firstPersonHands.fingerGroups < 8 || firstView.firstPersonHands.handMeshes < 18 || firstView.firstPersonHands.surfaceDetail.normalMapped < 2) {
+  throw new Error(`First-person hand detail contract failed: ${JSON.stringify(firstView.firstPersonHands)}`)
+}
 if (firstView.players.find(player => player.local)?.avatarVisible !== false) throw new Error('Local avatar was not hidden in first-person view.')
 if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) throw new Error('Player Dance clip is missing.')
 if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')
@@ -165,6 +168,12 @@ if (treeAudit.willows < 4 || treeAudit.minWillowCores < 4 || treeAudit.minWillow
 const foliageAudit = firstView.environment.foliage
 if (foliageAudit.cards < 12000 || foliageAudit.cards > 22000 || !foliageAudit.instanceTinted || foliageAudit.alphaToCoverage) {
   throw new Error(`Foliage card audit failed: ${JSON.stringify(foliageAudit)}`)
+}
+if (firstView.environment.clouds < 6 || firstView.environment.cloudPuffs < 48 || firstView.environment.cloudVariants < 4) {
+  throw new Error(`Cloud variety audit failed: ${JSON.stringify(firstView.environment)}`)
+}
+if (firstView.environment.waterDepthLayer !== true || firstView.environment.waterOpacity >= 0.9) {
+  throw new Error(`Water depth contract failed: ${JSON.stringify(firstView.environment)}`)
 }
 if (firstView.environment.bakedGroundAoResolution < 1024) throw new Error(`Baked ground AO is missing: ${JSON.stringify(firstView.environment)}`)
 if (firstView.environment.textureResolution < 1024 || firstView.environment.shadowMapSize > 1024) {
@@ -554,11 +563,17 @@ console.log(JSON.stringify({
     petMicroActions: motionPet.microActionCount,
     ambientResidents: nightState.environment.ambientResidents,
     trees: nightState.environment.trees,
+    clouds: nightState.environment.clouds,
+    cloudPuffs: nightState.environment.cloudPuffs,
+    cloudVariants: nightState.environment.cloudVariants,
     foliage: nightState.environment.foliage,
+    firstPersonHands: firstView.firstPersonHands,
     textureResolution: nightState.environment.textureResolution,
     shadowMapSize: nightState.environment.shadowMapSize,
     windLeavesSpawned,
     waterRipples: nightState.environment.waterRipples,
+    waterDepthLayer: nightState.environment.waterDepthLayer,
+    waterOpacity: nightState.environment.waterOpacity,
     capture4k,
     externalProps: firstView.externalProps,
     petLinkSpecies: petLinkAudit.length,
