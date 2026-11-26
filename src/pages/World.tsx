@@ -39,6 +39,7 @@ import PlayBackdrop from '../components/PlayBackdrop'
 import WorldCanvas, { type WorldCanvasHandle } from '../components/WorldCanvas'
 import WorldMap, { WorldMiniMap } from '../components/WorldMap'
 import { usePet } from '../lib/store'
+import { useAuth } from '../lib/auth'
 import type { Memory, PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
@@ -115,9 +116,11 @@ function readBlocked(): string[] {
 export default function World() {
   const nav = useNavigate()
   const { state, addMemory, update, completeOnboardingStep } = usePet()
+  const { user, getWsTicket, authRequiredForWorld } = useAuth()
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
-  const [sessionId] = useState(() => crypto.randomUUID())
+  const [guestSessionId] = useState(() => crypto.randomUUID())
+  const sessionId = user ? `account-${user.id}` : guestSessionId
   const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
   const [draftName, setDraftName] = useState(playerName)
   const [entered, setEntered] = useState(false)
@@ -240,6 +243,10 @@ export default function World() {
         }
       },
     },
+    {
+      ticketProvider: getWsTicket,
+      requiresAccount: authRequiredForWorld,
+    },
   )
 
   const remotePeers = Object.values(peers)
@@ -247,13 +254,15 @@ export default function World() {
   const onlineCount = BOT_PLAYERS.length + Math.max(1, worldMeta?.totalPlayers ?? 1 + remotePeers.length)
   const transportLabel = transport === 'websocket'
     ? 'World server live'
-    : transport === 'connecting'
-      ? 'Connecting to world server'
-      : transport === 'reconnecting'
-        ? 'Reconnecting to world server; browser fallback is active'
-        : transport === 'broadcast'
-          ? 'Browser live fallback'
-          : 'Offline'
+    : transport === 'auth-required'
+      ? 'Sign in to join the shared world server'
+      : transport === 'connecting'
+        ? 'Connecting to world server'
+        : transport === 'reconnecting'
+          ? 'Reconnecting to world server; browser fallback is active'
+          : transport === 'broadcast'
+            ? 'Browser live fallback'
+            : 'Offline'
   const nearbyEntities = useMemo(() => snapshot.entities
     .filter(entity => entity.id !== sessionId && entity.id !== selectedPetId)
     .filter(entity => !blockedNames.includes(entity.name) && !blockedNames.includes(entity.ownerName ?? ''))
@@ -292,14 +301,17 @@ export default function World() {
 
   useEffect(() => {
     localStorage.setItem(NAME_KEY, playerName)
+    window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [playerName])
 
   useEffect(() => {
     localStorage.setItem(BLOCK_KEY, JSON.stringify(blockedNames))
+    window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [blockedNames])
 
   useEffect(() => {
     localStorage.setItem(PETTING_KEY, String(allowPetting))
+    window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [allowPetting])
 
   useEffect(() => {
@@ -694,17 +706,18 @@ export default function World() {
                 <div className="mt-0.5 flex items-center gap-2">
                   <h1 className="font-display text-[21px] italic leading-none">Sunny Meadow</h1>
                   <span className="flex items-center gap-1 rounded-full bg-[#e7ecdf] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#426252]" title={transportLabel}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#4d9760]' : transport === 'broadcast' ? 'bg-[#c39a55]' : 'animate-pulse bg-[#9b8a70]'}`} /> {transport === 'websocket' ? 'server' : transport === 'reconnecting' ? 'syncing' : transport === 'broadcast' ? 'local' : 'linking'}
+                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#4d9760]' : transport === 'broadcast' ? 'bg-[#c39a55]' : transport === 'auth-required' ? 'bg-[#b16d3f]' : 'animate-pulse bg-[#9b8a70]'}`} /> {transport === 'websocket' ? 'server' : transport === 'reconnecting' ? 'syncing' : transport === 'broadcast' ? 'local' : transport === 'auth-required' ? 'sign in' : 'linking'}
                   </span>
                 </div>
               </div>
             </div>
 
             <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+              {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="rounded-full border border-[#b16d3f]/40 bg-[#fff4e2]/95 px-3 py-2 text-[10px] font-semibold text-[#7b4325] shadow-sm" data-testid="world-sign-in">Sign in to join</button>}
               <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex" title={transportLabel}>
                 <Users size={13} /> {onlineCount} online
                 <span className="text-[#a4aca6]">·</span>
-                <span>{transport === 'websocket' ? 'WS' : transport === 'reconnecting' ? 'Retry' : transport === 'broadcast' ? 'Local' : '…'}</span>
+                <span>{transport === 'websocket' ? 'WS' : transport === 'reconnecting' ? 'Retry' : transport === 'broadcast' ? 'Local' : transport === 'auth-required' ? 'Sign in' : '…'}</span>
                 <span className="text-[#a4aca6]">·</span>
                 <span>{Math.round(snapshot.fps)} fps</span>
               </div>

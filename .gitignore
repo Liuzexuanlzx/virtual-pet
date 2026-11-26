@@ -9,6 +9,9 @@ coverage/
 .vite/
 .cache/
 
+# local server data and logs
+server-data/
+
 # local environment and logs
 .env
 .env.*

@@ -28,6 +28,7 @@ export default tseslint.config(
       'src/components/ui/**/*.{ts,tsx}',
       'src/components/PlayBackdrop.tsx',
       'src/lib/store.tsx',
+      'src/lib/auth.tsx',
     ],
     rules: {
       'react-refresh/only-export-components': 'off',

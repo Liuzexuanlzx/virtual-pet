@@ -1,6 +1,25 @@
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { WebSocketServer, WebSocket } from 'ws'
+import { createAuthService } from './auth-service.mjs'
+import { createAuthStore } from './auth-store.mjs'
+
+const authStore = await createAuthStore({
+  dataDir: process.env.AUTH_DATA_DIR || 'server-data',
+  connectionString: process.env.DATABASE_URL,
+  autoMigrate: process.env.AUTH_AUTO_MIGRATE !== 'false',
+})
+const authService = await createAuthService({
+  store: authStore,
+  env: process.env,
+  onSessionsRevoked: async (userId, authSessionHash) => {
+    for (const client of clients.values()) {
+      if (client.accountUserId !== userId) continue
+      if (authSessionHash && client.authSessionHash !== authSessionHash) continue
+      client.socket.close(4001, 'Account session ended')
+    }
+  },
+})
 
 const PORT = Number(process.env.WORLD_SERVER_PORT || 8787)
 const MAX_CLIENTS = Number(process.env.WORLD_MAX_CLIENTS || 64)
@@ -54,6 +73,7 @@ const telemetry = {
   interactionRateLimited: 0,
   nearbyQueries: 0,
   nearbyCandidates: 0,
+  authenticatedConnections: 0,
 }
 
 class PresenceSpatialIndex {
@@ -183,6 +203,7 @@ function healthSnapshot() {
       teleportCooldownMs: TELEPORT_COOLDOWN_MS,
     },
     telemetry,
+    auth: authService.status(),
   }
 }
 
@@ -206,26 +227,53 @@ function metricsSnapshot() {
     if (!Number.isFinite(value)) continue
     lines.push(`virtual_pet_telemetry_${name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)} ${value}`)
   }
+  for (const [name, value] of Object.entries(health.auth.telemetry)) {
+    if (!Number.isFinite(value)) continue
+    lines.push(`virtual_pet_auth_${name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)} ${value}`)
+  }
+  lines.push(`virtual_pet_account_users ${health.auth.users || 0}`)
+  lines.push(`virtual_pet_account_sessions ${health.auth.sessions || 0}`)
+  lines.push(`virtual_pet_auth_required_for_world ${health.auth.authRequiredForWorld ? 1 : 0}`)
   lines.push(`virtual_pet_release_info{release="${RELEASE.replace(/[\\"]/g, '')}"} 1`)
   return `${lines.join('\n')}\n`
 }
 
 const httpServer = createServer((request, response) => {
-  if (request.url === '/health') {
+  void routeHttp(request, response)
+})
+
+async function routeHttp(request, response) {
+  const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`)
+  if (await authService.handleHttp(request, response, url.pathname, url)) return
+  if (url.pathname === '/health') {
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
     response.end(JSON.stringify(healthSnapshot()))
     return
   }
-  if (request.url === '/metrics') {
+  if (url.pathname === '/metrics') {
     response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' })
     response.end(metricsSnapshot())
     return
   }
   response.writeHead(404, { 'content-type': 'text/plain' })
   response.end('Virtual Pet world server')
-})
+}
 
-const wss = new WebSocketServer({ server: httpServer, path: '/world', maxPayload: MAX_MESSAGE_BYTES })
+const wss = new WebSocketServer({
+  server: httpServer,
+  path: '/world',
+  maxPayload: MAX_MESSAGE_BYTES,
+  verifyClient: ({ req }, done) => {
+    const requestUrl = new URL(req.url || '/world', `http://${req.headers.host || 'localhost'}`)
+    const ticket = authService.verifyWsTicket(requestUrl.searchParams.get('ticket'))
+    if (authService.authRequiredForWorld && !ticket) {
+      done(false, 401, 'Sign in is required for the shared world.')
+      return
+    }
+    req.virtualPetAuth = ticket
+    done(true)
+  },
+})
 
 function sendPayload(socket, payload, packetType) {
   if (socket.readyState !== WebSocket.OPEN) return false
@@ -528,8 +576,10 @@ function reject(socket, interaction, reason) {
   })
 }
 
-wss.on('connection', socket => {
+wss.on('connection', (socket, request) => {
   telemetry.connectionsTotal += 1
+  const ticketAuth = request.virtualPetAuth || null
+  if (ticketAuth) telemetry.authenticatedConnections += 1
   if (clients.size >= MAX_CLIENTS) {
     safeSend(socket, { type: 'server-full', message: 'The shared meadow is full. Try again shortly.' })
     socket.close(1013, 'World is full')
@@ -547,6 +597,9 @@ wss.on('connection', socket => {
     secondStartedAt: Date.now(),
     alive: true,
     observedSessions: new Set(),
+    accountUserId: ticketAuth?.userId || null,
+    expectedSessionId: ticketAuth?.sessionId || null,
+    authSessionHash: ticketAuth?.authSessionHash || null,
   }
   clients.set(client.id, client)
   socket.on('pong', () => { client.alive = true })
@@ -589,6 +642,12 @@ wss.on('connection', socket => {
       const incomingPresence = normalizePresence(packet.presence)
       if (!incomingPresence) {
         telemetry.invalidMessages += 1
+        return
+      }
+      if (client.expectedSessionId && incomingPresence.sessionId !== client.expectedSessionId) {
+        telemetry.invalidMessages += 1
+        safeSend(socket, { type: 'session-rejected', message: 'This authenticated session is bound to another account.' })
+        socket.close(1008, 'Authenticated session mismatch')
         return
       }
       const existingClient = sessionClients.get(incomingPresence.sessionId)
@@ -739,6 +798,12 @@ metaTimer.unref()
 const activityTimer = setInterval(expireActivity, 1000)
 activityTimer.unref()
 
+const authCleanupTimer = setInterval(() => {
+  void authService.cleanup().catch(error => console.error('[auth] cleanup failed:', error?.message || error))
+}, 6 * 60 * 60 * 1000)
+authCleanupTimer.unref()
+void authService.cleanup().catch(error => console.error('[auth] startup cleanup failed:', error?.message || error))
+
 const maintenanceTimer = setInterval(() => {
   const now = Date.now()
   for (const [targetId, lock] of interactionLocks) {
@@ -764,14 +829,17 @@ maintenanceTimer.unref()
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`Virtual Pet world server listening on ws://localhost:${PORT}/world`)
   console.log(`Health check: http://localhost:${PORT}/health`)
+  const authStatus = authService.status()
+  console.log(`Accounts: ${authStatus.storage}; email=${authStatus.emailEnabled}; github=${authStatus.githubEnabled}; worldAuthRequired=${authStatus.authRequiredForWorld}`)
 })
 
 function shutdown() {
   clearInterval(metaTimer)
   clearInterval(activityTimer)
   clearInterval(maintenanceTimer)
+  clearInterval(authCleanupTimer)
   for (const client of clients.values()) client.socket.close(1001, 'Server shutting down')
-  httpServer.close(() => process.exit(0))
+  httpServer.close(() => { void authService.close().finally(() => process.exit(0)) })
   setTimeout(() => process.exit(1), 1500).unref()
 }
 process.on('SIGINT', shutdown)

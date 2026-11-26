@@ -21,7 +21,7 @@ The project now has a coherent vertical slice:
 - server movement envelopes, authoritative correction packets, guest-name protection and Prometheus metrics;
 - automated visual, browser, networking, and load tests.
 
-That is stronger than a typical course prototype. It is still not a maintainable public commercial service because identity, moderation, live operations, production content, and device-performance evidence are not implemented.
+That is stronger than a typical course prototype. It is still not a maintainable public commercial service because public identity/database operations, moderation, live operations, production content, and device-performance evidence are not fully verified.
 
 ## Gap Matrix
 
@@ -36,8 +36,8 @@ That is stronger than a typical course prototype. It is still not a maintainable
 | Collision | 2D capsules/circles, static grid and multi-pass separation | Capsule sweep, height fields, slopes, step/seat support, dynamic prop response, server validation | Large |
 | Navigation | Steering probes and obstacle push-out | NavMesh/flow field, dynamic obstacles, formation and recovery behavior | Large |
 | Multiplayer | Bucketed interest index, delta packets, 64-client cap | Authoritative movement, tick budget, prediction/reconciliation, anti-cheat, spatial sharding | Large |
-| Identity | Browser session UUID and nickname | OAuth/passkey accounts, verified WebSocket tickets, cross-device ownership | Very large |
-| Persistence | Browser-local care and discovery data | Transactional cloud saves, migrations, export/deletion, backups | Large |
+| Identity | Email/GitHub account foundation and signed WebSocket tickets; guest UUID fallback | Verified provider accounts, managed sessions, abuse controls, support workflows | Medium |
+| Persistence | Versioned cloud saves, conflict detection, export/deletion, file/Postgres adapter | Backup/restore exercises, database operations, privacy review, multi-region resilience | Medium |
 | Safety | Local block/report records | Server evidence, moderation queue, mute/kick/ban, audit retention, appeals | Very large |
 | Deployment | Local Vite + Node service | Public staging/production domains, TLS, health checks, rollback and incident process | Large |
 | Observability | `/health`, counters and local smoke metrics | Error tracking, latency alerts, RUM, dashboards, feature flags and kill switches | Large |
@@ -60,11 +60,11 @@ That is stronger than a typical course prototype. It is still not a maintainable
 ### Severity A: cannot launch safely
 
 1. No public deployment, operational ownership, rollback evidence, or production TLS setup.
-2. No authenticated accounts or cloud saves.
+2. Account and cloud-save code exists locally, but public email/OAuth/TLS and managed database operations are not yet verified.
 3. Movement and most physics are still client-authoritative.
 4. Reports are not delivered to an accountable moderation service.
 5. No real-device performance, memory, thermal, or 30-minute browser soak evidence.
-6. No privacy, account deletion, export, parental controls, or support process.
+6. Account deletion and export exist; privacy review, parental controls and support process remain open.
 
 ### Severity B: visibly below paid quality
 

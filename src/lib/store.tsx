@@ -1,8 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { toast } from 'sonner'
 import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality } from '../types/pet'
 import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { ApiError, apiJson, apiRequest } from './api'
+import { useAuth } from './auth'
 
 const KEY = 'virtual-pet-v1'
 const LEGACY_KEY = 'momo-studio-v2'
@@ -33,6 +36,65 @@ const storedArray = (key: string): unknown[] => {
     return Array.isArray(value) ? value : []
   } catch {
     return []
+  }
+}
+
+const WORLD_SYNC_EVENT = 'virtual-pet:world-sync'
+
+interface CloudWorld {
+  discovery: string[]
+  blockedPlayers: string[]
+  playerName: string
+  allowPetting: boolean
+}
+
+interface CloudSaveResponse {
+  revision: number
+  state: unknown
+  world: CloudWorld | null
+  updatedAt: number
+}
+
+interface CloudWriteResponse {
+  revision: number
+  updatedAt: number
+}
+
+export type CloudSyncStatus = 'guest' | 'loading' | 'saving' | 'synced' | 'conflict' | 'error'
+
+export interface CloudSyncState {
+  status: CloudSyncStatus
+  revision: number
+  lastSyncedAt: number | null
+  error: string
+}
+
+function readCloudWorld(): CloudWorld {
+  const rawName = (() => {
+    try { return localStorage.getItem(WORLD_PLAYER_NAME_KEY) || '' } catch { return '' }
+  })()
+  const rawPetting = (() => {
+    try { return localStorage.getItem(WORLD_ALLOW_PETTING_KEY) !== 'false' } catch { return true }
+  })()
+  return {
+    discovery: storedArray(WORLD_DISCOVERY_KEY).filter((value): value is string => typeof value === 'string').slice(0, 100),
+    blockedPlayers: storedArray(WORLD_BLOCKED_PLAYERS_KEY).filter((value): value is string => typeof value === 'string').slice(0, 100),
+    playerName: rawName.slice(0, 18),
+    allowPetting: rawPetting,
+  }
+}
+
+function writeCloudWorld(world: CloudWorld | null) {
+  if (!world) return
+  try {
+    localStorage.setItem(WORLD_DISCOVERY_KEY, JSON.stringify(world.discovery.slice(0, 100)))
+    localStorage.setItem(WORLD_BLOCKED_PLAYERS_KEY, JSON.stringify(world.blockedPlayers.slice(0, 100)))
+    if (world.playerName) localStorage.setItem(WORLD_PLAYER_NAME_KEY, world.playerName.slice(0, 18))
+    localStorage.setItem(WORLD_ALLOW_PETTING_KEY, String(world.allowPetting !== false))
+    window.dispatchEvent(new Event('virtual-pet:world-discovery'))
+    window.dispatchEvent(new Event(WORLD_SYNC_EVENT))
+  } catch {
+    // Local persistence remains best-effort in hardened browser contexts.
   }
 }
 
@@ -222,14 +284,26 @@ export interface Store {
   moveDecor: (id: string, x: number, y: number) => void
   removeDecor: (id: string) => void
   setDesktop: (on: boolean) => void
+  cloud: CloudSyncState
+  saveCloudNow: () => Promise<boolean>
+  forceSaveCloud: () => Promise<boolean>
+  restoreCloudSave: () => Promise<boolean>
 }
 
 const Ctx = createContext<Store | null>(null)
 
 export function PetProvider({ children }: { children: ReactNode }) {
+  const { status: authStatus, user, csrfToken } = useAuth()
   const [state, setState] = useState<AppState>(load)
+  const [cloud, setCloud] = useState<CloudSyncState>({ status: 'guest', revision: 0, lastSyncedAt: null, error: '' })
+  const stateRef = useRef(state)
+  const cloudReadyRef = useRef(false)
+  const cloudRevisionRef = useRef(0)
+  const lastCloudFingerprintRef = useRef('')
+  const cloudGenerationRef = useRef(0)
 
   useEffect(() => {
+    stateRef.current = state
     try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 
@@ -250,11 +324,176 @@ export function PetProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', sync)
   }, [])
 
+  const pushSnapshot = useCallback(async (snapshot: AppState, world: CloudWorld, revision: number) => {
+    if (authStatus !== 'authenticated' || !user || !csrfToken) return false
+    setCloud(current => ({ ...current, status: 'saving', error: '' }))
+    try {
+      const result = await apiJson<CloudWriteResponse>('/api/save', 'PUT', { state: snapshot, world, revision }, csrfToken)
+      cloudRevisionRef.current = result.revision
+      lastCloudFingerprintRef.current = JSON.stringify({ state: snapshot, world })
+      setCloud({ status: 'synced', revision: result.revision, lastSyncedAt: result.updatedAt, error: '' })
+      return true
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 409) {
+        try {
+          localStorage.setItem(`${KEY}-cloud-conflict-${Date.now()}`, JSON.stringify({ state: snapshot, world }))
+        } catch { /* keep the UI usable if storage is full */ }
+        setCloud(current => ({ ...current, status: 'conflict', error: caught.message }))
+        toast.error('Cloud save changed on another device. A local conflict backup was kept.')
+        return false
+      }
+      setCloud(current => ({
+        ...current,
+        status: 'error',
+        error: caught instanceof Error ? caught.message : 'Cloud save could not be updated.',
+      }))
+      toast.error('Cloud save could not be updated. Your browser save is still intact.')
+      return false
+    }
+  }, [authStatus, csrfToken, user])
+
+  const saveCloudNow = useCallback(async () => {
+    if (!cloudReadyRef.current) return false
+    return pushSnapshot(stateRef.current, readCloudWorld(), cloudRevisionRef.current)
+  }, [pushSnapshot])
+
+  const forceSaveCloud = useCallback(async () => {
+    if (authStatus !== 'authenticated' || !user || !csrfToken) return false
+    try {
+      let revision = 0
+      try {
+        const remote = await apiRequest<CloudSaveResponse>('/api/save')
+        revision = remote.revision
+      } catch (caught) {
+        if (!(caught instanceof ApiError) || caught.status !== 404) throw caught
+      }
+      return pushSnapshot(stateRef.current, readCloudWorld(), revision)
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : 'Could not resolve the cloud-save conflict.')
+      return false
+    }
+  }, [authStatus, csrfToken, pushSnapshot, user])
+
+  const restoreCloudSave = useCallback(async () => {
+    if (authStatus !== 'authenticated' || !user) return false
+    try {
+      const remote = await apiRequest<CloudSaveResponse>('/api/save')
+      const next = normalizeState(remote.state)
+      const world = remote.world || readCloudWorld()
+      cloudRevisionRef.current = remote.revision
+      lastCloudFingerprintRef.current = JSON.stringify({ state: next, world })
+      cloudReadyRef.current = true
+      localStorage.setItem(KEY, JSON.stringify(next))
+      writeCloudWorld(world)
+      setState(next)
+      setCloud({ status: 'synced', revision: remote.revision, lastSyncedAt: remote.updatedAt, error: '' })
+      toast.success('Cloud save restored from the server.')
+      return true
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 404) toast('There is no cloud save to restore yet.')
+      else toast.error(caught instanceof Error ? caught.message : 'Cloud save could not be restored.')
+      return false
+    }
+  }, [authStatus, user])
+
+  useEffect(() => {
+    const generation = ++cloudGenerationRef.current
+    let cancelled = false
+    cloudReadyRef.current = false
+    cloudRevisionRef.current = 0
+    lastCloudFingerprintRef.current = ''
+    if (authStatus !== 'authenticated' || !user || !csrfToken) {
+      setCloud({ status: 'guest', revision: 0, lastSyncedAt: null, error: '' })
+      return () => { cancelled = true }
+    }
+
+    setCloud({ status: 'loading', revision: 0, lastSyncedAt: null, error: '' })
+    const hydrate = async () => {
+      try {
+        let remote: CloudSaveResponse
+        try {
+          remote = await apiRequest<CloudSaveResponse>('/api/save')
+        } catch (caught) {
+          if (!(caught instanceof ApiError) || caught.status !== 404) throw caught
+          const localState = stateRef.current
+          const localWorld = readCloudWorld()
+          const created = await apiJson<CloudWriteResponse>('/api/save', 'PUT', { state: localState, world: localWorld, revision: 0 }, csrfToken)
+          if (cancelled || generation !== cloudGenerationRef.current) return
+          cloudReadyRef.current = true
+          cloudRevisionRef.current = created.revision
+          lastCloudFingerprintRef.current = JSON.stringify({ state: localState, world: localWorld })
+          setCloud({ status: 'synced', revision: created.revision, lastSyncedAt: created.updatedAt, error: '' })
+          return
+        }
+        if (cancelled || generation !== cloudGenerationRef.current) return
+        const next = normalizeState(remote.state)
+        const world = remote.world || readCloudWorld()
+        cloudReadyRef.current = true
+        cloudRevisionRef.current = remote.revision
+        lastCloudFingerprintRef.current = JSON.stringify({ state: next, world })
+        localStorage.setItem(KEY, JSON.stringify(next))
+        writeCloudWorld(world)
+        setState(next)
+        setCloud({ status: 'synced', revision: remote.revision, lastSyncedAt: remote.updatedAt, error: '' })
+      } catch (caught) {
+        if (cancelled || generation !== cloudGenerationRef.current) return
+        cloudReadyRef.current = false
+        setCloud({
+          status: 'error',
+          revision: 0,
+          lastSyncedAt: null,
+          error: caught instanceof Error ? caught.message : 'Cloud save could not be loaded.',
+        })
+      }
+    }
+    void hydrate()
+    return () => { cancelled = true }
+  }, [authStatus, csrfToken, user])
+
+  useEffect(() => {
+    if (authStatus !== 'authenticated' || !user || !csrfToken || !cloudReadyRef.current) return
+    const world = readCloudWorld()
+    const fingerprint = JSON.stringify({ state, world })
+    if (fingerprint === lastCloudFingerprintRef.current) return
+    const timer = window.setTimeout(() => {
+      void pushSnapshot(state, world, cloudRevisionRef.current)
+    }, 700)
+    return () => window.clearTimeout(timer)
+  }, [authStatus, csrfToken, pushSnapshot, state, user])
+
+  useEffect(() => {
+    if (authStatus !== 'authenticated' || !user || !csrfToken) return
+    let timer = 0
+    const syncWorld = () => {
+      if (!cloudReadyRef.current) return
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        const world = readCloudWorld()
+        const snapshot = stateRef.current
+        const fingerprint = JSON.stringify({ state: snapshot, world })
+        if (fingerprint !== lastCloudFingerprintRef.current) {
+          void pushSnapshot(snapshot, world, cloudRevisionRef.current)
+        }
+      }, 500)
+    }
+    window.addEventListener(WORLD_SYNC_EVENT, syncWorld)
+    window.addEventListener('storage', syncWorld)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener(WORLD_SYNC_EVENT, syncWorld)
+      window.removeEventListener('storage', syncWorld)
+    }
+  }, [authStatus, csrfToken, pushSnapshot, user])
+
   const update = useCallback((fn: (s: AppState) => AppState) => setState(s => fn(structuredClone(s))), [])
 
   const store = useMemo<Store>(() => ({
     state,
     update,
+    cloud,
+    saveCloudNow,
+    forceSaveCloud,
+    restoreCloudSave,
     feed: (gain) => update(s => {
       Object.assign(s, completedMeal(s.fullness, gain))
       s.onboarding.fed = true
@@ -272,12 +511,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
       version: EXPORT_VERSION,
       exportedAt: new Date().toISOString(),
       state,
-      world: {
-        discovery: storedArray(WORLD_DISCOVERY_KEY),
-        blockedPlayers: storedArray(WORLD_BLOCKED_PLAYERS_KEY),
-        playerName: localStorage.getItem(WORLD_PLAYER_NAME_KEY) || '',
-        allowPetting: localStorage.getItem(WORLD_ALLOW_PETTING_KEY) !== 'false',
-      },
+      world: readCloudWorld(),
     }, null, 2),
     importSave: (text) => {
       const parsed = JSON.parse(text) as unknown
@@ -288,13 +522,12 @@ export function PetProvider({ children }: { children: ReactNode }) {
       const next = normalizeState(envelope ? envelope.state : parsed)
       if (envelope?.world && typeof envelope.world === 'object') {
         const world = envelope.world as Record<string, unknown>
-        const discovery = Array.isArray(world.discovery) ? world.discovery.filter(id => typeof id === 'string').slice(0, 100) : []
-        const blockedPlayers = Array.isArray(world.blockedPlayers) ? world.blockedPlayers.filter(name => typeof name === 'string').slice(0, 100) : []
-        localStorage.setItem(WORLD_DISCOVERY_KEY, JSON.stringify(discovery))
-        localStorage.setItem(WORLD_BLOCKED_PLAYERS_KEY, JSON.stringify(blockedPlayers))
-        if (typeof world.playerName === 'string' && world.playerName.trim()) localStorage.setItem(WORLD_PLAYER_NAME_KEY, world.playerName.trim().slice(0, 18))
-        localStorage.setItem(WORLD_ALLOW_PETTING_KEY, String(world.allowPetting !== false))
-        window.dispatchEvent(new Event('virtual-pet:world-discovery'))
+        writeCloudWorld({
+          discovery: Array.isArray(world.discovery) ? world.discovery.filter(id => typeof id === 'string').slice(0, 100) : [],
+          blockedPlayers: Array.isArray(world.blockedPlayers) ? world.blockedPlayers.filter(name => typeof name === 'string').slice(0, 100) : [],
+          playerName: typeof world.playerName === 'string' ? world.playerName.trim().slice(0, 18) : '',
+          allowPetting: world.allowPetting !== false,
+        })
       }
       localStorage.setItem(KEY, JSON.stringify(next))
       setState(next)
@@ -337,7 +570,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
     }),
     removeDecor: (id) => update(s => { s.room = s.room.filter(r => r.id !== id); return s }),
     setDesktop: (on) => update(s => { s.desktop = on; return s }),
-  }), [state, update])
+  }), [cloud, forceSaveCloud, restoreCloudSave, saveCloudNow, state, update])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

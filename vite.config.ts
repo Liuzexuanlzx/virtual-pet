@@ -3,6 +3,15 @@ import react from "@vitejs/plugin-react"
 import { defineConfig } from "vite"
 import { inspectAttr } from 'kimi-plugin-inspect-react'
 
+const worldTarget = (() => {
+  const configured = process.env.VITE_WORLD_SERVER_URL || 'ws://127.0.0.1:8787/world'
+  try {
+    return new URL(configured.replace(/^ws/, 'http')).origin
+  } catch {
+    return 'http://127.0.0.1:8787'
+  }
+})()
+
 // https://vite.dev/config/
 // cache-bust 5: refresh imported companions, dye zones and thumbnails
 export default defineConfig({
@@ -24,6 +33,12 @@ export default defineConfig({
   },
   server: {
     port: 3000,
+    proxy: {
+      '/api': {
+        target: worldTarget,
+        changeOrigin: false,
+      },
+    },
   },
   resolve: {
     alias: {

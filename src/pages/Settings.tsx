@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
+import AccountPanel from '@/components/AccountPanel'
 
 export default function SettingsPage() {
   const { state, update, exportSave, importSave, deleteSave } = usePet()
@@ -44,6 +45,8 @@ export default function SettingsPage() {
         <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">A little space for<br />your preferences.</h1>
         <p className="mt-3 text-[13.5px] text-muted-foreground">Make your companion fit your day.</p>
       </div>
+
+      <AccountPanel />
 
       <div className="grid gap-5 md:grid-cols-2">
         <section className="card-soft p-7">
@@ -91,11 +94,11 @@ export default function SettingsPage() {
         <section className="card-soft p-7">
           <h2 className="font-display text-[24px] italic">Your little corner.</h2>
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
-            Your companion, fullness, friendships and memories are stored only in this browser.
-            Open the Sunny Meadow in a second tab to share a live world. The WebSocket server is used when available, with a same-browser fallback.
+            Your companion remains available as a browser guest save. When you sign in, the same companion, room, memories and meadow progress are mirrored to a versioned cloud save and can be restored on another device.
+            The WebSocket server is used when available, with a same-browser fallback for local demos.
           </p>
           <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
-            Virtual Pet · 3D edition — home care, customization and a shared browser-world prototype. No sign-in, payments or external network service.
+            Virtual Pet · 3D edition — home care, customization and a shared browser-world prototype. Sign-in uses email or GitHub; no Virtual Pet password is stored. Payments are not implemented.
           </p>
           <div className="my-6 h-px bg-border/70" />
           <h3 className="text-[13.5px] font-semibold">Back up or move your save</h3>
@@ -118,7 +121,7 @@ export default function SettingsPage() {
           <div className="my-6 h-px bg-border/70" />
           <h3 className="text-[13.5px] font-semibold">Delete local save</h3>
           <p className="mb-4 mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-            Permanently clear this browser&apos;s companion, care state, friendships, room and diary. Export first if you may want it back.
+            Permanently clear this browser&apos;s guest copy. A signed-in account keeps its server cloud save unless you delete the account above. Export first if you may want it back.
           </p>
           <button className="btn-ghost text-red-700" onClick={() => setConfirm(true)} data-testid="delete-save"><Trash2 size={14} /> Delete local save</button>
         </section>

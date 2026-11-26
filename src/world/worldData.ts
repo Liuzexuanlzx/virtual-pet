@@ -108,7 +108,7 @@ export interface InteractionEvent {
   ts: number
 }
 
-export type WorldTransport = 'connecting' | 'reconnecting' | 'websocket' | 'broadcast' | 'offline'
+export type WorldTransport = 'connecting' | 'reconnecting' | 'websocket' | 'broadcast' | 'offline' | 'auth-required'
 
 export interface WorldMeta {
   totalPlayers: number

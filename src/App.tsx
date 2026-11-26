@@ -3,6 +3,7 @@ import { Navigate, NavLink, Route, Routes } from 'react-router'
 import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
+import { AuthProvider, useAuth } from './lib/auth'
 import DesktopPet from './components/DesktopPet'
 import Care from './pages/Care'
 import Customize from './pages/Customize'
@@ -21,6 +22,7 @@ const NAV = [
 
 function Shell() {
   const { state, update, setDesktop } = usePet()
+  const { user } = useAuth()
   return (
     <div className="flex min-h-dvh bg-background">
       {/* ——— slim monochrome rail ——— */}
@@ -72,7 +74,9 @@ function Shell() {
               onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
               {state.quiet ? <VolumeX size={16} strokeWidth={1.7} /> : <Volume2 size={16} strokeWidth={1.7} />}
             </button>
-            <span className="grid h-9 w-9 place-items-center rounded-full bg-neutral-200 font-display text-[16px] italic text-neutral-600">v</span>
+            <NavLink to="/settings" aria-label="Account and preferences" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-neutral-200 font-display text-[16px] italic text-neutral-600 transition hover:ring-2 hover:ring-neutral-300">
+              {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user ? user.displayName.slice(0, 1).toUpperCase() : 'v'}
+            </NavLink>
           </div>
         </header>
 
@@ -86,7 +90,7 @@ function Shell() {
             <Route path="/help" element={<Help />} />
           </Routes>
           <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
-            <span>Saved on this device · No account needed</span>
+            <span>{user ? 'Cloud account connected' : 'Guest save on this device · No account needed'}</span>
             <span>Virtual Pet — care, play and a shared meadow</span>
           </footer>
         </main>
@@ -97,13 +101,15 @@ function Shell() {
 
 export default function App() {
   return (
-    <PetProvider>
-      <Routes>
-        <Route path="/world" element={<Suspense fallback={<WorldLoading />}><World /></Suspense>} />
-        <Route path="*" element={<ShellWithDesktop />} />
-      </Routes>
-      <Toaster position="bottom-center" toastOptions={{ style: { background: '#171717', color: '#f5f5f4', border: '1px solid #333', borderRadius: '14px' } }} />
-    </PetProvider>
+    <AuthProvider>
+      <PetProvider>
+        <Routes>
+          <Route path="/world" element={<Suspense fallback={<WorldLoading />}><World /></Suspense>} />
+          <Route path="*" element={<ShellWithDesktop />} />
+        </Routes>
+        <Toaster position="bottom-center" toastOptions={{ style: { background: '#171717', color: '#f5f5f4', border: '1px solid #333', borderRadius: '14px' } }} />
+      </PetProvider>
+    </AuthProvider>
   )
 }
 

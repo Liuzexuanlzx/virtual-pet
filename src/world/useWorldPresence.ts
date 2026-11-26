@@ -10,6 +10,11 @@ import type {
   WorldTransport,
 } from './worldData'
 
+interface PresenceConnectionOptions {
+  ticketProvider?: () => Promise<{ ticket: string; sessionId: string } | null>
+  requiresAccount?: boolean
+}
+
 interface PresenceHandlers {
   onChat?: (message: ChatMessage) => void
   onInteraction?: (event: InteractionEvent) => void
@@ -43,6 +48,7 @@ export function useWorldPresence(
   sessionId: string,
   getPresence: () => PeerPresence | null,
   handlers: PresenceHandlers,
+  connection: PresenceConnectionOptions = {},
 ) {
   const [peers, setPeers] = useState<Record<string, PeerPresence>>({})
   const [transport, setTransport] = useState<WorldTransport>('offline')
@@ -52,6 +58,7 @@ export function useWorldPresence(
   const postRef = useRef<(packet: WorldPacket) => void>(() => undefined)
   const presenceGetter = useRef(getPresence)
   const handlerRef = useRef(handlers)
+  const connectionRef = useRef(connection)
 
   useEffect(() => {
     presenceGetter.current = getPresence
@@ -60,6 +67,10 @@ export function useWorldPresence(
   useEffect(() => {
     handlerRef.current = handlers
   }, [handlers])
+
+  useEffect(() => {
+    connectionRef.current = connection
+  }, [connection])
 
   useEffect(() => {
     if (!enabled) return
@@ -181,11 +192,24 @@ export function useWorldPresence(
     }
 
     const url = websocketUrl()
-    const connect = () => {
+    const connect = async () => {
       if (stopped || !url) return
       setTransport(reconnectAttempt > 0 ? 'reconnecting' : 'connecting')
+      let ticket: { ticket: string; sessionId: string } | null = null
       try {
-        const socket = new WebSocket(url)
+        ticket = await connectionRef.current.ticketProvider?.() || null
+      } catch {
+        ticket = null
+      }
+      if (stopped) return
+      if (connectionRef.current.requiresAccount && !ticket) {
+        setTransport('auth-required')
+        return
+      }
+      try {
+        const socketUrl = new URL(url)
+        if (ticket?.ticket) socketUrl.searchParams.set('ticket', ticket.ticket)
+        const socket = new WebSocket(socketUrl.toString())
         socketRef.current = socket
         socket.onopen = () => {
           if (stopped) { socket.close(); return }
@@ -206,16 +230,16 @@ export function useWorldPresence(
           else setTransport('offline')
           const delay = Math.min(15_000, 650 * 2 ** reconnectAttempt) + Math.random() * 350
           reconnectAttempt += 1
-          reconnectTimer = window.setTimeout(connect, delay)
+          reconnectTimer = window.setTimeout(() => { void connect() }, delay)
         }
       } catch {
         setTransport(channel ? 'reconnecting' : 'offline')
         const delay = Math.min(15_000, 650 * 2 ** reconnectAttempt) + Math.random() * 350
         reconnectAttempt += 1
-        reconnectTimer = window.setTimeout(connect, delay)
+        reconnectTimer = window.setTimeout(() => { void connect() }, delay)
       }
     }
-    connect()
+    void connect()
 
     let stateTimer = 0
     const schedulePresence = () => {
@@ -262,7 +286,7 @@ export function useWorldPresence(
       socketRef.current = null
       setPeers({})
     }
-  }, [enabled, sessionId])
+  }, [enabled, sessionId, connection.requiresAccount, connection.ticketProvider])
 
   const sendChat = useCallback((message: ChatMessage) => {
     postRef.current({ type: 'chat', message })

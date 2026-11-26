@@ -10,7 +10,8 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 
 - QA-024 and QA-032 are materially advanced by independent tangent-space micro-normal maps for fur, fabric, skin, leather, grass, path, stone, wood, and bark.
 - QA-026 is partially advanced by rejecting character GLBs that lack UV coordinates.
-- QA-046 is clarified: the course prototype has no passwords to manage; future accounts should use GitHub OAuth or passkeys rather than custom password storage.
+- QA-046 is implemented through email magic links and optional GitHub OAuth; the product does not create or store passwords.
+- QA-047 and QA-048 are implemented locally: HttpOnly sessions, CSRF checks, signed short-lived WebSocket tickets, versioned cloud saves, conflict detection, export, deletion, and account/session revocation have automated coverage. Operator configuration for public email/OAuth/TLS and managed Postgres remains open.
 - QA-005 is implemented by a persisted four-step Home path: feed, enter the meadow, discover a field note, and complete one social action.
 - QA-007 is implemented for local saves: versioned JSON export, validated import, cross-tab synchronization, and permanent deletion.
 - QA-045 is implemented for guest names: official/staff aliases are rejected in the client and neutralized again by the server.
@@ -66,40 +67,32 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 | QA-043 | P0 | Reports reach a server-side moderation workflow. | Open. Reports are local-only records. | Moderator queue contains evidence, status, action history, mute/kick/ban controls, and audit retention. |
 | QA-044 | P0 | Safety controls are visible before abuse occurs. | Partial. Blocking and pet permissions exist inside social UI. | Onboarding and nearby cards expose hide, block, report, and interaction permissions. |
 | QA-045 | P1 | Guest nicknames cannot impersonate trusted staff or other players. | Implemented for official/staff aliases. Client validation and server normalization both reject protected names. Account badges remain future work for authenticated identity. | `smoke:movement` verifies a reserved name becomes Guest on the server. |
-| QA-046 | P0 | Password policy avoids preventable credential risk. | Clarified in this pass. No accounts or passwords exist today; future use should prefer OAuth or passkeys. | Product rejects custom password UI unless a reviewed identity threat model is approved. |
-| QA-047 | P0 | Authenticated WebSocket sessions use short-lived server-verified tickets. | Open. Presence uses browser-generated session IDs. | OAuth/passkey login issues an HTTP-only cookie and signed short-lived world ticket; server verifies every connection. |
-| QA-048 | P1 | Signed-in saves are cross-device, exportable, and deletable. | Open. | Managed storage is canonical, schema-versioned, backed up, exportable, and deletable with audit evidence. |
+| QA-046 | P0 | Password policy avoids preventable credential risk. | Implemented. Email magic links and GitHub OAuth are available; no custom password UI or password storage exists. | Product rejects custom password UI unless a reviewed identity threat model is approved. |
+| QA-047 | P0 | Authenticated WebSocket sessions use short-lived server-verified tickets. | Implemented and tested. Signed-in presence is bound to an account session; logout revokes the live socket. | OAuth/email login issues an HTTP-only cookie and signed short-lived world ticket; server verifies every connection. |
+| QA-048 | P1 | Signed-in saves are cross-device, exportable, and deletable. | Implemented with file and Postgres adapters; cloud-save revisions, conflict rejection, restart persistence, export and account deletion are tested. | Managed storage is canonical, backed up, exportable, and deletable with operator evidence. |
 | QA-049 | P0 | Movement and interactions are server-bounded. | Partial. Speed and teleport envelopes, cooldowns, telemetry and source corrections exist; authoritative collision and prediction remain open. | `smoke:movement` verifies clamping, correction, legal zone travel and telemetry. |
 | QA-050 | P0 | Production release has measurable performance, observability, and rollback. | Open. CI exists, but real-device budgets, external alerts, and public run status are not verified. | Desktop/mobile traces, error alerts, uptime checks, feature flags, and one-click rollback are documented and tested. |
 
 ## How Players Play Today
 
 1. Open the Home route and care for the companion with food, rest, and customization.
-2. Open Shared meadow, enter a nickname, and continue as a guest.
+2. Open Shared meadow as a guest, or sign in from Settings with email/GitHub and continue with a cloud save.
 3. Move with WASD or the mobile pad, run with Shift, look with the pointer, and toggle camera mode with V.
 4. Follow the companion, discover zones, use the map, and perform social actions near other players and pets.
 5. Return Home to feed or rest when the companion is too hungry or tired for active play.
 
-There is no room code and no hosted public service yet. For a local demo, run `npm run dev:world`. The browser fallback keeps the experience usable when the WebSocket server is unavailable.
+There is no room code and no hosted public service yet. For a local demo, run `npm run dev:world`. In local auth mode the Settings page returns a development magic link. The browser fallback keeps guest play usable when the WebSocket server is unavailable.
 
 ## Identity And Password Management
 
-The current course prototype intentionally has no passwords. A browser-generated session UUID is only a multiplayer identifier; it is not an account and must never be presented as one.
-
-The recommended public-beta identity model is:
-
-1. Sign in with GitHub OAuth or a passkey-backed provider.
-2. Set an HTTP-only, secure, same-site session cookie.
-3. Issue a signed, short-lived WebSocket ticket bound to the user ID and nonce.
-4. Derive private identity on the server and publish only display name, avatar, pet appearance, and gameplay state.
-5. Store account and save data in managed Postgres with server-only writes, row ownership checks, backups, export, and deletion.
+The current foundation intentionally has no passwords. A browser-generated session UUID remains the guest multiplayer identifier; it is not an account. Signed-in users use an HTTP-only, same-site session cookie, a signed short-lived WebSocket ticket, server-derived account identity, and a versioned cloud save. The adapter supports an atomic file store for single-process staging and Postgres for managed persistence. Public email/OAuth/TLS configuration, backups, moderation, parental controls and support still require operator and legal review.
 
 The product should not add a custom password form without a full security review. If first-party passwords ever become unavoidable, the minimum policy is Argon2id hashing with unique salts, rate limiting, breach-password rejection, email verification, secure reset tokens, session revocation, MFA/passkey support, and a strict prohibition on password logging or reversible storage.
 
 ## Next Ten Gates
 
 1. QA-001: publish a staging URL.
-2. QA-047: add OAuth/passkey identity and WebSocket tickets.
+2. QA-001/047: configure and verify public email/OAuth/TLS and signed WebSocket tickets.
 3. QA-049: bound movement and interactions on the server.
 4. QA-005: add a resumable first-session goal chain.
 5. QA-031/032: finish close-ground detail and de-tiling.

@@ -1,14 +1,14 @@
 # Deployment, Capacity, and Identity Strategy
 
-This document records the recommended path from the current course vertical slice to a low-cost public beta. It is intentionally conservative: the project has a tested WebSocket protocol, but it does not yet have authoritative movement, persistent identity, moderation tooling, or a production database.
+This document records the implemented account/save foundation and the remaining path from the course vertical slice to a low-cost public beta. Email magic links, GitHub OAuth scaffolding, signed sessions, CSRF protection, versioned cloud saves, short-lived WebSocket tickets, account export and account deletion are implemented. The operator still needs to configure the public origin, TLS, email/OAuth credentials, and either a persistent file volume or managed Postgres. Authoritative movement, moderation tooling, backups and production operations remain separate launch work.
 
 ## Decision Summary
 
 - Host the Vite frontend as static files on Cloudflare Pages, Vercel Hobby, or an equivalent static host.
 - Host the Node.js WebSocket service as a separate long-running process. GitHub Pages cannot run that server, and ordinary serverless HTTP functions do not provide durable WebSocket sessions.
 - Keep the current deterministic simulation as the authoritative gameplay model. Do not put LLM agents in the frame loop.
-- Use GitHub OAuth for account creation. Do not implement or store custom passwords.
-- Store only a small profile row and versioned pet/world state rows in managed Postgres. Browser-local guest state remains the default until sign-in is implemented.
+- Email magic-link and GitHub OAuth are implemented. Do not add a custom password store.
+- Store only a small profile row and versioned pet/world state rows in managed Postgres when `DATABASE_URL` is configured. Browser-local guest state remains the default until sign-in, and is migrated on first authenticated save.
 - Start with one region and an invite-only beta. The protocol test passed at 64 synthetic clients, but the public beta target should remain 30 to 50 concurrent real browsers until a browser-rendering soak test passes.
 
 ## How A Player Enters
@@ -20,7 +20,7 @@ The intended public flow is:
 3. The player enters a nickname and optional pet customization.
 4. The browser loads the 3D world and connects to `wss://world.example.com/world`.
 5. The player appears in the single shared meadow. No room code or host action is required.
-6. In the next identity milestone, the same entry screen offers `Continue with GitHub`; guest entry remains available for fast demos.
+6. Settings offers email magic-link and optional GitHub sign-in; guest entry remains available for fast demos unless `AUTH_REQUIRED_FOR_WORLD=true`.
 
 The frontend must be built with the WebSocket URL configured at build time:
 
@@ -165,7 +165,7 @@ Supabase or Neon Postgres are sensible low-cost starting points. Use server-only
 
 ### Session and WebSocket authentication
 
-The current session ID is only a browser-generated multiplayer identifier. It is not an authenticated account.
+The current session ID remains a browser-generated multiplayer identifier for guests. A signed-in account additionally receives a short-lived HMAC WebSocket ticket, and the server binds the presence session to the authenticated account.
 
 The next implementation should use this flow:
 
@@ -180,12 +180,12 @@ If the static frontend and WebSocket server are on different sites, use the shor
 
 ### Saving strategy
 
-- Keep the current `localStorage` implementation as a guest cache.
-- When signed in, load the server copy, merge it with a schema version, and write it back through a debounced authenticated endpoint.
-- Treat the server copy as canonical for cross-device saves.
-- Keep last-known-good data and a schema version so a failed write never destroys the local guest state.
-- Add account export and deletion endpoints before public registration.
-- Store only data the product needs. Do not log chat bodies, OAuth tokens, or full save payloads in plaintext application logs.
+- `localStorage` remains the guest cache.
+- When signed in, the server copy is loaded first and is canonical for cross-device saves.
+- The first authenticated save migrates an existing guest save if the account has no save.
+- Subsequent changes use a debounced authenticated `PUT /api/save` with revision checks; stale writes receive `409` and preserve a local conflict backup.
+- Account export, account deletion and session revocation endpoints are implemented.
+- Do not log chat bodies, OAuth tokens, session cookies, magic-link tokens, or full save payloads in application logs.
 
 ## MENTIS-Style Multi-Agent Simulation Decision
 

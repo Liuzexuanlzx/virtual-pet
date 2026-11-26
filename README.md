@@ -4,7 +4,7 @@ A 3D virtual-pet course project built around a **private Home care loop → shar
 
 The goal is not to imitate a commercial MMO. It is to complete the product chain that course prototypes often omit: pet appearance and care state carry into the world, multiple players and pets coexist, interactions are validated by a server, exploration creates persistent feedback, and 3D rendering has explicit budgets.
 
-> Positioning: **production-inspired course vertical slice**. The project includes a WebSocket primary path, bucketed interest management, server-side interaction locks, and 24/48/64-client protocol tests plus a 192-client isolated stress run. It still has no accounts, database, authoritative movement simulation, transparent sharding, or content moderation, so it must not be described as a production MMO.
+> Positioning: **production-inspired course vertical slice with an invite-only account foundation**. The project includes email/GitHub identity, versioned cloud saves, short-lived WebSocket tickets, bucketed interest management, server-side interaction locks, and 24/48/64-client protocol tests plus a 192-client isolated stress run. It still lacks full server-authoritative movement, production moderation, transparent sharding, and production-grade content, so it must not be described as a commercial MMO.
 
 ![Virtual Pet Home](docs/screenshots/home-v5.png)
 
@@ -21,9 +21,9 @@ npm ci
 npm run dev:world
 ```
 
-Open `http://127.0.0.1:3000/`, care for the pet in My room, then open Shared meadow and enter any nickname. Guest play requires no account or password. The pet, outfit, care state, discovery notes, and safety preferences remain in that browser's local storage.
+Open `http://127.0.0.1:3000/`, care for the pet in My room, then open Shared meadow. Guest play remains available without an account. In Settings, a local-development magic link or configured GitHub OAuth can upgrade the guest save into a versioned cloud save. Virtual Pet never creates or stores a password: email ownership or GitHub's verified email proves account ownership.
 
-For the current account and password decision, see [Identity And Password Management](docs/PM-CRITICAL-AUDIT-50.md#identity-and-password-management). The short version is: do not add a custom password form for the beta; use GitHub OAuth or passkeys, keep credentials out of the browser save, and issue short-lived WebSocket tickets from a verified server session.
+Local mode returns the development sign-in link directly in the browser. Production requires `RESEND_API_KEY` and `AUTH_EMAIL_FROM` for email or GitHub OAuth credentials. See [Accounts And Cloud Saves](docs/ACCOUNTS-AND-CLOUD-SAVES.md) and [Identity And Password Management](docs/PM-CRITICAL-AUDIT-50.md#identity-and-password-management).
 
 ## Core Experience
 
@@ -108,9 +108,11 @@ For the current account and password decision, see [Identity And Password Manage
 - Shadow-map size also follows the quality tier so input and animation updates do not wait for expensive rendering.
 - The third-person camera uses collider sweeps and stabilizes frame-rate-dependent interpolation.
 
-### 8. Guest data control, onboarding and quality choices
+### 8. Accounts, cloud saves, onboarding and quality choices
 
 - Home opens with a persisted four-step first-session path: feed, enter, discover and socialize.
+- Settings supports email magic links and optional GitHub OAuth, versioned cloud saves, cross-device restore, conflict detection, account export and account deletion.
+- The server uses HttpOnly SameSite cookies, CSRF checks, hashed one-time tokens, rate limits, and short-lived signed WebSocket tickets; no password is stored.
 - Settings exports a schema-versioned save, validates imports, synchronizes open tabs and permanently deletes local data.
 - World data is included in the save: field notes, blocked players, guest nickname and petting permission.
 - Protected staff/admin nicknames are rejected and normalized again on the server.
@@ -157,6 +159,8 @@ npm run smoke:character
 npm run smoke:resolution
 npm run smoke:performance
 npm run smoke:save
+npm run smoke:auth
+npm run smoke:account
 npm run smoke:onboarding
 npm run smoke:quality
 npm run smoke:ws
@@ -174,6 +178,8 @@ npm run smoke:load
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:performance`: checks measured software-rendering FPS, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
 - `smoke:save`: tests versioned save export, strict import, corrupt-version rejection and permanent local deletion.
+- `smoke:auth`: starts a temporary authenticated world server and checks magic links, CSRF, account sessions, cloud-save revisions, conflict rejection, export, logout, and authenticated WebSocket tickets.
+- `smoke:account`: drives the real Settings UI through sign-in, cloud sync, sign-out, restore, and account deletion.
 - `smoke:onboarding`: completes the persisted feed, enter-world, discovery and social first-session path.
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
@@ -187,7 +193,10 @@ Test evidence defaults to `/tmp/virtual-pet-check`, `/tmp/virtual-pet-character-
 
 ```text
 src/
-  App.tsx                       App shell, routes, world code-splitting
+  App.tsx                       App shell, routes, auth/provider wiring
+  components/AccountPanel.tsx   Sign-in, cloud sync, export and deletion UI
+  lib/auth.tsx                  Account session context and ticket provider
+  lib/api.ts                    Same-origin authenticated API client
   pages/
     Care.tsx                    Home care, Field Notes summary, world readiness
     World.tsx                   Entry, HUD, chat, interactions, map, demo tools
@@ -208,6 +217,9 @@ src/
     worldProps.ts               Curated CC0 prop loading and fallback replacement
 server/
   world-server.mjs              Presence, interest, locks, meta, metrics
+  auth-service.mjs              Magic links, OAuth, sessions, CSRF and cloud-save API
+  auth-store.mjs                Atomic file store and optional Postgres adapter
+  schema.sql                    Postgres account/save schema
 scripts/
   world-smoke.mjs               Full Home → World Playwright test
   character-smoke.mjs           Fixed-camera character visual regression
@@ -219,6 +231,8 @@ scripts/
   ws-smoke.mjs                  Two-context WebSocket test
   ws-movement-smoke.mjs         Server movement envelope and identity guard test
   monitor-smoke.mjs             Health and Prometheus metrics test
+  auth-smoke.mjs                Account, cloud-save and authenticated WebSocket test
+  account-ui-smoke.mjs          Browser sign-in, sync, restore and deletion test
   ws-load.mjs                   Configurable interest, delta, and backpressure load test
   fetch-external-assets.mjs     Reproducible Poly Haven catalog fetch pipeline
   validate-world-assets.mjs     GLB, skinning, clip, and triangle validation
@@ -235,7 +249,7 @@ Current snapshot:
 - **34** partially implemented
 - **29** still design/future work
 
-The remaining work is concentrated in accounts and persistent identity, authoritative movement, spatial indexing and sharding, moderation, production assets, navigation, mobile usability, long-running stability, and commercial content tools.
+The remaining work is concentrated in full server-authoritative movement, production moderation and abuse response, managed database operations, real-device performance evidence, production assets, navigation, mobile usability, long-running stability, and commercial content tools. The account foundation is implemented but still needs operator verification for email, OAuth, TLS, and the target database.
 
 ## Open-Source Research
 
@@ -249,7 +263,7 @@ The recommended low-cost hosting topology, measured capacity, stability checklis
 
 The included static-web + WebSocket-server container topology and reverse-proxy configuration are documented in [docs/CONTAINER-DEPLOYMENT.md](docs/CONTAINER-DEPLOYMENT.md).
 
-In short: host the Vite client as static files, run the WebSocket server as a separate persistent Node process, keep guest mode for demos, add GitHub OAuth plus managed Postgres when accounts are needed, and keep LLM agents off the authoritative frame loop.
+In short: host the Vite client as static files, run the Node service as a persistent process, use managed Postgres for durable accounts and saves, keep guest mode for demos, configure email/GitHub secrets in the platform secret manager, and keep LLM agents off the authoritative frame loop. The account implementation is documented in [Accounts And Cloud Saves](docs/ACCOUNTS-AND-CLOUD-SAVES.md).
 
 ## Visual Audit
 
@@ -291,20 +305,20 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 
 ## Repository Operations
 
-- CI runs English-only checks, lint, production build, asset validation, and a 64-client WebSocket protocol/backpressure test.
+- CI runs English-only checks, lint, production build, asset validation, account/cloud-save smoke tests, and a 64-client WebSocket protocol/backpressure test.
 - Dependabot tracks npm and GitHub Actions updates weekly.
 - `CONTRIBUTING.md` and `SECURITY.md` define repository language, verification, and disclosure expectations.
 
 ## Known Boundaries
 
-- No accounts, cloud saves, cross-device identity, or persistent social graph. The low-cost GitHub OAuth and Postgres path is defined but not implemented.
-- The WebSocket server validates ranges, interaction distance, rate limits, and target locks, but movement remains client-authoritative.
+- Accounts and cloud saves are implemented locally and can switch to Postgres, but email/OAuth delivery, managed database operations, TLS, backups, privacy review, and real staging verification remain operator work.
+- The WebSocket server validates ranges, interaction distance, rate limits, target locks, and account tickets, but movement remains client-authoritative.
 - Interest management uses zone and radius bucket indexes backed by exact distance checks; capacity remains 64 clients with no transparent sharding.
 - The world is course-scale content, not a seamless MMO.
 - Player and pet assets use generated low-poly meshes and lack hand-sculpted detail, production UVs, facial shape keys, cloth, and advanced secondary motion.
 - Home-world identity now matches all 10 species. The remaining animation gap is that the shared Home models use a procedural world-action layer instead of per-species production skeletal clips.
 - Pet movement uses steering and collision push-out, not NavMesh or IK.
-- Chat has length/rate/server limits but no moderation or back-office workflow.
+- Chat has length/rate/server limits but no production moderation, reporting queue, or back-office workflow.
 - Most architecture remains open procedural scenery. Curated CC0 props improve focal areas, but the full world does not yet meet commercial close-up asset standards.
 
 ## Asset Credits

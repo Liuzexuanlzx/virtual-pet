@@ -48,6 +48,7 @@ export function recordZoneDiscovery(zoneId: string): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...current, zoneId]))
     window.dispatchEvent(new Event(CHANGE_EVENT))
+    window.dispatchEvent(new Event('virtual-pet:world-sync'))
   } catch {
     return false
   }
@@ -58,6 +59,7 @@ export function resetWorldDiscovery() {
   try {
     localStorage.removeItem(STORAGE_KEY)
     window.dispatchEvent(new Event(CHANGE_EVENT))
+    window.dispatchEvent(new Event('virtual-pet:world-sync'))
   } catch {
     // Local storage can be unavailable in hardened browser contexts.
   }
