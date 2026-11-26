@@ -28,7 +28,7 @@ The correct course-project label is **technically complete vertical slice with v
 
 ### Audio gaps
 
-- No true 3D panning or HRTF; water and weather are proximity-based rather than positioned point sources.
+- No HRTF or full point-source propagation; water has stereo pan and proximity gain, while weather remains global.
 - Footsteps now vary procedurally by grass, stone, wood and path, but there are no authored samples or footstep-event metadata.
 - No species-specific pet vocalisations; pitch is varied procedurally by species.
 - No music system, stingers, ambience transitions by zone, or ducking.
@@ -44,7 +44,7 @@ Technical asset checks pass:
 - Home pets share their runtime model with the World renderer; all 10 species retain their appearance.
 - Skin weights are present and validated at 1.0 sum for the runtime assets.
 - Home-only pillow/cushion geometry is filtered from World, with smoke-test evidence `homePadMeshes: []`.
-- 5 CC0 external props pass texture, Meshopt, triangle and file-size budgets.
+- 6 CC0 external props pass texture, Meshopt, triangle and file-size budgets, including the lightweight Fern 02 ground asset.
 - The latest world smoke run renders at 3840×2160 and reports connected character silhouettes.
 
 Visual acceptance is more cautious. The current contact sheet shows:
@@ -64,6 +64,8 @@ Visual acceptance is more cautious. The current contact sheet shows:
 - Cloud geometry has deterministic per-instance deformation and vertex-color variation.
 - Water keeps a readable depth layer without the expensive transmission render pass.
 - First-person hands have eight segmented finger groups and surface normal maps.
+- A one-time 64px environment probe now supplies scene-derived reflections without per-frame tracing.
+- Fern 02 adds a selective CC0 near-ground vegetation accent.
 - Audio now has weather, proximity water, surface-aware footsteps, interaction and mute coverage with a dedicated smoke test.
 
 ### Model priority
@@ -85,11 +87,13 @@ Visual acceptance is more cautious. The current contact sheet shows:
 | Cloud groups / puffs / variants | 8 / 64 / 8 |
 | First-person finger groups / hand meshes | 8 / 20 |
 | First-person hand normal-mapped materials | 4 / 8 |
-| World normal-mapped materials | 22 / 80 (27.5%) |
+| World normal-mapped materials | 23 / 81 (28.4%) |
+| External CC0 assets | 6, including Fern 02 |
+| Static environment probe | enabled / 4 bakes during weather sweep |
 | Water depth layer / opacity | enabled / 0.80 |
-| Environment mesh budget | 298 meshes |
-| Standalone performance test | 60.06 FPS / 16.65 ms |
-| World smoke frame time | 19.76 ms in the combined capture run |
+| Environment mesh budget | 308 meshes |
+| Standalone performance test | 59.51 FPS / 16.80 ms |
+| World smoke frame time | 16.73 ms in the combined capture and probe run |
 | Audio footstep surface in plaza | stone |
 | Audio water pan test | -0.45 stereo pan |
 

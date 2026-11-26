@@ -48,6 +48,15 @@
       "resolution": "1k",
       "output": "outdoor_table_chair_set_01.glb",
       "role": "seating-set"
+    },
+    {
+      "id": "fern_02",
+      "name": "Fern 02",
+      "author": "Rob Tuytel",
+      "source": "https://polyhaven.com/a/fern_02",
+      "resolution": "1k",
+      "output": "fern_02.glb",
+      "role": "ground-fern"
     }
   ]
 }

@@ -109,7 +109,7 @@ try {
   await pageA.waitForFunction(() => {
     const props = window.__virtualPetWorldScene?.debugState().externalProps
     return props?.status === 'loaded' && props.counts.bench >= 2 && props.counts.bench <= 16 &&
-      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4 && props.counts.heroTree >= 1 && props.counts.seatingSet >= 1
+      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4 && props.counts.heroTree >= 1 && props.counts.seatingSet >= 1 && props.counts.groundFern >= 1
   }, null, { timeout: 20000 })
 } catch {
   const diagnostics = await pageA.evaluate(() => window.__virtualPetWorldScene?.debugState().externalProps)
@@ -174,6 +174,9 @@ if (firstView.environment.clouds < 6 || firstView.environment.cloudPuffs < 48 ||
 }
 if (firstView.environment.waterDepthLayer !== true || firstView.environment.waterOpacity >= 0.9) {
   throw new Error(`Water depth contract failed: ${JSON.stringify(firstView.environment)}`)
+}
+if (firstView.environment.environmentProbe !== true || firstView.environment.environmentProbeBakes < 1) {
+  throw new Error(`Static environment probe is missing: ${JSON.stringify(firstView.environment)}`)
 }
 if (firstView.environment.bakedGroundAoResolution < 1024) throw new Error(`Baked ground AO is missing: ${JSON.stringify(firstView.environment)}`)
 if (firstView.environment.textureResolution < 1024 || firstView.environment.shadowMapSize > 1024) {
@@ -574,6 +577,8 @@ console.log(JSON.stringify({
     waterRipples: nightState.environment.waterRipples,
     waterDepthLayer: nightState.environment.waterDepthLayer,
     waterOpacity: nightState.environment.waterOpacity,
+    environmentProbe: nightState.environment.environmentProbe,
+    environmentProbeBakes: nightState.environment.environmentProbeBakes,
     capture4k,
     externalProps: firstView.externalProps,
     petLinkSpecies: petLinkAudit.length,

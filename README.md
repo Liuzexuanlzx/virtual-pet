@@ -283,6 +283,8 @@ The frame-time, visual-LOD and multiplayer load-shedding budgets are documented 
 
 Audio and model acceptance findings are recorded in [docs/AUDIO-MODEL-ACCEPTANCE-2026-11-26.md](docs/AUDIO-MODEL-ACCEPTANCE-2026-11-26.md).
 
+Recent rendering papers and the methods intentionally not adopted are reviewed in [docs/RENDERING-METHODS-2026-11-26.md](docs/RENDERING-METHODS-2026-11-26.md).
+
 The complete save, onboarding, identity, movement, quality, asset and operations pass is recorded in [docs/ITERATION-2026-11-26.md](docs/ITERATION-2026-11-26.md).
 
 External asset acceptance, provenance, rejected candidates and runtime budgets are documented in [docs/EXTERNAL-ASSET-POLICY.md](docs/EXTERNAL-ASSET-POLICY.md).

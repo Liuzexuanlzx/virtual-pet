@@ -375,7 +375,7 @@ export class WorldScene {
   private windLeaves: WindLeaf[] = []
   private nextWindGustAt = performance.now() + 7000
   private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
-  private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0, heroTree: 0, seatingSet: 0 }
+  private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0, heroTree: 0, seatingSet: 0, groundFern: 0 }
   private detailedPlayerIds = new Set<string>()
   private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
@@ -428,6 +428,11 @@ export class WorldScene {
   private viewHeight = 1
   private windStrength = 0.45
   private currentWeather: WeatherMode = 'day'
+  private environmentProbe: THREE.WebGLCubeRenderTarget | null = null
+  private environmentProbeCamera: THREE.CubeCamera | null = null
+  private environmentProbeDirty = false
+  private environmentProbeBakes = 0
+  private lastEnvironmentProbeBake = 0
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
@@ -508,6 +513,7 @@ export class WorldScene {
     this.createBots()
     this.bindEvents()
     this.setWeather('day')
+    this.bakeEnvironmentProbe()
     Object.defineProperty(window, '__virtualPetWorldScene', { value: this, configurable: true })
     this.loop()
   }
@@ -537,6 +543,7 @@ export class WorldScene {
         heroRock: [],
         heroTree: [],
         seatingSet: [],
+        groundFern: [],
       }
       this.environment.root.traverse(object => {
         const role = object.userData.externalReplacement as keyof ExternalWorldProps | undefined
@@ -1239,6 +1246,8 @@ export class WorldScene {
         waterBumpScale: (this.environment.water.material as THREE.MeshStandardMaterial).bumpScale,
         waterDepthLayer: (this.environment.water.material as THREE.MeshStandardMaterial).userData.waterDepthLayer === true,
         waterOpacity: (this.environment.water.material as THREE.MeshStandardMaterial).opacity,
+        environmentProbe: Boolean(this.environmentProbe),
+        environmentProbeBakes: this.environmentProbeBakes,
         sunIntensity: this.environment.sun.intensity,
         hemiIntensity: this.environment.hemi.intensity,
         lampIntensity: this.environment.lampLights[0]?.intensity ?? 0,
@@ -1432,6 +1441,7 @@ export class WorldScene {
   }
 
   setWeather(weather: WeatherMode) {
+    if (weather !== this.currentWeather) this.environmentProbeDirty = true
     this.currentWeather = weather
     this.renderer.shadowMap.needsUpdate = true
     const daytime = weather === 'day' || weather === 'sunset'
@@ -2973,12 +2983,36 @@ export class WorldScene {
     this.updateEffects(dt)
     this.updateWindLeaves(dt)
     this.updateEnvironment(dt)
+    if (this.environmentProbeDirty && now - this.lastEnvironmentProbeBake > 1200) this.bakeEnvironmentProbe()
     this.updateCamera(dt)
     this.updateFirstPersonVisibility()
     this.updateSelectionRing()
     this.updateLabels()
     this.emitSnapshot(now)
     this.composer.render()
+  }
+
+  private bakeEnvironmentProbe() {
+    if (!this.environmentProbe) {
+      this.environmentProbe = new THREE.WebGLCubeRenderTarget(64, {
+        type: THREE.HalfFloatType,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+      })
+      this.environmentProbeCamera = new THREE.CubeCamera(0.1, 180, this.environmentProbe)
+      this.environmentProbeCamera.position.set(0, 3.4, 0)
+      this.scene.add(this.environmentProbeCamera)
+    }
+    if (!this.environmentProbeCamera || !this.environmentProbe) return
+    const previous = this.scene.environment
+    this.scene.environment = null
+    this.environmentProbeCamera.update(this.renderer, this.scene)
+    this.scene.environment = this.environmentProbe.texture
+    this.scene.environmentIntensity = 0.34
+    this.environmentProbeBakes += 1
+    this.environmentProbeDirty = false
+    this.lastEnvironmentProbeBake = performance.now()
+    if (previous && previous !== this.environmentProbe.texture) previous.dispose()
   }
 
   private setResolutionScale(scale: number) {
@@ -3043,6 +3077,9 @@ export class WorldScene {
     }
     disposeObject(this.scene)
     this.composer.dispose()
+    this.environmentProbe?.dispose()
+    this.environmentProbe = null
+    this.environmentProbeCamera = null
     this.renderer.dispose()
     delete (window as typeof window & { __virtualPetWorldScene?: WorldScene }).__virtualPetWorldScene
   }

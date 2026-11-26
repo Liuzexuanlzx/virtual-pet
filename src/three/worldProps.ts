@@ -7,6 +7,7 @@ export interface ExternalWorldProps {
   heroRock: THREE.Group
   heroTree: THREE.Group
   seatingSet: THREE.Group
+  groundFern: THREE.Group
 }
 
 const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
@@ -28,6 +29,9 @@ function prepareScene(scene: THREE.Group, role: keyof ExternalWorldProps) {
     }
   })
   if (role === 'bench') scene.scale.set(1.35, 1.12, 1.25)
+  if (role === 'groundFern') {
+    scene.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).castShadow = false })
+  }
   if (role === 'heroLamp') scene.scale.setScalar(0.7)
   scene.updateMatrixWorld(true)
   const bounds = new THREE.Box3().setFromObject(scene)
@@ -46,12 +50,13 @@ async function loadProp(file: string) {
 }
 
 export async function loadExternalWorldProps(): Promise<ExternalWorldProps> {
-  const [bench, heroLamp, heroRock, heroTree, seatingSet] = await Promise.all([
+  const [bench, heroLamp, heroRock, heroTree, seatingSet, groundFern] = await Promise.all([
     loadProp('bench_painted.glb'),
     loadProp('street_lamp_01.glb'),
     loadProp('rock_07.glb'),
     loadProp('island_tree_02.glb'),
     loadProp('outdoor_table_chair_set_01.glb'),
+    loadProp('fern_02.glb'),
   ])
   return {
     bench: prepareScene(bench, 'bench'),
@@ -59,6 +64,7 @@ export async function loadExternalWorldProps(): Promise<ExternalWorldProps> {
     heroRock: prepareScene(heroRock, 'heroRock'),
     heroTree: prepareScene(heroTree, 'heroTree'),
     seatingSet: prepareScene(seatingSet, 'seatingSet'),
+    groundFern: prepareScene(groundFern, 'groundFern'),
   }
 }
 
@@ -80,7 +86,7 @@ export function placeExternalProp(
     const scale = diameter / Math.max(raw[0] || 1, raw[2] || 1)
     clone.scale.setScalar(scale)
   }
-  if (role === 'heroTree' || role === 'seatingSet') {
+  if (role === 'heroTree' || role === 'seatingSet' || role === 'groundFern') {
     const fallbackHeight = Number(fallback.userData.targetHeight) || 0
     const raw = template.userData.rawSize as number[]
     if (fallbackHeight > 0) clone.scale.multiplyScalar(fallbackHeight / Math.max(raw[1] || 1, 0.1))

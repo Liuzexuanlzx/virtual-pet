@@ -1241,6 +1241,34 @@ function makeHeroTreeFallback(root: THREE.Group, x: number, z: number, rotationY
   return group
 }
 
+function makeFernFallback(root: THREE.Group, x: number, z: number, rotationY = 0) {
+  if (!placementClear(x, z, 0.28, 'structure')) return null
+  const build = activeBuild
+  if (!build) return null
+  const group = new THREE.Group()
+  group.name = 'ground-fern-fallback'
+  group.position.set(x, 0, z)
+  group.rotation.y = rotationY
+  group.userData.externalReplacement = 'groundFern'
+  group.userData.keepDynamic = true
+  group.userData.targetHeight = 0.52
+  const material = build.grassDarkMaterial
+  for (let index = 0; index < 6; index++) {
+    const angle = index * Math.PI * 2 / 6 + 0.2
+    const frond = addMesh(
+      group,
+      new THREE.PlaneGeometry(0.46 + (index % 2) * 0.12, 0.13),
+      material,
+      V3(Math.cos(angle) * 0.12, 0.18 + (index % 3) * 0.045, Math.sin(angle) * 0.12),
+      undefined,
+      new THREE.Euler(0, -angle, 0.42 + (index % 3) * 0.08),
+    )
+    frond.castShadow = false
+  }
+  root.add(group)
+  return group
+}
+
 function makeSeatingSetFallback(root: THREE.Group, x: number, z: number, rotationY = 0) {
   if (!placementClear(x, z, 1.55, 'structure')) return null
   const build = activeBuild
@@ -2578,6 +2606,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   makeSeatingSetFallback(root, 44.5, 29.2, Math.PI / 2)
   makeSeatingSetFallback(root, -63.2, 68.2, 0.8)
   makeSeatingSetFallback(root, 64.8, -68.2, -0.7)
+  makeFernFallback(root, 4.2, -12.6, 0.4)
+  makeFernFallback(root, 21.6, -55.8, 1.2)
+  makeFernFallback(root, -57.8, 7.6, -0.8)
+  makeFernFallback(root, 71.2, -60.2, 2.4)
   makeHeroTreeFallback(root, -79, 70, 0.4, 6.8)
   makeHeroTreeFallback(root, 78, -72, -0.6, 6.2)
   makeHeroTreeFallback(root, -57, 69, 1.1, 7.2)

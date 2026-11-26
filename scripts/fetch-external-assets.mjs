@@ -14,8 +14,24 @@ await mkdir(outputRoot, { recursive: true })
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 await MeshoptSimplifier.ready
-for (const asset of manifest.assets) {
-  const fileListResponse = await fetch(`https://api.polyhaven.com/files/${asset.id}`)
+const onlyAssets = new Set(String(process.env.EXTERNAL_ASSET_IDS || '').split(',').map(value => value.trim()).filter(Boolean))
+const assetsToProcess = onlyAssets.size ? manifest.assets.filter(asset => onlyAssets.has(asset.id)) : manifest.assets
+
+async function fetchWithRetry(url, attempts = 3) {
+  let lastError
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      return await fetch(url, { signal: AbortSignal.timeout(60_000) })
+    } catch (error) {
+      lastError = error
+      if (attempt < attempts) await new Promise(resolve => setTimeout(resolve, attempt * 1_000))
+    }
+  }
+  throw lastError
+}
+
+for (const asset of assetsToProcess) {
+  const fileListResponse = await fetchWithRetry(`https://api.polyhaven.com/files/${asset.id}`)
   if (!fileListResponse.ok) throw new Error(`Poly Haven file list failed for ${asset.id}: ${fileListResponse.status}`)
   const files = await fileListResponse.json()
   const resolution = asset.resolution ?? manifest.resolution
@@ -25,9 +41,16 @@ for (const asset of manifest.assets) {
   await mkdir(path.join(directory, 'textures'), { recursive: true })
   const mainName = path.basename(new URL(gltfEntry.url).pathname)
   const mainPath = path.join(directory, mainName)
-  const downloads = [[gltfEntry.url, mainPath], ...Object.entries(gltfEntry.include ?? {}).map(([relative, info]) => [info.url, path.join(directory, relative)])]
-  for (const [url, target] of downloads) {
-    const response = await fetch(url)
+  const downloads = [
+    [gltfEntry.url, mainPath, Number(gltfEntry.size) || 0],
+    ...Object.entries(gltfEntry.include ?? {}).map(([relative, info]) => [info.url, path.join(directory, relative), Number(info.size) || 0]),
+  ]
+  for (const [url, target, expectedSize] of downloads) {
+    try {
+      const existing = await stat(target)
+      if (expectedSize > 0 && existing.size === expectedSize) continue
+    } catch { /* download when the cached file is missing */ }
+    const response = await fetchWithRetry(url)
     if (!response.ok) throw new Error(`Download failed for ${url}: ${response.status}`)
     await mkdir(path.dirname(target), { recursive: true })
     await writeFile(target, Buffer.from(await response.arrayBuffer()))

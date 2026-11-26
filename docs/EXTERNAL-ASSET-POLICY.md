@@ -57,3 +57,7 @@ npm run validate:assets
 - Lamp replacements hide only the fallback mesh hierarchy; the original point light remains active for predictable lighting.
 - Rocks inherit the fallback location and target diameter, then are re-grounded from their own bounds.
 - Background tabs pause world updates and composer rendering so a second world tab does not monopolize the GPU.
+
+## Ground Vegetation Extension
+
+`fern_02` is a 1K CC0 Poly Haven ground fern. It is budgeted at 20k triangles and 4 MiB, uses Meshopt compression, and is used as a non-shadow-casting near-ground accent. The downloader skips already complete cache files and supports `EXTERNAL_ASSET_IDS` for incremental fetches.
