@@ -39,7 +39,7 @@ That is stronger than a typical course prototype. It is still not a maintainable
 | Safety | Local block/report records | Server evidence, moderation queue, mute/kick/ban, audit retention, appeals | Very large |
 | Deployment | Local Vite + Node service | Public staging/production domains, TLS, health checks, rollback and incident process | Large |
 | Observability | `/health`, counters and local smoke metrics | Error tracking, latency alerts, RUM, dashboards, feature flags and kill switches | Large |
-| Performance | Software-rendering regression at roughly 45 FPS after adaptive scaling, bounded foliage/transparency/actors, 64-client protocol test | Real-device p50/p95 frame-time budgets, memory ceilings, sustained multi-client soak | Large to very large |
+| Performance | Roughly 44-50 FPS on the M5 Metal test path with graded Lambert/PBR materials, bounded foliage/transparency/actors and a 64-client protocol test | Sustained real-device p50/p95 budgets, memory ceilings and long multi-client soak | Large to very large |
 | Accessibility | Reduced-motion mode, keyboard and mobile controls | Complete focus management, screen-reader semantics, remapping, captions, contrast and cognitive-load audit | Large |
 | Content | 20 procedural zones and one shared activity | Authored quests, seasonal events, social goals and long-term progression | Very large |
 | Live operations | None | Analytics, experiments, customer support, content cadence and legal/compliance work | Very large |

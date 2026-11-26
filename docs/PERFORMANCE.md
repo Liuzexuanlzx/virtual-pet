@@ -17,6 +17,9 @@ The world is designed to degrade detail before it degrades interaction. Camera m
 | Actor render radius | 34 m after the detail budget is applied |
 | Foliage cards | About 17,500 tinted instances, below the 22,000 regression ceiling |
 | Transparent environment meshes | Below 45; currently 29 |
+| Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
+| Hero materials | Characters, external CC0 props and other focal assets remain PBR |
+| Solid-color batches | Vertex-colored Lambert/Basic geometry merged into shared draw calls |
 | Client peer cap | 20 nearest sessions |
 | Server session visibility | 20 nearest sessions inside the 42 m interest radius |
 | Presence cadence | 300 ms visible, 1000 ms hidden |
@@ -33,6 +36,9 @@ The procedural fallback remains active when an animated player is outside the fu
 - Reduced leaf-card overdraw and disabled alpha-to-coverage and foliage shadow casting.
 - Disabled per-mesh shadows on characters and pets, relying on their existing soft blob shadows.
 - Cached static shadow maps instead of rebuilding them every frame.
+- Converted broad static environment materials from PBR to Lambert while preserving color maps, normal maps, bump maps, alpha, emissive and fog.
+- Packed solid-color static props into shared vertex-colored geometry batches; environment materials fell to 74 for the measured scene.
+- Kept PBR on character/pet assets and licensed external hero props, where specular response and close-up material quality matter most.
 
 ## Multiplayer Load Shedding
 
@@ -46,7 +52,9 @@ Presence is replaceable state, so overload sheds visual peers instead of disconn
 
 ## Current Evidence
 
-The headless SwiftShader regression on 2026-11-26 moved from roughly 5-6 FPS before the optimization pass to about 44 FPS after adaptive scaling settled at 0.59, with the 512 px low-tier shadow map and a bounded set of detailed actors. This is software-rendering evidence, not a substitute for real-device p50/p95, thermal and memory testing.
+The headless SwiftShader regression on 2026-11-26 moved from roughly 5-6 FPS before the optimization pass to about 60 FPS after material tiering and adaptive scaling settled at 0.92. This is software-rendering evidence, not a substitute for real-device p50/p95, thermal and memory testing.
+
+A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials and vertex-color batching moved repeated measurements to roughly 44-50 FPS at the lower adaptive tier, while the world smoke frame time reached about 18 ms in its automation profile. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
 
 Run:
 

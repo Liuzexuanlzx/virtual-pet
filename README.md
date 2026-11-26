@@ -97,6 +97,7 @@ For the current account and password decision, see [Identity And Password Manage
 - World rendering keeps adaptive real-time resolution while the photo action renders a true 3840x2160 PNG.
 - Crystal Falls uses a dynamic water-ribbon shader, foam, looping mist, and layered rock forms.
 - Selected CC0 Poly Haven hero props add authored 1K PBR detail to two plaza/rest benches, five fountain-area lamps, and six pond/lake bank rocks while batched procedural geometry remains the fallback and distant set.
+- Static environment surfaces keep their albedo, normal and bump texture detail but use cheaper Lambert lighting; solid-color props are packed into shared vertex-color batches. Characters and external hero assets keep PBR response.
 - Deterministic residents, perched birds, and small environmental props add life without desynchronizing clients.
 - Static meshes batch by material, reducing draw calls for trees, rocks, fences, and decorations.
 - Adaptive render resolution raises the high-DPI ceiling when possible and quickly lowers render cost when FPS falls.

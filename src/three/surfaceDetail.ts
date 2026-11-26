@@ -110,17 +110,18 @@ export function getSurfaceNormalTexture(
 }
 
 export function auditSurfaceMaterials(root: THREE.Object3D) {
-  const materials = new Set<THREE.MeshStandardMaterial>()
-  const normalMapped = new Set<THREE.MeshStandardMaterial>()
+  type LitMaterial = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
+  const materials = new Set<LitMaterial>()
+  const normalMapped = new Set<LitMaterial>()
   root.traverse(object => {
     const mesh = object as THREE.Mesh
     if (!mesh.isMesh) return
     const entries = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const material of entries) {
-      if (!(material as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue
-      const standard = material as THREE.MeshStandardMaterial
-      materials.add(standard)
-      if (standard.normalMap) normalMapped.add(standard)
+      if (!(material instanceof THREE.MeshStandardMaterial) && !(material instanceof THREE.MeshLambertMaterial)) continue
+      const lit = material as LitMaterial
+      materials.add(lit)
+      if (lit.normalMap) normalMapped.add(lit)
     }
   })
   return {

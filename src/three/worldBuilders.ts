@@ -1325,6 +1325,11 @@ function materialBatchKey(material: THREE.Material) {
     material.side,
     standard.map?.uuid ?? '',
     standard.alphaMap?.uuid ?? '',
+    standard.normalMap?.uuid ?? '',
+    standard.bumpMap?.uuid ?? '',
+    standard.roughnessMap?.uuid ?? '',
+    standard.metalnessMap?.uuid ?? '',
+    standard.emissiveMap?.uuid ?? '',
   ].join('|')
 }
 
@@ -1337,8 +1342,100 @@ function hasDynamicAncestor(object: THREE.Object3D) {
   return false
 }
 
+function simplifyStaticEnvironmentMaterials(root: THREE.Group) {
+  const replacements = new Map<THREE.Material, THREE.Material>()
+  const simplify = (material: THREE.Material) => {
+    const existing = replacements.get(material)
+    if (existing) return existing
+    const source = material as THREE.MeshStandardMaterial
+    const mustKeepPbr = !source.isMeshStandardMaterial || source.userData.preservePbr
+    if (mustKeepPbr) return material
+    const simplified = new THREE.MeshLambertMaterial({
+      color: source.color.clone(),
+      map: source.map,
+      alphaMap: source.alphaMap,
+      lightMap: source.lightMap,
+      aoMap: source.aoMap,
+      emissive: source.emissive.clone(),
+      emissiveIntensity: source.emissiveIntensity,
+      emissiveMap: source.emissiveMap,
+      bumpMap: source.bumpMap,
+      bumpScale: source.bumpScale,
+      normalMap: source.normalMap,
+      normalMapType: source.normalMapType,
+      normalScale: source.normalScale.clone(),
+      displacementMap: source.displacementMap,
+      displacementScale: source.displacementScale,
+      displacementBias: source.displacementBias,
+      transparent: source.transparent,
+      opacity: source.opacity,
+      alphaTest: source.alphaTest,
+      alphaToCoverage: source.alphaToCoverage,
+      alphaHash: source.alphaHash,
+      side: source.side,
+      blending: source.blending,
+      depthTest: source.depthTest,
+      depthWrite: source.depthWrite,
+      vertexColors: source.vertexColors,
+      flatShading: source.flatShading,
+      wireframe: source.wireframe,
+      toneMapped: source.toneMapped,
+      fog: source.fog,
+    })
+    simplified.name = source.name
+    replacements.set(material, simplified)
+    return simplified
+  }
+  root.traverse(object => {
+    const mesh = object as THREE.Mesh
+    if (!mesh.isMesh) return
+    mesh.material = Array.isArray(mesh.material)
+      ? mesh.material.map(simplify)
+      : simplify(mesh.material)
+  })
+}
+
 function mergeStaticWorldGeometry(root: THREE.Group) {
   root.updateMatrixWorld(true)
+  const packedMaterials = new Map<string, THREE.Material>()
+  const packedMaterial = (kind: 'basic' | 'lambert', side: THREE.Side, fog: boolean, toneMapped: boolean, depthTest: boolean, depthWrite: boolean) => {
+    const key = `${kind}|${side}|${fog}|${toneMapped}|${depthTest}|${depthWrite}`
+    const existing = packedMaterials.get(key)
+    if (existing) return existing
+    const material = kind === 'basic'
+      ? new THREE.MeshBasicMaterial({ color: '#ffffff', vertexColors: true, side, fog, toneMapped, depthTest, depthWrite })
+      : new THREE.MeshLambertMaterial({ color: '#ffffff', vertexColors: true, side, fog, toneMapped, depthTest, depthWrite })
+    material.name = `packed-${key}`
+    packedMaterials.set(key, material)
+    return material
+  }
+  const colorPack = (object: THREE.Mesh) => {
+    const material = object.material as THREE.MeshBasicMaterial | THREE.MeshLambertMaterial
+    const supported = material instanceof THREE.MeshBasicMaterial || material instanceof THREE.MeshLambertMaterial
+    const surfaceMaps = material instanceof THREE.MeshLambertMaterial
+      ? material.normalMap || material.bumpMap || material.displacementMap || material.aoMap || material.lightMap || material.emissiveMap
+      : null
+    if (!supported || material.vertexColors || material.map || material.alphaMap || surfaceMaps ||
+      material.transparent || material.opacity < 1 || material.alphaTest > 0 || material.wireframe || material.blending !== THREE.NormalBlending ||
+      material.polygonOffset || material.depthWrite !== true || material.depthTest !== true) return null
+    if (material instanceof THREE.MeshLambertMaterial && material.emissive.getHex() !== 0) return null
+    const lambert = material instanceof THREE.MeshLambertMaterial
+    const sourceColor = material.color
+    const geometry = object.geometry.clone()
+    const position = geometry.getAttribute('position')
+    if (!position) return geometry
+    const colors = new Float32Array(position.count * 3)
+    for (let index = 0; index < position.count; index++) {
+      colors[index * 3] = sourceColor.r
+      colors[index * 3 + 1] = sourceColor.g
+      colors[index * 3 + 2] = sourceColor.b
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+    return {
+      geometry,
+      material: packedMaterial(lambert ? 'lambert' : 'basic', material.side, material.fog, material.toneMapped, material.depthTest, material.depthWrite),
+    }
+  }
   const batches = new Map<string, {
     material: THREE.Material
     geometries: THREE.BufferGeometry[]
@@ -1350,13 +1447,17 @@ function mergeStaticWorldGeometry(root: THREE.Group) {
     if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return
     if (Array.isArray(object.material) || object.material.transparent || object.material.opacity < 1) return
     if (hasDynamicAncestor(object)) return
-    const attributes = Object.keys(object.geometry.attributes)
+    const packed = colorPack(object)
+    const geometry = packed && 'geometry' in packed ? packed.geometry : object.geometry.clone()
+    if (geometry !== object.geometry) geometry.applyMatrix4(object.matrixWorld)
+    const material = packed && 'material' in packed ? packed.material : object.material
+    const attributes = Object.keys(geometry.attributes)
       .sort()
-      .map(name => `${name}:${object.geometry.getAttribute(name).itemSize}`)
+      .map(name => `${name}:${geometry.getAttribute(name).itemSize}`)
       .join(',')
     const key = [
-      materialBatchKey(object.material),
-      object.geometry.index ? 'indexed' : 'plain',
+      materialBatchKey(material),
+      geometry.index ? 'indexed' : 'plain',
       attributes,
       object.castShadow ? 1 : 0,
       object.receiveShadow ? 1 : 0,
@@ -1364,7 +1465,7 @@ function mergeStaticWorldGeometry(root: THREE.Group) {
     let batch = batches.get(key)
     if (!batch) {
       batch = {
-        material: object.material,
+        material,
         geometries: [],
         meshes: [],
         castShadow: object.castShadow,
@@ -1372,8 +1473,6 @@ function mergeStaticWorldGeometry(root: THREE.Group) {
       }
       batches.set(key, batch)
     }
-    const geometry = object.geometry.clone()
-    geometry.applyMatrix4(object.matrixWorld)
     batch.geometries.push(geometry)
     batch.meshes.push(object)
   })
@@ -1484,6 +1583,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   stone.userData.surfaceDetail = 'stone'
   wood.userData.surfaceDetail = 'wood'
   barkMaterial.userData.surfaceDetail = 'bark'
+  const fountainStone = stone
   const darkLeaf = standardMaterial('#547b5d', 0.95)
   const pink = standardMaterial('#d2a69c', 0.9)
   const gold = standardMaterial('#d7b26e', 0.75, 0.08)
@@ -1599,18 +1699,18 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   }
 
   // Central fountain and meeting ring.
-  addCircle(root, stone, 0, 0.055, 0, 2.8, 64)
-  addCylinder(root, stone, 0, 0.22, 0, 2.76, 2.82, 0.36, 64)
+  addCircle(root, fountainStone, 0, 0.055, 0, 2.8, 64)
+  addCylinder(root, fountainStone, 0, 0.22, 0, 2.76, 2.82, 0.36, 64)
   addMesh(
     root,
     new THREE.CylinderGeometry(2.2, 2.2, 0.26, 64, 1, true),
-    stone,
+    fountainStone,
     V3(0, 0.3, 0),
   )
   addMesh(
     root,
     new THREE.RingGeometry(2.18, 2.76, 64),
-    stone,
+    fountainStone,
     V3(0, 0.405, 0),
     undefined,
     new THREE.Euler(-Math.PI / 2, 0, 0),
@@ -1626,7 +1726,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     new THREE.Vector2(0.45, 1.01),
     new THREE.Vector2(0.72, 1.11),
   ]
-  addMesh(root, new THREE.LatheGeometry(pedestal, 48), stone, V3(0, 0.34, 0))
+  addMesh(root, new THREE.LatheGeometry(pedestal, 48), fountainStone, V3(0, 0.34, 0))
   const upperBowl = [
     new THREE.Vector2(0.12, 1.08),
     new THREE.Vector2(0.42, 1.1),
@@ -1635,9 +1735,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     new THREE.Vector2(0.66, 1.29),
     new THREE.Vector2(0.48, 1.27),
   ]
-  addMesh(root, new THREE.LatheGeometry(upperBowl, 48), stone, V3(0, 0.12, 0))
+  addMesh(root, new THREE.LatheGeometry(upperBowl, 48), fountainStone, V3(0, 0.12, 0))
   addCircle(root, waterMat, 0, 1.415, 0, 0.58, 48)
-  addMesh(root, new THREE.TorusGeometry(0.76, 0.07, 10, 48), stone, V3(0, 1.39, 0), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  addMesh(root, new THREE.TorusGeometry(0.76, 0.07, 10, 48), fountainStone, V3(0, 1.39, 0), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
   const fountainStreamMaterial = new THREE.MeshBasicMaterial({
     color: '#c8eff3',
     transparent: true,
@@ -2428,6 +2528,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   poiRings.forEach(ring => { ring.userData.keepDynamic = true })
   const ambientResidents = addAmbientLife(root)
   const foliage = addLeafCardInstances(root, build)
+  simplifyStaticEnvironmentMaterials(root)
   mergeStaticWorldGeometry(root)
   activeBuild = null
   return {
