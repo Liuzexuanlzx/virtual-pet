@@ -90,12 +90,12 @@ Visual acceptance is more cautious. The current contact sheet shows:
 | First-person hand normal-mapped materials | 4 / 8 |
 | World normal-mapped materials | 23 / 81 (28.4%) |
 | External CC0 assets | 6, including Fern 02 |
-| External texture payload | Color/ORM WebP; normals JPEG; about 22MB public payload |
+| External texture payload | Island Tree JPEG; other color/ORM WebP; normals JPEG; 23.95 MB public payload |
 | Static environment probe | enabled / 4 bakes during weather sweep |
 | Water depth layer / opacity | enabled / 0.80 |
 | Environment mesh budget | 308 meshes |
-| Standalone performance test | 60.04 FPS / 16.65 ms |
-| Frame percentiles | p50 16.6 ms / p95 17.8 ms / p99 21.5 ms |
+| Standalone performance test | 59.14 FPS / 16.91 ms median over five runs |
+| Frame percentiles | p50 16.7 ms / p95 19.1 ms median (17.6-21.9 ms range) / p99 23.0 ms median |
 | World smoke frame time | 18.26 ms in the LOD and capture run |
 | Audio footstep surface in plaza | stone |
 | Audio water pan test | -0.45 stereo pan |

@@ -69,6 +69,12 @@ The headless SwiftShader regression on 2026-11-26 moved from roughly 5-6 FPS bef
 
 A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs, while the 22-zone world smoke profile holds around 17-19 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
 
+### Texture Codec Regression
+
+The all-WebP external texture pass reduced download size but regressed the frame-tail path on the same Metal test machine. Five steady-state A/B runs of the unchanged scene measured p95 frame times of 17.6, 19.6, 24.6, 32.4 and 37.0 ms (median 24.6 ms). Per-asset substitution isolated `Island Tree 02`: restoring only its nine textures to JPEG returned four A/B runs to 18.8-21.4 ms while the other five props remained WebP.
+
+The shipped catalog therefore keeps JPEG on `Island Tree 02` and WebP on the other color/ORM textures. Five fresh production-preview runs after that change measured 56.62-60.23 FPS and p95 frame times of 17.6-21.9 ms on the 1280x800 DPR1 automation viewport. `smoke:performance` now fails a hardware renderer when p95 exceeds 30 ms. Software renderers retain the existing 20 FPS floor because their frame-tail distribution is not comparable with the hardware budget.
+
 Run:
 
 ```bash

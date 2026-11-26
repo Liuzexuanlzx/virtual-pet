@@ -37,6 +37,7 @@
       "source": "https://polyhaven.com/a/island_tree_02",
       "resolution": "1k",
       "simplifyRatio": 0.025,
+      "textureCompression": "jpeg",
       "output": "island_tree_02.glb",
       "role": "hero-tree"
     },

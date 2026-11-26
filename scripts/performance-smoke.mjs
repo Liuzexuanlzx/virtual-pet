@@ -51,6 +51,11 @@ const result = await page.evaluate(async () => {
   const elapsed = performance.now() - started
   const sorted = frameTimes.slice().sort((a, b) => a - b)
   const percentile = fraction => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * fraction)))]
+  const gl = scene.renderer.getContext()
+  const debugRenderer = gl.getExtension('WEBGL_debug_renderer_info')
+  const rendererName = debugRenderer
+    ? gl.getParameter(debugRenderer.UNMASKED_RENDERER_WEBGL)
+    : gl.getParameter(gl.RENDERER)
   return {
     frameTimes,
     percentile: { p50: percentile(0.5), p95: percentile(0.95), p99: percentile(0.99) },
@@ -60,13 +65,19 @@ const result = await page.evaluate(async () => {
     renderPixelRatio: state.renderPixelRatio,
     shadowMapSize: state.environment.shadowMapSize,
     foliageCards: state.environment.foliage.cards,
+    rendererName,
     detailBudgets: state.detailBudgets,
     environmentCounts,
   }
 })
 
 if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
-if (result.fps < 20) throw new Error(`Performance smoke fell below 20 FPS in SwiftShader: ${JSON.stringify(result)}`)
+const softwareRenderer = /swiftshader|llvmpipe|software/i.test(result.rendererName)
+const hardwareP95BudgetMs = 30
+if (result.fps < 20) throw new Error(`Performance smoke fell below 20 FPS: ${JSON.stringify(result)}`)
+if (!softwareRenderer && result.percentile.p95 > hardwareP95BudgetMs) {
+  throw new Error(`Hardware frame p95 ${result.percentile.p95.toFixed(2)}ms exceeded ${hardwareP95BudgetMs}ms on ${result.rendererName}`)
+}
 if (result.renderPixelRatio > 1.5 || result.shadowMapSize > 1024) throw new Error(`Render budget exceeded: ${JSON.stringify(result)}`)
 if (result.foliageCards > 22000 || result.environmentCounts.transparentMeshes > 45) throw new Error(`Environment density budget exceeded: ${JSON.stringify(result)}`)
 if (result.environmentCounts.meshes > 320 || result.environmentCounts.shadowCasters > 220 || result.environmentCounts.triangles > 1_150_000 || result.environmentCounts.materials > 140) {
@@ -84,6 +95,8 @@ console.log(JSON.stringify({
     p95: Number(result.percentile.p95.toFixed(2)),
     p99: Number(result.percentile.p99.toFixed(2)),
   },
+  renderer: result.rendererName,
+  hardwareP95BudgetMs: softwareRenderer ? null : hardwareP95BudgetMs,
   resolutionScale: result.resolutionScale,
   renderPixelRatio: result.renderPixelRatio,
   shadowMapSize: result.shadowMapSize,

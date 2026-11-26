@@ -3,7 +3,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { textureCompress } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import sharp from 'sharp'
-import { mkdir, readdir, stat, rename, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir, stat, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const rawInputs = process.argv.slice(2)
@@ -13,6 +13,12 @@ if (rawInputs.length === 0) {
 }
 
 const quality = Math.max(1, Math.min(100, Number(process.env.WEBP_QUALITY || 80)))
+const manifest = JSON.parse(await readFile(path.resolve('assets/external-assets.json'), 'utf8'))
+const jpegOnlyOutputs = new Set(
+  (manifest.assets || [])
+    .filter(asset => asset.textureCompression === 'jpeg')
+    .map(asset => asset.output),
+)
 const inputs = []
 for (const input of rawInputs) {
   const info = await stat(input)
@@ -31,6 +37,10 @@ const io = new NodeIO()
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
 
 for (const input of inputs) {
+  if (jpegOnlyOutputs.has(path.basename(input))) {
+    console.log(`${input}: JPEG performance exception, skipped`)
+    continue
+  }
   const before = await stat(input)
   const document = await io.read(input)
   await document.transform(textureCompress({

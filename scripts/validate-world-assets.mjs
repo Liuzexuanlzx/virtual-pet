@@ -252,6 +252,8 @@ async function validateExternalAssets() {
     if (!budget) throw new Error(`${asset.id}: unsupported runtime role ${asset.role}`)
     const resolution = asset.resolution ?? manifest.resolution
     if (!['1k', '2k'].includes(resolution)) throw new Error(`${asset.id}: unsupported texture resolution ${resolution}`)
+    const textureCompression = asset.textureCompression ?? 'webp'
+    if (!['jpeg', 'webp'].includes(textureCompression)) throw new Error(`${asset.id}: unsupported texture compression ${textureCompression}`)
     const file = path.join(root, 'public/models/world/props', asset.output)
     const info = await stat(file)
     if (info.size > budget.bytes) throw new Error(`${asset.id}: ${(info.size / 1024 / 1024).toFixed(1)} MiB exceeds the ${(budget.bytes / 1024 / 1024).toFixed(0)} MiB budget.`)
@@ -262,6 +264,16 @@ async function validateExternalAssets() {
     if (!glb.json.images?.length) throw new Error(`${asset.id}: runtime GLB has no embedded PBR textures.`)
     if ((glb.json.buffers || []).some(buffer => buffer.uri) || (glb.json.images || []).some(image => image.uri)) {
       throw new Error(`${asset.id}: runtime GLB contains external buffer or image URIs.`)
+    }
+    const imageTypes = (glb.json.images || []).map(image => image.mimeType)
+    if (textureCompression === 'jpeg' && imageTypes.some(type => type !== 'image/jpeg')) {
+      throw new Error(`${asset.id}: JPEG performance exception contains non-JPEG textures.`)
+    }
+    if (textureCompression === 'jpeg' && glb.json.extensionsUsed?.includes('EXT_texture_webp')) {
+      throw new Error(`${asset.id}: JPEG performance exception still declares EXT_texture_webp.`)
+    }
+    if (textureCompression === 'webp' && !imageTypes.includes('image/webp')) {
+      throw new Error(`${asset.id}: expected WebP color/ORM textures.`)
     }
     const dimensions = (glb.json.images || []).map(image => {
       const viewIndex = image.bufferView
@@ -293,6 +305,7 @@ async function validateExternalAssets() {
       textures: glb.json.images.length,
       license: manifest.license,
       resolution,
+      textureCompression,
       maxTextureDimension,
     })
   }

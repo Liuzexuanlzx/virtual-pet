@@ -15,13 +15,13 @@ External art is used selectively. It improves close-range material quality witho
 
 ## Current Catalog
 
-| Asset | Author | Role | Runtime triangles | GLB size | Textures |
-|---|---|---:|---:|---:|---:|
-| Painted Wooden Bench | Kirill Sannikov | 2 plaza/rest hero benches | 630 | 7.61 MiB | 3 x 2K PBR |
-| Street Lamp 01 | Josh Dean | 5 fountain-area lamps | 30,610 | 1.52 MiB | 3 x 1K PBR |
-| Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 5.68 MiB | 3 x 2K PBR |
-| Island Tree 02 | Rob Tuytel, Rico Cilliers | 3 hero trees in the expanded north-west and south-east zones | 57,151 | 6.42 MiB | 9 x 1K PBR |
-| Outdoor Table Chair Set 01 | James Ray Cock | 1 plaza/market seating set | 9,828 | 0.86 MiB | 6 x 1K PBR |
+| Asset | Author | Role | Runtime triangles | GLB size | Textures | Runtime codecs |
+|---|---|---:|---:|---:|---:|---|
+| Painted Wooden Bench | Kirill Sannikov | 2 plaza/rest hero benches | 630 | 3.79 MiB | 3 x 2K PBR | 2 WebP + JPEG normal |
+| Street Lamp 01 | Josh Dean | 5 fountain-area lamps | 30,610 | 0.74 MiB | 3 x 1K PBR | 2 WebP + JPEG normal |
+| Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 3.23 MiB | 3 x 2K PBR | 2 WebP + JPEG normal |
+| Island Tree 02 | Rob Tuytel, Rico Cilliers | 3 hero trees in the expanded north-west and south-east zones | 57,151 | 6.42 MiB | 9 x 1K PBR | 9 JPEG |
+| Outdoor Table Chair Set 01 | James Ray Cock | 1 plaza/market seating set | 9,828 | 0.54 MiB | 6 x 1K PBR | 4 WebP + 2 JPEG normals |
 
 The lamp and rock are hero assets because their silhouette or surface response is visible from the main first-person route. Ordinary benches, rocks, and lamps outside those focal areas continue to use batched procedural geometry.
 
@@ -47,6 +47,7 @@ npm run validate:assets
 - missing or externally referenced textures;
 - GLBs without PBR materials, embedded images, or Meshopt compression;
 - assets above the per-role file-size and triangle budgets;
+- runtime codecs that disagree with the manifest's declared compression policy;
 - unsafe output paths or duplicate catalog IDs.
 
 ## Runtime Contract
@@ -54,7 +55,8 @@ npm run validate:assets
 - External props load asynchronously after the fog and collision layout are ready.
 - A failed request leaves the procedural fallback untouched.
 - External meshes cast and receive shadows and use anisotropic 1K/2K textures according to their measured role budget.
-- WebP is used for color/ORM textures where it reduces payload; normal maps remain JPEG to avoid lossy normal distortion. `npm run assets:textures:props` reproduces the transform.
+- WebP is used for color/ORM textures where it reduces payload; normal maps remain JPEG to avoid lossy normal distortion. `npm run assets:textures:props` reproduces the transform and honors `textureCompression: "jpeg"` manifest exceptions.
+- `Island Tree 02` keeps all nine source JPEG textures. A same-build Metal A/B run measured lower frame p95 than WebP even with every other prop still compressed, so it is an explicit performance exception rather than an accidental omission.
 - Lamp replacements hide only the fallback mesh hierarchy; the original point light remains active for predictable lighting.
 - Rocks inherit the fallback location and target diameter, then are re-grounded from their own bounds.
 - Background tabs pause world updates and composer rendering so a second world tab does not monopolize the GPU.
