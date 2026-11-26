@@ -11,6 +11,11 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 - QA-024 and QA-032 are materially advanced by independent tangent-space micro-normal maps for fur, fabric, skin, leather, grass, path, stone, wood, and bark.
 - QA-026 is partially advanced by rejecting character GLBs that lack UV coordinates.
 - QA-046 is clarified: the course prototype has no passwords to manage; future accounts should use GitHub OAuth or passkeys rather than custom password storage.
+- QA-005 is implemented by a persisted four-step Home path: feed, enter the meadow, discover a field note, and complete one social action.
+- QA-007 is implemented for local saves: versioned JSON export, validated import, cross-tab synchronization, and permanent deletion.
+- QA-045 is implemented for guest names: official/staff aliases are rejected in the client and neutralized again by the server.
+- QA-049 is partially implemented: the server now clamps impossible speed and teleport distance, applies a travel cooldown, records telemetry, and sends authoritative corrections. Collision-authoritative movement and prediction remain open.
+- QA-054 and QA-055 are materially advanced by a Metal desktop baseline and a repeatable performance-budget lane.
 
 ## 50 Release Gates
 
@@ -20,9 +25,9 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 | QA-002 | P0 | The first screen explains the game in one sentence and shows the primary action above the fold. | Partial. The world entry screen explains the concept, but the product still opens on a room-care app. | A new player can state the care-to-world loop after reading the first viewport for ten seconds. |
 | QA-003 | P0 | Guest play is explicit about identity, saving, and privacy. | Implemented in this pass. Entry copy now says no account or password is required and that state stays in this browser. | Copy is visible before entry and confirmed in Help. |
 | QA-004 | P0 | Desktop and mobile controls are taught in context rather than through hidden documentation. | Partial. Controls exist in Help and on-screen mobile buttons, but there is no progressive prompt. | First movement, camera, interaction, and map actions each receive one dismissible prompt. |
-| QA-005 | P0 | A first-session goal chain exists and survives interruption. | Open. Discovery feedback exists, but there is no authored first-session objective sequence. | New players complete feed pet, enter meadow, discover one zone, and perform one social action with persisted progress. |
+| QA-005 | P0 | A first-session goal chain exists and survives interruption. | Implemented. Home shows four persisted objectives and the completed guide disappears. | `smoke:onboarding` completes all four steps and confirms persistence. |
 | QA-006 | P1 | Loading communicates asset progress and expected wait. | Partial. There is an opening overlay, but no asset-level progress or recoverable timeout. | Loading shows model/network phases, retry action, and a useful failure reason. |
-| QA-007 | P1 | Saves support export, import, and deletion. | Open. State is browser-local and has no user-facing data controls. | Player can export a schema-versioned save, import it, and permanently delete local data. |
+| QA-007 | P1 | Saves support export, import, and deletion. | Implemented for local saves. Export is versioned, import is sanitized and migrated, tabs synchronize, and deletion resets local data. | `smoke:save` covers export, import, invalid-version rejection, cross-tab sync and deletion. |
 | QA-008 | P1 | Recoverable failures return the player to the same task. | Partial. Reconnect handling exists, but overlay and task restoration are incomplete. | A socket or asset failure preserves zone, selection, camera mode, and active challenge after retry. |
 | QA-009 | P0 | The care loop has legible short-term and long-term consequences. | Partial. Fullness and energy affect the world, but the player receives limited predictive feedback. | Every care action shows immediate gain plus the next meaningful consequence before the player commits. |
 | QA-010 | P1 | Pet state evolves with time and creates a reason to return. | Open. Time does not reduce fullness. | A seven-day simulation defines decay, rest recovery, streak limits, and offline catch-up without punishing sleep. |
@@ -60,11 +65,11 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 | QA-042 | P1 | Social interaction vocabulary expands beyond Pet, Play, and Wave. | Partial. Enough exists for a demo, not for repeated play. | Treat share, photo pose, follow invitation, and pet introduction have permission and cooldown rules. |
 | QA-043 | P0 | Reports reach a server-side moderation workflow. | Open. Reports are local-only records. | Moderator queue contains evidence, status, action history, mute/kick/ban controls, and audit retention. |
 | QA-044 | P0 | Safety controls are visible before abuse occurs. | Partial. Blocking and pet permissions exist inside social UI. | Onboarding and nearby cards expose hide, block, report, and interaction permissions. |
-| QA-045 | P1 | Guest nicknames cannot impersonate trusted staff or other players. | Open. Session identity is a browser UUID and nickname is free-form. | Reserved names, visible guest labels, and authenticated badges prevent accidental impersonation. |
+| QA-045 | P1 | Guest nicknames cannot impersonate trusted staff or other players. | Implemented for official/staff aliases. Client validation and server normalization both reject protected names. Account badges remain future work for authenticated identity. | `smoke:movement` verifies a reserved name becomes Guest on the server. |
 | QA-046 | P0 | Password policy avoids preventable credential risk. | Clarified in this pass. No accounts or passwords exist today; future use should prefer OAuth or passkeys. | Product rejects custom password UI unless a reviewed identity threat model is approved. |
 | QA-047 | P0 | Authenticated WebSocket sessions use short-lived server-verified tickets. | Open. Presence uses browser-generated session IDs. | OAuth/passkey login issues an HTTP-only cookie and signed short-lived world ticket; server verifies every connection. |
 | QA-048 | P1 | Signed-in saves are cross-device, exportable, and deletable. | Open. | Managed storage is canonical, schema-versioned, backed up, exportable, and deletable with audit evidence. |
-| QA-049 | P0 | Movement and interactions are server-bounded. | Open. Movement remains client-authoritative. | Server rejects impossible speed, teleport, invalid zone, and repeated interaction events with telemetry. |
+| QA-049 | P0 | Movement and interactions are server-bounded. | Partial. Speed and teleport envelopes, cooldowns, telemetry and source corrections exist; authoritative collision and prediction remain open. | `smoke:movement` verifies clamping, correction, legal zone travel and telemetry. |
 | QA-050 | P0 | Production release has measurable performance, observability, and rollback. | Open. CI exists, but real-device budgets, external alerts, and public run status are not verified. | Desktop/mobile traces, error alerts, uptime checks, feature flags, and one-click rollback are documented and tested. |
 
 ## How Players Play Today

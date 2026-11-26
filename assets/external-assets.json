@@ -9,6 +9,7 @@
       "name": "Painted Wooden Bench",
       "author": "Kirill Sannikov",
       "source": "https://polyhaven.com/a/painted_wooden_bench",
+      "resolution": "2k",
       "output": "bench_painted.glb",
       "role": "bench"
     },
@@ -25,6 +26,7 @@
       "name": "Rock 07",
       "author": "Jenelle van Heerden",
       "source": "https://polyhaven.com/a/rock_07",
+      "resolution": "2k",
       "output": "rock_07.glb",
       "role": "hero-rock"
     }

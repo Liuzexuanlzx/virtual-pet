@@ -77,6 +77,17 @@ export interface DecorItem {
   y: number
 }
 
+export type OnboardingStep = 'fed' | 'enteredWorld' | 'discovered' | 'social'
+export type RenderQuality = 'auto' | 'detail' | 'performance'
+
+export interface OnboardingState {
+  fed: boolean
+  enteredWorld: boolean
+  discovered: boolean
+  social: boolean
+  completedAt: number | null
+}
+
 export interface AppState {
   version: 4
   fullness: number
@@ -91,6 +102,8 @@ export interface AppState {
   desktop: boolean
   quiet: boolean
   motion: boolean
+  onboarding: OnboardingState
+  renderQuality: RenderQuality
 }
 
 export interface Friend {

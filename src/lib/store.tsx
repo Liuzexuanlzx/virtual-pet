@@ -1,13 +1,135 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { AppState, DecorItem, DecorType, Memory, PetCustom } from '../types/pet'
+import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality } from '../types/pet'
 import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
+import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
 
 const KEY = 'virtual-pet-v1'
 const LEGACY_KEY = 'momo-studio-v2'
+const EXPORT_FORMAT = 'virtual-pet-save'
+const EXPORT_VERSION = 1
 const ACTIVE_SPECIES: PetCustom['species'][] = ['Rabbit', 'Fox', 'Bear', 'Chubby', 'Calico', 'Boo', 'Wisp', 'Bunny', 'Axolotl', 'Bitsy']
 const savedSpecies = (value: unknown): PetCustom['species'] =>
   ACTIVE_SPECIES.includes(value as PetCustom['species']) ? value as PetCustom['species'] : 'Chubby'
+
+const emptyOnboarding = (): OnboardingState => ({ fed: false, enteredWorld: false, discovered: false, social: false, completedAt: null })
+
+function finishOnboarding(state: AppState) {
+  if (state.onboarding.fed && state.onboarding.enteredWorld && state.onboarding.discovered && state.onboarding.social) {
+    state.onboarding.completedAt ??= Date.now()
+  }
+  return state
+}
+
+const clampPercent = (value: unknown, fallback: number) => Number.isFinite(Number(value))
+  ? Math.max(0, Math.min(100, Math.round(Number(value))))
+  : fallback
+
+const hex = (value: unknown, fallback: string) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback
+
+const storedArray = (key: string): unknown[] => {
+  try {
+    const value = JSON.parse(localStorage.getItem(key) || '[]')
+    return Array.isArray(value) ? value : []
+  } catch {
+    return []
+  }
+}
+
+function normalizeState(raw: unknown): AppState {
+  if (!raw || typeof raw !== 'object') throw new Error('Save data is not an object.')
+  const saved = raw as Record<string, unknown>
+  const base = initial()
+  const rawCustom = saved.custom && typeof saved.custom === 'object' ? saved.custom as Record<string, unknown> : {}
+  const rawTraits = Array.isArray(rawCustom.traits) ? rawCustom.traits : base.custom.traits
+  const traits = [0, 1, 2, 3].map(index => clampPercent(rawTraits[index], base.custom.traits[index])) as PetCustom['traits']
+  const accessory = ['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip', 'None'].includes(String(rawCustom.accessory))
+    ? rawCustom.accessory as PetCustom['accessory']
+    : base.custom.accessory
+  const rawPos = rawCustom.accessoryPos && typeof rawCustom.accessoryPos === 'object' ? rawCustom.accessoryPos as Record<string, unknown> : {}
+  const accessoryPos = {
+    x: Number.isFinite(Number(rawPos.x)) ? Math.max(-1, Math.min(1, Number(rawPos.x))) : base.custom.accessoryPos.x,
+    y: Number.isFinite(Number(rawPos.y)) ? Math.max(0, Math.min(1, Number(rawPos.y))) : base.custom.accessoryPos.y,
+  }
+  const bonds: Record<string, number> = {}
+  if (saved.bonds && typeof saved.bonds === 'object') {
+    for (const [friend, value] of Object.entries(saved.bonds as Record<string, unknown>)) {
+      if (friend.length <= 24) bonds[friend] = clampPercent(value, 0)
+    }
+  }
+  const welcomed: Record<string, boolean> = {}
+  if (saved.welcomed && typeof saved.welcomed === 'object') {
+    for (const [friend, value] of Object.entries(saved.welcomed as Record<string, unknown>)) {
+      if (friend.length <= 24 && value === true) welcomed[friend] = true
+    }
+  }
+  const memories = Array.isArray(saved.memories) ? saved.memories.slice(-500).filter(memory => (
+    memory && typeof memory === 'object' && typeof (memory as Memory).id === 'string' && typeof (memory as Memory).activity === 'string'
+  )).map(memory => {
+    const item = memory as Memory
+    return {
+      ...item,
+      id: item.id.slice(0, 96),
+      when: typeof item.when === 'string' ? item.when.slice(0, 64) : '',
+      activity: item.activity.slice(0, 120),
+      friend: typeof item.friend === 'string' ? item.friend.slice(0, 24) : '',
+      petName: typeof item.petName === 'string' ? item.petName.slice(0, 24) : base.custom.name,
+      gain: clampPercent(item.gain, 0),
+      diary: item.diary === true,
+      note: typeof item.note === 'string' ? item.note.slice(0, 500) : '',
+    }
+  }) : []
+  const room = Array.isArray(saved.room) ? saved.room.filter(item => (
+    item && typeof item === 'object' && typeof (item as DecorItem).id === 'string' &&
+    typeof (item as DecorItem).type === 'string'
+  )).slice(0, 80).map(item => ({
+    id: (item as DecorItem).id.slice(0, 96),
+    type: (item as DecorItem).type,
+    x: clampPercent((item as DecorItem).x, 50),
+    y: clampPercent((item as DecorItem).y, 50),
+  })) : structuredClone(base.room)
+  const rawOnboarding = saved.onboarding && typeof saved.onboarding === 'object' ? saved.onboarding as Record<string, unknown> : {}
+  return {
+    ...base,
+    version: 4,
+    fullness: clampPercent(saved.fullness, base.fullness),
+    energy: clampPercent(saved.energy, base.energy),
+    sleeping: saved.sleeping === true,
+    lastFedAt: normalizeLastFedAt(saved.lastFedAt),
+    custom: {
+      ...base.custom,
+      name: typeof rawCustom.name === 'string' && rawCustom.name.trim() ? rawCustom.name.trim().slice(0, 24) : base.custom.name,
+      species: savedSpecies(rawCustom.species),
+      color: hex(rawCustom.color, base.custom.color),
+      accessory,
+      accessoryColor: rawCustom.accessoryColor === undefined ? undefined : hex(rawCustom.accessoryColor, base.custom.color),
+      accessoryPos,
+      size: Number.isFinite(Number(rawCustom.size)) ? Math.max(0.7, Math.min(1.4, Number(rawCustom.size))) : base.custom.size,
+      pronouns: ['they / them', 'she / her', 'he / him', 'use name only'].includes(String(rawCustom.pronouns))
+        ? rawCustom.pronouns as PetCustom['pronouns']
+        : base.custom.pronouns,
+      traits,
+      parts: rawCustom.parts && typeof rawCustom.parts === 'object' ? rawCustom.parts as PetCustom['parts'] : {},
+    },
+    bonds: { ...base.bonds, ...bonds },
+    welcomed,
+    memories,
+    room,
+    desktop: saved.desktop === true,
+    quiet: saved.quiet === true,
+    motion: saved.motion === true,
+    onboarding: {
+      fed: rawOnboarding.fed === true,
+      enteredWorld: rawOnboarding.enteredWorld === true,
+      discovered: rawOnboarding.discovered === true,
+      social: rawOnboarding.social === true,
+      completedAt: typeof rawOnboarding.completedAt === 'number' && Number.isFinite(rawOnboarding.completedAt) ? rawOnboarding.completedAt : null,
+    },
+    renderQuality: ['auto', 'detail', 'performance'].includes(String(saved.renderQuality))
+      ? saved.renderQuality as RenderQuality
+      : 'auto',
+  }
+}
 
 const initial = (): AppState => ({
   version: 4,
@@ -33,14 +155,15 @@ const initial = (): AppState => ({
   desktop: false,
   quiet: false,
   motion: false,
+  onboarding: emptyOnboarding(),
+  renderQuality: 'auto',
 })
 
 function load(): AppState {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || 'null')
     if (!saved) return initial()
-    saved.lastFedAt = normalizeLastFedAt(saved.lastFedAt)
-    if (saved.version === 4) return { ...initial(), ...saved, custom: { ...initial().custom, ...(saved.custom ?? {}), species: savedSpecies(saved.custom?.species) } }
+    if (saved.version === 4) return normalizeState(saved)
     if (saved.version === 3) {
       // migrate: add per-part dye map
       return {
@@ -87,6 +210,10 @@ export interface Store {
   rest: () => void
   saveCustom: (c: PetCustom) => void
   reset: () => void
+  exportSave: () => string
+  importSave: (text: string) => void
+  deleteSave: () => void
+  completeOnboardingStep: (step: OnboardingStep) => void
   addMemory: (m: Memory) => void
   setBond: (friend: string, delta: number) => number
   welcome: (friend: string) => void
@@ -106,15 +233,81 @@ export function PetProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key !== KEY) return
+      if (!event.newValue) {
+        setState(initial())
+        return
+      }
+      try {
+        setState(normalizeState(JSON.parse(event.newValue)))
+      } catch {
+        // Ignore malformed writes from another tab.
+      }
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [])
+
   const update = useCallback((fn: (s: AppState) => AppState) => setState(s => fn(structuredClone(s))), [])
 
   const store = useMemo<Store>(() => ({
     state,
     update,
-    feed: (gain) => update(s => ({ ...s, ...completedMeal(s.fullness, gain) })),
+    feed: (gain) => update(s => {
+      Object.assign(s, completedMeal(s.fullness, gain))
+      s.onboarding.fed = true
+      return finishOnboarding(s)
+    }),
     rest: () => update(s => { s.energy = Math.min(100, s.energy + 20); return s }),
     saveCustom: (c) => update(s => { s.custom = structuredClone(c); return s }),
-    reset: () => setState(initial()),
+    reset: () => {
+      localStorage.removeItem(KEY)
+      localStorage.removeItem(LEGACY_KEY)
+      setState(initial())
+    },
+    exportSave: () => JSON.stringify({
+      format: EXPORT_FORMAT,
+      version: EXPORT_VERSION,
+      exportedAt: new Date().toISOString(),
+      state,
+      world: {
+        discovery: storedArray(WORLD_DISCOVERY_KEY),
+        blockedPlayers: storedArray(WORLD_BLOCKED_PLAYERS_KEY),
+        playerName: localStorage.getItem(WORLD_PLAYER_NAME_KEY) || '',
+        allowPetting: localStorage.getItem(WORLD_ALLOW_PETTING_KEY) !== 'false',
+      },
+    }, null, 2),
+    importSave: (text) => {
+      const parsed = JSON.parse(text) as unknown
+      const envelope = parsed && typeof parsed === 'object' && (parsed as Record<string, unknown>).format === EXPORT_FORMAT
+        ? parsed as { version?: unknown; state?: unknown; world?: unknown }
+        : null
+      if (envelope && envelope.version !== EXPORT_VERSION) throw new Error(`Unsupported save version: ${String(envelope.version)}`)
+      const next = normalizeState(envelope ? envelope.state : parsed)
+      if (envelope?.world && typeof envelope.world === 'object') {
+        const world = envelope.world as Record<string, unknown>
+        const discovery = Array.isArray(world.discovery) ? world.discovery.filter(id => typeof id === 'string').slice(0, 100) : []
+        const blockedPlayers = Array.isArray(world.blockedPlayers) ? world.blockedPlayers.filter(name => typeof name === 'string').slice(0, 100) : []
+        localStorage.setItem(WORLD_DISCOVERY_KEY, JSON.stringify(discovery))
+        localStorage.setItem(WORLD_BLOCKED_PLAYERS_KEY, JSON.stringify(blockedPlayers))
+        if (typeof world.playerName === 'string' && world.playerName.trim()) localStorage.setItem(WORLD_PLAYER_NAME_KEY, world.playerName.trim().slice(0, 18))
+        localStorage.setItem(WORLD_ALLOW_PETTING_KEY, String(world.allowPetting !== false))
+        window.dispatchEvent(new Event('virtual-pet:world-discovery'))
+      }
+      localStorage.setItem(KEY, JSON.stringify(next))
+      setState(next)
+    },
+    deleteSave: () => {
+      localStorage.removeItem(KEY)
+      localStorage.removeItem(LEGACY_KEY)
+      setState(initial())
+    },
+    completeOnboardingStep: (step) => update(s => {
+      s.onboarding[step] = true
+      return finishOnboarding(s)
+    }),
     addMemory: (m) => update(s => { s.memories.push(m); return s }),
     setBond: (friend, delta) => {
       let gain = 0

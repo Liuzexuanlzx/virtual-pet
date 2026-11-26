@@ -6,7 +6,7 @@ External art is used selectively. It improves close-range material quality witho
 
 - Only CC0-1.0 assets from Poly Haven may enter the runtime catalog.
 - Every asset must be listed in `assets/external-assets.json` with its author and canonical Poly Haven source URL.
-- Runtime textures use the 1K tier. Larger source textures stay in the ignored download cache and are never committed.
+- Runtime textures use 1K by default. A low-triangle, high-exposure prop may use 2K when its GPU cost is measured and its per-role file budget is raised explicitly.
 - A selected asset must beat the procedural fallback at normal camera distance while staying inside its triangle, file-size, and draw-call budget.
 - The procedural fallback remains in code and remains visible if loading fails.
 - Character, pet, accessory, and Home identity assets stay first-party. External props cannot replace identity-bearing content.
@@ -17,9 +17,9 @@ External art is used selectively. It improves close-range material quality witho
 
 | Asset | Author | Role | Runtime triangles | GLB size | Textures |
 |---|---|---:|---:|---:|---:|
-| Painted Wooden Bench | Kirill Sannikov | 2 plaza/rest hero benches | 630 | 1.88 MiB | 3 x 1K PBR |
+| Painted Wooden Bench | Kirill Sannikov | 2 plaza/rest hero benches | 630 | 7.61 MiB | 3 x 2K PBR |
 | Street Lamp 01 | Josh Dean | 5 fountain-area lamps | 30,610 | 1.52 MiB | 3 x 1K PBR |
-| Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 1.75 MiB | 3 x 1K PBR |
+| Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 5.68 MiB | 3 x 2K PBR |
 
 The lamp and rock are hero assets because their silhouette or surface response is visible from the main first-person route. Ordinary benches, rocks, and lamps outside those focal areas continue to use batched procedural geometry.
 
@@ -49,7 +49,7 @@ npm run validate:assets
 
 - External props load asynchronously after the fog and collision layout are ready.
 - A failed request leaves the procedural fallback untouched.
-- External meshes cast and receive shadows and use anisotropic 1K textures.
+- External meshes cast and receive shadows and use anisotropic 1K/2K textures according to their measured role budget.
 - Lamp replacements hide only the fallback mesh hierarchy; the original point light remains active for predictable lighting.
 - Rocks inherit the fallback location and target diameter, then are re-grounded from their own bounds.
 - Background tabs pause world updates and composer rendering so a second world tab does not monopolize the GPU.

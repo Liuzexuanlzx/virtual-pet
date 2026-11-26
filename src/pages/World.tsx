@@ -42,8 +42,10 @@ import { usePet } from '../lib/store'
 import type { Memory, PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
+import { cleanGuestName, isReservedGuestName } from '../world/guestIdentity'
 import { WorldAudio } from '../world/worldAudio'
 import { useWorldPresence } from '../world/useWorldPresence'
+import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
 import {
   BOT_PLAYERS,
   WEATHER_LABELS,
@@ -68,9 +70,9 @@ import {
   type WorldViewMode,
 } from '../world/worldData'
 
-const NAME_KEY = 'virtual-pet-player-name'
-const BLOCK_KEY = 'virtual-pet-blocked-players'
-const PETTING_KEY = 'virtual-pet-allow-petting'
+const NAME_KEY = WORLD_PLAYER_NAME_KEY
+const BLOCK_KEY = WORLD_BLOCKED_PLAYERS_KEY
+const PETTING_KEY = WORLD_ALLOW_PETTING_KEY
 
 const EMPTY_SNAPSHOT: WorldSnapshot = {
   playerId: '',
@@ -110,7 +112,7 @@ function readBlocked(): string[] {
 
 export default function World() {
   const nav = useNavigate()
-  const { state, addMemory, update } = usePet()
+  const { state, addMemory, update, completeOnboardingStep } = usePet()
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
   const [sessionId] = useState(() => crypto.randomUUID())
@@ -144,6 +146,7 @@ export default function World() {
   const blockedRef = useRef(blockedNames)
   const selectedPetId = `pet-${sessionId}`
   const lastChatSent = useRef(0)
+  const lastMovementCorrection = useRef(0)
   const locks = useRef(new Map<string, number>())
   const activityRef = useRef(activity)
   const chatEndRef = useRef<HTMLDivElement>(null)
@@ -227,6 +230,13 @@ export default function World() {
         locks.current.delete(targetId)
         toast(reason || 'The world server rejected that interaction.')
       },
+      onMovementCorrection: (player, pet, zoneId) => {
+        worldRef.current?.correctLocalPosition(player, pet, zoneId)
+        if (Date.now() - lastMovementCorrection.current > 1800) {
+          lastMovementCorrection.current = Date.now()
+          toast('The world server corrected an impossible movement.')
+        }
+      },
     },
   )
 
@@ -298,11 +308,12 @@ export default function World() {
     if (!entered || !snapshot.zoneId || lastRecordedZone.current === snapshot.zoneId) return
     lastRecordedZone.current = snapshot.zoneId
     if (!recordZone(snapshot.zoneId)) return
+    completeOnboardingStep('discovered')
     const zone = WORLD_ZONES.find(item => item.id === snapshot.zoneId)
     if (!zone) return
     toast(`Field note added: ${zone.name}.`, { icon: '✦' })
     queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(`A new field note was added for ${zone.name}.`)]))
-  }, [entered, recordZone, snapshot.zoneId])
+  }, [completeOnboardingStep, entered, recordZone, snapshot.zoneId])
 
   useEffect(() => {
     if (!entered) return
@@ -371,6 +382,7 @@ export default function World() {
           Digit5: 'throw',
           Digit6: 'trick',
         } as const)[event.code as 'Digit1' | 'Digit2' | 'Digit3' | 'Digit4' | 'Digit5' | 'Digit6']
+        completeOnboardingStep('social')
         worldRef.current?.triggerEmote(action)
         setEmoteOpen(false)
       }
@@ -384,15 +396,20 @@ export default function World() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [])
+  }, [completeOnboardingStep])
 
   function enterWorld() {
-    const cleanName = draftName.trim().slice(0, 18)
+    const cleanName = cleanGuestName(draftName)
     if (!cleanName) {
       toast('Please choose a nickname before entering.')
       return
     }
+    if (isReservedGuestName(cleanName)) {
+      toast.error('That nickname is reserved for official staff. Please choose another guest name.')
+      return
+    }
     setPlayerName(cleanName)
+    completeOnboardingStep('enteredWorld')
     audioRef.current = new WorldAudio(state.quiet)
     setEntered(true)
     setNowTick(Date.now())
@@ -469,6 +486,7 @@ export default function World() {
       ts: Date.now(),
     }
     locks.current.set(selected.id, event.ts + duration)
+    completeOnboardingStep('social')
     worldRef.current?.triggerInteraction(event)
     sendInteraction(event)
     if (action === 'pet' && wellbeing.sleeping) {
@@ -500,6 +518,7 @@ export default function World() {
   }
 
   function performEmote(action: EmoteAction) {
+    completeOnboardingStep('social')
     worldRef.current?.triggerEmote(action)
     const phrase = action === 'dance'
       ? `You and ${state.custom.name} dance together.`
@@ -617,6 +636,7 @@ export default function World() {
         petCustom={state.custom}
         petWellbeing={wellbeing}
         reduced={state.motion || state.quiet}
+        renderQuality={state.renderQuality}
         viewMode={viewMode}
         remotePeers={visiblePeers}
         blockedNames={blockedNames}

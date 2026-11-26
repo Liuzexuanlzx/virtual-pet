@@ -4,6 +4,14 @@ The world is designed to degrade detail before it degrades interaction. Camera m
 
 ## Runtime Budgets
 
+Player-selectable quality modes:
+
+| Mode | DPR ceiling | Adaptive range | Shadows | Post-processing |
+|---|---:|---|---:|---|
+| Auto | 1.5 | 0.58-1.0 | 512/1024 adaptive | Bloom and sharpen when quality allows |
+| Detail | 1.5 | 0.72-1.0 | 1024 | Bloom and sharpen |
+| Performance | 1.0 | 0.50-0.82 | 512 | Disabled |
+
 | Area | Budget |
 |---|---|
 | Base device pixel ratio | 1.0, capped at 1.5 |
@@ -20,6 +28,7 @@ The world is designed to degrade detail before it degrades interaction. Camera m
 | Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
 | Hero materials | Characters, external CC0 props and other focal assets remain PBR |
 | Solid-color batches | Vertex-colored Lambert/Basic geometry merged into shared draw calls |
+| Baked contact AO | 1024 px world-space overlay generated once from collision footprints |
 | Client peer cap | 20 nearest sessions |
 | Server session visibility | 20 nearest sessions inside the 42 m interest radius |
 | Presence cadence | 300 ms visible, 1000 ms hidden |
@@ -39,6 +48,7 @@ The procedural fallback remains active when an animated player is outside the fu
 - Converted broad static environment materials from PBR to Lambert while preserving color maps, normal maps, bump maps, alpha, emissive and fog.
 - Packed solid-color static props into shared vertex-colored geometry batches; environment materials fell to 74 for the measured scene.
 - Kept PBR on character/pet assets and licensed external hero props, where specular response and close-up material quality matter most.
+- Added a 1024 px baked ground-contact AO and canopy-shadow layer generated from collision geometry, improving grounding for one additional transparent draw.
 
 ## Multiplayer Load Shedding
 

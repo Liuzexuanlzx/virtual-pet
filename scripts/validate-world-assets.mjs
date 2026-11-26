@@ -186,19 +186,42 @@ const petJoints = [
   'toe.FL.0', 'toe.FL.1', 'toe.FL.2', 'toe.BR.0', 'toe.BR.1', 'toe.BR.2',
 ]
 
+function textureDimensions(bytes) {
+  if (bytes.length >= 24 && bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) {
+    return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) }
+  }
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let offset = 2
+    while (offset + 8 < bytes.length) {
+      if (bytes[offset] !== 0xff) { offset++; continue }
+      const marker = bytes[offset + 1]
+      offset += 2
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) continue
+      if (offset + 2 > bytes.length) break
+      const length = bytes.readUInt16BE(offset)
+      const isFrame = marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)
+      if (isFrame && offset + 7 <= bytes.length) {
+        return { width: bytes.readUInt16BE(offset + 5), height: bytes.readUInt16BE(offset + 3) }
+      }
+      offset += length
+    }
+  }
+  return null
+}
+
 async function validateExternalAssets() {
   const manifestPath = path.join(root, 'assets/external-assets.json')
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'))
   if (manifest.version !== 1) throw new Error(`External asset manifest version is invalid: ${manifest.version}`)
   if (manifest.provider !== 'Poly Haven') throw new Error(`External asset provider must be Poly Haven, got ${manifest.provider}`)
   if (manifest.license !== 'CC0-1.0') throw new Error(`External assets must be CC0-1.0, got ${manifest.license}`)
-  if (manifest.resolution !== '1k') throw new Error(`External runtime assets must use 1k textures, got ${manifest.resolution}`)
+  if (!['1k', '2k'].includes(manifest.resolution)) throw new Error(`External runtime assets must use 1k or 2k textures, got ${manifest.resolution}`)
   if (!Array.isArray(manifest.assets) || manifest.assets.length < 3) throw new Error('External asset manifest is incomplete.')
 
   const roleBudget = {
-    bench: { triangles: 5_000, bytes: 3 * 1024 * 1024 },
+    bench: { triangles: 5_000, bytes: 9 * 1024 * 1024 },
     'hero-lamp': { triangles: 40_000, bytes: 3 * 1024 * 1024 },
-    'hero-rock': { triangles: 25_000, bytes: 3 * 1024 * 1024 },
+    'hero-rock': { triangles: 25_000, bytes: 6 * 1024 * 1024 },
   }
   const results = []
   const ids = new Set()
@@ -212,6 +235,8 @@ async function validateExternalAssets() {
     if (path.basename(asset.output) !== asset.output || !asset.output.endsWith('.glb')) throw new Error(`${asset.id}: unsafe output filename.`)
     const budget = roleBudget[asset.role]
     if (!budget) throw new Error(`${asset.id}: unsupported runtime role ${asset.role}`)
+    const resolution = asset.resolution ?? manifest.resolution
+    if (!['1k', '2k'].includes(resolution)) throw new Error(`${asset.id}: unsupported texture resolution ${resolution}`)
     const file = path.join(root, 'public/models/world/props', asset.output)
     const info = await stat(file)
     if (info.size > budget.bytes) throw new Error(`${asset.id}: ${(info.size / 1024 / 1024).toFixed(1)} MiB exceeds the ${(budget.bytes / 1024 / 1024).toFixed(0)} MiB budget.`)
@@ -222,6 +247,17 @@ async function validateExternalAssets() {
     if (!glb.json.images?.length) throw new Error(`${asset.id}: runtime GLB has no embedded PBR textures.`)
     if ((glb.json.buffers || []).some(buffer => buffer.uri) || (glb.json.images || []).some(image => image.uri)) {
       throw new Error(`${asset.id}: runtime GLB contains external buffer or image URIs.`)
+    }
+    const dimensions = (glb.json.images || []).map(image => {
+      const viewIndex = image.bufferView
+      const view = glb.json.bufferViews?.[viewIndex]
+      if (!Number.isInteger(viewIndex) || !view) return null
+      return textureDimensions(glb.views[viewIndex].subarray(view.byteOffset || 0, (view.byteOffset || 0) + view.byteLength))
+    }).filter(Boolean)
+    const expectedTextureSize = resolution === '2k' ? 2048 : 1024
+    const maxTextureDimension = dimensions.length ? Math.max(...dimensions.map(size => Math.max(size.width, size.height))) : 0
+    if (!dimensions.length || maxTextureDimension < expectedTextureSize) {
+      throw new Error(`${asset.id}: embedded textures are below the ${resolution} budget.`)
     }
     let triangles = 0
     for (const mesh of glb.json.meshes || []) {
@@ -241,6 +277,8 @@ async function validateExternalAssets() {
       materials: glb.json.materials.length,
       textures: glb.json.images.length,
       license: manifest.license,
+      resolution,
+      maxTextureDimension,
     })
   }
   return results

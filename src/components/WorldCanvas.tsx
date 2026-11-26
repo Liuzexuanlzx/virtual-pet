@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
 import { WorldScene } from '../three/world'
-import type { PetCustom } from '../types/pet'
+import type { PetCustom, RenderQuality } from '../types/pet'
 import type {
   EmoteAction,
   InteractionEvent,
@@ -25,6 +25,7 @@ export interface WorldCanvasHandle {
   capture4k: () => string
   setBlockedNames: (names: string[]) => void
   speak: (entityId: string, text: string, duration?: number) => void
+  correctLocalPosition: (player: PeerPresence['player']['position'], pet: PeerPresence['pet']['position'], zoneId: string) => void
 }
 
 interface Props {
@@ -34,6 +35,7 @@ interface Props {
   petCustom: PetCustom
   petWellbeing: PetWellbeing
   reduced: boolean
+  renderQuality: RenderQuality
   viewMode: WorldViewMode
   remotePeers: PeerPresence[]
   blockedNames: string[]
@@ -51,6 +53,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   petCustom,
   petWellbeing,
   reduced,
+  renderQuality,
   viewMode,
   remotePeers,
   blockedNames,
@@ -87,6 +90,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
         petCustom,
         petWellbeing,
         reduced,
+        renderQuality,
         viewMode,
         onSnapshot: snapshot => snapshotRef.current(snapshot),
         onSelect: entity => selectRef.current(entity),
@@ -134,6 +138,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     capture4k: () => sceneRef.current?.capture4k() ?? '',
     setBlockedNames: names => sceneRef.current?.setBlockedNames(names),
     speak: (entityId, text, duration) => sceneRef.current?.speak(entityId, text, duration),
+    correctLocalPosition: (player, pet, zoneId) => sceneRef.current?.correctLocalPosition(player, pet, zoneId),
   }), [])
 
   return (

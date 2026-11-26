@@ -16,6 +16,7 @@ interface PresenceHandlers {
   onWeather?: (weather: WeatherMode, sessionId: string) => void
   onActivity?: (activity: WorldActivity, sessionId: string) => void
   onInteractionRejected?: (reason: string, targetId: string) => void
+  onMovementCorrection?: (player: PeerPresence['player']['position'], pet: PeerPresence['pet']['position'], zoneId: string) => void
 }
 
 const MAX_CLIENT_PEERS = 20
@@ -144,6 +145,8 @@ export function useWorldPresence(
         setWorldMeta(packet.meta)
       } else if (packet.type === 'interaction-rejected') {
         handlerRef.current.onInteractionRejected?.(packet.reason, packet.targetId)
+      } else if (packet.type === 'movement-correction') {
+        handlerRef.current.onMovementCorrection?.(packet.player, packet.pet, packet.zoneId)
       }
     }
 

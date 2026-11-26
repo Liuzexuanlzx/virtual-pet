@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import { WORLD_ZONES, type WorldZone } from './worldData'
+import { WORLD_DISCOVERY_KEY } from './storageKeys'
 
-const STORAGE_KEY = 'virtual-pet-world-discovery-v1'
+const STORAGE_KEY = WORLD_DISCOVERY_KEY
 const CHANGE_EVENT = 'virtual-pet:world-discovery'
 const EMPTY_ZONES: string[] = []
 let cachedRaw: string | null = null

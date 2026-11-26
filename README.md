@@ -96,7 +96,7 @@ For the current account and password decision, see [Identity And Password Manage
 - Ten species use separate movement profiles: trot, hop, waddle, prowl, hover, wriggle and scurry.
 - World rendering keeps adaptive real-time resolution while the photo action renders a true 3840x2160 PNG.
 - Crystal Falls uses a dynamic water-ribbon shader, foam, looping mist, and layered rock forms.
-- Selected CC0 Poly Haven hero props add authored 1K PBR detail to two plaza/rest benches, five fountain-area lamps, and six pond/lake bank rocks while batched procedural geometry remains the fallback and distant set.
+- Selected CC0 Poly Haven hero props add authored PBR detail to two plaza/rest benches, five fountain-area lamps, and six pond/lake bank rocks. Benches and rocks use 2K texture sets; the 30k-triangle lamp remains at 1K.
 - Static environment surfaces keep their albedo, normal and bump texture detail but use cheaper Lambert lighting; solid-color props are packed into shared vertex-color batches. Characters and external hero assets keep PBR response.
 - Deterministic residents, perched birds, and small environmental props add life without desynchronizing clients.
 - Static meshes batch by material, reducing draw calls for trees, rocks, fences, and decorations.
@@ -106,6 +106,15 @@ For the current account and password decision, see [Identity And Password Manage
 - Multiplayer visibility is capped at the nearest 20 sessions on both the server and client, with farthest-neighbor eviction instead of accepting unbounded scene growth.
 - Shadow-map size also follows the quality tier so input and animation updates do not wait for expensive rendering.
 - The third-person camera uses collider sweeps and stabilizes frame-rate-dependent interpolation.
+
+### 8. Guest data control, onboarding and quality choices
+
+- Home opens with a persisted four-step first-session path: feed, enter, discover and socialize.
+- Settings exports a schema-versioned save, validates imports, synchronizes open tabs and permanently deletes local data.
+- World data is included in the save: field notes, blocked players, guest nickname and petting permission.
+- Protected staff/admin nicknames are rejected and normalized again on the server.
+- Users can choose Auto, Detail or Performance quality; the choice persists and controls DPR, shadows, Bloom and Sharpening.
+- `/health` serves JSON readiness/configuration and `/metrics` serves Prometheus text metrics.
 
 ## Controls
 
@@ -137,19 +146,29 @@ npm run smoke:world
 npm run smoke:character
 npm run smoke:resolution
 npm run smoke:performance
+npm run smoke:save
+npm run smoke:onboarding
+npm run smoke:quality
 npm run smoke:ws
+npm run smoke:movement
+npm run smoke:monitor
 npm run smoke:load
 ```
 
 - `check:english`: rejects CJK text in tracked source, documentation, UI strings, and repository-facing configuration.
 - `check:data`: validates zone, POI, resident, route, map, weather, and chat contracts.
-- `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K textures, Meshopt compression, triangle limits and file-size budgets for external props.
+- `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K/2K textures, Meshopt compression, triangle limits and per-role file-size budgets for external props.
 - `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
 - `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, speech, dual-browser chat, weather, shared activity, and true 4K capture.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:performance`: checks measured software-rendering FPS, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
+- `smoke:save`: tests versioned save export, strict import, corrupt-version rejection and permanent local deletion.
+- `smoke:onboarding`: completes the persisted feed, enter-world, discovery and social first-session path.
+- `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
+- `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
+- `smoke:monitor`: verifies JSON health output and Prometheus text metrics.
 - `smoke:load`: verifies synthetic clients in three distant interest groups and checks total population, near-field visibility, indexed candidate reduction, delta traffic, and backpressure telemetry. Set `WORLD_LOAD_CLIENTS` to exercise larger isolated envelopes; the committed safety cap remains 64.
 
 Test evidence defaults to `/tmp/virtual-pet-check`, `/tmp/virtual-pet-character-check`, `/tmp/virtual-pet-ws-check`, and related temporary directories.
@@ -184,7 +203,12 @@ scripts/
   character-smoke.mjs           Fixed-camera character visual regression
   resolution-smoke.mjs          Adaptive-resolution test
   performance-smoke.mjs         FPS and rendering-budget regression
+  save-smoke.mjs                Versioned save export/import/delete test
+  onboarding-smoke.mjs          First-session objective persistence test
+  quality-mode-smoke.mjs        Auto/detail/performance budget test
   ws-smoke.mjs                  Two-context WebSocket test
+  ws-movement-smoke.mjs         Server movement envelope and identity guard test
+  monitor-smoke.mjs             Health and Prometheus metrics test
   ws-load.mjs                   Configurable interest, delta, and backpressure load test
   fetch-external-assets.mjs     Reproducible Poly Haven catalog fetch pipeline
   validate-world-assets.mjs     GLB, skinning, clip, and triangle validation
@@ -228,6 +252,8 @@ The repository cleanup, algorithmic optimizations, payload reduction, and launch
 A critical commercial comparison covering art, animation, physics, water, networking, identity, operations and content scale is documented in [docs/COMMERCIAL-GAP.md](docs/COMMERCIAL-GAP.md).
 
 The frame-time, visual-LOD and multiplayer load-shedding budgets are documented in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+The complete save, onboarding, identity, movement, quality, asset and operations pass is recorded in [docs/ITERATION-2026-11-26.md](docs/ITERATION-2026-11-26.md).
 
 External asset acceptance, provenance, rejected candidates and runtime budgets are documented in [docs/EXTERNAL-ASSET-POLICY.md](docs/EXTERNAL-ASSET-POLICY.md).
 

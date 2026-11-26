@@ -79,7 +79,7 @@ const homeText = await pageA.locator('body').innerText()
 if (!/virtual pet/i.test(homeText)) throw new Error('Home route did not render Virtual Pet branding.')
 await capture(pageA, '00-home.png', true)
 const fullnessBefore = await pageA.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').fullness)
-await pageA.getByRole('button', { name: /Feed Momo/i }).click()
+await pageA.getByRole('button', { name: /Feed Momo/i }).last().click()
 await pageA.getByRole('button', { name: /Fresh fish/i }).click()
 await pageA.waitForFunction(before => {
   try { return JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').fullness > before }
@@ -155,6 +155,7 @@ const foliageAudit = firstView.environment.foliage
 if (foliageAudit.cards < 12000 || foliageAudit.cards > 22000 || !foliageAudit.instanceTinted || foliageAudit.alphaToCoverage) {
   throw new Error(`Foliage card audit failed: ${JSON.stringify(foliageAudit)}`)
 }
+if (firstView.environment.bakedGroundAoResolution < 1024) throw new Error(`Baked ground AO is missing: ${JSON.stringify(firstView.environment)}`)
 if (firstView.environment.textureResolution < 1024 || firstView.environment.shadowMapSize > 1024) {
   throw new Error(`World detail resolution exceeds the 1K texture / 1K shadow contract: ${JSON.stringify(firstView.environment)}`)
 }

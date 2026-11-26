@@ -65,7 +65,7 @@ Minimum vertical-slice package:
 High-exposure props can use vetted CC0 assets when they materially improve surface detail, silhouette, or material response. They do not replace identity characters and do not become a blanket substitute for the modular kit.
 
 - Provider and license: Poly Haven, CC0-1.0 only.
-- Runtime texture tier: 1K PBR.
+- Runtime texture tier: 1K PBR by default, selective 2K PBR for low-triangle hero props with measured budgets.
 - Hero replacement scope: main route, plaza, pond, and other deliberate focal areas.
 - Fallback: procedural geometry must remain available when a request fails.
 - Catalog: `assets/external-assets.json`.

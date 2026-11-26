@@ -24,14 +24,21 @@ await page.waitForTimeout(5000)
 const result = await page.evaluate(async () => {
   const scene = window.__virtualPetWorldScene
   const state = scene.debugState()
-  const environmentCounts = { meshes: 0, transparentMeshes: 0, shadowCasters: 0 }
+  const environmentCounts = { meshes: 0, transparentMeshes: 0, shadowCasters: 0, triangles: 0, materials: 0 }
+  const environmentMaterials = new Set()
   scene.environment.root.traverse(object => {
     if (!object.isMesh) return
     environmentCounts.meshes++
     const material = Array.isArray(object.material) ? object.material[0] : object.material
+    if (material) environmentMaterials.add(material.uuid)
     if (material?.transparent) environmentCounts.transparentMeshes++
     if (object.castShadow) environmentCounts.shadowCasters++
+    const position = object.geometry?.getAttribute?.('position')
+    const triangles = object.geometry?.index ? object.geometry.index.count / 3 : (position?.count ?? 0) / 3
+    environmentCounts.triangles += triangles * (object.isInstancedMesh ? object.count : 1)
   })
+  environmentCounts.materials = environmentMaterials.size
+  environmentCounts.triangles = Math.round(environmentCounts.triangles)
   let frames = 0
   const started = performance.now()
   while (performance.now() - started < 4000) {
@@ -55,6 +62,9 @@ if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 if (result.fps < 20) throw new Error(`Performance smoke fell below 20 FPS in SwiftShader: ${JSON.stringify(result)}`)
 if (result.renderPixelRatio > 1.5 || result.shadowMapSize > 1024) throw new Error(`Render budget exceeded: ${JSON.stringify(result)}`)
 if (result.foliageCards > 22000 || result.environmentCounts.transparentMeshes > 45) throw new Error(`Environment density budget exceeded: ${JSON.stringify(result)}`)
+if (result.environmentCounts.meshes > 280 || result.environmentCounts.shadowCasters > 190 || result.environmentCounts.triangles > 900_000 || result.environmentCounts.materials > 120) {
+  throw new Error(`Environment draw or triangle budget exceeded: ${JSON.stringify(result.environmentCounts)}`)
+}
 if (result.detailBudgets.players > result.detailBudgets.maxPlayers || result.detailBudgets.pets > result.detailBudgets.maxPets) {
   throw new Error(`Actor detail budget exceeded: ${JSON.stringify(result.detailBudgets)}`)
 }

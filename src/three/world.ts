@@ -39,7 +39,7 @@ import {
   type PlayerAvatarParts,
   type WorldEnvironment,
 } from './worldBuilders'
-import type { PetCustom } from '../types/pet'
+import type { PetCustom, RenderQuality } from '../types/pet'
 import { AnimatedWorldRig, loadAnimatedPlayer, type PetMicroAction } from './worldAssets'
 import { wellbeingForCustom } from '../world/petWellbeing'
 import { FirstPersonView } from './firstPersonView'
@@ -55,6 +55,7 @@ interface WorldSceneOptions {
   petCustom: PetCustom
   petWellbeing: PetWellbeing
   reduced: boolean
+  renderQuality: RenderQuality
   viewMode: WorldViewMode
   onSnapshot?: (snapshot: WorldSnapshot) => void
   onSelect?: (entity: SelectedEntity | null) => void
@@ -411,6 +412,7 @@ export class WorldScene {
   private fpsStartedAt = performance.now()
   private snapshotAt = 0
   private reduced: boolean
+  private qualityMode: RenderQuality
   private blockedNames = new Set<string>()
   private qualityReduced = false
   private resolutionScale = 1
@@ -431,16 +433,19 @@ export class WorldScene {
     this.localPlayerId = options.sessionId
     this.localPetId = `pet-${options.sessionId}`
     this.viewMode = options.viewMode
+    this.qualityMode = options.renderQuality
     this.cameraYaw = this.viewMode === 'first' ? 0 : Math.PI
     const automationQuality = navigator.webdriver === true
     this.reduced = options.reduced || automationQuality
     const devicePixelRatio = window.devicePixelRatio || 1
-    this.qualityCeiling = automationQuality ? 1 : Math.min(1.5, Math.max(1, devicePixelRatio))
-    this.resolutionScale = 1
+    this.qualityCeiling = automationQuality || this.qualityMode === 'performance' ? 1 : Math.min(1.5, Math.max(1, devicePixelRatio))
+    this.resolutionScale = this.qualityMode === 'performance' ? 0.82 : 1
+    this.qualityReduced = this.qualityMode === 'performance'
+    this.shadowMapSize = this.qualityMode === 'performance' ? 512 : 1024
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: !automationQuality && devicePixelRatio <= 1.25,
+      antialias: this.qualityMode !== 'performance' && !automationQuality && devicePixelRatio <= 1.25,
       powerPreference: 'high-performance',
     })
     this.renderer.setPixelRatio(this.qualityCeiling)
@@ -461,19 +466,21 @@ export class WorldScene {
     this.scene.background = new THREE.Color('#cfe4de')
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     this.environment = buildWorldEnvironment(this.scene)
+    if (this.qualityMode === 'performance') this.environment.sun.shadow.mapSize.set(512, 512)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
     this.loadExternalProps()
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.setPixelRatio(this.qualityCeiling)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced ? 0.05 : 0.16, 0.3, 0.91)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced || this.qualityMode === 'performance' ? 0.05 : 0.16, 0.3, 0.91)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
     this.sharpenPass = new ShaderPass(CrispShader)
-    this.sharpenPass.uniforms.amount.value = options.reduced ? 0.1 : 0.24
+    this.sharpenPass.uniforms.amount.value = options.reduced || this.qualityMode === 'performance' ? 0.1 : 0.24
     this.composer.addPass(this.sharpenPass)
-    this.bloom.enabled = !this.reduced
+    this.sharpenPass.enabled = this.qualityMode !== 'performance'
+    this.bloom.enabled = !this.reduced && this.qualityMode !== 'performance'
 
     this.selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(0.58, 0.74, 40),
@@ -1028,7 +1035,7 @@ export class WorldScene {
   setReduced(reduced: boolean) {
     this.reduced = reduced
     this.bloom.strength = reduced ? 0.05 : 0.16
-    this.bloom.enabled = !reduced && !this.qualityReduced
+    this.bloom.enabled = !reduced && !this.qualityReduced && this.qualityMode !== 'performance'
   }
 
   private applyViewMode() {
@@ -1182,6 +1189,12 @@ export class WorldScene {
       resolutionScale: this.resolutionScale,
       renderPixelRatio: this.qualityCeiling * this.resolutionScale,
       qualityCeiling: this.qualityCeiling,
+      qualityMode: this.qualityMode,
+      postProcessing: {
+        bloom: this.bloom.enabled,
+        sharpen: this.sharpenPass.enabled,
+        qualityReduced: this.qualityReduced,
+      },
       renderSize: [Math.round(this.viewWidth * this.qualityCeiling * this.resolutionScale), Math.round(this.viewHeight * this.qualityCeiling * this.resolutionScale)],
       capture4k: true,
       externalProps: {
@@ -1231,6 +1244,7 @@ export class WorldScene {
             : 0,
         },
         foliage: this.environment.foliage,
+        bakedGroundAoResolution: ((this.environment.bakedGroundAo.material as THREE.MeshBasicMaterial).map?.image as { width?: number } | undefined)?.width ?? 0,
         textureResolution: this.environment.textureResolution,
         shadowMapSize: this.shadowMapSize,
         surfaceDetail: auditSurfaceMaterials(this.environment.root),
@@ -1509,6 +1523,21 @@ export class WorldScene {
     pet.target.copy(pet.group.position)
     pet.action = 'idle'
     this.spawnHearts(pet.group.position, 2)
+  }
+
+  correctLocalPosition(playerPosition: Vec3, petPosition: Vec3, zoneId: string) {
+    const player = this.players.get(this.localPlayerId)
+    const pet = this.pets.get(this.localPetId)
+    if (!player || !pet) return
+    player.group.position.copy(vec(playerPosition))
+    this.resolvePosition(player.group.position, player.collisionRadius)
+    player.target.copy(player.group.position)
+    player.zoneId = zoneId
+    this.localVelocity.set(0, 0, 0)
+    pet.group.position.copy(vec(petPosition))
+    this.resolvePosition(pet.group.position, pet.collisionRadius)
+    pet.target.copy(pet.group.position)
+    pet.zoneId = zoneId
   }
 
   triggerInteraction(interaction: InteractionEvent) {
@@ -1838,7 +1867,10 @@ export class WorldScene {
     entity.target.copy(position)
     entity.remoteStartedAt = now
     const interval = entity.lastPresenceAt > 0 ? (now - entity.lastPresenceAt) / 1000 : 0.18
-    entity.remoteDuration = THREE.MathUtils.clamp(interval, 0.08, 0.42)
+    const distance = entity.remoteFrom.distanceTo(position)
+    const peakSpeed = 'walkPhase' in entity ? 5.8 : 11
+    const distanceDuration = distance / Math.max(0.1, peakSpeed / 1.5)
+    entity.remoteDuration = THREE.MathUtils.clamp(Math.max(interval, distanceDuration), 0.1, 1.2)
     entity.lastPresenceAt = now
   }
 
@@ -2820,11 +2852,13 @@ export class WorldScene {
       this.fpsStartedAt = now
       this.smoothedFps = THREE.MathUtils.damp(this.smoothedFps, this.fps, 2.4, 1)
       if (document.visibilityState === 'visible' && !navigator.webdriver && now - this.lastResolutionChange > 1400) {
-        if (this.smoothedFps < 43 && this.resolutionScale > 0.58) {
+        const minScale = this.qualityMode === 'performance' ? 0.5 : this.qualityMode === 'detail' ? 0.72 : 0.58
+        const maxScale = this.qualityMode === 'performance' ? 0.82 : 1
+        if (this.smoothedFps < 43 && this.resolutionScale > minScale) {
           this.setResolutionScale(this.resolutionScale - (this.smoothedFps < 32 ? 0.16 : 0.09))
-        } else if (this.smoothedFps < 51 && this.resolutionScale > 0.78) {
+        } else if (this.smoothedFps < 51 && this.resolutionScale > minScale + 0.08) {
           this.setResolutionScale(this.resolutionScale - 0.05)
-        } else if (this.smoothedFps > 58 && this.resolutionScale < 1) {
+        } else if (this.smoothedFps > 58 && this.resolutionScale < maxScale) {
           this.setResolutionScale(this.resolutionScale + 0.04)
         }
       }
@@ -2850,7 +2884,9 @@ export class WorldScene {
   }
 
   private setResolutionScale(scale: number) {
-    const next = THREE.MathUtils.clamp(scale, 0.58, 1)
+    const minScale = this.qualityMode === 'performance' ? 0.5 : this.qualityMode === 'detail' ? 0.72 : 0.58
+    const maxScale = this.qualityMode === 'performance' ? 0.82 : 1
+    const next = THREE.MathUtils.clamp(scale, minScale, maxScale)
     if (Math.abs(next - this.resolutionScale) < 0.01) return
     this.resolutionScale = next
     const pixelRatio = this.qualityCeiling * next
@@ -2858,10 +2894,10 @@ export class WorldScene {
     this.composer.setPixelRatio(pixelRatio)
     this.renderer.setSize(this.viewWidth, this.viewHeight, false)
     this.composer.setSize(this.viewWidth, this.viewHeight)
-    this.qualityReduced = next < 0.86
-    this.bloom.enabled = !this.reduced && !this.qualityReduced
-    this.sharpenPass.enabled = !this.qualityReduced
-    const shadowSize = next < 0.7 ? 512 : 1024
+    this.qualityReduced = this.qualityMode === 'performance' || next < 0.86
+    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
+    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
+    const shadowSize = this.qualityMode === 'performance' ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.7 ? 512 : 1024
     if (shadowSize !== this.shadowMapSize) {
       this.shadowMapSize = shadowSize
       this.environment.sun.shadow.mapSize.set(shadowSize, shadowSize)

@@ -11,13 +11,26 @@ const INTEREST_RADIUS = Number(process.env.WORLD_INTEREST_RADIUS || 42)
 const MAX_VISIBLE_SESSIONS = Math.max(4, Number(process.env.WORLD_INTEREST_SESSIONS || 20))
 const CHAT_RADIUS = 24
 const INTERACTION_RADIUS = 8
+const CHAT_COOLDOWN_MS = 700
+const INTERACTION_COOLDOWN_MS = 350
 const PRESENCE_STALE_MS = 12_000
 const MAX_SOCKET_BUFFER_BYTES = 256 * 1024
 const SPATIAL_CELL_SIZE = Math.max(8, INTEREST_RADIUS)
+const MAX_PLAYER_SPEED = Number(process.env.WORLD_MAX_PLAYER_SPEED || 9)
+const MAX_PET_SPEED = Number(process.env.WORLD_MAX_PET_SPEED || 10)
+const MOVEMENT_GRACE = 1.4
+const MAX_TELEPORT_DISTANCE = 160
+const TELEPORT_COOLDOWN_MS = 8000
 const DROPPABLE_PACKET_TYPES = new Set(['presence', 'presence-delta', 'world-meta'])
 const ALLOWED_ACTIONS = new Set(['idle', 'walk', 'run', 'wave', 'pet', 'play', 'fetch', 'sleep', 'dance', 'cheer', 'point', 'throw', 'trick'])
 const ALLOWED_MOODS = new Set(['happy', 'sleepy', 'excited'])
 const ALLOWED_WEATHER = new Set(['day', 'sunset', 'rain', 'night'])
+const RELEASE = process.env.WORLD_RELEASE || 'development'
+const RESERVED_GUEST_NAMES = new Set([
+  'admin', 'administrator', 'moderator', 'mod', 'system', 'official', 'support',
+  'virtualpet', 'virtualpetworld', 'developer', 'dev', 'staff', 'owner', 'host',
+  'gamemaster', 'gameadmin', 'security', 'trustandsafety', 'helpdesk', 'staffteam',
+])
 const startedAt = Date.now()
 const telemetry = {
   connectionsTotal: 0,
@@ -34,6 +47,11 @@ const telemetry = {
   interestQueries: 0,
   interestCandidates: 0,
   interestLimited: 0,
+  movementClamped: 0,
+  teleportsAccepted: 0,
+  teleportsRejected: 0,
+  chatRateLimited: 0,
+  interactionRateLimited: 0,
   nearbyQueries: 0,
   nearbyCandidates: 0,
 }
@@ -121,6 +139,7 @@ const presenceBySession = new Map()
 const targetSessionById = new Map()
 const spatialIndex = new PresenceSpatialIndex(SPATIAL_CELL_SIZE, targetSessionById)
 const interactionLocks = new Map()
+const movementBySession = new Map()
 let worldWeather = 'day'
 let worldActivity = null
 
@@ -152,20 +171,54 @@ function healthSnapshot() {
     weather: worldWeather,
     activity: expireActivity(),
     uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+    release: RELEASE,
     limits: {
       maxClients: MAX_CLIENTS,
       interestRadius: INTEREST_RADIUS,
       maxVisibleSessions: MAX_VISIBLE_SESSIONS,
       interactionRadius: INTERACTION_RADIUS,
+      maxPlayerSpeed: MAX_PLAYER_SPEED,
+      maxPetSpeed: MAX_PET_SPEED,
+      teleportDistance: MAX_TELEPORT_DISTANCE,
+      teleportCooldownMs: TELEPORT_COOLDOWN_MS,
     },
     telemetry,
   }
 }
 
+function metricsSnapshot() {
+  const health = healthSnapshot()
+  const lines = [
+    '# HELP virtual_pet_clients Current connected websocket clients.',
+    '# TYPE virtual_pet_clients gauge',
+    `virtual_pet_clients ${health.clients}`,
+    '# HELP virtual_pet_players Current presence sessions.',
+    '# TYPE virtual_pet_players gauge',
+    `virtual_pet_players ${health.players}`,
+    '# HELP virtual_pet_active_zones Current zones with presence.',
+    '# TYPE virtual_pet_active_zones gauge',
+    `virtual_pet_active_zones ${health.activeZones}`,
+    '# HELP virtual_pet_uptime_seconds World server uptime.',
+    '# TYPE virtual_pet_uptime_seconds gauge',
+    `virtual_pet_uptime_seconds ${health.uptimeSeconds}`,
+  ]
+  for (const [name, value] of Object.entries(health.telemetry)) {
+    if (!Number.isFinite(value)) continue
+    lines.push(`virtual_pet_telemetry_${name.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`)} ${value}`)
+  }
+  lines.push(`virtual_pet_release_info{release="${RELEASE.replace(/[\\"]/g, '')}"} 1`)
+  return `${lines.join('\n')}\n`
+}
+
 const httpServer = createServer((request, response) => {
-  if (request.url === '/health' || request.url === '/metrics') {
+  if (request.url === '/health') {
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
     response.end(JSON.stringify(healthSnapshot()))
+    return
+  }
+  if (request.url === '/metrics') {
+    response.writeHead(200, { 'content-type': 'text/plain; version=0.0.4; charset=utf-8', 'cache-control': 'no-store' })
+    response.end(metricsSnapshot())
     return
   }
   response.writeHead(404, { 'content-type': 'text/plain' })
@@ -220,6 +273,19 @@ function normalizeText(value, limit) {
   return typeof value === 'string' ? value.slice(0, limit) : ''
 }
 
+function safeGuestName(value) {
+  const clean = Array.from(normalizeText(value, 24).normalize('NFKC'))
+    .filter(character => {
+      const code = character.charCodeAt(0)
+      return code >= 32 && code !== 127 && !(code >= 0x200b && code <= 0x200d) && code !== 0x2060 && code !== 0xfeff
+    })
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+  const normalized = clean.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return !normalized || RESERVED_GUEST_NAMES.has(normalized) ? 'Guest' : clean
+}
+
 function normalizePresence(raw) {
   const presence = raw && typeof raw === 'object' ? raw : null
   if (!presence || typeof presence.sessionId !== 'string' || !/^[a-zA-Z0-9_-]{8,64}$/.test(presence.sessionId)) return null
@@ -232,13 +298,15 @@ function normalizePresence(raw) {
   if (!pet.custom || typeof pet.custom !== 'object' || typeof pet.custom.name !== 'string') return null
   if (player.id !== presence.sessionId || pet.id !== `pet-${presence.sessionId}` || pet.ownerId !== presence.sessionId) return null
 
+  const playerName = safeGuestName(player.name)
+  const petOwnerName = safeGuestName(pet.ownerName || playerName)
   return {
     ...presence,
     sessionId: presence.sessionId,
     player: {
       ...player,
       id: normalizeText(player.id, 64),
-      name: normalizeText(player.name, 24) || 'Guest',
+      name: playerName,
       color: /^#[0-9a-f]{6}$/i.test(player.color) ? player.color : '#315f56',
       position: playerPosition,
       rotation: Number.isFinite(Number(player.rotation)) ? Number(player.rotation) : 0,
@@ -249,7 +317,7 @@ function normalizePresence(raw) {
       ...pet,
       id: normalizeText(pet.id, 64),
       ownerId: normalizeText(pet.ownerId, 64),
-      ownerName: normalizeText(pet.ownerName, 24) || 'Guest',
+      ownerName: petOwnerName,
       position: petPosition,
       rotation: Number.isFinite(Number(pet.rotation)) ? Number(pet.rotation) : 0,
       zoneId: normalizeText(pet.zoneId, 48) || 'plaza',
@@ -272,6 +340,61 @@ function pointDistance(a, b) {
   return Math.hypot(a.x - b.x, a.z - b.z)
 }
 
+function clampTravel(from, to, maxDistance) {
+  const dx = to.x - from.x
+  const dz = to.z - from.z
+  const distance = Math.hypot(dx, dz)
+  if (distance <= maxDistance || distance < 0.001) return { ...to }
+  const scale = maxDistance / distance
+  return { ...to, x: from.x + dx * scale, z: from.z + dz * scale }
+}
+
+function applyMovementEnvelope(previous, next, now) {
+  if (!previous) {
+    movementBySession.set(next.sessionId, { at: now, lastTeleportAt: 0 })
+    return { presence: next, corrected: false }
+  }
+  const movement = movementBySession.get(next.sessionId) || { at: now, lastTeleportAt: 0 }
+  const elapsed = Math.max(0.05, Math.min(3, (now - movement.at) / 1000))
+  const playerDistance = pointDistance(previous.player.position, next.player.position)
+  const petDistance = pointDistance(previous.pet.position, next.pet.position)
+  const playerLimit = MAX_PLAYER_SPEED * elapsed + MOVEMENT_GRACE
+  const petLimit = MAX_PET_SPEED * elapsed + MOVEMENT_GRACE * 1.5
+  if (playerDistance <= playerLimit && petDistance <= petLimit) {
+    movement.at = now
+    movementBySession.set(next.sessionId, movement)
+    return { presence: next, corrected: false }
+  }
+  const zoneChanged = previous.player.zoneId !== next.player.zoneId
+  if (zoneChanged && playerDistance <= MAX_TELEPORT_DISTANCE && now - movement.lastTeleportAt >= TELEPORT_COOLDOWN_MS) {
+    movement.at = now
+    movement.lastTeleportAt = now
+    movementBySession.set(next.sessionId, movement)
+    telemetry.teleportsAccepted += 1
+    return { presence: next, corrected: false }
+  }
+  telemetry.movementClamped += 1
+  if (zoneChanged) telemetry.teleportsRejected += 1
+  movement.at = now
+  movementBySession.set(next.sessionId, movement)
+  return {
+    corrected: true,
+    presence: {
+      ...next,
+      player: {
+        ...next.player,
+        position: clampTravel(previous.player.position, next.player.position, playerLimit),
+        zoneId: previous.player.zoneId,
+      },
+      pet: {
+        ...next.pet,
+        position: clampTravel(previous.pet.position, next.pet.position, petLimit),
+        zoneId: previous.pet.zoneId,
+      },
+    },
+  }
+}
+
 function withinInterest(a, b) {
   return pointDistance(a.player.position, b.player.position) <= INTEREST_RADIUS
 }
@@ -280,6 +403,7 @@ function removeSession(sessionId, exceptSocket = null) {
   if (!sessionId) return
   spatialIndex.remove(sessionId)
   presenceBySession.delete(sessionId)
+  movementBySession.delete(sessionId)
   sessionClients.delete(sessionId)
   for (const client of clients.values()) {
     if (client.socket !== exceptSocket && client.observedSessions.delete(sessionId)) {
@@ -417,6 +541,8 @@ wss.on('connection', socket => {
     socket,
     sessionId: null,
     lastPresenceAt: 0,
+    lastChatAt: 0,
+    lastInteractionAt: 0,
     messagesThisSecond: 0,
     secondStartedAt: Date.now(),
     alive: true,
@@ -460,27 +586,38 @@ wss.on('connection', socket => {
     }
 
     if (packet.type === 'presence') {
-      const presence = normalizePresence(packet.presence)
-      if (!presence) {
+      const incomingPresence = normalizePresence(packet.presence)
+      if (!incomingPresence) {
         telemetry.invalidMessages += 1
         return
       }
-      const existingClient = sessionClients.get(presence.sessionId)
+      const existingClient = sessionClients.get(incomingPresence.sessionId)
       if (existingClient && existingClient.socket !== socket) {
         telemetry.invalidMessages += 1
         safeSend(socket, { type: 'session-rejected', message: 'That session is already connected.' })
         socket.close(1008, 'Session already connected')
         return
       }
-      if (client.sessionId && client.sessionId !== presence.sessionId) {
+      if (client.sessionId && client.sessionId !== incomingPresence.sessionId) {
         removeSession(client.sessionId, socket)
         client.observedSessions.clear()
       }
-      client.sessionId = presence.sessionId
+      client.sessionId = incomingPresence.sessionId
       client.lastPresenceAt = now
+      const previousPresence = presenceBySession.get(incomingPresence.sessionId)
+      const movementResult = applyMovementEnvelope(previousPresence, incomingPresence, now)
+      const presence = movementResult.presence
       sessionClients.set(presence.sessionId, client)
       presenceBySession.set(presence.sessionId, presence)
       spatialIndex.upsert(presence.sessionId, presence)
+      if (movementResult.corrected) {
+        safeSend(socket, {
+          type: 'movement-correction',
+          player: presence.player.position,
+          pet: presence.pet.position,
+          zoneId: presence.player.zoneId,
+        })
+      }
       syncInterest(presence.sessionId)
       return
     }
@@ -508,6 +645,11 @@ wss.on('connection', socket => {
         telemetry.invalidMessages += 1
         return
       }
+      if (now - client.lastChatAt < CHAT_COOLDOWN_MS) {
+        telemetry.chatRateLimited += 1
+        return
+      }
+      client.lastChatAt = now
       const safeMessage = {
         ...message,
         id: normalizeText(message.id, 96),
@@ -531,6 +673,12 @@ wss.on('connection', socket => {
         return
       }
       if (interaction.fromId !== client.sessionId && interaction.fromId !== `pet-${client.sessionId}`) return
+      if (now - client.lastInteractionAt < INTERACTION_COOLDOWN_MS) {
+        telemetry.interactionRateLimited += 1
+        reject(socket, interaction, 'Give the meadow a moment before another interaction.')
+        return
+      }
+      client.lastInteractionAt = now
       const senderPresence = presenceBySession.get(client.sessionId)
       const targetOwnerSession = targetSessionById.get(interaction.targetId)
       const targetOwnerPresence = targetOwnerSession ? presenceBySession.get(targetOwnerSession) : null

@@ -1,13 +1,41 @@
-import { useState } from 'react'
-import { Keyboard, RotateCcw } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { Download, Gauge, Keyboard, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 
 export default function SettingsPage() {
-  const { state, update, reset } = usePet()
+  const { state, update, exportSave, importSave, deleteSave } = usePet()
   const [confirm, setConfirm] = useState(false)
+  const importInput = useRef<HTMLInputElement>(null)
+
+  const downloadSave = () => {
+    const blob = new Blob([exportSave()], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `virtual-pet-save-${new Date().toISOString().slice(0, 10)}.json`
+    link.click()
+    URL.revokeObjectURL(url)
+    toast('Save exported. Keep the JSON file somewhere safe.')
+  }
+
+  const importFromFile = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > 1_000_000) {
+      toast.error('That save file is too large to be a Virtual Pet save.')
+      return
+    }
+    try {
+      importSave(await file.text())
+      toast('Save imported. Your companion, room and memories are back.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not import that save file.')
+    } finally {
+      if (importInput.current) importInput.current.value = ''
+    }
+  }
 
   return (
     <div className="space-y-8">
@@ -33,6 +61,24 @@ export default function SettingsPage() {
                 className="data-[state=checked]:bg-neutral-800" aria-label={title} />
             </div>
           ))}
+          <div className="mt-5 border-b border-border/60 pb-5">
+            <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><Gauge size={15} /> World quality</h3>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">Choose how the shared meadow balances sharpness, effects and frame rate.</p>
+            <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="World quality">
+              {([
+                ['auto', 'Auto', 'Adapts live'],
+                ['detail', 'Detail', 'Sharper'],
+                ['performance', 'Speed', 'Smoothest'],
+              ] as const).map(([value, title, detail]) => (
+                <button key={value} type="button" aria-pressed={state.renderQuality === value}
+                  onClick={() => { update(s => { s.renderQuality = value; return s }); toast(`${title} quality selected for the shared meadow.`) }}
+                  className={`rounded-2xl border px-2 py-3 text-center transition ${state.renderQuality === value ? 'border-neutral-800 bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-neutral-400'}`}>
+                  <span className="block text-[11.5px] font-semibold">{title}</span>
+                  <span className={`mt-1 block text-[9px] ${state.renderQuality === value ? 'text-white/60' : 'text-muted-foreground'}`}>{detail}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="mt-5 flex items-center justify-between gap-4">
             <span>
               <h3 className="text-[13.5px] font-semibold">Keyboard access</h3>
@@ -52,11 +98,29 @@ export default function SettingsPage() {
             Virtual Pet · 3D edition — home care, customization and a shared browser-world prototype. No sign-in, payments or external network service.
           </p>
           <div className="my-6 h-px bg-border/70" />
-          <h3 className="text-[13.5px] font-semibold">Start the demo again</h3>
+          <h3 className="text-[13.5px] font-semibold">Back up or move your save</h3>
           <p className="mb-4 mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-            Reset fullness to 30%, friendship to the starting values, and clear this prototype’s local diary.
+            Export a versioned JSON save, import it in another browser, or permanently delete this browser&apos;s save.
           </p>
-          <button className="btn-ghost" onClick={() => setConfirm(true)}><RotateCcw size={14} /> Reset demo data</button>
+          <div className="flex flex-wrap gap-2.5">
+            <button className="btn-ghost" onClick={downloadSave} data-testid="export-save"><Download size={14} /> Export save</button>
+            <button className="btn-ghost" onClick={() => importInput.current?.click()} data-testid="import-save-button"><Upload size={14} /> Import save</button>
+            <input
+              ref={importInput}
+              type="file"
+              accept="application/json,.json"
+              className="sr-only"
+              aria-label="Import Virtual Pet save"
+              data-testid="import-save-input"
+              onChange={event => void importFromFile(event.target.files?.[0])}
+            />
+          </div>
+          <div className="my-6 h-px bg-border/70" />
+          <h3 className="text-[13.5px] font-semibold">Delete local save</h3>
+          <p className="mb-4 mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
+            Permanently clear this browser&apos;s companion, care state, friendships, room and diary. Export first if you may want it back.
+          </p>
+          <button className="btn-ghost text-red-700" onClick={() => setConfirm(true)} data-testid="delete-save"><Trash2 size={14} /> Delete local save</button>
         </section>
       </div>
 
@@ -66,7 +130,7 @@ export default function SettingsPage() {
           <p className="text-[12.5px] text-muted-foreground">This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</p>
           <div className="mt-5 flex justify-end gap-2.5">
             <button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my progress</button>
-            <button className="btn-ink" onClick={() => { reset(); setConfirm(false); toast('Fresh start. Momo is ready for a little company.') }}>Reset this demo</button>
+            <button className="btn-ink" onClick={() => { deleteSave(); setConfirm(false); toast('Local save deleted. Momo is ready for a fresh start.') }}>Delete this save</button>
           </div>
         </DialogContent>
       </Dialog>

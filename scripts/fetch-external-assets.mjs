@@ -15,8 +15,9 @@ for (const asset of manifest.assets) {
   const fileListResponse = await fetch(`https://api.polyhaven.com/files/${asset.id}`)
   if (!fileListResponse.ok) throw new Error(`Poly Haven file list failed for ${asset.id}: ${fileListResponse.status}`)
   const files = await fileListResponse.json()
-  const gltfEntry = files.gltf?.[manifest.resolution]?.gltf
-  if (!gltfEntry) throw new Error(`Poly Haven ${asset.id} has no ${manifest.resolution} glTF`)
+  const resolution = asset.resolution ?? manifest.resolution
+  const gltfEntry = files.gltf?.[resolution]?.gltf
+  if (!gltfEntry) throw new Error(`Poly Haven ${asset.id} has no ${resolution} glTF`)
   const directory = path.join(cacheRoot, asset.id)
   await mkdir(path.join(directory, 'textures'), { recursive: true })
   const mainName = path.basename(new URL(gltfEntry.url).pathname)

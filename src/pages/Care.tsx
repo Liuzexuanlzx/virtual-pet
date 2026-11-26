@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Apple, ArrowUpRight, Bone, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
+import { Apple, ArrowUpRight, Bone, Check, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import RoomCanvas from '../components/RoomCanvas'
 import { usePet } from '../lib/store'
@@ -95,6 +95,13 @@ export default function Care() {
 
   const selectedItem = state.room.find(r => r.id === selectedDecor)
   const selectedName = selectedItem ? DECOR_CATALOG.find(d => d.type === selectedItem.type)?.name ?? selectedItem.type : ''
+  const onboardingSteps = [
+    { key: 'fed', label: `Feed ${state.custom.name}`, done: state.onboarding.fed },
+    { key: 'enteredWorld', label: 'Enter the meadow', done: state.onboarding.enteredWorld },
+    { key: 'discovered', label: 'Find one field note', done: state.onboarding.discovered },
+    { key: 'social', label: 'Share one social moment', done: state.onboarding.social },
+  ] as const
+  const onboardingDone = onboardingSteps.filter(step => step.done).length
 
   return (
     <div className="space-y-8">
@@ -108,6 +115,42 @@ export default function Care() {
           <Sparkles size={13} /> {discovered.length}/{WORLD_ZONES.length} field notes · companion ready
         </span>
       </div>
+
+      {!state.onboarding.completedAt && (
+        <section className="card-soft p-5 md:p-6" aria-labelledby="first-day-title" data-testid="first-session-guide">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="kicker mb-2">A gentle first day</p>
+              <h2 id="first-day-title" className="font-display text-[24px] italic">Four small things to try.</h2>
+              <p className="mt-1 text-[11.5px] text-muted-foreground">Each step is saved in this browser, so you can leave and come back.</p>
+            </div>
+            <span className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{onboardingDone}/4 complete</span>
+          </div>
+          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+            {onboardingSteps.map((step, index) => {
+              const content = (
+                <>
+                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${step.done ? 'bg-sage text-white' : 'bg-secondary text-muted-foreground'}`}>
+                    {step.done ? <Check size={14} /> : index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 text-[11.5px] font-semibold">{step.label}</span>
+                  {!step.done && <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" />}
+                </>
+              )
+              return step.key === 'fed' ? (
+                <button key={step.key} type="button" disabled={step.done || sleeping || !!eating} onClick={() => setFoodOpen(true)}
+                  className={`flex min-h-[54px] items-center gap-3 rounded-2xl border px-3 text-left transition ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400 disabled:opacity-60'}`}>
+                  {content}
+                </button>
+              ) : (
+                <Link key={step.key} to="/world" className={`flex min-h-[54px] items-center gap-3 rounded-2xl border px-3 text-left transition ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400'}`}>
+                  {content}
+                </Link>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0 space-y-8">

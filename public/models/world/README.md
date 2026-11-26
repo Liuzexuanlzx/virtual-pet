@@ -45,6 +45,6 @@ Validate:
 npm run validate:assets
 ```
 
-The `props/` catalog contains selected CC0 Poly Haven assets with embedded 1K PBR textures and Meshopt compression. Selection rules, attribution, and size budgets are documented in `docs/EXTERNAL-ASSET-POLICY.md`.
+The `props/` catalog contains selected CC0 Poly Haven assets with embedded 1K/2K PBR textures and Meshopt compression. Selection rules, attribution, and size budgets are documented in `docs/EXTERNAL-ASSET-POLICY.md`.
 
 Asset rules and production targets are defined in `docs/ASSET_PIPELINE.md` and `docs/ANIMATION_SYSTEM.md`.

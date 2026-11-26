@@ -15,8 +15,10 @@ The project now has a coherent vertical slice:
 - static and dynamic collision separation;
 - 236 collidable world objects;
 - wind, leaves, clouds, shore foam, ripples, and weather;
-- curated CC0 Poly Haven hero props with embedded 1K PBR textures and procedural fallbacks;
+- curated CC0 Poly Haven hero props with selective 1K/2K PBR textures and procedural fallbacks;
 - Meshopt-compressed assets, cached static shadows, adaptive actor detail, 20-session visual caps, background-tab throttling, and a real 4K capture path;
+- versioned local saves with export/import/deletion, cross-tab sync and a persisted first-session goal path;
+- server movement envelopes, authoritative correction packets, guest-name protection and Prometheus metrics;
 - automated visual, browser, networking, and load tests.
 
 That is stronger than a typical course prototype. It is still not a maintainable public commercial service because identity, moderation, live operations, production content, and device-performance evidence are not implemented.

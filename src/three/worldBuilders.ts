@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { WORLD_POIS } from '../world/worldData'
+import { WORLD_BOUNDS, WORLD_POIS } from '../world/worldData'
 import { getWorldTextures, TEXTURE_SIZE, type WorldTextures } from './worldTextures'
 import { getSurfaceNormalTexture } from './surfaceDetail'
 
@@ -1303,6 +1303,7 @@ export interface WorldEnvironment {
     instanceTinted: boolean
     alphaToCoverage: boolean
   }
+  bakedGroundAo: THREE.Mesh
   textureResolution: number
   shadowMapSize: number
   windUniforms: WindUniforms[]
@@ -1393,6 +1394,72 @@ function simplifyStaticEnvironmentMaterials(root: THREE.Group) {
       ? mesh.material.map(simplify)
       : simplify(mesh.material)
   })
+}
+
+function makeBakedGroundAo(root: THREE.Group, colliders: WorldCollider[]) {
+  const size = 1024
+  const worldSize = WORLD_BOUNDS * 2
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const context = canvas.getContext('2d')!
+  context.clearRect(0, 0, size, size)
+  const pixel = (value: number) => (value + WORLD_BOUNDS) / worldSize * size
+  const ellipse = (x: number, z: number, radiusX: number, radiusZ: number, alpha: number) => {
+    const px = pixel(x)
+    const py = pixel(z)
+    const rx = Math.max(1.5, radiusX / worldSize * size)
+    const ry = Math.max(1.2, radiusZ / worldSize * size)
+    context.save()
+    context.translate(px, py)
+    context.scale(rx, ry)
+    const gradient = context.createRadialGradient(0, 0, 0, 0, 0, 1)
+    gradient.addColorStop(0, `rgba(28, 37, 27, ${alpha})`)
+    gradient.addColorStop(0.52, `rgba(35, 45, 31, ${alpha * 0.68})`)
+    gradient.addColorStop(0.82, `rgba(48, 58, 42, ${alpha * 0.22})`)
+    gradient.addColorStop(1, 'rgba(48, 58, 42, 0)')
+    context.fillStyle = gradient
+    context.beginPath()
+    context.arc(0, 0, 1, 0, Math.PI * 2)
+    context.fill()
+    context.restore()
+  }
+  for (const collider of colliders) {
+    if (collider.kind === 'water') continue
+    const height = collider.height ?? 1
+    const offsetX = -height * 0.11
+    const offsetZ = height * 0.075
+    if (collider.kind === 'tree') {
+      ellipse(collider.x + offsetX, collider.z + offsetZ, collider.radius * 2.4, collider.radius * 1.55, 0.14)
+      ellipse(collider.x, collider.z, collider.radius * 1.35, collider.radius * 1.05, 0.24)
+    } else if (collider.kind === 'rock') {
+      ellipse(collider.x + offsetX * 0.45, collider.z + offsetZ * 0.45, collider.radius * 1.35, collider.radius * 0.9, 0.2)
+    } else if (collider.kind === 'bench' || collider.kind === 'structure') {
+      ellipse(collider.x + offsetX * 0.4, collider.z + offsetZ * 0.4, collider.radius * 1.18, collider.radius * 0.78, 0.16)
+    } else if (collider.kind === 'lamp') {
+      ellipse(collider.x, collider.z, collider.radius * 2.2, collider.radius * 1.8, 0.12)
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = 'baked-ground-contact-ao-1k'
+  texture.colorSpace = THREE.NoColorSpace
+  texture.anisotropy = 4
+  const material = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    toneMapped: false,
+  })
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(worldSize, worldSize), material)
+  mesh.name = 'baked-ground-contact-ao'
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = 0.0035
+  mesh.renderOrder = 1
+  mesh.castShadow = false
+  mesh.receiveShadow = false
+  root.add(mesh)
+  return mesh
 }
 
 function mergeStaticWorldGeometry(root: THREE.Group) {
@@ -2530,6 +2597,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const foliage = addLeafCardInstances(root, build)
   simplifyStaticEnvironmentMaterials(root)
   mergeStaticWorldGeometry(root)
+  const bakedGroundAo = makeBakedGroundAo(root, build.colliders)
   activeBuild = null
   return {
     root,
@@ -2557,6 +2625,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     colliders: build.colliders,
     treeAudits: build.treeAudits,
     foliage,
+    bakedGroundAo,
     textureResolution: TEXTURE_SIZE,
     shadowMapSize: sun.shadow.mapSize.x,
     windUniforms: build.windUniforms,

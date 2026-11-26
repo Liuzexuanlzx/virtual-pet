@@ -115,7 +115,9 @@ Before exposing the beta publicly, add:
 - A rollback procedure pinned to a known Git commit and a database migration version.
 - Moderation and abuse controls before open registration.
 
-The largest remaining gameplay risk is client-authoritative movement. The server validates ranges and interaction distance, but it does not yet reject speed hacks or teleport paths. Public multiplayer should either keep an invite-only audience or add server-side movement constraints before open access.
+The largest remaining gameplay risk is still client-authoritative movement. The server now bounds speed and teleport distance, but it does not yet simulate collision or reconcile predicted movement. Public multiplayer should either keep an invite-only audience or add full server collision and prediction before open access.
+
+The server now applies player/pet speed envelopes, same-zone teleport rejection, zone-change travel cooldowns and authoritative correction packets. `/health` returns JSON readiness/configuration and `/metrics` exposes Prometheus text counters and gauges for clients, presence, interest selection, movement corrections, backpressure and telemetry.
 
 ## Identity And User Data
 

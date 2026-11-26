@@ -150,6 +150,7 @@ export type WorldPacket =
   | { type: 'world-meta'; meta: WorldMeta }
   | { type: 'server-full'; message?: string }
   | { type: 'interaction-rejected'; interactionId: string; targetId: string; reason: string }
+  | { type: 'movement-correction'; player: Vec3; pet: Vec3; zoneId: string }
 
 export interface MapEntity {
   id: string

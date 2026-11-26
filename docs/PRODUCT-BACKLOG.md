@@ -5,7 +5,7 @@ This backlog treats the project as a player-facing product, not as a feature che
 Status as of the current revision:
 
 - Fixed in earlier passes: PM-001, PM-002, PM-005, and PM-007.
-- Fixed in the rig, surface-detail, and engineering passes: PM-014, PM-023, PM-024, PM-029, and PM-052.
+- Fixed in the rig, surface-detail, engineering, onboarding, and performance passes: PM-014, PM-023, PM-024, PM-029, PM-039, PM-052, and PM-055.
 - Open: all remaining items not listed as fixed above.
 - The next implementation sequence should follow severity and dependency order, not row order alone.
 
@@ -66,7 +66,7 @@ Status as of the current revision:
 
 | ID | Priority | Pain point | Player impact | Next increment and acceptance |
 |---|---|---|---|---|
-| PM-039 | P0 | A first-time player is not given one clear goal after entering the world. | The scene is impressive but players may not know what to do first. | Add a lightweight three-step first-session path: meet a resident, discover a zone, and care for the pet. |
+| PM-039 | P0 | Fixed: first-time players now receive a persisted four-step path. | The Home surface makes feed, enter, discover and social goals explicit and survives interruption. | `smoke:onboarding` verifies all four steps and completion hiding. |
 | PM-040 | P1 | The HUD exposes many icons and overlays at once. | The world competes with controls for attention. | Introduce progressive disclosure and reduce persistent chrome after onboarding. |
 | PM-041 | P1 | Top toolbar actions rely heavily on icons. | New users must hover or guess what controls mean. | Add labels on first use, stronger tooltips, and grouped action hierarchy. |
 | PM-042 | P1 | Map labels and zone hierarchy become hard to scan on smaller screens. | Wayfinding slows down and the map feels crowded. | Add zoom-aware labels, landmark prioritization, and a mobile list fallback. |
@@ -83,14 +83,14 @@ Status as of the current revision:
 
 | ID | Priority | Pain point | Player impact | Next increment and acceptance |
 |---|---|---|---|---|
-| PM-051 | P0 | Movement is client-authoritative. | A modified client can move too fast or through boundaries. | Add server movement envelopes and collision checks; later add prediction and reconciliation. |
+| PM-051 | P0 | Movement is still client-authoritative, but server envelopes now clamp impossible speed and distance. | Speed hacks and unapproved same-zone jumps are corrected; legal demo travel is rate-limited. | Add prediction/reconciliation and server collision; `smoke:movement` covers the current envelope. |
 | PM-052 | P1 | Fixed: interest management now uses zone sets plus radius-bucket candidates and exact distance checks. | The server no longer scans every session for each presence update. | Keep the 64-client production cap until browser soak evidence supports raising it. |
 | PM-053 | P2 | The Three.js vendor chunk remains large, but it is now isolated from app, React, and UI chunks. | Unchanged app code no longer invalidates the largest renderer dependency. | Add richer renderer feature splitting only if transfer measurements justify the complexity. |
-| PM-054 | P0 | Real-device GPU performance is not yet measured. | The team cannot promise responsive play on target laptops or phones. | Establish desktop and mobile frame-time budgets with 1, 8, and 24 visible peers. |
-| PM-055 | P1 | Headless SwiftShader captures run far below interactive frame rates. | Automated tests can miss rendering bottlenecks while still passing functional assertions. | Add a separate performance lane with representative hardware and frame-time percentiles. |
+| PM-054 | P0 | Partial: desktop Metal and headless performance are now measured; mobile and p95 soak evidence remain open. | Desktop sessions are responsive; mobile thermal and sustained budgets are still unverified. | Add mobile and 30-minute p95/p99 memory, thermal and frame-time runs. |
+| PM-055 | P1 | Fixed: a dedicated performance lane now enforces FPS, pixel ratio, shadow, foliage, material, mesh and triangle budgets. | Scene regressions fail a separate automated gate instead of hiding behind functional passes. | Keep the threshold in the performance lane when adding new content. |
 | PM-056 | P1 | No 30-minute multiplayer soak test exists. | Memory leaks, socket drift, and long-session degradation can reach users. | Run reconnect, chat, interaction, and weather traffic for 30 minutes with memory and packet telemetry. |
 | PM-057 | P2 | Presence still uses JSON rather than binary or quantized snapshots. | Bandwidth scales faster than necessary in crowded zones. | Prototype quantized transform fields and benchmark CPU, bytes, and browser compatibility. |
-| PM-058 | P1 | Draw calls and triangle budgets are not enforced by CI. | Scene additions can silently regress frame time. | Record per-zone draw calls, triangles, textures, and frame-time budgets in the smoke output. |
+| PM-058 | P1 | Partial: global mesh, material and triangle budgets are enforced by `smoke:performance`. | Large scene regressions now fail, though per-zone attribution is not yet available. | Add per-zone draw-call and triangle attribution to the performance report. |
 
 ## Identity, Deployment, Moderation, And Operations
 
@@ -98,7 +98,7 @@ Status as of the current revision:
 |---|---|---|---|---|
 | PM-059 | P0 | The project has no public deployment URL. | Players cannot actually enter unless they run the repository locally. | Deploy static frontend and persistent WebSocket service to a documented public staging URL. |
 | PM-060 | P1 | There are no user accounts. | Identity, trust, and cross-session ownership are impossible. | Add GitHub OAuth through Auth.js or Supabase Auth with short-lived WebSocket tickets. |
-| PM-061 | P1 | Saves are browser-local only and cannot be exported or deleted. | Users lose progress across devices and lack data control. | Add managed Postgres saves, schema versions, export, and deletion. |
+| PM-061 | P1 | Partial: saves are versioned and now support export, validated import, cross-tab sync and deletion, but remain browser-local. | Users have local backup and deletion control; cross-device ownership still requires accounts. | Add managed Postgres saves and account ownership while retaining the export format. |
 | PM-062 | P1 | Reports are local records with no moderation workflow. | Abuse cannot be investigated or acted on in public multiplayer. | Add server-side report evidence, moderator queue, mute, kick, and ban controls. |
 | PM-063 | P2 | There is no production database backup or migration policy. | Account or pet data could be lost during an update. | Add automated backups, restore drills, and versioned migrations with rollback instructions. |
 | PM-064 | P1 | Monitoring, alerting, feature flags, and kill switches are not operationalized. | Operators may learn about outages too late and cannot isolate regressions quickly. | Add external health checks, error tracking, latency alerts, and feature flags for expensive visual effects. |
