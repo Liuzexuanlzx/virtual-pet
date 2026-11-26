@@ -116,6 +116,12 @@ try {
   throw new Error(`External CC0 props did not finish loading: ${JSON.stringify({ diagnostics, errors })}`)
 }
 const firstView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+const externalLodsFar = await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(0, 0))
+const externalLodsNearHero = await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(-79, 70))
+if (!externalLodsFar.length || !externalLodsNearHero.some(lod => lod.highVisible && !lod.fallbackVisible)) {
+  throw new Error(`Hero-tree LOD toggle failed: ${JSON.stringify({ externalLodsFar, externalLodsNearHero })}`)
+}
+await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(0, 0))
 if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
 if (firstView.firstPersonHands.fingerGroups < 8 || firstView.firstPersonHands.handMeshes < 18 || firstView.firstPersonHands.surfaceDetail.normalMapped < 2) {
   throw new Error(`First-person hand detail contract failed: ${JSON.stringify(firstView.firstPersonHands)}`)
@@ -581,6 +587,7 @@ console.log(JSON.stringify({
     environmentProbeBakes: nightState.environment.environmentProbeBakes,
     capture4k,
     externalProps: firstView.externalProps,
+    externalLods: externalLodsNearHero,
     petLinkSpecies: petLinkAudit.length,
     petMotionStyles: motionStyles,
     seatInteraction: seatAudit,

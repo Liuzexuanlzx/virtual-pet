@@ -31,8 +31,9 @@ Current evidence from the live checks:
 | Transparent meshes | 38 |
 | Shadow casters | 217 |
 | Environment triangles | 1,005,089 |
-| Standalone FPS | 59.51 |
-| Frame time | 16.80 ms |
+| Standalone FPS | 60.04 |
+| Frame time | 16.65 ms |
+| Frame p95 / p99 | 17.8 / 21.5 ms |
 | World normal-mapped materials | 23 / 81 |
 | Cloud variants | 8 groups / 64 puffs / 8 variants |
 | First-person hand groups | 8 finger groups / 20 meshes |

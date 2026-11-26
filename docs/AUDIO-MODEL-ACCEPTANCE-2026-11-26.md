@@ -66,6 +66,7 @@ Visual acceptance is more cautious. The current contact sheet shows:
 - First-person hands have eight segmented finger groups and surface normal maps.
 - A one-time 64px environment probe now supplies scene-derived reflections without per-frame tracing.
 - Fern 02 adds a selective CC0 near-ground vegetation accent.
+- Hero-tree LOD switches between the high-detail GLB and the procedural fallback at 48 m; the smoke test confirms both sides.
 - Audio now has weather, proximity water, surface-aware footsteps, interaction and mute coverage with a dedicated smoke test.
 
 ### Model priority
@@ -92,8 +93,9 @@ Visual acceptance is more cautious. The current contact sheet shows:
 | Static environment probe | enabled / 4 bakes during weather sweep |
 | Water depth layer / opacity | enabled / 0.80 |
 | Environment mesh budget | 308 meshes |
-| Standalone performance test | 59.51 FPS / 16.80 ms |
-| World smoke frame time | 16.73 ms in the combined capture and probe run |
+| Standalone performance test | 60.04 FPS / 16.65 ms |
+| Frame percentiles | p50 16.6 ms / p95 17.8 ms / p99 21.5 ms |
+| World smoke frame time | 18.26 ms in the LOD and capture run |
 | Audio footstep surface in plaza | stone |
 | Audio water pan test | -0.45 stereo pan |
 

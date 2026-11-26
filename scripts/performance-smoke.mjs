@@ -40,13 +40,20 @@ const result = await page.evaluate(async () => {
   environmentCounts.materials = environmentMaterials.size
   environmentCounts.triangles = Math.round(environmentCounts.triangles)
   let frames = 0
+  const frameTimes = []
   const started = performance.now()
   while (performance.now() - started < 4000) {
+    const frameStarted = performance.now()
     await new Promise(resolve => requestAnimationFrame(resolve))
+    frameTimes.push(performance.now() - frameStarted)
     frames++
   }
   const elapsed = performance.now() - started
+  const sorted = frameTimes.slice().sort((a, b) => a - b)
+  const percentile = fraction => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * fraction)))]
   return {
+    frameTimes,
+    percentile: { p50: percentile(0.5), p95: percentile(0.95), p99: percentile(0.99) },
     fps: frames * 1000 / elapsed,
     frameMs: elapsed / frames,
     resolutionScale: state.resolutionScale,
@@ -72,6 +79,11 @@ console.log(JSON.stringify({
   ok: true,
   fps: Number(result.fps.toFixed(2)),
   frameMs: Number(result.frameMs.toFixed(2)),
+  framePercentiles: {
+    p50: Number(result.percentile.p50.toFixed(2)),
+    p95: Number(result.percentile.p95.toFixed(2)),
+    p99: Number(result.percentile.p99.toFixed(2)),
+  },
   resolutionScale: result.resolutionScale,
   renderPixelRatio: result.renderPixelRatio,
   shadowMapSize: result.shadowMapSize,

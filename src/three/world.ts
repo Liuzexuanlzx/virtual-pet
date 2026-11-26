@@ -376,6 +376,7 @@ export class WorldScene {
   private nextWindGustAt = performance.now() + 7000
   private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
   private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0, heroTree: 0, seatingSet: 0, groundFern: 0 }
+  private externalLods: Array<{ role: 'heroTree'; high: THREE.Object3D; fallback: THREE.Object3D }> = []
   private detailedPlayerIds = new Set<string>()
   private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
@@ -551,8 +552,11 @@ export class WorldScene {
       })
       for (const [role, objects] of Object.entries(fallbacks) as Array<[keyof ExternalWorldProps, THREE.Object3D[]]>) {
         for (const fallback of objects) {
-          placeExternalProp(this.environment.root, templates[role], fallback, role)
-          if (role === 'heroLamp') {
+          const high = placeExternalProp(this.environment.root, templates[role], fallback, role)
+          if (role === 'heroTree') {
+            this.externalLods.push({ role: 'heroTree', high, fallback })
+            fallback.visible = false
+          } else if (role === 'heroLamp') {
             fallback.traverse(object => {
               if ((object as THREE.Mesh).isMesh) object.visible = false
             })
@@ -1115,6 +1119,7 @@ export class WorldScene {
   debugState() {
     const treeAudits = this.environment.treeAudits
     const localSeatPlayer = this.players.get(this.localPlayerId)
+    const localPosition = localSeatPlayer?.group.position ?? this.camera.position
     const bareTrunks = treeAudits.filter(tree => (
       tree.canopyCoreCount < 2 || tree.canopyBottom > tree.trunkTop + 0.18
     ))
@@ -1215,6 +1220,12 @@ export class WorldScene {
         status: this.externalPropsStatus,
         counts: this.externalPropCounts,
       },
+      externalLods: this.externalLods.map(lod => ({
+        role: lod.role,
+        highVisible: lod.high.visible,
+        fallbackVisible: lod.fallback.visible,
+        distance: distance2D(plain(lod.high.position), plain(localPosition)),
+      })),
       detailBudgets: {
         players: this.detailedPlayerIds.size,
         pets: this.detailedPetIds.size,
@@ -1276,6 +1287,29 @@ export class WorldScene {
         surfaceDetail: auditSurfaceMaterials(this.environment.root),
       },
     }
+  }
+
+  private updateExternalLods(position: THREE.Vector3) {
+    for (const lod of this.externalLods) {
+      const far = distance2D(plain(position), plain(lod.high.position)) > 48
+      lod.high.visible = !far
+      lod.fallback.visible = far
+    }
+  }
+
+  debugExternalLodsAt(x: number, z: number) {
+    const position = new THREE.Vector3(x, 0, z)
+    for (const lod of this.externalLods) {
+      const far = distance2D(plain(position), plain(lod.high.position)) > 48
+      lod.high.visible = !far
+      lod.fallback.visible = far
+    }
+    return this.externalLods.map(lod => ({
+      role: lod.role,
+      highVisible: lod.high.visible,
+      fallbackVisible: lod.fallback.visible,
+      distance: distance2D(plain(position), plain(lod.high.position)),
+    }))
   }
 
   debugMovePetBehind(distance = 10) {
@@ -2983,6 +3017,7 @@ export class WorldScene {
     this.updateEffects(dt)
     this.updateWindLeaves(dt)
     this.updateEnvironment(dt)
+    this.updateExternalLods(this.players.get(this.localPlayerId)?.group.position ?? this.camera.position)
     if (this.environmentProbeDirty && now - this.lastEnvironmentProbeBake > 1200) this.bakeEnvironmentProbe()
     this.updateCamera(dt)
     this.updateFirstPersonVisibility()
