@@ -96,7 +96,8 @@ export function standardMaterial(color: string, roughness = 0.9, metalness = 0) 
 }
 
 function flatMaterial(color: string, opacity = 1) {
-  return new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 })
+  const blended = new THREE.Color(color).lerp(new THREE.Color('#bfd0a8'), 1 - opacity)
+  return new THREE.MeshBasicMaterial({ color: blended, depthWrite: true })
 }
 
 function addMesh(
@@ -503,11 +504,11 @@ function addGroundDensity(root: THREE.Group) {
   const build = activeBuild
   if (!build) return
   const grassGeometry = createGrassTuftGeometry()
-  const count = 2400
+  const count = 1600
   const grass = new THREE.InstancedMesh(grassGeometry, build.grassTuftMaterial, count)
   grass.name = 'wind-grass-tufts'
   grass.castShadow = false
-  grass.receiveShadow = true
+  grass.receiveShadow = false
   const dummy = new THREE.Object3D()
   const colors = [new THREE.Color('#9ebd76'), new THREE.Color('#b3cc8a'), new THREE.Color('#82a363'), new THREE.Color('#c1d39a'), new THREE.Color('#789e58')]
   for (let i = 0; i < count; i++) {
@@ -517,8 +518,8 @@ function addGroundDensity(root: THREE.Group) {
     const z = Math.sin(angle) * radius
     dummy.position.set(x, 0.006, z)
     dummy.rotation.y = pseudoRandom(i + 41) * Math.PI
-    const scale = 0.34 + pseudoRandom(i + 73) * 0.62
-    dummy.scale.set(0.55 + pseudoRandom(i + 97) * 0.55, scale, 0.55 + pseudoRandom(i + 113) * 0.55)
+    const scale = 0.4 + pseudoRandom(i + 73) * 0.72
+    dummy.scale.set(0.68 + pseudoRandom(i + 97) * 0.66, scale, 0.68 + pseudoRandom(i + 113) * 0.66)
     dummy.updateMatrix()
     grass.setMatrixAt(i, dummy.matrix)
     grass.setColorAt(i, colors[i % colors.length])
@@ -529,7 +530,7 @@ function addGroundDensity(root: THREE.Group) {
 
   const flowerGeometry = new THREE.IcosahedronGeometry(0.065, 1)
   const flowerMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 })
-  const flowerCount = 620
+  const flowerCount = 480
   const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, flowerCount)
   const flowerColors = [new THREE.Color('#f1d58f'), new THREE.Color('#dda0b4'), new THREE.Color('#f4ebd4'), new THREE.Color('#c5a4d3')]
   const stemGeometry = new THREE.CylinderGeometry(0.006, 0.009, 0.18, 5)
@@ -559,7 +560,7 @@ function addGroundDensity(root: THREE.Group) {
   stems.castShadow = false
   root.add(flowers, stems)
 
-  const pebbleCount = 340
+  const pebbleCount = 260
   const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.075, 0), build.stoneMaterial, pebbleCount)
   for (let i = 0; i < pebbleCount; i++) {
     const angle = pseudoRandom(i + 509) * Math.PI * 2
@@ -611,7 +612,7 @@ function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: nu
 
 function makeButterfly(root: THREE.Group, x: number, z: number, color: string, phase: number) {
   const butterfly = new THREE.Group()
-  const wingMaterial = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+  const wingMaterial = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
   const bodyMaterial = standardMaterial('#493e36', 0.8)
   addMesh(butterfly, new THREE.CapsuleGeometry(0.018, 0.08, 3, 6), bodyMaterial, V3(0, 0.84, 0))
   const shape = new THREE.Shape()
@@ -926,7 +927,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
   centers.push(V3(x, trunkHeight + 0.42 * scale, z))
 
   const leafIndex = (tone + variant) % build.leafBuckets.length
-  const cardCount = 16 + variant * 4
+  const cardCount = 7 + variant * 2
   const canopyBottoms: number[] = []
   for (const center of centers) {
     const clusterRadius = (0.52 + random(centers.indexOf(center) + 171) * 0.23) * scale
@@ -950,7 +951,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
         random(cardIndex + 261 + seed % 991) * Math.PI,
         random(cardIndex + 271 + seed % 983) * Math.PI,
       ))
-      const cardScale = (0.7 + random(cardIndex + 281 + seed % 977) * 0.62) * scale
+      const cardScale = (1.05 + random(cardIndex + 281 + seed % 977) * 0.9) * scale
       const bucketIndex = (leafIndex + (cardIndex % 7 === 0 ? 1 : cardIndex % 11 === 0 ? 2 : 0)) % build.leafBuckets.length
       build.leafBuckets[bucketIndex].push(new THREE.Matrix4().compose(center.clone().add(offset), quaternion, V3(cardScale, cardScale, cardScale)))
     }
@@ -1015,7 +1016,7 @@ function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone
     )
     core.castShadow = true
     canopyBottoms.push(center.y - radius * scaleY * 0.94)
-    const cards = 30 + index * 2
+    const cards = 13 + index
     addLeafBurst(center, radius * 1.2, leafIndex, cards, seed + index * 67)
     foliageCardCount += cards
   })
@@ -1033,9 +1034,9 @@ function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone
     const end = origin.clone().add(V3(Math.cos(angle) * reach, -drop, Math.sin(angle) * reach))
     addBeamBetween(root, build.leafCoreMaterials[leafIndex], origin, mid, 0.022 * scale, 5)
     addBeamBetween(root, build.leafCoreMaterials[leafIndex], mid, end, 0.014 * scale, 5)
-    addLeafBurst(mid, 0.28 * scale, leafIndex, 12, seed + frondIndex * 101 + 3)
-    addLeafBurst(end, 0.22 * scale, leafIndex, 8, seed + frondIndex * 103 + 7)
-    foliageCardCount += 20
+    addLeafBurst(mid, 0.28 * scale, leafIndex, 6, seed + frondIndex * 101 + 3)
+    addLeafBurst(end, 0.22 * scale, leafIndex, 4, seed + frondIndex * 103 + 7)
+    foliageCardCount += 10
   }
 
   build.treeAudits.push({
@@ -1071,7 +1072,7 @@ function addLeafCardInstances(root: THREE.Group, build: WorldBuildContext) {
     cards += matrices.length
     instanceTinted ||= !!leaves.instanceColor
     alphaToCoverage &&= build.leafMaterials[index].alphaToCoverage
-    leaves.castShadow = true
+    leaves.castShadow = false
     leaves.receiveShadow = false
     leaves.computeBoundingSphere()
     root.add(leaves)
@@ -1092,7 +1093,7 @@ function addLeafBurst(center: THREE.Vector3, radius: number, leafIndex: number, 
       pseudoRandom(seed + index * 17 + 4) * Math.PI,
       pseudoRandom(seed + index * 19 + 5) * Math.PI,
     ))
-    const scale = 0.62 + pseudoRandom(seed + index * 23 + 6) * 0.58
+    const scale = 0.86 + pseudoRandom(seed + index * 23 + 6) * 0.72
     bucket.push(new THREE.Matrix4().compose(
       center.clone().add(V3(Math.cos(theta) * radial, vertical, Math.sin(theta) * radial)),
       quaternion,
@@ -1407,7 +1408,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       color,
       roughness: 0.92,
       alphaTest: 0.28,
-      alphaToCoverage: true,
+      alphaToCoverage: false,
       side: THREE.DoubleSide,
       transparent: false,
       emissive: '#344c2c',
@@ -1486,15 +1487,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const darkLeaf = standardMaterial('#547b5d', 0.95)
   const pink = standardMaterial('#d2a69c', 0.9)
   const gold = standardMaterial('#d7b26e', 0.75, 0.08)
-  const waterMat = new THREE.MeshPhysicalMaterial({
+  const waterMat = new THREE.MeshStandardMaterial({
     color: '#76b7be',
-    roughness: 0.18,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.82,
-    transmission: 0.08,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.2,
+    roughness: 0.22,
+    metalness: 0.02,
     bumpMap: textures.waterBump,
     bumpScale: 0.075,
     roughnessMap: textures.waterBump,
@@ -1534,25 +1530,22 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       sunColor: { value: new THREE.Color('#fff1c5') },
     },
     vertexShader: `
-      varying vec3 vWorldPosition;
+      uniform vec3 topColor;
+      uniform vec3 horizonColor;
+      uniform vec3 sunColor;
+      varying vec3 vSkyColor;
       void main() {
-        vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-        vWorldPosition = worldPosition.xyz;
+        vec3 direction = normalize(position);
+        float blend = smoothstep(-0.08, 0.72, direction.y);
+        float glow = pow(max(0.0, dot(direction, normalize(vec3(-0.45, 0.35, 0.6)))), 12.0);
+        vSkyColor = mix(horizonColor, topColor, blend) + sunColor * glow * 0.22;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
     fragmentShader: `
-      uniform vec3 topColor;
-      uniform vec3 horizonColor;
-      uniform vec3 sunColor;
-      varying vec3 vWorldPosition;
+      varying vec3 vSkyColor;
       void main() {
-        float h = normalize(vWorldPosition).y;
-        float blend = smoothstep(-0.08, 0.72, h);
-        vec3 color = mix(horizonColor, topColor, blend);
-        float glow = pow(max(0.0, dot(normalize(vWorldPosition), normalize(vec3(-0.45, 0.35, 0.6)))), 12.0);
-        color += sunColor * glow * 0.22;
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(vSkyColor, 1.0);
       }
     `,
     side: THREE.BackSide,
@@ -1853,7 +1846,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   for (const [x, y, z, s] of [[18.5, 7.6, 19.6, 2.9], [21.8, 7.9, 18.4, 3.3], [20.1, 8.2, 21.3, 2.8], [22.7, 7.3, 20.8, 2.5], [17.4, 7.2, 17.9, 2.4]] as const) {
     const crown = addMesh(root, new THREE.IcosahedronGeometry(s, 2), activeBuild?.leafCoreMaterials[0] ?? standardMaterial('#5f8a5d', 1), V3(x, y, z))
     crown.scale.set(1.1, 0.8, 1)
-    addLeafBurst(V3(x, y, z), s * 1.05, 0, 52, Math.floor(x * 100 + z * 11))
+    addLeafBurst(V3(x, y, z), s * 1.05, 0, 24, Math.floor(x * 100 + z * 11))
   }
   for (let i = 0; i < 10; i++) {
     const angle = i * Math.PI * 2 / 10
@@ -1866,7 +1859,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   }
 
   // Willow Creek: a curved stream crossed by a small timber bridge.
-  const creekMat = new THREE.MeshPhysicalMaterial({ color: '#72adb4', roughness: 0.12, metalness: 0.04, transparent: true, opacity: 0.83, clearcoat: 1 })
+  const creekMat = new THREE.MeshStandardMaterial({ color: '#72adb4', roughness: 0.16, metalness: 0.02 })
   addPathRibbon(root, creekMat, [[-31, -11], [-28, -14], [-25, -15.5], [-21, -18], [-17, -20.5], [-13, -22], [-10, -23]], 2.5, 0.042)
   const bridge = new THREE.Group()
   bridge.position.set(-21, 0, -18)
@@ -2055,7 +2048,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       addMesh(root, new THREE.ConeGeometry(0.13, 0.34, 7), lavenderBloom, V3(x, 0.75, z + Math.sin(i * 1.7) * 0.12)).castShadow = false
     }
   }
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#cde3df', roughness: 0.16, metalness: 0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+  const glass = new THREE.MeshStandardMaterial({ color: '#cde3df', roughness: 0.18, metalness: 0, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
   for (const x of [-61.5, -56.5]) for (const z of [0.5, 5.8]) addBox(root, wood, x, 1.15, z, 0.1, 2.3, 0.1)
   addBox(root, glass, -59, 1.1, 0.5, 5.2, 1.85, 0.04)
   addBox(root, glass, -59, 1.1, 5.8, 5.2, 1.85, 0.04)
@@ -2262,11 +2255,16 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   // POI rings are intentionally subtle; they are mostly guide markers for the map and demo.
   const poiRings = new Map<string, THREE.Mesh>()
+  const poiRingMaterial = new THREE.MeshBasicMaterial({
+    color: new THREE.Color('#fff2c4').lerp(new THREE.Color('#bfd0a8'), 0.58),
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })
   for (const poi of WORLD_POIS) {
     const ring = addMesh(
       root,
       new THREE.RingGeometry(0.66, 0.78, 36),
-      new THREE.MeshBasicMaterial({ color: '#fff2c4', transparent: true, opacity: 0.42, side: THREE.DoubleSide }),
+      poiRingMaterial,
       V3(poi.position.x, 0.075, poi.position.z),
       undefined,
       new THREE.Euler(-Math.PI / 2, 0, 0),
@@ -2293,7 +2291,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   // Shared fetch ball.
   const ball = addMesh(root, new THREE.SphereGeometry(0.22, 20, 14), standardMaterial('#d76d55', 0.5), V3(-11, 0.24, -2))
-  ball.castShadow = true
+  ball.castShadow = false
   ball.receiveShadow = false
 
   // Rain particles and night fireflies are hidden unless the weather mode asks for them.
@@ -2366,7 +2364,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const sun = new THREE.DirectionalLight('#fff4d2', 2.3)
   sun.position.set(-14, 22, 10)
   sun.castShadow = true
-  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.camera.left = -44
   sun.shadow.camera.right = 44
   sun.shadow.camera.top = 44

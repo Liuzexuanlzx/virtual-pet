@@ -9,13 +9,15 @@ const healthUrl = process.env.WORLD_HEALTH_URL || 'http://127.0.0.1:8787/health'
 const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-ws-check'
 await mkdir(outputDir, { recursive: true })
 
-const browser = await chromium.launch({
+const launchOptions = {
   headless: true,
   executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   args: ['--ignore-gpu-blocklist', '--enable-webgl'],
-})
-const contextA = await browser.newContext({ viewport: { width: 1280, height: 900 } })
-const contextB = await browser.newContext({ viewport: { width: 1280, height: 900 } })
+}
+const browserA = await chromium.launch(launchOptions)
+const browserB = await chromium.launch(launchOptions)
+const contextA = await browserA.newContext({ viewport: { width: 1280, height: 900 } })
+const contextB = await browserB.newContext({ viewport: { width: 1280, height: 900 } })
 const errors = []
 
 async function enter(context, name, label) {
@@ -62,12 +64,14 @@ const bodyA = await pageA.locator('body').innerText()
 if (!bodyA.includes('18 online')) throw new Error('WebSocket clients did not see the expected shared world population.')
 
 const remoteSamples = []
+await pageB.bringToFront()
+await pageB.waitForTimeout(150)
 await pageB.keyboard.down('w')
 for (let sample = 0; sample < 24; sample++) {
   await new Promise(resolve => setTimeout(resolve, 100))
   remoteSamples.push(await pageA.evaluate(() => {
     const remote = window.__virtualPetWorldScene.debugState().players.find(player => player.remote)
-    return remote?.position ?? null
+    return remote?.position ? { position: remote.position, at: performance.now() } : null
   }))
 }
 await pageB.keyboard.up('w')
@@ -75,15 +79,18 @@ const validSamples = remoteSamples.filter(Boolean)
 if (validSamples.length !== remoteSamples.length) throw new Error('Remote player disappeared during interpolation sampling.')
 let remoteTravel = 0
 let maxRemoteStep = 0
+let maxRemoteSpeed = 0
 for (let index = 1; index < validSamples.length; index++) {
   const previous = validSamples[index - 1]
   const current = validSamples[index]
-  const step = Math.hypot(current.x - previous.x, current.z - previous.z)
+  const step = Math.hypot(current.position.x - previous.position.x, current.position.z - previous.position.z)
+  const seconds = Math.max(0.001, (current.at - previous.at) / 1000)
   remoteTravel += step
   maxRemoteStep = Math.max(maxRemoteStep, step)
+  maxRemoteSpeed = Math.max(maxRemoteSpeed, step / seconds)
 }
 if (remoteTravel < 0.2) throw new Error(`Remote player did not visibly move: ${remoteTravel}`)
-if (maxRemoteStep > 0.9) throw new Error(`Remote interpolation jumped ${maxRemoteStep}m in one sample.`)
+if (maxRemoteSpeed > 10) throw new Error(`Remote interpolation exceeded the 10m/s smoothing envelope: ${maxRemoteSpeed.toFixed(2)}m/s.`)
 
 await pageA.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
 await pageA.getByRole('button', { name: 'World', exact: true }).click()
@@ -139,10 +146,12 @@ console.log(JSON.stringify({
   contexts: 2,
   remoteTravel,
   maxRemoteStep,
+  maxRemoteSpeed,
   fullPresenceOut: health.telemetry.fullPresenceOut,
   presenceDeltaOut: health.telemetry.presenceDeltaOut,
   bytesIn: health.telemetry.bytesIn,
   bytesOut: health.telemetry.bytesOut,
   outputDir,
 }, null, 2))
-await browser.close()
+await browserA.close()
+await browserB.close()

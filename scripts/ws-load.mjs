@@ -93,6 +93,7 @@ function openClient(index) {
       if (packet.type === 'world-meta') latestMeta.set(index, packet.meta)
       if (packet.type === 'presence') peers.get(index)?.add(packet.presence.sessionId)
       if (packet.type === 'presence-delta') deltaPackets += 1
+      if (packet.type === 'leave') peers.get(index)?.delete(packet.sessionId)
     })
     socket.on('error', reject)
     clients.push(socket)
@@ -130,9 +131,12 @@ try {
     if (!meta || meta.totalPlayers !== clientCount) {
       throw new Error(`Client ${index} saw ${meta?.totalPlayers ?? 0} players instead of ${clientCount}.`)
     }
-    const expectedPerClient = groupsByIndex.filter(zoneId => zoneId === groupsByIndex[index]).length - 1
+    const expectedPerClient = Math.min(
+      groupsByIndex.filter(zoneId => zoneId === groupsByIndex[index]).length - 1,
+      health.limits.maxVisibleSessions,
+    )
     const visible = [...peers.get(index)]
-    if (visible.length !== expectedPerClient) {
+    if (visible.length > expectedPerClient || visible.length < Math.min(expectedPerClient, health.limits.maxVisibleSessions)) {
       const visibleIndexes = visible.map(id => Number(id.split('-')[1])).sort((a, b) => a - b)
       throw new Error(`Client ${index} in ${groupsByIndex[index]} saw ${visible.length} nearby peers ${visibleIndexes.join(',')}; expected ${expectedPerClient}.`)
     }
@@ -159,6 +163,13 @@ try {
   guardPresence.player.id = duplicateSessionId
   guardPresence.pet.id = `pet-${duplicateSessionId}`
   guardPresence.pet.ownerId = duplicateSessionId
+  if (clientCount + 2 > health.limits.maxClients) {
+    for (let index = 0; index < 2; index++) {
+      clients[index]?.close()
+      clients[index] = null
+    }
+    await new Promise(resolve => setTimeout(resolve, 150))
+  }
   const openSocket = () => new Promise((resolve, reject) => {
     const socket = new WebSocket(endpoint)
     const timer = setTimeout(() => reject(new Error('Guard socket did not open.')), 5000)
@@ -182,8 +193,9 @@ try {
     clients: clientCount,
     interestRadius: health.limits.interestRadius,
     groups: groups.length,
-    visiblePeersPerClient: Array.from(new Set(groupsByIndex.map(zoneId => (
-      groupsByIndex.filter(candidate => candidate === zoneId).length - 1
+    visiblePeersPerClient: Array.from(new Set(groupsByIndex.map(zoneId => Math.min(
+      groupsByIndex.filter(candidate => candidate === zoneId).length - 1,
+      health.limits.maxVisibleSessions,
     )))),
     activeZones: health.activeZones,
     presenceDeltaPackets: deltaPackets,
@@ -197,5 +209,5 @@ try {
     duplicateSessionRejected: true,
   }, null, 2))
 } finally {
-  for (const socket of clients) socket.close()
+  for (const socket of clients) socket?.close()
 }

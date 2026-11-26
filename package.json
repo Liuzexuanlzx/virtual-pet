@@ -18,6 +18,7 @@
     "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs",
     "smoke:character": "node scripts/character-smoke.mjs",
     "smoke:resolution": "node scripts/resolution-smoke.mjs",
+    "smoke:performance": "node scripts/performance-smoke.mjs",
     "smoke:ws": "node scripts/ws-smoke.mjs",
     "smoke:load": "node scripts/ws-load.mjs",
     "check:english": "node scripts/check-english-only.mjs",

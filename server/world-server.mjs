@@ -8,6 +8,7 @@ const MAX_MESSAGE_BYTES = 48_000
 const MAX_MESSAGES_PER_SECOND = 24
 const WORLD_LIMIT = 70
 const INTEREST_RADIUS = Number(process.env.WORLD_INTEREST_RADIUS || 42)
+const MAX_VISIBLE_SESSIONS = Math.max(4, Number(process.env.WORLD_INTEREST_SESSIONS || 20))
 const CHAT_RADIUS = 24
 const INTERACTION_RADIUS = 8
 const PRESENCE_STALE_MS = 12_000
@@ -32,6 +33,7 @@ const telemetry = {
   slowClientsClosed: 0,
   interestQueries: 0,
   interestCandidates: 0,
+  interestLimited: 0,
   nearbyQueries: 0,
   nearbyCandidates: 0,
 }
@@ -153,6 +155,7 @@ function healthSnapshot() {
     limits: {
       maxClients: MAX_CLIENTS,
       interestRadius: INTEREST_RADIUS,
+      maxVisibleSessions: MAX_VISIBLE_SESSIONS,
       interactionRadius: INTERACTION_RADIUS,
     },
     telemetry,
@@ -270,7 +273,7 @@ function pointDistance(a, b) {
 }
 
 function withinInterest(a, b) {
-  return a.player.zoneId === b.player.zoneId || pointDistance(a.player.position, b.player.position) <= INTEREST_RADIUS
+  return pointDistance(a.player.position, b.player.position) <= INTEREST_RADIUS
 }
 
 function removeSession(sessionId, exceptSocket = null) {
@@ -310,6 +313,26 @@ function presenceDelta(presence) {
 }
 
 function sendPresence(targetClient, presence, known) {
+  if (!known && !targetClient.observedSessions.has(presence.sessionId)) {
+    const targetPresence = presenceBySession.get(targetClient.sessionId)
+    if (targetPresence && targetClient.observedSessions.size >= MAX_VISIBLE_SESSIONS) {
+      let farthestSession = null
+      let farthestDistance = -1
+      for (const sessionId of targetClient.observedSessions) {
+        const otherPresence = presenceBySession.get(sessionId)
+        if (!otherPresence) continue
+        const distance = pointDistance(targetPresence.player.position, otherPresence.player.position)
+        if (distance > farthestDistance) {
+          farthestDistance = distance
+          farthestSession = sessionId
+        }
+      }
+      const candidateDistance = pointDistance(targetPresence.player.position, presence.player.position)
+      if (!farthestSession || candidateDistance >= farthestDistance) return false
+      targetClient.observedSessions.delete(farthestSession)
+      safeSend(targetClient.socket, { type: 'leave', sessionId: farthestSession })
+    }
+  }
   const sent = safeSend(targetClient.socket, known ? presenceDelta(presence) : { type: 'presence', presence })
   if (sent) {
     if (known) telemetry.presenceDeltaOut += 1
@@ -323,18 +346,27 @@ function syncInterest(sourceSession) {
   const sourcePresence = presenceBySession.get(sourceSession)
   if (!sourceClient || !sourcePresence) return
   const candidates = spatialIndex.interestCandidates(sourcePresence)
+  const selected = []
   for (const otherSession of candidates) {
     if (otherSession === sourceSession) continue
     const otherClient = sessionClients.get(otherSession)
     const otherPresence = presenceBySession.get(otherSession)
     if (!otherClient || !otherPresence || !withinInterest(sourcePresence, otherPresence)) continue
+    selected.push({ otherSession, distance: pointDistance(sourcePresence.player.position, otherPresence.player.position) })
+  }
+  selected.sort((left, right) => left.distance - right.distance)
+  if (selected.length > MAX_VISIBLE_SESSIONS) telemetry.interestLimited += selected.length - MAX_VISIBLE_SESSIONS
+  const selectedSessions = new Set(selected.slice(0, MAX_VISIBLE_SESSIONS).map(candidate => candidate.otherSession))
+  for (const otherSession of selectedSessions) {
+    const otherClient = sessionClients.get(otherSession)
+    const otherPresence = presenceBySession.get(otherSession)
+    if (!otherClient || !otherPresence) continue
     sendPresence(otherClient, sourcePresence, otherClient.observedSessions.has(sourceSession))
     if (!sourceClient.observedSessions.has(otherSession)) sendPresence(sourceClient, otherPresence, false)
   }
   for (const otherSession of [...sourceClient.observedSessions]) {
     if (otherSession === sourceSession) continue
-    const otherPresence = presenceBySession.get(otherSession)
-    if (otherPresence && withinInterest(sourcePresence, otherPresence)) continue
+    if (selectedSessions.has(otherSession)) continue
     sourceClient.observedSessions.delete(otherSession)
     safeSend(sourceClient.socket, { type: 'leave', sessionId: otherSession })
     const otherClient = sessionClients.get(otherSession)

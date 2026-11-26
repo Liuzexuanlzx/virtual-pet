@@ -225,10 +225,10 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 - Soft particle and heart textures are cached; short-lived sprite materials remain independently disposable.
 - The shadow camera follows the local player and covers the near field only.
 - Static geometry is batched by material and topology.
-- The renderer starts from a high-DPI ceiling of at least 1.35× on non-automation browsers.
+- The renderer starts from the device pixel ratio, capped at 1.5×, and adapts down to 0.58× under sustained frame pressure.
 - Dynamic resolution steps down when smoothed FPS is low and recovers when FPS has headroom.
 - Bloom is disabled in reduced mode or when resolution scaling falls below the quality threshold.
-- Shadow maps drop from 2048 to 1024 under sustained low performance.
+- Shadow maps use 1024 px by default and 512 px on the lowest tier. Static shadows refresh at about 3 Hz, while characters use soft blob shadows.
 - Near characters use full animation updates; distant characters update less often or stop costly updates.
 - Visual regression captures use a fixed camera and fixed animation sample.
 

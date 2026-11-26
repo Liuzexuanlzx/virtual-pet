@@ -148,15 +148,18 @@ if (!surfaceDetail || surfaceDetail.normalMapped < 5) {
 const treeAudit = firstView.environment.trees
 if (treeAudit.total < 60) throw new Error(`Tree continuity audit is incomplete: ${JSON.stringify(treeAudit)}`)
 if (treeAudit.bareTrunks !== 0) throw new Error(`Detected ${treeAudit.bareTrunks} trees with detached or missing canopies: ${JSON.stringify(treeAudit)}`)
-if (treeAudit.willows < 4 || treeAudit.minWillowCores < 4 || treeAudit.minWillowCards < 280) {
+if (treeAudit.willows < 4 || treeAudit.minWillowCores < 4 || treeAudit.minWillowCards < 160) {
   throw new Error(`Willow canopy density is too low: ${JSON.stringify(treeAudit)}`)
 }
 const foliageAudit = firstView.environment.foliage
-if (foliageAudit.cards < 10000 || !foliageAudit.instanceTinted || !foliageAudit.alphaToCoverage) {
+if (foliageAudit.cards < 12000 || foliageAudit.cards > 22000 || !foliageAudit.instanceTinted || foliageAudit.alphaToCoverage) {
   throw new Error(`Foliage card audit failed: ${JSON.stringify(foliageAudit)}`)
 }
-if (firstView.environment.textureResolution < 1024 || firstView.environment.shadowMapSize < 2048) {
-  throw new Error(`World detail resolution is below the 1K texture / 2K shadow contract: ${JSON.stringify(firstView.environment)}`)
+if (firstView.environment.textureResolution < 1024 || firstView.environment.shadowMapSize > 1024) {
+  throw new Error(`World detail resolution exceeds the 1K texture / 1K shadow contract: ${JSON.stringify(firstView.environment)}`)
+}
+if (firstView.detailBudgets.players > firstView.detailBudgets.maxPlayers || firstView.detailBudgets.pets > firstView.detailBudgets.maxPets) {
+  throw new Error(`Actor detail budgets were exceeded: ${JSON.stringify(firstView.detailBudgets)}`)
 }
 if (firstView.environment.shoreFoam < 3 || firstView.environment.waterRipples < 6 || firstView.environment.waterBumpScale <= 0) {
   throw new Error(`Dynamic water layers are incomplete: ${JSON.stringify(firstView.environment)}`)

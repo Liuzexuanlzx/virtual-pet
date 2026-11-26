@@ -18,6 +18,8 @@ interface PresenceHandlers {
   onInteractionRejected?: (reason: string, targetId: string) => void
 }
 
+const MAX_CLIENT_PEERS = 20
+
 function websocketUrl() {
   const configured = import.meta.env.VITE_WORLD_SERVER_URL as string | undefined
   if (!configured) return null
@@ -71,6 +73,18 @@ export function useWorldPresence(
       postRef.current({ type: 'presence', presence: { ...presence, sentAt: Date.now() } })
     }
 
+    const limitPeers = (current: Record<string, PeerPresence>) => {
+      const entries = Object.entries(current)
+      if (entries.length <= MAX_CLIENT_PEERS) return current
+      const local = presenceGetter.current()?.player.position
+      if (!local) return Object.fromEntries(entries.slice(0, MAX_CLIENT_PEERS))
+      entries.sort((left, right) => (
+        Math.hypot(left[1].player.position.x - local.x, left[1].player.position.z - local.z) -
+        Math.hypot(right[1].player.position.x - local.x, right[1].player.position.z - local.z)
+      ))
+      return Object.fromEntries(entries.slice(0, MAX_CLIENT_PEERS))
+    }
+
     const applyPacket = (packet: WorldPacket) => {
       if (!packet || typeof packet !== 'object') return
       if (packet.type === 'presence') {
@@ -78,18 +92,20 @@ export function useWorldPresence(
         setPeers(current => {
           const previous = current[packet.presence.sessionId]
           if (previous && previous.sentAt > packet.presence.sentAt) return current
-          return { ...current, [packet.presence.sessionId]: packet.presence }
+          return limitPeers({ ...current, [packet.presence.sessionId]: packet.presence })
         })
       } else if (packet.type === 'presence-delta') {
         if (packet.sessionId === sessionId) return
         setPeers(current => {
           const previous = current[packet.sessionId]
           if (!previous) {
-            postRef.current({ type: 'presence-request', sessionId, targetSessionId: packet.sessionId })
+            if (Object.keys(current).length < MAX_CLIENT_PEERS) {
+              postRef.current({ type: 'presence-request', sessionId, targetSessionId: packet.sessionId })
+            }
             return current
           }
           if (previous.sentAt > packet.sentAt) return current
-          return {
+          return limitPeers({
             ...current,
             [packet.sessionId]: {
               ...previous,
@@ -98,7 +114,7 @@ export function useWorldPresence(
               weather: packet.weather,
               sentAt: packet.sentAt,
             },
-          }
+          })
         })
       } else if (packet.type === 'leave') {
         setPeers(current => {
@@ -120,7 +136,7 @@ export function useWorldPresence(
         for (const peer of packet.peers) {
           if (peer.sessionId !== sessionId) next[peer.sessionId] = peer
         }
-        setPeers(next)
+        setPeers(limitPeers(next))
         if (packet.weather) handlerRef.current.onWeather?.(packet.weather, 'world-server')
         if (packet.activity) handlerRef.current.onActivity?.(packet.activity, 'world-server')
         if (packet.meta) setWorldMeta(packet.meta)
@@ -197,7 +213,7 @@ export function useWorldPresence(
     let stateTimer = 0
     const schedulePresence = () => {
       window.clearTimeout(stateTimer)
-      const delay = document.visibilityState === 'hidden' ? 1000 : 260
+      const delay = document.visibilityState === 'hidden' ? 1000 : 300
       stateTimer = window.setTimeout(() => {
         if (stopped) return
         sendPresence()

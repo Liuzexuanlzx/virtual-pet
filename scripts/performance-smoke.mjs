@@ -1,0 +1,72 @@
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright-core')
+const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  args: ['--ignore-gpu-blocklist', '--enable-webgl'],
+})
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
+const page = await context.newPage()
+const errors = []
+page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+page.on('pageerror', error => errors.push(error.message))
+
+await page.goto(baseUrl, { waitUntil: 'networkidle' })
+await page.getByLabel('Your meadow name').fill('Performance QA')
+await page.getByRole('button', { name: /Enter the meadow/i }).click()
+await page.waitForFunction(() => !!window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.animated, null, { timeout: 30000 })
+await page.waitForTimeout(5000)
+
+const result = await page.evaluate(async () => {
+  const scene = window.__virtualPetWorldScene
+  const state = scene.debugState()
+  const environmentCounts = { meshes: 0, transparentMeshes: 0, shadowCasters: 0 }
+  scene.environment.root.traverse(object => {
+    if (!object.isMesh) return
+    environmentCounts.meshes++
+    const material = Array.isArray(object.material) ? object.material[0] : object.material
+    if (material?.transparent) environmentCounts.transparentMeshes++
+    if (object.castShadow) environmentCounts.shadowCasters++
+  })
+  let frames = 0
+  const started = performance.now()
+  while (performance.now() - started < 4000) {
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    frames++
+  }
+  const elapsed = performance.now() - started
+  return {
+    fps: frames * 1000 / elapsed,
+    frameMs: elapsed / frames,
+    resolutionScale: state.resolutionScale,
+    renderPixelRatio: state.renderPixelRatio,
+    shadowMapSize: state.environment.shadowMapSize,
+    foliageCards: state.environment.foliage.cards,
+    detailBudgets: state.detailBudgets,
+    environmentCounts,
+  }
+})
+
+if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
+if (result.fps < 20) throw new Error(`Performance smoke fell below 20 FPS in SwiftShader: ${JSON.stringify(result)}`)
+if (result.renderPixelRatio > 1.5 || result.shadowMapSize > 1024) throw new Error(`Render budget exceeded: ${JSON.stringify(result)}`)
+if (result.foliageCards > 22000 || result.environmentCounts.transparentMeshes > 45) throw new Error(`Environment density budget exceeded: ${JSON.stringify(result)}`)
+if (result.detailBudgets.players > result.detailBudgets.maxPlayers || result.detailBudgets.pets > result.detailBudgets.maxPets) {
+  throw new Error(`Actor detail budget exceeded: ${JSON.stringify(result.detailBudgets)}`)
+}
+console.log(JSON.stringify({
+  ok: true,
+  fps: Number(result.fps.toFixed(2)),
+  frameMs: Number(result.frameMs.toFixed(2)),
+  resolutionScale: result.resolutionScale,
+  renderPixelRatio: result.renderPixelRatio,
+  shadowMapSize: result.shadowMapSize,
+  foliageCards: result.foliageCards,
+  detailBudgets: result.detailBudgets,
+  environmentCounts: result.environmentCounts,
+}, null, 2))
+await browser.close()

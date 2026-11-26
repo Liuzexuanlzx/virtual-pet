@@ -59,7 +59,7 @@ For the current account and password decision, see [Identity And Password Manage
 - Regional content includes Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls.
 - WebSocket is the primary multiplayer transport. Same-origin BroadcastChannel remains a browser-only fallback.
 - The server supports up to 64 players in production configuration and uses **42 m distance + same-zone** interest management backed by zone and spatial-bucket candidate indexes.
-- A 24-client automated test verifies that every client shares total population while each client sees only the seven neighbors in its interest group.
+- Configurable 24/48/64-client tests verify shared population, indexed interest lookup, delta traffic, and a nearest-20 visual-neighbor cap under dense groups.
 - Nearby peers receive one full presence snapshot, then compact transform/action deltas. A client that observes a delta before the snapshot requests full-state recovery.
 
 ### 4. Exploration is more than a static map
@@ -101,6 +101,8 @@ For the current account and password decision, see [Identity And Password Manage
 - Static meshes batch by material, reducing draw calls for trees, rocks, fences, and decorations.
 - Adaptive render resolution raises the high-DPI ceiling when possible and quickly lowers render cost when FPS falls.
 - Background tabs pause world updates and composer rendering instead of competing with the foreground world for CPU, GPU memory, or WebGL command time.
+- Static shadows refresh at about 3 Hz, characters use soft blob shadows, and the nearest six players plus ten pets receive full detail while distant actors retain presence and map state.
+- Multiplayer visibility is capped at the nearest 20 sessions on both the server and client, with farthest-neighbor eviction instead of accepting unbounded scene growth.
 - Shadow-map size also follows the quality tier so input and animation updates do not wait for expensive rendering.
 - The third-person camera uses collider sweeps and stabilizes frame-rate-dependent interpolation.
 
@@ -133,6 +135,7 @@ npm run validate:assets
 npm run smoke:world
 npm run smoke:character
 npm run smoke:resolution
+npm run smoke:performance
 npm run smoke:ws
 npm run smoke:load
 ```
@@ -144,6 +147,7 @@ npm run smoke:load
 - `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, speech, dual-browser chat, weather, shared activity, and true 4K capture.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
+- `smoke:performance`: checks measured software-rendering FPS, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:load`: verifies synthetic clients in three distant interest groups and checks total population, near-field visibility, indexed candidate reduction, delta traffic, and backpressure telemetry. Set `WORLD_LOAD_CLIENTS` to exercise larger isolated envelopes; the committed safety cap remains 64.
 
@@ -178,6 +182,7 @@ scripts/
   world-smoke.mjs               Full Home → World Playwright test
   character-smoke.mjs           Fixed-camera character visual regression
   resolution-smoke.mjs          Adaptive-resolution test
+  performance-smoke.mjs         FPS and rendering-budget regression
   ws-smoke.mjs                  Two-context WebSocket test
   ws-load.mjs                   Configurable interest, delta, and backpressure load test
   fetch-external-assets.mjs     Reproducible Poly Haven catalog fetch pipeline
@@ -220,6 +225,8 @@ A stricter 50-gate release audit covering onboarding, gameplay, asset quality, s
 The repository cleanup, algorithmic optimizations, payload reduction, and launch-distance estimate are documented in [docs/ENGINEERING-AUDIT.md](docs/ENGINEERING-AUDIT.md).
 
 A critical commercial comparison covering art, animation, physics, water, networking, identity, operations and content scale is documented in [docs/COMMERCIAL-GAP.md](docs/COMMERCIAL-GAP.md).
+
+The frame-time, visual-LOD and multiplayer load-shedding budgets are documented in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
 
 External asset acceptance, provenance, rejected candidates and runtime budgets are documented in [docs/EXTERNAL-ASSET-POLICY.md](docs/EXTERNAL-ASSET-POLICY.md).
 

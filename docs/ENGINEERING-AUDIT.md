@@ -64,7 +64,7 @@ The source cleanup removes more than 9,000 lines of unreachable UI scaffold and 
 - Bounded wind gusts spawn at weather-aware intervals and animate 20-42 fluttering leaves from shared textures.
 - Water adds animated roughness/normal strength, four shore-foam rings and ten staggered expanding ripple rings.
 - Photo capture can switch the renderer to 3840x2160, render a true 4K PNG, and restore the adaptive real-time resolution afterward.
-- World smoke validates all 10 pet species, static and dynamic clearance, 1024px environment textures, and a 2048px shadow map.
+- World smoke validates all 10 pet species, static and dynamic clearance, 1024px environment textures, a maximum 1024px cached shadow map, and bounded actor/foliage detail.
 
 ### Multiplayer interest queries
 

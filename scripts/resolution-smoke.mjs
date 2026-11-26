@@ -22,7 +22,7 @@ await page.waitForTimeout(600)
 const early = await page.evaluate(() => window.__virtualPetWorldScene.debugState())
 await page.waitForTimeout(8000)
 const settled = await page.evaluate(() => window.__virtualPetWorldScene.debugState())
-if (early.qualityCeiling < 1.35) throw new Error(`High-DPI quality ceiling is too low: ${early.qualityCeiling}`)
+if (early.qualityCeiling < 1 || early.qualityCeiling > 1.5) throw new Error(`High-DPI quality ceiling is outside the 1.0-1.5 performance contract: ${early.qualityCeiling}`)
 if (settled.renderPixelRatio > settled.qualityCeiling + 0.001) throw new Error('Render ratio exceeds the configured ceiling')
 if (settled.fps < 45 && settled.resolutionScale > 0.95) {
   throw new Error(`Low FPS did not trigger adaptive resolution: fps=${settled.fps}, scale=${settled.resolutionScale}`)

@@ -47,7 +47,7 @@
   - same zone or within 42 m;
   - total population is carried by `world-meta`;
   - capacity is 64 clients.
-- If time permits, run `npm run smoke:load` to show 24 clients in three distant groups.
+- If time permits, run `WORLD_LOAD_CLIENTS=64 npm run smoke:load` to show the production cap in three distant groups and the nearest-20 visibility ceiling.
 
 ## 3:00–3:50 — Map and Exploration
 
@@ -93,7 +93,7 @@
 - Summarize the matrix: 247 requirements, 184 implemented, 34 partial, 29 design/future items.
 - Show the action bar: Wave, Cheer, Dance, Point, Throw, and Pet trick. Point out remote synchronization.
 - State clearly:
-  - WebSocket and a 24-client load test exist;
+  - WebSocket and a 64-client load test exist;
   - accounts, database, authoritative movement, spatial index, and transparent sharding do not;
   - characters are generated low-poly assets, not commercial handcrafted art;
   - pet movement is steering, not NavMesh/IK.

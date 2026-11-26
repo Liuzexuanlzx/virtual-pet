@@ -68,6 +68,7 @@ interface PlayerEntity {
   group: THREE.Group
   avatar: PlayerAvatarParts
   label: THREE.Sprite
+  shadow: THREE.Mesh
   target: THREE.Vector3
   zoneId: string
   action: WorldAction
@@ -98,6 +99,7 @@ interface PetEntity {
   group: THREE.Group
   model: THREE.Group
   label: THREE.Sprite
+  shadow: THREE.Mesh
   rig: Rig
   anim: RigAnim
   target: THREE.Vector3
@@ -168,6 +170,12 @@ function plain(position: THREE.Vector3): Vec3 {
   return { x: position.x, y: position.y, z: position.z }
 }
 
+function disableCastShadows(root: THREE.Object3D) {
+  root.traverse(object => {
+    if ((object as THREE.Mesh).isMesh) object.castShadow = false
+  })
+}
+
 // Keep the arrival crescent clear of the fountain plinth and the four plaza
 // benches. The old full ring could place a player directly behind a bench.
 const SPAWN_POINTS = [
@@ -191,6 +199,11 @@ const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
 const FIRST_PERSON_PET_HIDE_DISTANCE = 3.2
 const FIRST_PERSON_PET_FORWARD = 4.05
 const FIRST_PERSON_PET_RIGHT = 1.65
+const DETAILED_PLAYER_BUDGET = 6
+const DETAILED_PET_BUDGET = 10
+const PLAYER_DETAIL_RADIUS = 24
+const PET_DETAIL_RADIUS = 30
+const ACTOR_VISIBLE_RADIUS = 34
 function petActionClip(action: string) {
   if (action === 'walk') return 'Walk'
   if (action === 'run' || action === 'fetch' || action === 'throw') return 'Run'
@@ -360,6 +373,8 @@ export class WorldScene {
   private nextWindGustAt = performance.now() + 7000
   private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
   private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0 }
+  private detailedPlayerIds = new Set<string>()
+  private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
   private ballFlight: BallFlight | null = null
   private selectedId: string | null = null
@@ -403,7 +418,8 @@ export class WorldScene {
   private smoothedFps = 60
   private frameTimeMs = 16.7
   private lastResolutionChange = 0
-  private shadowMapSize = 2048
+  private shadowMapSize = 1024
+  private lastShadowRefresh = 0
   private viewWidth = 1
   private viewHeight = 1
   private windStrength = 0.45
@@ -418,13 +434,20 @@ export class WorldScene {
     this.cameraYaw = this.viewMode === 'first' ? 0 : Math.PI
     const automationQuality = navigator.webdriver === true
     this.reduced = options.reduced || automationQuality
-    this.qualityCeiling = automationQuality ? 1 : Math.min(2, Math.max(window.devicePixelRatio, 1.35))
+    const devicePixelRatio = window.devicePixelRatio || 1
+    this.qualityCeiling = automationQuality ? 1 : Math.min(1.5, Math.max(1, devicePixelRatio))
     this.resolutionScale = 1
 
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true })
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !automationQuality && devicePixelRatio <= 1.25,
+      powerPreference: 'high-performance',
+    })
     this.renderer.setPixelRatio(this.qualityCeiling)
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.renderer.shadowMap.autoUpdate = false
+    this.renderer.shadowMap.needsUpdate = true
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.04
@@ -556,6 +579,7 @@ export class WorldScene {
     rotation: number
   }) {
     const avatar = createPlayerAvatar(config.color, `${config.id}:${config.name}`)
+    disableCastShadows(avatar.group)
     avatar.shadow.visible = false
     const group = new THREE.Group()
     group.position.copy(config.position)
@@ -564,6 +588,8 @@ export class WorldScene {
     group.userData.entityType = 'player'
     group.add(avatar.group)
     const shadow = makeSoftShadow(1.48, 0.88, 0.23)
+    shadow.castShadow = false
+    shadow.receiveShadow = false
     group.add(shadow)
     const label = createLabelSprite(config.name, 'rgba(29,67,58,.84)', '#fffaf0')
     label.position.set(0, 2.16, 0)
@@ -577,6 +603,7 @@ export class WorldScene {
       group,
       avatar,
       label,
+      shadow,
       target: config.position.clone(),
       zoneId: zoneAt(plain(config.position)).id,
       action: 'idle',
@@ -622,6 +649,8 @@ export class WorldScene {
     group.userData.allowPetting = config.allowPetting
     const shadow = makeSoftShadow(1.05, 0.68, 0.2)
     shadow.position.y = 0.015
+    shadow.castShadow = false
+    shadow.receiveShadow = false
     group.add(shadow)
     const aura = new THREE.Mesh(
       new THREE.RingGeometry(0.43, 0.51, 40),
@@ -634,6 +663,7 @@ export class WorldScene {
     const model = new THREE.Group()
     model.scale.setScalar(0.72)
     const rig = buildPetRig(config.custom, { forWorld: true })
+    disableCastShadows(rig.root)
     model.add(rig.root)
     group.add(model)
     const label = createLabelSprite(config.custom.name, 'rgba(102,73,52,.84)', '#fff8ed')
@@ -650,6 +680,7 @@ export class WorldScene {
       group,
       model,
       label,
+      shadow,
       rig,
       anim: createRigAnim(),
       target: config.position.clone(),
@@ -690,6 +721,7 @@ export class WorldScene {
 
   private ensureAnimatedPlayer(entity: PlayerEntity) {
     if (this.disposed || entity.animated || entity.assetStatus === 'loading') return
+    if (!entity.isLocal && !this.detailedPlayerIds.has(entity.id)) return
     entity.assetStatus = 'loading'
     const accentColor = '#' + new THREE.Color(entity.color).offsetHSL(0, -0.04, 0.2).getHexString()
     void loadAnimatedPlayer(entity.id, entity.color, accentColor).then(animated => {
@@ -697,6 +729,12 @@ export class WorldScene {
         animated.dispose()
         return
       }
+      if (!entity.isLocal && !this.detailedPlayerIds.has(entity.id)) {
+        animated.dispose()
+        entity.assetStatus = 'idle'
+        return
+      }
+      disableCastShadows(animated.root)
       entity.animated = animated
       entity.assetStatus = 'loaded'
       entity.avatar.group.visible = false
@@ -706,6 +744,14 @@ export class WorldScene {
       entity.assetStatus = 'failed'
       console.warn('Blender player asset failed to load; using procedural fallback', error)
     })
+  }
+
+  private releaseAnimatedPlayer(entity: PlayerEntity) {
+    if (!entity.animated) return
+    entity.animated.root.removeFromParent()
+    entity.animated.dispose()
+    entity.animated = undefined
+    entity.assetStatus = 'idle'
   }
 
   private createBots() {
@@ -1142,6 +1188,13 @@ export class WorldScene {
         status: this.externalPropsStatus,
         counts: this.externalPropCounts,
       },
+      detailBudgets: {
+        players: this.detailedPlayerIds.size,
+        pets: this.detailedPetIds.size,
+        animatedPlayers: [...this.players.values()].filter(player => !!player.animated).length,
+        maxPlayers: DETAILED_PLAYER_BUDGET,
+        maxPets: DETAILED_PET_BUDGET,
+      },
       windLeaves: this.windLeaves.length,
       effects: this.effects.length,
       speeches: [...this.speech.keys()],
@@ -1179,7 +1232,7 @@ export class WorldScene {
         },
         foliage: this.environment.foliage,
         textureResolution: this.environment.textureResolution,
-        shadowMapSize: this.environment.shadowMapSize,
+        shadowMapSize: this.shadowMapSize,
         surfaceDetail: auditSurfaceMaterials(this.environment.root),
       },
     }
@@ -1349,6 +1402,7 @@ export class WorldScene {
 
   setWeather(weather: WeatherMode) {
     this.currentWeather = weather
+    this.renderer.shadowMap.needsUpdate = true
     const daytime = weather === 'day' || weather === 'sunset'
     const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
       day: { background: '#cfe4de', fog: '#d4e2d9', hemiSky: '#f7f3dd', hemiGround: '#638560', sun: '#fff4d2', hemi: 1.65, sunIntensity: 2.8 },
@@ -2009,10 +2063,50 @@ export class WorldScene {
     entity.action = 'walk'
   }
 
+  private refreshDetailBudgets() {
+    const local = this.players.get(this.localPlayerId)
+    if (!local) return
+    const localPosition = local.group.position
+
+    const playerCandidates = [...this.players.values()]
+      .filter(player => !player.isLocal)
+      .map(player => ({
+        id: player.id,
+        distance: distance2D(plain(localPosition), plain(player.group.position)),
+        priority: player.id === this.selectedId ? -1 : player.isRemote ? 0 : 1,
+      }))
+      .filter(candidate => candidate.distance <= PLAYER_DETAIL_RADIUS)
+      .sort((left, right) => left.priority - right.priority || left.distance - right.distance)
+      .slice(0, DETAILED_PLAYER_BUDGET)
+    this.detailedPlayerIds = new Set(playerCandidates.map(candidate => candidate.id))
+    for (const player of this.players.values()) {
+      if (!player.isLocal && player.animated && !this.detailedPlayerIds.has(player.id)) this.releaseAnimatedPlayer(player)
+    }
+
+    const petCandidates = [...this.pets.values()]
+      .filter(pet => !pet.isLocal)
+      .map(pet => ({
+        id: pet.id,
+        distance: distance2D(plain(localPosition), plain(pet.group.position)),
+        priority: pet.id === this.selectedId ? -1 : pet.isRemote ? 0 : 1,
+      }))
+      .filter(candidate => candidate.distance <= PET_DETAIL_RADIUS)
+      .sort((left, right) => left.priority - right.priority || left.distance - right.distance)
+      .slice(0, DETAILED_PET_BUDGET)
+    this.detailedPetIds = new Set(petCandidates.map(candidate => candidate.id))
+  }
+
   private updatePlayerVisual(entity: PlayerEntity, dt: number) {
     const now = Date.now()
     const localPlayer = this.players.get(this.localPlayerId)
     const localDistance = localPlayer ? distance2D(plain(localPlayer.group.position), plain(entity.group.position)) : Number.POSITIVE_INFINITY
+    const detailed = entity.isLocal || this.detailedPlayerIds.has(entity.id)
+    if (!detailed) {
+      this.releaseAnimatedPlayer(entity)
+      entity.avatar.group.visible = false
+      entity.shadow.visible = false
+      return
+    }
     const speed = entity.group.position.distanceTo(entity.target)
     const moving = entity.action === 'walk' || entity.action === 'run'
     const multiplier = entity.action === 'run' ? 13 : 8
@@ -2044,7 +2138,7 @@ export class WorldScene {
       gazeYaw = THREE.MathUtils.clamp(wrapped, -0.52, 0.52)
     }
     const blink = ((this.clock.elapsedTime + entity.lookPhase) % 4.2) > 4.04
-    if (localDistance < 24) this.ensureAnimatedPlayer(entity)
+    if (localDistance < PLAYER_DETAIL_RADIUS) this.ensureAnimatedPlayer(entity)
 
     if (entity.animated) {
       let clip = 'Idle'
@@ -2176,6 +2270,13 @@ export class WorldScene {
   private updatePets(dt: number, nowMs: number) {
     const localPlayer = this.players.get(this.localPlayerId)
     for (const pet of this.pets.values()) {
+      const detailed = pet.isLocal || this.detailedPetIds.has(pet.id)
+      if (!detailed) {
+        if (pet.isRemote) this.interpolateRemoteMotion(pet, dt)
+        this.resolvePosition(pet.group.position, pet.collisionRadius)
+        pet.zoneId = zoneAt(plain(pet.group.position)).id
+        continue
+      }
       const motionProfile = petMotionFor(pet.custom.species)
       const desired = pet.target
       if (pet.isLocal && localPlayer) {
@@ -2367,6 +2468,10 @@ export class WorldScene {
       )
       this.environment.sun.target.position.set(localPlayer.group.position.x, 0, localPlayer.group.position.z)
       this.environment.sun.target.updateMatrixWorld()
+      if (now - this.lastShadowRefresh >= 320) {
+        this.renderer.shadowMap.needsUpdate = true
+        this.lastShadowRefresh = now
+      }
     }
     const gust = this.windStrength * (0.78 + Math.sin(this.clock.elapsedTime * 0.31) * 0.12 + Math.sin(this.clock.elapsedTime * 1.13) * 0.08)
     for (const uniforms of this.environment.windUniforms) {
@@ -2375,9 +2480,8 @@ export class WorldScene {
     }
     this.environment.waterBump.offset.x = this.clock.elapsedTime * 0.012
     this.environment.waterBump.offset.y = this.clock.elapsedTime * 0.021
-    const waterMaterial = this.environment.water.material as THREE.MeshPhysicalMaterial
+    const waterMaterial = this.environment.water.material as THREE.MeshStandardMaterial
     waterMaterial.bumpScale = 0.062 + Math.sin(this.clock.elapsedTime * 1.1) * 0.018
-    waterMaterial.clearcoatRoughness = 0.16 + Math.sin(this.clock.elapsedTime * 0.43) * 0.05
     waterMaterial.roughness = 0.22 + Math.sin(this.clock.elapsedTime * 0.31) * 0.04
     for (const foam of this.environment.shoreFoam) {
       const phase = foam.userData.phase as number
@@ -2450,8 +2554,7 @@ export class WorldScene {
       material.opacity = 0.55 + Math.sin(this.clock.elapsedTime * 2) * 0.2
     }
     this.environment.poiRings.forEach((ring, id) => {
-      const material = ring.material as THREE.MeshBasicMaterial
-      material.opacity = id === 'fetch-field' ? 0.32 + Math.sin(this.clock.elapsedTime * 2) * 0.12 : 0.32
+      ring.scale.setScalar(id === 'fetch-field' ? 1 + Math.sin(this.clock.elapsedTime * 2) * 0.08 : 1)
     })
     for (const cloud of this.environment.clouds) {
       const phase = cloud.userData.phase as number
@@ -2558,22 +2661,33 @@ export class WorldScene {
 
   private updateFirstPersonVisibility() {
     const firstPerson = this.viewMode === 'first'
+    const local = this.players.get(this.localPlayerId)
+    const localPosition = local?.group.position
     for (const player of this.players.values()) {
       this.visibilityProbe.copy(player.group.position)
       this.visibilityProbe.y += 1.02
       const near = firstPerson && !player.isLocal && this.camera.position.distanceTo(this.visibilityProbe) < FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE
+      const distance = localPosition ? distance2D(plain(localPosition), plain(player.group.position)) : Number.POSITIVE_INFINITY
+      const detailed = player.isLocal || this.detailedPlayerIds.has(player.id)
+      const visible = detailed && (player.isLocal || distance <= ACTOR_VISIBLE_RADIUS)
       if (player.animated) {
-        player.animated.root.visible = player.isLocal ? !firstPerson : !near
+        player.animated.root.visible = visible && !near && !(player.isLocal && firstPerson)
         player.avatar.group.visible = false
       } else {
-        player.avatar.group.visible = player.isLocal ? !firstPerson : !near
+        player.avatar.group.visible = visible && !near && !(player.isLocal && firstPerson)
       }
+      player.shadow.visible = visible && !near
     }
     for (const pet of this.pets.values()) {
       this.visibilityProbe.copy(pet.group.position)
       this.visibilityProbe.y += 0.46
       const near = firstPerson && this.camera.position.distanceTo(this.visibilityProbe) < FIRST_PERSON_PET_HIDE_DISTANCE
-      pet.model.visible = !near
+      const distance = localPosition ? distance2D(plain(localPosition), plain(pet.group.position)) : Number.POSITIVE_INFINITY
+      const detailed = pet.isLocal || this.detailedPetIds.has(pet.id)
+      const visible = detailed && (pet.isLocal || distance <= ACTOR_VISIBLE_RADIUS)
+      pet.model.visible = visible && !near
+      pet.aura.visible = visible && !near
+      pet.shadow.visible = visible && !near
     }
   }
 
@@ -2706,7 +2820,7 @@ export class WorldScene {
       this.fpsStartedAt = now
       this.smoothedFps = THREE.MathUtils.damp(this.smoothedFps, this.fps, 2.4, 1)
       if (document.visibilityState === 'visible' && !navigator.webdriver && now - this.lastResolutionChange > 1400) {
-        if (this.smoothedFps < 43 && this.resolutionScale > 0.68) {
+        if (this.smoothedFps < 43 && this.resolutionScale > 0.58) {
           this.setResolutionScale(this.resolutionScale - (this.smoothedFps < 32 ? 0.16 : 0.09))
         } else if (this.smoothedFps < 51 && this.resolutionScale > 0.78) {
           this.setResolutionScale(this.resolutionScale - 0.05)
@@ -2716,6 +2830,7 @@ export class WorldScene {
       }
     }
     this.updateLocalPlayer(dt)
+    this.refreshDetailBudgets()
     for (const player of this.players.values()) {
       this.updateRemotePlayer(player, dt)
       this.updatePlayerVisual(player, dt)
@@ -2735,7 +2850,7 @@ export class WorldScene {
   }
 
   private setResolutionScale(scale: number) {
-    const next = THREE.MathUtils.clamp(scale, 0.68, 1)
+    const next = THREE.MathUtils.clamp(scale, 0.58, 1)
     if (Math.abs(next - this.resolutionScale) < 0.01) return
     this.resolutionScale = next
     const pixelRatio = this.qualityCeiling * next
@@ -2746,12 +2861,13 @@ export class WorldScene {
     this.qualityReduced = next < 0.86
     this.bloom.enabled = !this.reduced && !this.qualityReduced
     this.sharpenPass.enabled = !this.qualityReduced
-    const shadowSize = next < 0.8 ? 1024 : 2048
+    const shadowSize = next < 0.7 ? 512 : 1024
     if (shadowSize !== this.shadowMapSize) {
       this.shadowMapSize = shadowSize
       this.environment.sun.shadow.mapSize.set(shadowSize, shadowSize)
       this.environment.sun.shadow.map?.dispose()
       this.environment.sun.shadow.map = null
+      this.renderer.shadowMap.needsUpdate = true
     }
     this.lastResolutionChange = performance.now()
   }
