@@ -163,6 +163,7 @@ npm run smoke:auth
 npm run smoke:account
 npm run smoke:onboarding
 npm run smoke:quality
+npm run smoke:audio
 npm run smoke:ws
 npm run smoke:movement
 npm run smoke:monitor
@@ -182,6 +183,7 @@ npm run smoke:load
 - `smoke:account`: drives the real Settings UI through sign-in, cloud sync, sign-out, restore, and account deletion.
 - `smoke:onboarding`: completes the persisted feed, enter-world, discovery and social first-session path.
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
+- `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
 - `smoke:monitor`: verifies JSON health output and Prometheus text metrics.
@@ -207,7 +209,7 @@ src/
     petWellbeing.ts             Home → World care-state derivation
     useWorldDiscovery.ts        Discovery progress and persistence
     useWorldPresence.ts         WebSocket snapshot/delta transport, reconnect, fallback
-    worldAudio.ts               Procedural ambience
+    worldAudio.ts               Weather, water, footstep and interaction audio
     worldData.ts                Zone, POI, resident, packet, snapshot contracts
   three/
     world.ts                    Players, pets, camera, interaction, LOD, sync
@@ -278,6 +280,8 @@ The repository cleanup, algorithmic optimizations, payload reduction, and launch
 A critical commercial comparison covering art, animation, physics, water, networking, identity, operations and content scale is documented in [docs/COMMERCIAL-GAP.md](docs/COMMERCIAL-GAP.md).
 
 The frame-time, visual-LOD and multiplayer load-shedding budgets are documented in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+
+Audio and model acceptance findings are recorded in [docs/AUDIO-MODEL-ACCEPTANCE-2026-11-26.md](docs/AUDIO-MODEL-ACCEPTANCE-2026-11-26.md).
 
 The complete save, onboarding, identity, movement, quality, asset and operations pass is recorded in [docs/ITERATION-2026-11-26.md](docs/ITERATION-2026-11-26.md).
 

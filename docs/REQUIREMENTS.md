@@ -72,7 +72,7 @@ Priority legend:
 | SC-16 | A navigation mesh or equivalent path graph covers all walkable areas. | P1 | 🟡 | Steering-only pet movement |
 | SC-17 | Lighting supports a clear daytime baseline. | P0 | ✅ | Hemisphere + directional lighting |
 | SC-18 | Weather supports clear, sunset, rain and lantern night. | P1 | ✅ | `setWeather()` + rain particles + fireflies |
-| SC-19 | Zone ambience and spatial audio are present. | P1 | ⬜ | No audio pass yet |
+| SC-19 | Zone ambience and spatial audio are present. | P1 | 🟡 | Weather/rain layers, proximity water, movement footsteps and event cues; HRTF/3D panning remains future work |
 | SC-20 | Distant objects use LODs and aggressive culling. | P1 | 🟡 | Label distance culling only |
 | SC-21 | Scene data exposes POIs, spawn points and interactable anchors. | P0 | ✅ | `WORLD_POIS`, zone metadata |
 | SC-22 | An automated asset validation pass checks missing materials and invalid IDs. | P2 | ⬜ | Future pipeline work |

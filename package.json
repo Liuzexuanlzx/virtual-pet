@@ -25,6 +25,7 @@
     "smoke:account": "node scripts/account-ui-smoke.mjs",
     "smoke:onboarding": "node scripts/onboarding-smoke.mjs",
     "smoke:quality": "node scripts/quality-mode-smoke.mjs",
+    "smoke:audio": "node scripts/audio-smoke.mjs",
     "smoke:ws": "node scripts/ws-smoke.mjs",
     "smoke:movement": "node scripts/ws-movement-smoke.mjs",
     "smoke:monitor": "node scripts/monitor-smoke.mjs",

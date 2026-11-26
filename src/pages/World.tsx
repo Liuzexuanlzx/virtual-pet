@@ -99,6 +99,20 @@ const INITIAL_ACTIVITY: WorldActivity = {
 
 const WEATHER_ORDER: WeatherMode[] = ['day', 'sunset', 'rain', 'night']
 const WEATHER_ICONS = { day: Sun, sunset: Sparkles, rain: CloudRain, night: Moon } as const
+const WATER_AUDIO_SOURCES = [
+  { x: 0, z: 0, range: 9 },
+  { x: 0, z: -13, range: 13 },
+  { x: -21, z: -18, range: 12 },
+  { x: 0, z: -43, range: 22 },
+  { x: 24, z: -58, range: 16 },
+]
+
+function waterAudioLevel(position: WorldSnapshot['player']) {
+  return WATER_AUDIO_SOURCES.reduce((level, source) => {
+    const distance = Math.hypot(position.x - source.x, position.z - source.z)
+    return Math.max(level, Math.max(0, 1 - distance / source.range))
+  }, 0)
+}
 
 function systemMessage(text: string): ChatMessage {
   return createChatMessage('world', 'Sunny Meadow', text, 'system', 'meadow')
@@ -160,6 +174,7 @@ export default function World() {
 
   const localPlayerEntity = snapshot.entities.find(entity => entity.id === sessionId)
   const localPetEntity = snapshot.entities.find(entity => entity.id === selectedPetId)
+  const waterLevel = waterAudioLevel(snapshot.player)
   const currentZone = WORLD_ZONES.find(zone => zone.id === snapshot.zoneId) ?? WORLD_ZONES[0]
   const presenceRef = useRef<PeerPresence | null>(null)
 
@@ -289,6 +304,8 @@ export default function World() {
   useEffect(() => () => {
     audioRef.current?.dispose()
     audioRef.current = null
+    const debugWindow = window as typeof window & { __virtualPetWorldAudio?: WorldAudio }
+    delete debugWindow.__virtualPetWorldAudio
   }, [])
 
   useEffect(() => {
@@ -296,8 +313,13 @@ export default function World() {
   }, [state.quiet])
 
   useEffect(() => {
-    audioRef.current?.setWeather(weather)
-  }, [weather])
+    const audio = audioRef.current
+    if (!entered || !audio) return
+    audio.setWeather(weather)
+    const action = localPlayerEntity?.action
+    audio.setMotion(action === 'walk' || action === 'run', action === 'run')
+    audio.setWaterProximity(waterLevel)
+  }, [entered, localPlayerEntity?.action, waterLevel, weather])
 
   useEffect(() => {
     localStorage.setItem(NAME_KEY, playerName)
@@ -388,6 +410,7 @@ export default function World() {
       }
       if (event.key.toLowerCase() === 'v') setViewMode(mode => mode === 'first' ? 'third' : 'first')
       if (event.key.toLowerCase() === 'e') {
+        audioRef.current?.playCue('seat')
         worldRef.current?.releasePointerLock()
         worldRef.current?.toggleNearestSeat()
       }
@@ -429,6 +452,9 @@ export default function World() {
     setPlayerName(cleanName)
     completeOnboardingStep('enteredWorld')
     audioRef.current = new WorldAudio(state.quiet)
+    const debugWindow = window as typeof window & { __virtualPetWorldAudio?: WorldAudio }
+    debugWindow.__virtualPetWorldAudio = audioRef.current
+    audioRef.current.playCue('enter', state.custom.species)
     setEntered(true)
     setNowTick(Date.now())
     setMessages(current => [...current, systemMessage(`${cleanName} entered the shared meadow.`)])
@@ -505,6 +531,7 @@ export default function World() {
     }
     locks.current.set(selected.id, event.ts + duration)
     completeOnboardingStep('social')
+    audioRef.current?.playCue(action, state.custom.species)
     worldRef.current?.triggerInteraction(event)
     sendInteraction(event)
     if (action === 'pet' && wellbeing.sleeping) {
@@ -537,6 +564,8 @@ export default function World() {
 
   function performEmote(action: EmoteAction) {
     completeOnboardingStep('social')
+    const cue = action === 'throw' ? 'throw' : action === 'trick' ? 'trick' : action === 'wave' ? 'wave' : action === 'point' ? 'point' : action === 'cheer' ? 'cheer' : 'dance'
+    audioRef.current?.playCue(cue, state.custom.species)
     worldRef.current?.triggerEmote(action)
     const phrase = action === 'dance'
       ? `You and ${state.custom.name} dance together.`
@@ -595,6 +624,7 @@ export default function World() {
       toast('Your companion needs food or rest before fetching again.')
       return
     }
+    audioRef.current?.playCue('throw', state.custom.species)
     worldRef.current?.throwBall()
     update(current => {
       current.energy = Math.max(0, current.energy - 1)
@@ -670,7 +700,7 @@ export default function World() {
       {(snapshot.nearbySeat || snapshot.seatedSeat) && !photoMode && (
         <div className="absolute bottom-[172px] left-1/2 z-30 -translate-x-1/2 md:bottom-[76px]">
           <button type="button" className="flex items-center gap-2 rounded-full border border-white/55 bg-[#173d34]/88 px-4 py-2.5 text-[11px] font-semibold text-white shadow-xl backdrop-blur transition hover:bg-[#214f43]"
-            onClick={() => { worldRef.current?.releasePointerLock(); worldRef.current?.toggleNearestSeat() }}>
+            onClick={() => { audioRef.current?.playCue('seat'); worldRef.current?.releasePointerLock(); worldRef.current?.toggleNearestSeat() }}>
             {snapshot.seatedSeat ? 'Stand up' : `Sit on ${snapshot.nearbySeat?.label.toLowerCase() ?? 'seat'}`}
             <kbd className="rounded-md border border-white/25 bg-white/10 px-1.5 py-0.5 text-[9px] text-white/75">E</kbd>
           </button>

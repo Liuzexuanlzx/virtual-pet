@@ -1,0 +1,82 @@
+import { createRequire } from 'node:module'
+import { mkdir } from 'node:fs/promises'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright-core')
+const worldUrl = process.env.WORLD_URL || 'http://127.0.0.1:3011/world'
+const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-audio-check'
+await mkdir(outputDir, { recursive: true })
+
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+})
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
+const page = await context.newPage()
+const errors = []
+page.on('console', message => { if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text()) })
+page.on('pageerror', error => errors.push(error.message))
+
+try {
+  await page.goto(worldUrl, { waitUntil: 'networkidle' })
+  const nameInput = page.getByLabel('Your meadow name')
+  await nameInput.waitFor({ state: 'visible', timeout: 20000 })
+  await nameInput.fill('Audio Check')
+  await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
+  await page.waitForFunction(() => Boolean(window.__virtualPetWorldAudio), null, { timeout: 30000 })
+  await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().lastCue === 'enter', null, { timeout: 5000 })
+  const initial = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+
+  const weatherButton = page.locator('button[title^="Weather:"]').first()
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const state = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+    if (state?.rainActive) break
+    await weatherButton.click()
+    await page.waitForTimeout(350)
+  }
+  await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().rainActive === true, null, { timeout: 5000 })
+  const rainy = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+
+  await page.getByTestId('world-canvas').focus()
+  await page.keyboard.down('w')
+  await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().motion.moving === true, null, { timeout: 5000 })
+  const moving = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+  await page.keyboard.up('w')
+  await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().motion.moving === false, null, { timeout: 5000 })
+
+  await page.evaluate(() => window.__virtualPetWorldAudio?.setWaterProximity(0.82))
+  const nearWater = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+
+  const cueBefore = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState().cueCount || 0)
+  await page.evaluate(() => window.__virtualPetWorldAudio?.playCue('pet', 'Fox'))
+  const petCue = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+  if (!petCue || petCue.lastCue !== 'pet' || petCue.cueCount <= cueBefore) throw new Error(`Pet cue did not register: ${JSON.stringify(petCue)}`)
+
+  const muteButton = page.locator('button[aria-label="Mute meadow ambience"]')
+  await muteButton.click()
+  await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().muted === true, null, { timeout: 5000 })
+  const muted = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+  await page.locator('button[aria-label="Turn on meadow ambience"]').click()
+  await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().muted === false, null, { timeout: 5000 })
+
+  if (!initial || initial.lastCue !== 'enter') throw new Error(`Enter cue missing: ${JSON.stringify(initial)}`)
+  if (!rainy?.rainActive) throw new Error(`Rain layer did not activate: ${JSON.stringify(rainy)}`)
+  if (!moving?.motion.moving) throw new Error(`Walking motion did not register: ${JSON.stringify(moving)}`)
+  if (!nearWater || nearWater.waterLevel < 0.8) throw new Error(`Water proximity did not rise: ${JSON.stringify(nearWater)}`)
+  if (!muted?.muted) throw new Error(`Mute state did not register: ${JSON.stringify(muted)}`)
+  if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
+
+  console.log(JSON.stringify({
+    ok: true,
+    initialCue: initial.lastCue,
+    weather: rainy.weather,
+    rainActive: rainy.rainActive,
+    moving: moving.motion,
+    waterLevel: nearWater.waterLevel,
+    petCue: petCue.lastCue,
+    muted: muted.muted,
+    outputDir,
+  }, null, 2))
+} finally {
+  await browser.close()
+}
