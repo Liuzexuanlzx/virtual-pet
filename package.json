@@ -26,6 +26,7 @@
     "smoke:auth": "node scripts/auth-smoke.mjs",
     "smoke:account": "node scripts/account-ui-smoke.mjs",
     "smoke:onboarding": "node scripts/onboarding-smoke.mjs",
+    "smoke:trail": "node scripts/meadow-trail-smoke.mjs",
     "smoke:quality": "node scripts/quality-mode-smoke.mjs",
     "smoke:audio": "node scripts/audio-smoke.mjs",
     "smoke:ws": "node scripts/ws-smoke.mjs",

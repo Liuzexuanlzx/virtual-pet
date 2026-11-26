@@ -31,6 +31,8 @@ React pages
        │    └─ waypoint, Field Notes, and demo travel
        ├─ useWorldDiscovery.ts
        │    └─ localStorage exploration progress
+       ├─ MeadowTrailCard + meadowTrail.ts
+       │    └─ authored three-step objective + persisted reward state
        ├─ worldAudio.ts
        │    └─ procedural ambience after a user gesture
        └─ useWorldPresence.ts
@@ -63,6 +65,7 @@ server/
 9. Remote player and pet targets are interpolated between accepted presence snapshots instead of jumping to each packet.
 10. Chat, interactions, weather, and activity use separate packets. Population and active-zone counts use `world-meta`.
 11. Player actions travel through presence so nearby clients can play matching player and pet clips.
+12. The Meadow Trail state machine consumes zone, seat, and landmark snapshots, then writes progress to `virtual-pet-meadow-trail-v1` and the existing cloud-save `world` payload.
 
 The server binds `player.id` and `pet.id` to the presenting session and rejects a second live socket that claims an already-connected session. These are integrity checks, not authenticated accounts; OAuth/passkey tickets remain required before public launch.
 
@@ -177,7 +180,7 @@ The server does not yet handle:
 
 `src/world/worldData.ts` owns:
 
-- 20 `WorldZone` definitions;
+- 22 `WorldZone` definitions;
 - 22 POIs;
 - 16 deterministic resident definitions and patrol points;
 - packet and presence contracts;
@@ -185,6 +188,16 @@ The server does not yet handle:
 - pure helpers such as `worldToMap()`, `zoneAt()`, and `distance2D()`.
 
 Adding a zone updates the map, travel points, POI icons, and Field Notes from the same coordinate source.
+
+## Meadow Trail State
+
+`src/world/meadowTrail.ts` owns the one authored gameplay loop:
+
+1. enter Wildflower Rise;
+2. sit once in the Great Oak seating ring;
+3. return within landmark range of the Welcome Plaza map board.
+
+The versioned state stores step, run number, timestamps, and the completion memory id. It follows the existing guest persistence pattern and is normalized by `server/auth-service.mjs` inside the cloud-save `world` object. Completion adds a durable memory to `AppState`; replay resets only the trail progress, not the memory.
 
 ## Asset Runtime
 
@@ -237,6 +250,7 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 - `check:data` validates world IDs, bounds, POIs, resident routes, map projections, weather labels, and chat payload limits.
 - `validate:assets` reads each GLB binary chunk and verifies skin accessors, weight sums, joint indices, clips, materials, and triangle budgets.
 - `smoke:world` covers Home-to-World state propagation and the core social loop.
+- `smoke:trail` completes the authored Meadow Trail through the live UI and verifies persistence, reward memory, reload, and replay.
 - `smoke:character` checks isolated player and pet silhouettes across representative poses.
 - `smoke:resolution` validates adaptive-resolution behavior.
 - `smoke:ws` proves WebSocket transport and samples remote positions to reject packet-sized visual jumps.

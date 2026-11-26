@@ -38,11 +38,13 @@ import PetCanvas from '../components/PetCanvas'
 import PlayBackdrop from '../components/PlayBackdrop'
 import WorldCanvas, { type WorldCanvasHandle } from '../components/WorldCanvas'
 import WorldMap, { WorldMiniMap } from '../components/WorldMap'
+import MeadowTrailCard from '../components/MeadowTrailCard'
 import { usePet } from '../lib/store'
 import { useAuth } from '../lib/auth'
 import type { Memory, PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
+import { useMeadowTrail, type MeadowTrailState } from '../world/meadowTrail'
 import { cleanGuestName, isReservedGuestName } from '../world/guestIdentity'
 import { WorldAudio } from '../world/worldAudio'
 import { useWorldPresence } from '../world/useWorldPresence'
@@ -107,6 +109,26 @@ const WATER_AUDIO_SOURCES = [
   { x: 24, z: -58, range: 16 },
 ]
 
+const MEADOW_TRAIL_TARGETS = {
+  0: 'wildflower-rise',
+  1: 'great-oak',
+  2: 'map-board',
+} as const
+
+function meadowTrailMemory(trail: MeadowTrailState, petName: string): Memory | null {
+  if (!trail.rewardMemoryId || !trail.completedAt) return null
+  return {
+    id: trail.rewardMemoryId,
+    when: new Date(trail.completedAt).toISOString(),
+    activity: 'Meadow Trail completed',
+    friend: 'Sunny Meadow',
+    petName,
+    gain: 12,
+    diary: false,
+    note: 'Wildflower Rise, a quiet seat beneath Great Oak, then back to the Welcome Plaza map board.',
+  }
+}
+
 function footstepSurfaceForZone(zoneId: string) {
   if (zoneId === 'plaza' || zoneId === 'stage') return 'stone' as const
   if (zoneId === 'market-lane' || zoneId === 'sunrise-terrace') return 'path' as const
@@ -148,6 +170,7 @@ export default function World() {
   const { user, getWsTicket, authRequiredForWorld } = useAuth()
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
+  const { trail, advance: advanceTrail, restart: restartTrail } = useMeadowTrail()
   const [guestSessionId] = useState(() => crypto.randomUUID())
   const sessionId = user ? `account-${user.id}` : guestSessionId
   const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
@@ -193,6 +216,11 @@ export default function World() {
   const waterLevel = waterMix.level
   const waterPan = waterMix.pan
   const currentZone = WORLD_ZONES.find(zone => zone.id === snapshot.zoneId) ?? WORLD_ZONES[0]
+  const trailTarget = useMemo(() => {
+    const step = trail.step
+    if (step === 3) return null
+    return WORLD_POIS.find(poi => poi.id === MEADOW_TRAIL_TARGETS[step]) ?? null
+  }, [trail.step])
   const presenceRef = useRef<PeerPresence | null>(null)
 
   useEffect(() => {
@@ -370,6 +398,47 @@ export default function World() {
 
   useEffect(() => {
     if (!entered) return
+    if (trail.step === 0 && snapshot.zoneId === 'wildflower') {
+      const next = advanceTrail(0)
+      if (!next) return
+      const message = 'Meadow Trail · Wildflower Rise logged. Next: a quiet seat beneath Great Oak.'
+      toast(message, { icon: '✦' })
+      queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(message)]))
+      return
+    }
+    if (trail.step === 1 && snapshot.zoneId === 'great-oak' && snapshot.seatedSeat) {
+      const next = advanceTrail(1)
+      if (!next) return
+      const message = 'Meadow Trail · Great Oak seat logged. Return to the Welcome Plaza map board.'
+      toast(message, { icon: '✦' })
+      queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(message)]))
+      return
+    }
+    if (trail.step === 2) {
+      const mapBoard = WORLD_POIS.find(poi => poi.id === MEADOW_TRAIL_TARGETS[2])
+      if (!mapBoard || distance2D(snapshot.player, mapBoard.position) > 3.2) return
+      const rewardMemoryId = crypto.randomUUID()
+      const next = advanceTrail(2, rewardMemoryId)
+      if (!next) return
+      const memory = meadowTrailMemory(next, state.custom.name)
+      if (memory) addMemory(memory)
+      audioRef.current?.playCue('cheer', state.custom.species)
+      worldRef.current?.triggerEmote('cheer')
+      const message = 'Meadow Trail complete. A new memory waits in your journal.'
+      toast.success(message, { icon: '✦' })
+      queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(message)]))
+    }
+  }, [addMemory, advanceTrail, entered, snapshot.player, snapshot.seatedSeat, snapshot.zoneId, state.custom.name, state.custom.species, trail.step])
+
+  useEffect(() => {
+    if (!entered || trail.step !== 3) return
+    const memory = meadowTrailMemory(trail, state.custom.name)
+    if (!memory || state.memories.some(item => item.id === memory.id)) return
+    addMemory(memory)
+  }, [addMemory, entered, state.custom.name, state.memories, trail])
+
+  useEffect(() => {
+    if (!entered) return
     const timer = window.setInterval(() => {
       const now = Date.now()
       setNowTick(now)
@@ -493,6 +562,20 @@ export default function World() {
     setWaypointId(id)
     worldRef.current?.setWaypoint(id)
     if (poi) toast(`Destination set: ${poi.name}. Distance updates in the map.`)
+  }
+
+  function markNextTrailStop() {
+    if (!trailTarget) return
+    chooseWaypoint(trailTarget)
+  }
+
+  function walkTrailAgain() {
+    const next = restartTrail()
+    if (!next) return
+    setWaypointId(null)
+    worldRef.current?.setWaypoint(null)
+    toast('Meadow Trail ready for another walk. Your saved memory is untouched.')
+    setMessages(current => [...current.slice(-49), systemMessage('Meadow Trail restarted. Wildflower Rise is the first stop.')])
   }
 
   function travelToWaypoint(poi: WorldPoi) {
@@ -819,6 +902,13 @@ export default function World() {
               <span className="hidden items-center gap-1 sm:flex text-[#60766b]"><Compass size={12} /> {discovered.length}/{WORLD_ZONES.length} notes</span>
             </div>
           </div>
+
+          <MeadowTrailCard
+            trail={trail}
+            onMarkNextStop={markNextTrailStop}
+            onReadMemory={() => nav('/memories')}
+            onRestart={walkTrailAgain}
+          />
 
           <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden flex-col items-start gap-3 md:flex">
             <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => setMapOpen(true)} />

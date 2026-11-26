@@ -129,10 +129,20 @@ try {
     memories: [],
     room: [],
   }
+  const meadowTrail = {
+    version: 1,
+    step: 3,
+    run: 2,
+    startedAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_600_000,
+    completedAt: 1_700_000_600_000,
+    rewardMemoryId: 'meadow-trail-smoke-memory',
+  }
+  const worldState = { discovery: ['plaza', 'quiet-rest'], blockedPlayers: [], playerName: 'Smoke', allowPetting: false, meadowTrail }
   const firstSaveResponse = await request('/api/save', {
     method: 'PUT',
     headers: { 'x-csrf-token': csrf },
-    body: JSON.stringify({ state: saveState, world: { discovery: ['plaza'], blockedPlayers: [], playerName: 'Smoke', allowPetting: true }, revision: 0 }),
+    body: JSON.stringify({ state: saveState, world: { ...worldState, discovery: ['plaza'], allowPetting: true }, revision: 0 }),
   }, sessionCookie)
   const firstSave = await jsonBody(firstSaveResponse)
   if (!firstSaveResponse.ok || firstSave.revision !== 1) throw new Error(`First cloud save failed: ${JSON.stringify(firstSave)}`)
@@ -140,7 +150,7 @@ try {
   const secondSaveResponse = await request('/api/save', {
     method: 'PUT',
     headers: { 'x-csrf-token': csrf },
-    body: JSON.stringify({ state: { ...saveState, energy: 42 }, world: { discovery: ['plaza', 'quiet-rest'], blockedPlayers: [], playerName: 'Smoke', allowPetting: false }, revision: 1 }),
+    body: JSON.stringify({ state: { ...saveState, energy: 42 }, world: worldState, revision: 1 }),
   }, sessionCookie)
   const secondSave = await jsonBody(secondSaveResponse)
   if (!secondSaveResponse.ok || secondSave.revision !== 2) throw new Error(`Second cloud save failed: ${JSON.stringify(secondSave)}`)
@@ -156,14 +166,16 @@ try {
   const resolveResponse = await request('/api/save', {
     method: 'PUT',
     headers: { 'x-csrf-token': csrf },
-    body: JSON.stringify({ state: { ...saveState, energy: 77 }, world: { discovery: ['plaza', 'quiet-rest'], blockedPlayers: [], playerName: 'Smoke', allowPetting: false }, revision: conflict.currentRevision }),
+    body: JSON.stringify({ state: { ...saveState, energy: 77 }, world: worldState, revision: conflict.currentRevision }),
   }, sessionCookie)
   const resolved = await jsonBody(resolveResponse)
   if (!resolveResponse.ok || resolved.revision !== 3) throw new Error(`Conflict resolution failed: ${JSON.stringify(resolved)}`)
 
   const savedResponse = await request('/api/save', {}, sessionCookie)
   const saved = await jsonBody(savedResponse)
-  if (!savedResponse.ok || saved.revision !== 3 || saved.state.energy !== 77 || saved.world.discovery.length !== 2) throw new Error(`Cloud save read failed: ${JSON.stringify(saved)}`)
+  if (!savedResponse.ok || saved.revision !== 3 || saved.state.energy !== 77 || saved.world.discovery.length !== 2 || saved.world.meadowTrail?.step !== 3 || saved.world.meadowTrail?.rewardMemoryId !== meadowTrail.rewardMemoryId) {
+    throw new Error(`Cloud save read failed: ${JSON.stringify(saved)}`)
+  }
 
   const exportResponse = await request('/api/account/export', {}, sessionCookie)
   const exported = await jsonBody(exportResponse)
@@ -189,7 +201,9 @@ try {
   const restartCookie = cookiesFrom(restartVerify)
   const persistedResponse = await request('/api/save', {}, restartCookie)
   const persisted = await jsonBody(persistedResponse)
-  if (!persistedResponse.ok || persisted.revision !== 3 || persisted.state.energy !== 77) throw new Error(`Cloud save did not survive restart: ${JSON.stringify(persisted)}`)
+  if (!persistedResponse.ok || persisted.revision !== 3 || persisted.state.energy !== 77 || persisted.world.meadowTrail?.step !== 3 || persisted.world.meadowTrail?.run !== 2) {
+    throw new Error(`Cloud save did not survive restart: ${JSON.stringify(persisted)}`)
+  }
 
   console.log(JSON.stringify({
     ok: true,
@@ -204,6 +218,7 @@ try {
     exportUser: exported.account.user.email,
     logoutClearedSession: true,
     logoutClosedWebSocket: true,
+    meadowTrailRevision: persisted.world.meadowTrail.step,
     persistedAcrossRestart: true,
     dataDir,
   }, null, 2))

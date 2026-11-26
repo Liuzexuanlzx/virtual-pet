@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { ArrowUpRight, BookOpen, Check, Heart, Music, Volleyball } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, Footprints, Heart, Music, Volleyball } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -64,15 +64,15 @@ export default function Memories() {
             <article key={m.id} className="card-soft p-6">
               <div className="mb-4 flex items-center gap-4">
                 <span className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-2xl bg-secondary text-neutral-700">
-                  {m.activity === 'Play ball' ? <Volleyball size={24} strokeWidth={1.5} /> : <Music size={24} strokeWidth={1.5} />}
+                  {m.activity === 'Play ball' ? <Volleyball size={24} strokeWidth={1.5} /> : m.activity === 'Meadow Trail completed' ? <Footprints size={24} strokeWidth={1.5} /> : <Music size={24} strokeWidth={1.5} />}
                 </span>
                 <div>
                   <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{fmt(m.when)} · Sunny Meadow</p>
-                  <h2 className="font-display mt-1 text-[20px] italic leading-tight">{m.activity === 'Play ball' ? 'A ball, a friend, a good afternoon.' : 'Our very own little duet.'}</h2>
+                  <h2 className="font-display mt-1 text-[20px] italic leading-tight">{m.activity === 'Play ball' ? 'A ball, a friend, a good afternoon.' : m.activity === 'Meadow Trail completed' ? 'The meadow, remembered.' : 'Our very own little duet.'}</h2>
                 </div>
               </div>
               <p className="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-neutral-700">
-                {m.diary ? m.note : `${m.petName} and ${m.friend} ${m.activity === 'Play ball' ? 'played ball' : 'sang together'}. The activity is saved; no diary note yet.`}
+                {m.diary || m.activity === 'Meadow Trail completed' ? m.note : `${m.petName} and ${m.friend} ${m.activity === 'Play ball' ? 'played ball' : 'sang together'}. The activity is saved; no diary note yet.`}
               </p>
               <div className="mt-5 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] text-muted-foreground"><Heart size={11} /> +{m.gain} with {m.friend}</span>

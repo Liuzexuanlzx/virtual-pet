@@ -3,7 +3,8 @@ import { toast } from 'sonner'
 import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality } from '../types/pet'
 import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
-import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_MEADOW_TRAIL_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { normalizeMeadowTrailState, readMeadowTrailState, type MeadowTrailState } from '../world/meadowTrail'
 import { ApiError, apiJson, apiRequest } from './api'
 import { useAuth } from './auth'
 
@@ -46,6 +47,7 @@ interface CloudWorld {
   blockedPlayers: string[]
   playerName: string
   allowPetting: boolean
+  meadowTrail: MeadowTrailState | null
 }
 
 interface CloudSaveResponse {
@@ -81,6 +83,7 @@ function readCloudWorld(): CloudWorld {
     blockedPlayers: storedArray(WORLD_BLOCKED_PLAYERS_KEY).filter((value): value is string => typeof value === 'string').slice(0, 100),
     playerName: rawName.slice(0, 18),
     allowPetting: rawPetting,
+    meadowTrail: readMeadowTrailState(),
   }
 }
 
@@ -91,7 +94,9 @@ function writeCloudWorld(world: CloudWorld | null) {
     localStorage.setItem(WORLD_BLOCKED_PLAYERS_KEY, JSON.stringify(world.blockedPlayers.slice(0, 100)))
     if (world.playerName) localStorage.setItem(WORLD_PLAYER_NAME_KEY, world.playerName.slice(0, 18))
     localStorage.setItem(WORLD_ALLOW_PETTING_KEY, String(world.allowPetting !== false))
+    if (world.meadowTrail) localStorage.setItem(WORLD_MEADOW_TRAIL_KEY, JSON.stringify(normalizeMeadowTrailState(world.meadowTrail)))
     window.dispatchEvent(new Event('virtual-pet:world-discovery'))
+    window.dispatchEvent(new Event('virtual-pet:meadow-trail'))
     window.dispatchEvent(new Event(WORLD_SYNC_EVENT))
   } catch {
     // Local persistence remains best-effort in hardened browser contexts.
@@ -527,6 +532,9 @@ export function PetProvider({ children }: { children: ReactNode }) {
           blockedPlayers: Array.isArray(world.blockedPlayers) ? world.blockedPlayers.filter(name => typeof name === 'string').slice(0, 100) : [],
           playerName: typeof world.playerName === 'string' ? world.playerName.trim().slice(0, 18) : '',
           allowPetting: world.allowPetting !== false,
+          meadowTrail: world.meadowTrail && typeof world.meadowTrail === 'object'
+            ? normalizeMeadowTrailState(world.meadowTrail)
+            : null,
         })
       }
       localStorage.setItem(KEY, JSON.stringify(next))
@@ -541,7 +549,10 @@ export function PetProvider({ children }: { children: ReactNode }) {
       s.onboarding[step] = true
       return finishOnboarding(s)
     }),
-    addMemory: (m) => update(s => { s.memories.push(m); return s }),
+    addMemory: (m) => update(s => {
+      if (!s.memories.some(memory => memory.id === m.id)) s.memories.push(m)
+      return s
+    }),
     setBond: (friend, delta) => {
       let gain = 0
       update(s => {

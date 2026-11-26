@@ -41,7 +41,7 @@ The browser keeps a local guest save. After sign-in:
 7. Settings lets the user reload the cloud version or explicitly keep this device by first reading the latest revision, then overwriting it.
 7. Account export and account deletion are available from Settings.
 
-Cloud saves contain only the pet state and the world data needed by the product: field notes, blocked display names, guest nickname, and petting permission. Chat bodies, OAuth tokens, session tokens, and passwords are not stored in the save.
+Cloud saves contain only the pet state and the world data needed by the product: field notes, Meadow Trail progress, blocked display names, guest nickname, and petting permission. Chat bodies, OAuth tokens, session tokens, and passwords are not stored in the save.
 
 ## Session And WebSocket Flow
 

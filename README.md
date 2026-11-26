@@ -114,7 +114,7 @@ Local mode returns the development sign-in link directly in the browser. Product
 - Settings supports email magic links and optional GitHub OAuth, versioned cloud saves, cross-device restore, conflict detection, account export and account deletion.
 - The server uses HttpOnly SameSite cookies, CSRF checks, hashed one-time tokens, rate limits, and short-lived signed WebSocket tickets; no password is stored.
 - Settings exports a schema-versioned save, validates imports, synchronizes open tabs and permanently deletes local data.
-- World data is included in the save: field notes, blocked players, guest nickname and petting permission.
+- World data is included in the save: field notes, Meadow Trail progress, blocked players, guest nickname and petting permission.
 - Protected staff/admin nicknames are rejected and normalized again on the server.
 - Users can choose Auto, Detail or Performance quality; the choice persists and controls DPR, shadows, Bloom and Sharpening.
 - `/health` serves JSON readiness/configuration and `/metrics` serves Prometheus text metrics.
@@ -126,6 +126,14 @@ Local mode returns the development sign-in link directly in the browser. Product
 - World size increased from roughly 136 m to 168 m with Starfall Ridge and Cedar Pass, extending paths, lighting, flowers, colliders and POIs.
 - Broadleaf trees are taller and wider, while three hero trees use a decimated CC0 Poly Haven scan and outdoor furniture uses a CC0 authored table/chair set.
 - Home-only pillow/base nodes are removed recursively in World and the pet ground aura/shadow is contact-sized rather than a portable mat.
+
+### 10. Meadow Trail authored objective loop
+
+- A three-stop course-demo objective starts in the World HUD: visit Wildflower Rise, sit once beneath Great Oak, then return to the Welcome Plaza map board.
+- The card shows explicit step progress and can mark the next landmark as a waypoint. Demo travel and normal walking both count.
+- Progress persists under `virtual-pet-meadow-trail-v1` and is included in local saves, exported saves, and the existing cloud-save `world` payload.
+- Completion plays shared celebration feedback, writes a visible `Meadow Trail completed` memory, and offers both **Read memory** and **Walk it again** actions.
+- Replaying a run increments the run number without deleting completed memories; guest and signed-in saves use the same state machine.
 
 ## Controls
 
@@ -163,6 +171,7 @@ npm run smoke:save
 npm run smoke:auth
 npm run smoke:account
 npm run smoke:onboarding
+npm run smoke:trail
 npm run smoke:quality
 npm run smoke:audio
 npm run smoke:ws
@@ -184,6 +193,7 @@ npm run smoke:load
 - `smoke:auth`: starts a temporary authenticated world server and checks magic links, CSRF, account sessions, cloud-save revisions, conflict rejection, export, logout, and authenticated WebSocket tickets.
 - `smoke:account`: drives the real Settings UI through sign-in, cloud sync, sign-out, restore, and account deletion.
 - `smoke:onboarding`: completes the persisted feed, enter-world, discovery and social first-session path.
+- `smoke:trail`: completes the three-stop Meadow Trail through the live World UI, checks the reward memory, reload persistence, memory page, and replay reset path.
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
 - `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
@@ -207,9 +217,11 @@ src/
   components/
     WorldCanvas.tsx             React ↔ Three.js lifecycle
     WorldMap.tsx                22-zone map, minimap, discovery, POIs
+    MeadowTrailCard.tsx         World objective progress, reward and replay UI
   world/
     petWellbeing.ts             Home → World care-state derivation
     useWorldDiscovery.ts        Discovery progress and persistence
+    meadowTrail.ts              Authored three-step objective state and persistence
     useWorldPresence.ts         WebSocket snapshot/delta transport, reconnect, fallback
     worldAudio.ts               Weather, water, footstep and interaction audio
     worldData.ts                Zone, POI, resident, packet, snapshot contracts
@@ -231,6 +243,7 @@ scripts/
   performance-smoke.mjs         FPS and rendering-budget regression
   save-smoke.mjs                Versioned save export/import/delete test
   onboarding-smoke.mjs          First-session objective persistence test
+  meadow-trail-smoke.mjs        Authored World objective and reward persistence test
   quality-mode-smoke.mjs        Auto/detail/performance budget test
   ws-smoke.mjs                  Two-context WebSocket test
   ws-movement-smoke.mjs         Server movement envelope and identity guard test
