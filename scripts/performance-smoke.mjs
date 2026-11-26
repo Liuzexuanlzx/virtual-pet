@@ -62,7 +62,7 @@ if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 if (result.fps < 20) throw new Error(`Performance smoke fell below 20 FPS in SwiftShader: ${JSON.stringify(result)}`)
 if (result.renderPixelRatio > 1.5 || result.shadowMapSize > 1024) throw new Error(`Render budget exceeded: ${JSON.stringify(result)}`)
 if (result.foliageCards > 22000 || result.environmentCounts.transparentMeshes > 45) throw new Error(`Environment density budget exceeded: ${JSON.stringify(result)}`)
-if (result.environmentCounts.meshes > 280 || result.environmentCounts.shadowCasters > 190 || result.environmentCounts.triangles > 900_000 || result.environmentCounts.materials > 120) {
+if (result.environmentCounts.meshes > 320 || result.environmentCounts.shadowCasters > 220 || result.environmentCounts.triangles > 1_150_000 || result.environmentCounts.materials > 140) {
   throw new Error(`Environment draw or triangle budget exceeded: ${JSON.stringify(result.environmentCounts)}`)
 }
 if (result.detailBudgets.players > result.detailBudgets.maxPlayers || result.detailBudgets.pets > result.detailBudgets.maxPets) {

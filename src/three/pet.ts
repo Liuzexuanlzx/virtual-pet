@@ -411,14 +411,23 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec, options: PetRigOptions): 
       return mats.get(key)!
     }
     let removedHomeBase = false
+    const homeOnlyObjects: THREE.Object3D[] = []
+    if (options.forWorld) {
+      clone.traverse(object => {
+        const mesh = object as THREE.Mesh
+        const materialNames = mesh.isMesh
+          ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map(material => material?.name ?? '').join(' ')
+          : ''
+        const identity = `${object.name} ${materialNames}`.toLowerCase()
+        if (/(^|[^a-z])(pillow|cushion|floor.?pad|base.?pad)([^a-z]|$)/.test(identity)) homeOnlyObjects.push(object)
+      })
+      for (const object of homeOnlyObjects.reverse()) object.removeFromParent()
+      removedHomeBase = homeOnlyObjects.length > 0
+    }
     clone.traverse(o => {
       const m = o as THREE.Mesh
       if (!m.isMesh) return
       m.castShadow = true
-      if (options.forWorld && m.name.toLowerCase().includes('pillow')) {
-        m.visible = false
-        removedHomeBase = true
-      }
       const zone = spec.zoneOf(m)
       if (!zone) return // original look (eyes / stripes / hat)
       m.userData.dyeZone = zone

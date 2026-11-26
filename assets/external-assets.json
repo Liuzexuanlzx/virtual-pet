@@ -29,6 +29,25 @@
       "resolution": "2k",
       "output": "rock_07.glb",
       "role": "hero-rock"
+    },
+    {
+      "id": "island_tree_02",
+      "name": "Island Tree 02",
+      "author": "Rob Tuytel, Rico Cilliers",
+      "source": "https://polyhaven.com/a/island_tree_02",
+      "resolution": "1k",
+      "simplifyRatio": 0.025,
+      "output": "island_tree_02.glb",
+      "role": "hero-tree"
+    },
+    {
+      "id": "outdoor_table_chair_set_01",
+      "name": "Outdoor Table Chair Set 01",
+      "author": "James Ray Cock",
+      "source": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+      "resolution": "1k",
+      "output": "outdoor_table_chair_set_01.glb",
+      "role": "seating-set"
     }
   ]
 }

@@ -23,7 +23,11 @@ const MAX_CLIENT_PEERS = 20
 
 function websocketUrl() {
   const configured = import.meta.env.VITE_WORLD_SERVER_URL as string | undefined
-  if (!configured) return null
+  if (!configured) {
+    if (!import.meta.env.PROD || typeof window === 'undefined') return null
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    return `${protocol}//${window.location.host}/world`
+  }
   if (configured.startsWith('ws://') || configured.startsWith('wss://')) return configured
   return `wss://${configured.replace(/^https?:\/\//, '').replace(/\/$/, '')}/world`
 }

@@ -1,0 +1,15 @@
+.git
+.github
+node_modules
+dist
+.cache
+coverage
+playwright-report
+test-results
+tmp
+docs
+assets/blender-source
+*.blend
+*.blend1
+*.log
+.DS_Store

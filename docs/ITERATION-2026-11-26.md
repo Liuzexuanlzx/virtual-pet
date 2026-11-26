@@ -53,6 +53,28 @@ This pass focused on product trust, safety and visual performance rather than ad
 - `/metrics` exposes Prometheus text metrics for clients, players, zones, telemetry, movement corrections and backpressure.
 - Performance CI budgets now cover FPS, DPR, shadows, transparent meshes, foliage, environment meshes, materials and triangles.
 
+### World expansion and object interaction
+
+- Expanded the playable world from roughly 136 m to 168 m and increased the boundary from 68 to 84.
+- Added Starfall Ridge and Cedar Pass with roads, signs, lamps, distinct landmarks, trees, flowers and seating.
+- Added `Sit on ... (E)` and `Stand up` interactions for benches and outdoor chairs.
+- Sitting selects the `Sit` animation, lowers first-person/third-person camera height, places the pet beside the seat, and stands automatically on movement.
+- Registered interactive seats for procedural benches and the authored outdoor table/chair set.
+- Increased broadleaf tree trunk height and canopy spread to move the procedural forest away from a shrub-like scale.
+- Reworked Home-pet cleanup: pillow/cushion/base-pad nodes are removed recursively in World, ground aura and shadow were reduced so the Home bed does not appear to travel with the pet.
+
+### Open-source trees and seating
+
+- Added CC0 Poly Haven `Island Tree 02`, reduced during ingestion from roughly 1.76M source polygons to 57,151 runtime triangles.
+- Added three decimated hero-tree placements and one or more authored Outdoor Table Chair Set placements.
+- Added source URLs, author attribution, texture dimensions and per-role budgets to the external asset validator.
+
+### Deployment topology
+
+- Added multi-stage web and world-server Dockerfiles, `docker-compose.yml`, and Nginx WebSocket/reverse-proxy configuration.
+- Production builds now default to same-origin `/world` WebSocket routing when no explicit server URL is configured.
+- Added container deployment, TLS, health, scaling and in-memory-state caveats to `docs/CONTAINER-DEPLOYMENT.md`.
+
 ## Verification
 
 - `npm run verify`

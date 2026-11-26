@@ -222,6 +222,8 @@ async function validateExternalAssets() {
     bench: { triangles: 5_000, bytes: 9 * 1024 * 1024 },
     'hero-lamp': { triangles: 40_000, bytes: 3 * 1024 * 1024 },
     'hero-rock': { triangles: 25_000, bytes: 6 * 1024 * 1024 },
+    'hero-tree': { triangles: 80_000, bytes: 11 * 1024 * 1024 },
+    'seating-set': { triangles: 20_000, bytes: 3 * 1024 * 1024 },
   }
   const results = []
   const ids = new Set()

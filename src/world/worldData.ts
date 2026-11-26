@@ -20,7 +20,7 @@ export interface PetWellbeing {
   independence: number
   energyTrait: number
 }
-export type WorldAction = 'idle' | 'walk' | 'run' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick'
+export type WorldAction = 'idle' | 'walk' | 'run' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep' | 'sit' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick'
 export type ChatChannel = 'nearby' | 'world' | 'system'
 export type InteractionAction = 'pet' | 'play' | 'wave'
 export type EmoteAction = 'wave' | 'cheer' | 'dance' | 'point' | 'throw' | 'trick'
@@ -172,6 +172,15 @@ export interface WorldSnapshot {
   entities: MapEntity[]
   fps: number
   nearbyCount: number
+  nearbySeat: SeatInfo | null
+  seatedSeat: SeatInfo | null
+}
+
+export interface SeatInfo {
+  id: string
+  label: string
+  position: Vec3
+  rotation: number
 }
 
 export interface SelectedEntity {
@@ -186,7 +195,7 @@ export interface SelectedEntity {
   action?: WorldAction
 }
 
-export const WORLD_BOUNDS = 68
+export const WORLD_BOUNDS = 84
 
 export const WORLD_ZONES: WorldZone[] = [
   {
@@ -368,6 +377,24 @@ export const WORLD_ZONES: WorldZone[] = [
     radius: 10,
     color: '#5f9ca4',
     soft: '#dceff1',
+  },
+  {
+    id: 'starfall-ridge',
+    name: 'Starfall Ridge',
+    tagline: 'A wind-swept overlook of tall grass, beacon stones and night flowers',
+    center: { x: -68, y: 0, z: 65 },
+    radius: 10,
+    color: '#8b86a8',
+    soft: '#e8e2ef',
+  },
+  {
+    id: 'cedar-pass',
+    name: 'Cedar Pass',
+    tagline: 'A shaded trail beneath taller trees and lantern stones',
+    center: { x: 69, y: 0, z: -64 },
+    radius: 10,
+    color: '#56775f',
+    soft: '#dfe9df',
   },
 ]
 
@@ -570,6 +597,26 @@ export const WORLD_POIS: WorldPoi[] = [
     position: { x: 24, y: 0, z: -58 },
     icon: 'water',
     mapX: 61,
+    mapY: 7,
+  },
+  {
+    id: 'starfall-ridge',
+    zoneId: 'starfall-ridge',
+    name: 'Starfall Ridge',
+    description: 'A newer overlook at the north-west edge of the meadow, with a stone beacon and wind-bent grass.',
+    position: { x: -68, y: 0, z: 65 },
+    icon: 'star',
+    mapX: 15,
+    mapY: 93,
+  },
+  {
+    id: 'cedar-pass',
+    zoneId: 'cedar-pass',
+    name: 'Cedar Pass',
+    description: 'A cooler trail through taller trees, fallen logs and small lantern stones.',
+    position: { x: 69, y: 0, z: -64 },
+    icon: 'tree',
+    mapX: 92,
     mapY: 7,
   },
 ]

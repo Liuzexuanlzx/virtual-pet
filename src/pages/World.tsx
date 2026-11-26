@@ -84,6 +84,8 @@ const EMPTY_SNAPSHOT: WorldSnapshot = {
   entities: [],
   fps: 0,
   nearbyCount: 0,
+  nearbySeat: null,
+  seatedSeat: null,
 }
 
 const INITIAL_ACTIVITY: WorldActivity = {
@@ -272,7 +274,7 @@ export default function World() {
   const selectedIsOwnPet = selected?.id === selectedPetId
   const selectedIsOwnPlayer = selected?.id === sessionId
   const selectedBusy = selected?.type === 'pet' && (selected.action === 'pet' || selected.action === 'play')
-  const canReach = !!selected && selected.distance <= 4.8
+  const canReach = !!selected && selected.distance <= 6
   const canTouchPet = !!selected && selected.type === 'pet' && (selectedIsOwnPet || selected.allowPetting !== false)
 
   useEffect(() => () => {
@@ -373,6 +375,10 @@ export default function World() {
         setChatOpen(open => !open)
       }
       if (event.key.toLowerCase() === 'v') setViewMode(mode => mode === 'first' ? 'third' : 'first')
+      if (event.key.toLowerCase() === 'e') {
+        worldRef.current?.releasePointerLock()
+        worldRef.current?.toggleNearestSeat()
+      }
       if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(event.code)) {
         const action = ({
           Digit1: 'wave',
@@ -649,6 +655,15 @@ export default function World() {
         }}
         onZoneChange={() => { /* The snapshot already carries the live zone. */ }}
       />
+      {(snapshot.nearbySeat || snapshot.seatedSeat) && !photoMode && (
+        <div className="absolute bottom-[172px] left-1/2 z-30 -translate-x-1/2 md:bottom-[76px]">
+          <button type="button" className="flex items-center gap-2 rounded-full border border-white/55 bg-[#173d34]/88 px-4 py-2.5 text-[11px] font-semibold text-white shadow-xl backdrop-blur transition hover:bg-[#214f43]"
+            onClick={() => { worldRef.current?.releasePointerLock(); worldRef.current?.toggleNearestSeat() }}>
+            {snapshot.seatedSeat ? 'Stand up' : `Sit on ${snapshot.nearbySeat?.label.toLowerCase() ?? 'seat'}`}
+            <kbd className="rounded-md border border-white/25 bg-white/10 px-1.5 py-0.5 text-[9px] text-white/75">E</kbd>
+          </button>
+        </div>
+      )}
       <span className="sr-only" data-testid="world-view-mode">{viewMode}</span>
       {snapshot.fps === 0 && (
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-[radial-gradient(circle_at_50%_45%,rgba(255,250,239,.45),rgba(24,62,53,.24))]">

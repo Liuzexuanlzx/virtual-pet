@@ -5,6 +5,8 @@ export interface ExternalWorldProps {
   bench: THREE.Group
   heroLamp: THREE.Group
   heroRock: THREE.Group
+  heroTree: THREE.Group
+  seatingSet: THREE.Group
 }
 
 const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
@@ -44,15 +46,19 @@ async function loadProp(file: string) {
 }
 
 export async function loadExternalWorldProps(): Promise<ExternalWorldProps> {
-  const [bench, heroLamp, heroRock] = await Promise.all([
+  const [bench, heroLamp, heroRock, heroTree, seatingSet] = await Promise.all([
     loadProp('bench_painted.glb'),
     loadProp('street_lamp_01.glb'),
     loadProp('rock_07.glb'),
+    loadProp('island_tree_02.glb'),
+    loadProp('outdoor_table_chair_set_01.glb'),
   ])
   return {
     bench: prepareScene(bench, 'bench'),
     heroLamp: prepareScene(heroLamp, 'heroLamp'),
     heroRock: prepareScene(heroRock, 'heroRock'),
+    heroTree: prepareScene(heroTree, 'heroTree'),
+    seatingSet: prepareScene(seatingSet, 'seatingSet'),
   }
 }
 
@@ -73,6 +79,11 @@ export function placeExternalProp(
     const diameter = Math.max(Number(fallback.userData.targetDiameter) || 0.8, 0.4)
     const scale = diameter / Math.max(raw[0] || 1, raw[2] || 1)
     clone.scale.setScalar(scale)
+  }
+  if (role === 'heroTree' || role === 'seatingSet') {
+    const fallbackHeight = Number(fallback.userData.targetHeight) || 0
+    const raw = template.userData.rawSize as number[]
+    if (fallbackHeight > 0) clone.scale.multiplyScalar(fallbackHeight / Math.max(raw[1] || 1, 0.1))
   }
   parent.add(wrapper)
   return wrapper

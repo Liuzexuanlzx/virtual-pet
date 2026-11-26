@@ -23,8 +23,11 @@ Player-selectable quality modes:
 | Full player detail | Nearest 6 sessions within 24 m |
 | Full pet detail | Nearest 10 pets within 30 m |
 | Actor render radius | 34 m after the detail budget is applied |
-| Foliage cards | About 17,500 tinted instances, below the 22,000 regression ceiling |
-| Transparent environment meshes | Below 45; currently 29 |
+| Foliage cards | About 19,200 tinted instances, below the 22,000 regression ceiling |
+| Transparent environment meshes | Below 45; currently 33 |
+| Environment meshes / shadow casters | Up to 320 / 220; currently about 281 / 200 |
+| Environment triangles | Up to 1.15M; currently about 973k |
+| Environment materials | Up to 140; currently about 113 |
 | Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
 | Hero materials | Characters, external CC0 props and other focal assets remain PBR |
 | Solid-color batches | Vertex-colored Lambert/Basic geometry merged into shared draw calls |
@@ -64,7 +67,7 @@ Presence is replaceable state, so overload sheds visual peers instead of disconn
 
 The headless SwiftShader regression on 2026-11-26 moved from roughly 5-6 FPS before the optimization pass to about 60 FPS after material tiering and adaptive scaling settled at 0.92. This is software-rendering evidence, not a substitute for real-device p50/p95, thermal and memory testing.
 
-A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials and vertex-color batching moved repeated measurements to roughly 44-50 FPS at the lower adaptive tier, while the world smoke frame time reached about 18 ms in its automation profile. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
+A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs, while the 22-zone world smoke profile holds around 17-19 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
 
 Run:
 

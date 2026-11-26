@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { WORLD_BOUNDS, WORLD_POIS } from '../world/worldData'
+import { WORLD_BOUNDS, WORLD_POIS, type SeatInfo } from '../world/worldData'
 import { getWorldTextures, TEXTURE_SIZE, type WorldTextures } from './worldTextures'
 import { getSurfaceNormalTexture } from './surfaceDetail'
 
@@ -34,6 +34,7 @@ interface WorldBuildContext {
   textures: WorldTextures
   colliders: WorldCollider[]
   treeAudits: TreeAudit[]
+  seats: SeatInfo[]
   leafBuckets: THREE.Matrix4[][]
   windUniforms: WindUniforms[]
   barkMaterial: THREE.MeshStandardMaterial
@@ -504,7 +505,7 @@ function addGroundDensity(root: THREE.Group) {
   const build = activeBuild
   if (!build) return
   const grassGeometry = createGrassTuftGeometry()
-  const count = 1600
+  const count = 2000
   const grass = new THREE.InstancedMesh(grassGeometry, build.grassTuftMaterial, count)
   grass.name = 'wind-grass-tufts'
   grass.castShadow = false
@@ -513,7 +514,7 @@ function addGroundDensity(root: THREE.Group) {
   const colors = [new THREE.Color('#9ebd76'), new THREE.Color('#b3cc8a'), new THREE.Color('#82a363'), new THREE.Color('#c1d39a'), new THREE.Color('#789e58')]
   for (let i = 0; i < count; i++) {
     const angle = pseudoRandom(i + 1) * Math.PI * 2
-    const radius = 6.5 + Math.sqrt(pseudoRandom(i + 19)) * 66
+    const radius = 6.5 + Math.sqrt(pseudoRandom(i + 19)) * 82
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     dummy.position.set(x, 0.006, z)
@@ -530,7 +531,7 @@ function addGroundDensity(root: THREE.Group) {
 
   const flowerGeometry = new THREE.IcosahedronGeometry(0.065, 1)
   const flowerMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.88 })
-  const flowerCount = 480
+  const flowerCount = 600
   const flowers = new THREE.InstancedMesh(flowerGeometry, flowerMaterial, flowerCount)
   const flowerColors = [new THREE.Color('#f1d58f'), new THREE.Color('#dda0b4'), new THREE.Color('#f4ebd4'), new THREE.Color('#c5a4d3')]
   const stemGeometry = new THREE.CylinderGeometry(0.006, 0.009, 0.18, 5)
@@ -538,7 +539,7 @@ function addGroundDensity(root: THREE.Group) {
   const stems = new THREE.InstancedMesh(stemGeometry, stemMaterial, flowerCount)
   for (let i = 0; i < flowerCount; i++) {
     const angle = pseudoRandom(i + 211) * Math.PI * 2
-    const radius = 8 + Math.sqrt(pseudoRandom(i + 233)) * 63
+    const radius = 8 + Math.sqrt(pseudoRandom(i + 233)) * 80
     const x = Math.cos(angle) * radius
     const z = Math.sin(angle) * radius
     const height = 0.12 + pseudoRandom(i + 251) * 0.16
@@ -560,11 +561,11 @@ function addGroundDensity(root: THREE.Group) {
   stems.castShadow = false
   root.add(flowers, stems)
 
-  const pebbleCount = 260
+  const pebbleCount = 320
   const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.075, 0), build.stoneMaterial, pebbleCount)
   for (let i = 0; i < pebbleCount; i++) {
     const angle = pseudoRandom(i + 509) * Math.PI * 2
-    const radius = 6 + Math.sqrt(pseudoRandom(i + 521)) * 66
+    const radius = 6 + Math.sqrt(pseudoRandom(i + 521)) * 82
     dummy.position.set(Math.cos(angle) * radius, 0.035, Math.sin(angle) * radius)
     dummy.rotation.set(pseudoRandom(i + 541) * Math.PI, pseudoRandom(i + 557) * Math.PI, pseudoRandom(i + 563) * Math.PI)
     dummy.scale.set(0.45 + pseudoRandom(i + 577) * 1.1, 0.25 + pseudoRandom(i + 587) * 0.6, 0.45 + pseudoRandom(i + 599) * 1.1)
@@ -856,7 +857,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
   const seed = Math.floor(pseudoRandom(x * 1.83 + z * 3.17 + tone * 7.1 + 419) * 1_000_000)
   const random = (offset: number) => pseudoRandom(seed + offset)
   const variant = Math.abs(Math.round(x * 0.31 + z * 0.47 + tone * 2)) % 3
-  const trunkHeight = (1.75 + random(1) * (variant === 1 ? 0.52 : 0.32)) * scale
+  const trunkHeight = (2.15 + random(1) * (variant === 1 ? 0.62 : 0.44)) * scale
   const trunkRadius = (0.16 + random(3) * 0.055) * scale
   if (!placementClear(x, z, trunkRadius * 1.35, 'tree')) return
   const leanX = (random(5) - 0.5) * 0.09
@@ -889,7 +890,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
     addBeamBetween(root, build.barkMaterial, V3(x, 0.32 * scale, z), end, (0.07 + random(rootIndex + 51) * 0.035) * scale, 7)
   }
 
-  const canopySpread = (variant === 1 ? 0.92 : 0.74) + random(61) * 0.18
+  const canopySpread = ((variant === 1 ? 0.92 : 0.74) + random(61) * 0.18) * 1.08
   const branchCount = variant === 1 ? 6 : 5
   const centers: THREE.Vector3[] = []
   for (let branchIndex = 0; branchIndex < branchCount; branchIndex++) {
@@ -930,7 +931,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
   const cardCount = 7 + variant * 2
   const canopyBottoms: number[] = []
   for (const center of centers) {
-    const clusterRadius = (0.52 + random(centers.indexOf(center) + 171) * 0.23) * scale
+    const clusterRadius = (0.58 + random(centers.indexOf(center) + 171) * 0.26) * scale
     const clusterScaleY = 0.78 + random(centers.indexOf(center) + 181) * 0.24
     const core = addMesh(
       root,
@@ -1143,6 +1144,73 @@ function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0, hero 
   }
   root.add(group)
   registerCollider(x, z, 1.0, 'bench', 1.08, 1.1)
+  activeBuild?.seats.push({
+    id: `bench-seat-${activeBuild.seats.length}`,
+    label: hero ? 'Painted bench' : 'Garden bench',
+    position: { x, y: 0.42, z },
+    rotation: rotationY,
+  })
+  return group
+}
+
+function makeHeroTreeFallback(root: THREE.Group, x: number, z: number, rotationY = 0, targetHeight = 6.4) {
+  if (!placementClear(x, z, 1.05, 'tree')) return null
+  const build = activeBuild
+  if (!build) return null
+  const group = new THREE.Group()
+  group.name = 'hero-tree-fallback'
+  group.position.set(x, 0, z)
+  group.rotation.y = rotationY
+  group.userData.externalReplacement = 'heroTree'
+  group.userData.keepDynamic = true
+  group.userData.targetHeight = targetHeight
+  addCylinder(group, build.barkMaterial, 0, targetHeight * 0.3, 0, 0.22, 0.34, targetHeight * 0.6, 14)
+  for (const [ox, oy, oz, scale] of [
+    [0, targetHeight * 0.68, 0, 1.45],
+    [-1.2, targetHeight * 0.61, 0.3, 1.05],
+    [1.15, targetHeight * 0.63, -0.25, 1.12],
+    [-0.35, targetHeight * 0.78, 0.9, 0.96],
+    [0.45, targetHeight * 0.74, -0.85, 1],
+  ] as const) {
+    const core = addMesh(group, new THREE.IcosahedronGeometry(scale, 1), build.leafCoreMaterials[0], V3(ox, oy, oz), V3(1.2, 0.74, 1.08))
+    core.castShadow = true
+  }
+  root.add(group)
+  registerCollider(x, z, 0.55, 'tree', 3.8, targetHeight)
+  return group
+}
+
+function makeSeatingSetFallback(root: THREE.Group, x: number, z: number, rotationY = 0) {
+  if (!placementClear(x, z, 1.55, 'structure')) return null
+  const build = activeBuild
+  if (!build) return null
+  const group = new THREE.Group()
+  group.name = 'seating-set-fallback'
+  group.position.set(x, 0, z)
+  group.rotation.y = rotationY
+  group.userData.externalReplacement = 'seatingSet'
+  group.userData.keepDynamic = true
+  group.userData.targetHeight = 1.05
+  addBox(group, build.woodMaterial, 0, 0.72, 0, 1.8, 0.12, 0.82)
+  for (const [lx, lz] of [[-0.72, -0.27], [0.72, -0.27], [-0.72, 0.27], [0.72, 0.27]] as const) {
+    addBox(group, build.benchMetalMaterial, lx, 0.35, lz, 0.08, 0.7, 0.08)
+  }
+  for (const lx of [-1.22, 1.22]) {
+    addBox(group, build.woodMaterial, lx, 0.46, 0, 0.68, 0.1, 0.58)
+    addBox(group, build.woodMaterial, lx + Math.sign(lx) * 0.3, 0.78, 0, 0.08, 0.7, 0.58)
+  }
+  root.add(group)
+  registerCollider(x, z, 1.15, 'structure', 1.35, 1.05)
+  const cosine = Math.cos(rotationY)
+  const sine = Math.sin(rotationY)
+  for (const [index, localX] of [-0.82, 0.82].entries()) {
+    activeBuild?.seats.push({
+      id: `outdoor-chair-${activeBuild.seats.length}`,
+      label: 'Outdoor chair',
+      position: { x: x + cosine * localX, y: 0.46, z: z - sine * localX },
+      rotation: rotationY + (index === 0 ? Math.PI / 2 : -Math.PI / 2),
+    })
+  }
   return group
 }
 
@@ -1296,6 +1364,7 @@ export interface WorldEnvironment {
   signs: THREE.Sprite[]
   ambientResidents: number
   colliders: WorldCollider[]
+  seats: SeatInfo[]
   treeAudits: TreeAudit[]
   foliage: {
     cardMeshes: number
@@ -1675,6 +1744,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     textures,
     colliders: [],
     treeAudits: [],
+    seats: [],
     leafBuckets: [[], [], []],
     windUniforms,
     barkMaterial,
@@ -1723,7 +1793,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   sky.receiveShadow = false
   sky.renderOrder = -20
 
-  addCircle(root, grass, 0, 0, 0, 72, 192)
+  addCircle(root, grass, 0, 0, 0, WORLD_BOUNDS + 48, 256)
   addCircle(root, grassDark, -15, 0.008, 10, 7, 48)
   addCircle(root, grassDark, 14, 0.008, 8, 6, 48)
   addCircle(root, grassDark, -10.7, 0.009, -2.2, 6, 48)
@@ -1755,6 +1825,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addPathRibbon(root, path, [[39, 35], [48, 25], [54, 16], [56, 8]], 3.1)
   addPathRibbon(root, path, [[-38, -36], [-15, -45], [5, -51], [24, -58]], 3.0)
   addPathRibbon(root, path, [[2, 56], [18, 48], [30, 40], [39, 35]], 3.0)
+  addPathRibbon(root, path, [[2, 56], [-16, 61], [-38, 64], [-58, 65], [-68, 65]], 3.2)
+  addPathRibbon(root, path, [[24, -58], [40, -62], [56, -64], [67, -64]], 3.2)
   addGroundDensity(root)
 
   // Welcome plaza.
@@ -2375,6 +2447,46 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   makeBench(root, 30.6, -56.8, -1.2)
   makeBench(root, 18.4, -50.4, 0.8)
 
+  // Starfall Ridge: a wind-swept overlook with a stone beacon and night flowers.
+  const beaconStone = standardMaterial('#8b8579', 0.86)
+  addCircle(root, stone, -68, 0.07, 65, 3.4, 48)
+  addCylinder(root, beaconStone, -68, 0.72, 65, 0.68, 0.92, 1.44, 12)
+  addMesh(root, new THREE.OctahedronGeometry(0.58, 0), gold, V3(-68, 1.82, 65)).castShadow = true
+  for (let index = 0; index < 8; index++) {
+    const angle = index * Math.PI / 4
+    const radius = 4.2 + (index % 2) * 0.65
+    const standing = addMesh(root, new THREE.ConeGeometry(0.34 + (index % 3) * 0.08, 1.5 + (index % 2) * 0.45, 6), beaconStone, V3(-68 + Math.cos(angle) * radius, 0.72, 65 + Math.sin(angle) * radius))
+    standing.rotation.y = -angle
+    standing.castShadow = true
+  }
+  const starflower = standardMaterial('#c7b6dc', 0.9)
+  for (let index = 0; index < 28; index++) {
+    const angle = index * 2.39996
+    const radius = 2.1 + (index % 10) * 0.72
+    addMesh(root, new THREE.IcosahedronGeometry(0.065 + (index % 3) * 0.014, 0), index % 2 ? starflower : cream, V3(-68 + Math.cos(angle) * radius, 0.13, 65 + Math.sin(angle) * radius)).castShadow = false
+  }
+  makeBench(root, -64.5, 60.2, -0.65)
+  makeBench(root, -72.6, 69.2, 2.35)
+  lampLights.push(makeLamp(root, -75.4, 65.4))
+  for (const [x, z, scale] of [[-76, 59, 1.08], [-61, 69.5, 1.02], [-73, 73, 0.94]] as const) makeTree(root, x, z, scale, 2)
+
+  // Cedar Pass: a taller, cooler forest trail with logs and lantern stones.
+  const cedarBark = standardMaterial('#725844', 0.98)
+  for (const [x, z, length, yaw] of [[63.5, -59.5, 3.8, 0.5], [74.2, -68.7, 3.2, -0.7], [60.8, -66.4, 2.7, 1.1]] as const) {
+    const log = addCylinder(root, cedarBark, x, 0.25, z, 0.22, 0.28, length, 10)
+    log.rotation.z = Math.PI / 2
+    log.rotation.y = yaw
+    registerCollider(x, z, length * 0.36, 'structure', length * 0.42, 0.62)
+  }
+  for (const [x, z] of [[73.4, -59.3], [66.7, -69.1], [75.9, -66.2]] as const) {
+    addBox(root, stone, x, 0.32, z, 0.7, 0.64, 0.7)
+    addMesh(root, new THREE.SphereGeometry(0.16, 14, 10), new THREE.MeshBasicMaterial({ color: '#ffe6a1' }), V3(x, 0.71, z)).castShadow = false
+  }
+  makeBench(root, 63.2, -70.2, 0.35)
+  makeBench(root, 75.4, -58.1, -2.15)
+  lampLights.push(makeLamp(root, 60.2, -63.8))
+  for (const [x, z, scale] of [[62, -57.5, 1.15], [75, -71.5, 1.2], [78, -61, 1.08], [57.5, -68.5, 1.12], [70, -54.8, 0.98]] as const) makeTree(root, x, z, scale, 0)
+
   // Grove and background trees.
   addCircle(root, flatMaterial('#adc59d', 0.4), -15, 0.048, 10, 4.8, 48)
   for (const [x, z, scale, tone] of [
@@ -2396,6 +2508,13 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   makeBench(root, 3, 4.7, Math.PI, true)
   makeBench(root, -4, 2.7, Math.PI)
   makeBench(root, 4.8, 0.8, 0)
+  makeSeatingSetFallback(root, 12.5, 16.5, Math.PI)
+  makeSeatingSetFallback(root, 44.5, 29.2, Math.PI / 2)
+  makeSeatingSetFallback(root, -63.2, 68.2, 0.8)
+  makeSeatingSetFallback(root, 64.8, -68.2, -0.7)
+  makeHeroTreeFallback(root, -79, 70, 0.4, 6.8)
+  makeHeroTreeFallback(root, 78, -72, -0.6, 6.2)
+  makeHeroTreeFallback(root, -57, 69, 1.1, 7.2)
   for (const [x, z] of [[-6, 8], [6.2, 7.8], [-8.5, -6], [8.7, -6.7], [-14, 12.8], [15.5, 8.3], [0, -7.7], [0, 14.8], [-18, 16.8], [25, 22], [-17, -21], [25, -21], [-24, 15], [-31.5, -31.5], [31, -31.5], [-31, 31], [31, 31], [0, -35.8], [0, -51]]) {
     lampLights.push(makeLamp(root, x, z))
   }
@@ -2418,6 +2537,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ['LAVENDER FARM', -48.1, 7.9, 0],
     ['SUNRISE TERRACE', 47.9, 12.3, 0],
     ['CRYSTAL FALLS', 16.1, -50.8, 0],
+    ['STARFALL RIDGE', -61.5, 62.2, 0.72],
+    ['CEDAR PASS', 61.7, -60.8, -0.65],
   ] as const) signs.push(makeSign(root, label, x, z, yaw))
 
   // POI rings are intentionally subtle; they are mostly guide markers for the map and demo.
@@ -2556,8 +2677,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   // Faint backdrop hills keep the horizon from feeling like an empty plane.
   for (const [x, z, scale, color] of [
     [-84, -56, 15.5, '#8eaa85'], [-34, -82, 17.2, '#9ab58e'], [24, -86, 16.2, '#87a57f'], [82, -54, 15.4, '#8eaa85'],
-    [-88, 10, 15.2, '#9ab48a'], [87, 14, 15.4, '#8eaa85'], [-64, 74, 15.8, '#8faa86'], [63, 77, 16.1, '#91ad87'], [0, 88, 16.5, '#8fa88a'],
-    [-45, -78, 11.8, '#a4ba94'], [62, -72, 12.2, '#9ab28c'], [72, 43, 12.5, '#9eb691'],
+    [-91, 10, 15.2, '#9ab48a'], [91, 14, 15.4, '#8eaa85'], [-89, 82, 15.8, '#8faa86'], [82, 92, 16.1, '#91ad87'], [0, 96, 16.5, '#8fa88a'],
+    [-48, 92, 11.8, '#a4ba94'], [84, -91, 12.2, '#9ab28c'], [91, 43, 12.5, '#9eb691'],
   ] as const) {
     const hill = addMesh(
       root,
@@ -2624,6 +2745,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ambientResidents,
     colliders: build.colliders,
     treeAudits: build.treeAudits,
+    seats: build.seats,
     foliage,
     bakedGroundAo,
     textureResolution: TEXTURE_SIZE,

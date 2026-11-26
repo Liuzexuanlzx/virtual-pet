@@ -4,7 +4,7 @@ This audit is intentionally critical. Feature count cannot substitute for commer
 
 ## Current Comparison
 
-| v4 — fused Blender characters | v5 — 20 zones, batching, and LOD |
+| v4 — fused Blender characters | v6 — 22 zones, open-source hero props, batching, and sit interactions |
 |---|---|
 | ![World v4](screenshots/world-v4.jpg) | ![World v5](screenshots/world-v5.png) |
 
@@ -62,7 +62,7 @@ The character capture test reported `fallbackVisible: false` and all 14 expected
 
 ## Improvements in the Current Build
 
-- The world now includes 20 zones across roughly 136 m.
+- The world now includes 22 zones across roughly 168 m.
 - Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls were added.
 - Static scenery batches by material, so trees, rocks, fences, and decorations no longer require hundreds of independent draw calls.
 - The shadow camera follows the player and covers only the near field.

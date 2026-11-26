@@ -20,8 +20,12 @@ External art is used selectively. It improves close-range material quality witho
 | Painted Wooden Bench | Kirill Sannikov | 2 plaza/rest hero benches | 630 | 7.61 MiB | 3 x 2K PBR |
 | Street Lamp 01 | Josh Dean | 5 fountain-area lamps | 30,610 | 1.52 MiB | 3 x 1K PBR |
 | Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 5.68 MiB | 3 x 2K PBR |
+| Island Tree 02 | Rob Tuytel, Rico Cilliers | 3 hero trees in the expanded north-west and south-east zones | 57,151 | 6.42 MiB | 9 x 1K PBR |
+| Outdoor Table Chair Set 01 | James Ray Cock | 1 plaza/market seating set | 9,828 | 0.86 MiB | 6 x 1K PBR |
 
 The lamp and rock are hero assets because their silhouette or surface response is visible from the main first-person route. Ordinary benches, rocks, and lamps outside those focal areas continue to use batched procedural geometry.
+
+`Island Tree 02` is downloaded at roughly 1.76 million source polygons and simplified during ingestion to about 57k runtime triangles. It is used only as a hero-tree replacement; the surrounding forest remains instanced procedural geometry.
 
 ## Rejected Candidates
 

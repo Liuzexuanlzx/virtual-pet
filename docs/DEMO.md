@@ -18,7 +18,7 @@
 
 - Return Home and select **Take Momo outside**.
 - On the entry screen, identify:
-  - 20 garden zones;
+  - 22 garden zones;
   - 16 resident groups;
   - current Fullness / Energy / readiness;
   - `Outfit + care synced`;
@@ -27,7 +27,7 @@
 
 ## 1:20–2:10 — World, Camera, and Pet State
 
-- Point out the 136 m shared world and first-person default.
+- Point out the 168 m shared world and first-person default.
 - Click the canvas to capture the pointer, then use `V` to show third person.
 - Show the Blender-skinned player, pet accessory, gaze, and footstep particles.
 - Open the volume button to demonstrate procedural wind and birds.
@@ -52,7 +52,7 @@
 ## 3:00–3:50 — Map and Exploration
 
 - Open the map with `M`.
-- Show the 20 zones, POIs, and player/pet markers.
+- Show the 22 zones, POIs, and player/pet markers.
 - Point out desaturated undiscovered areas and Field Notes progress.
 - Select **Fetch field** and show the waypoint line.
 - Use **Demo travel** to reach Play Garden.

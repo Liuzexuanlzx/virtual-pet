@@ -54,7 +54,7 @@ For the current account and password decision, see [Identity And Password Manage
 
 ### 3. One persistent shared world
 
-- **20 zones across roughly 136 m**, with no user-visible room list or room code.
+- **22 zones across roughly 168 m**, including Starfall Ridge and Cedar Pass, with no user-visible room list or room code.
 - **16 groups of deterministic residents** patrol from a shared clock, so tabs do not generate different worlds.
 - Regional content includes Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls.
 - WebSocket is the primary multiplayer transport. Same-origin BroadcastChannel remains a browser-only fallback.
@@ -97,6 +97,7 @@ For the current account and password decision, see [Identity And Password Manage
 - World rendering keeps adaptive real-time resolution while the photo action renders a true 3840x2160 PNG.
 - Crystal Falls uses a dynamic water-ribbon shader, foam, looping mist, and layered rock forms.
 - Selected CC0 Poly Haven hero props add authored PBR detail to two plaza/rest benches, five fountain-area lamps, and six pond/lake bank rocks. Benches and rocks use 2K texture sets; the 30k-triangle lamp remains at 1K.
+- Three hero trees use a decimated CC0 Poly Haven `Island Tree 02` model (1.76M source polygons reduced to about 57k), and one authored outdoor table/chair set adds usable seating without replacing the identity characters.
 - Static environment surfaces keep their albedo, normal and bump texture detail but use cheaper Lambert lighting; solid-color props are packed into shared vertex-color batches. Characters and external hero assets keep PBR response.
 - Deterministic residents, perched birds, and small environmental props add life without desynchronizing clients.
 - Static meshes batch by material, reducing draw calls for trees, rocks, fences, and decorations.
@@ -116,6 +117,14 @@ For the current account and password decision, see [Identity And Password Manage
 - Users can choose Auto, Detail or Performance quality; the choice persists and controls DPR, shadows, Bloom and Sharpening.
 - `/health` serves JSON readiness/configuration and `/metrics` serves Prometheus text metrics.
 
+### 9. Seats, taller trees and the expanded meadow
+
+- Benches and authored outdoor chairs expose contextual `Sit` / `Stand up` actions with the `E` shortcut.
+- Seated players use the Blender `Sit` clip, a lower camera, and a pet waiting position beside the seat; movement stands the player automatically.
+- World size increased from roughly 136 m to 168 m with Starfall Ridge and Cedar Pass, extending paths, lighting, flowers, colliders and POIs.
+- Broadleaf trees are taller and wider, while three hero trees use a decimated CC0 Poly Haven scan and outdoor furniture uses a CC0 authored table/chair set.
+- Home-only pillow/base nodes are removed recursively in World and the pet ground aura/shadow is contact-sized rather than a portable mat.
+
 ## Controls
 
 | Action | Input |
@@ -125,6 +134,7 @@ For the current account and password decision, see [Identity And Password Manage
 | Look | Click the canvas and move the mouse, or drag |
 | Release pointer | `Esc` |
 | Toggle first/third person | `V` or the view button |
+| Sit / stand near a seat | `E` or the contextual seat button |
 | Player/pet actions | Action buttons or `1–6` |
 | Third-person zoom | Mouse wheel |
 | Select player/pet | Click a model or use Nearby |
@@ -183,7 +193,7 @@ src/
     World.tsx                   Entry, HUD, chat, interactions, map, demo tools
   components/
     WorldCanvas.tsx             React ↔ Three.js lifecycle
-    WorldMap.tsx                20-zone map, minimap, discovery, POIs
+    WorldMap.tsx                22-zone map, minimap, discovery, POIs
   world/
     petWellbeing.ts             Home → World care-state derivation
     useWorldDiscovery.ts        Discovery progress and persistence
@@ -236,6 +246,8 @@ Rendering and character decisions are also documented in [docs/REALTIME-3D-RESEA
 ## Deployment, Identity, and Capacity
 
 The recommended low-cost hosting topology, measured capacity, stability checklist, GitHub OAuth strategy, minimal Postgres schema, and multi-agent simulation decision are documented in [docs/DEPLOYMENT-AND-IDENTITY.md](docs/DEPLOYMENT-AND-IDENTITY.md).
+
+The included static-web + WebSocket-server container topology and reverse-proxy configuration are documented in [docs/CONTAINER-DEPLOYMENT.md](docs/CONTAINER-DEPLOYMENT.md).
 
 In short: host the Vite client as static files, run the WebSocket server as a separate persistent Node process, keep guest mode for demos, add GitHub OAuth plus managed Postgres when accounts are needed, and keep LLM agents off the authoritative frame loop.
 

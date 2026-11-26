@@ -18,6 +18,7 @@ import {
   type PeerPresence,
   type PetMood,
   type PetWellbeing,
+  type SeatInfo,
   type SelectedEntity,
   type Vec3,
   type WeatherMode,
@@ -89,6 +90,7 @@ interface PlayerEntity {
   remoteDuration: number
   lastPresenceAt: number
   collisionRadius: number
+  seatedSeat: SeatInfo | null
 }
 
 interface PetEntity {
@@ -373,7 +375,7 @@ export class WorldScene {
   private windLeaves: WindLeaf[] = []
   private nextWindGustAt = performance.now() + 7000
   private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
-  private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0 }
+  private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0, heroTree: 0, seatingSet: 0 }
   private detailedPlayerIds = new Set<string>()
   private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
@@ -533,6 +535,8 @@ export class WorldScene {
         bench: [],
         heroLamp: [],
         heroRock: [],
+        heroTree: [],
+        seatingSet: [],
       }
       this.environment.root.traverse(object => {
         const role = object.userData.externalReplacement as keyof ExternalWorldProps | undefined
@@ -629,6 +633,7 @@ export class WorldScene {
       remoteDuration: 0.18,
       lastPresenceAt: 0,
       collisionRadius: config.isLocal ? 0.34 : 0.32,
+      seatedSeat: null,
     }
     this.players.set(config.id, entity)
     if (config.isLocal) this.ensureAnimatedPlayer(entity)
@@ -654,14 +659,14 @@ export class WorldScene {
     group.userData.entityType = 'pet'
     group.userData.ownerId = config.ownerId
     group.userData.allowPetting = config.allowPetting
-    const shadow = makeSoftShadow(1.05, 0.68, 0.2)
+    const shadow = makeSoftShadow(0.76, 0.48, 0.18)
     shadow.position.y = 0.015
     shadow.castShadow = false
     shadow.receiveShadow = false
     group.add(shadow)
     const aura = new THREE.Mesh(
-      new THREE.RingGeometry(0.43, 0.51, 40),
-      new THREE.MeshBasicMaterial({ color: config.custom.color, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false }),
+      new THREE.RingGeometry(0.24, 0.28, 32),
+      new THREE.MeshBasicMaterial({ color: config.custom.color, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }),
     )
     aura.rotation.x = -Math.PI / 2
     aura.position.y = 0.028
@@ -1102,6 +1107,7 @@ export class WorldScene {
 
   debugState() {
     const treeAudits = this.environment.treeAudits
+    const localSeatPlayer = this.players.get(this.localPlayerId)
     const bareTrunks = treeAudits.filter(tree => (
       tree.canopyCoreCount < 2 || tree.canopyBottom > tree.trunkTop + 0.18
     ))
@@ -1207,6 +1213,11 @@ export class WorldScene {
         animatedPlayers: [...this.players.values()].filter(player => !!player.animated).length,
         maxPlayers: DETAILED_PLAYER_BUDGET,
         maxPets: DETAILED_PET_BUDGET,
+      },
+      seats: {
+        total: this.environment.seats.length,
+        nearby: localSeatPlayer?.seatedSeat ? null : localSeatPlayer ? this.nearestSeat(localSeatPlayer.group.position) : null,
+        seated: localSeatPlayer?.seatedSeat ?? null,
       },
       windLeaves: this.windLeaves.length,
       effects: this.effects.length,
@@ -1525,10 +1536,57 @@ export class WorldScene {
     this.spawnHearts(pet.group.position, 2)
   }
 
+  private nearestSeat(position: THREE.Vector3, maxDistance = 2.2) {
+    let nearest: SeatInfo | null = null
+    let nearestDistance = maxDistance
+    for (const seat of this.environment.seats) {
+      const distance = Math.hypot(position.x - seat.position.x, position.z - seat.position.z)
+      if (distance >= nearestDistance) continue
+      nearest = seat
+      nearestDistance = distance
+    }
+    return nearest
+  }
+
+  toggleNearestSeat() {
+    const player = this.players.get(this.localPlayerId)
+    if (!player) return false
+    if (player.seatedSeat) {
+      player.seatedSeat = null
+      player.group.position.y = 0
+      player.action = 'idle'
+      player.actionUntil = 0
+      this.resolvePosition(player.group.position, player.collisionRadius)
+      player.target.copy(player.group.position)
+      return false
+    }
+    const seat = this.nearestSeat(player.group.position)
+    if (!seat) return false
+    player.seatedSeat = seat
+    player.group.position.set(seat.position.x, seat.position.y, seat.position.z)
+    player.group.rotation.y = seat.rotation
+    player.target.copy(player.group.position)
+    player.action = 'sit'
+    player.actionUntil = Number.POSITIVE_INFINITY
+    this.cameraYaw = this.viewMode === 'third' ? seat.rotation : seat.rotation + Math.PI
+    this.cameraPitch = Math.max(this.cameraPitch, 0.22)
+    if (this.viewMode === 'third') this.cameraDistance = Math.max(this.cameraDistance, 6.8)
+    this.localVelocity.set(0, 0, 0)
+    this.localMoving = false
+    this.localRunning = false
+    const pet = this.pets.get(this.localPetId)
+    if (pet) {
+      pet.target.set(seat.position.x + 1.15, 0, seat.position.z + 0.65)
+      this.resolvePosition(pet.target, pet.collisionRadius)
+    }
+    return true
+  }
+
   correctLocalPosition(playerPosition: Vec3, petPosition: Vec3, zoneId: string) {
     const player = this.players.get(this.localPlayerId)
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
+    player.seatedSeat = null
     player.group.position.copy(vec(playerPosition))
     this.resolvePosition(player.group.position, player.collisionRadius)
     player.target.copy(player.group.position)
@@ -2003,6 +2061,19 @@ export class WorldScene {
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) direction.sub(right)
     const hasInput = direction.lengthSq() > 0
     const wantsRun = hasInput && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'))
+    if (player.seatedSeat && hasInput) {
+      player.seatedSeat = null
+      player.group.position.y = 0
+      player.actionUntil = 0
+      this.resolvePosition(player.group.position, player.collisionRadius)
+    }
+    if (player.seatedSeat) {
+      player.action = 'sit'
+      player.actionUntil = Number.POSITIVE_INFINITY
+      player.zoneId = zoneAt(plain(player.group.position)).id
+      player.target.copy(player.group.position)
+      return
+    }
     if (hasInput) direction.normalize()
     const targetVelocity = hasInput ? direction.clone().multiplyScalar(wantsRun ? 6.6 : 3.9) : new THREE.Vector3()
     const response = hasInput ? (wantsRun ? 9.5 : 12) : 18
@@ -2157,7 +2228,7 @@ export class WorldScene {
     const isWaving = entity.action === 'wave'
     const isPetting = entity.action === 'pet'
     const isCheering = entity.action === 'cheer' || entity.action === 'dance'
-    if (now > entity.actionUntil && !['idle', 'walk', 'run'].includes(entity.action)) {
+    if (!entity.seatedSeat && now > entity.actionUntil && !['idle', 'walk', 'run'].includes(entity.action)) {
       entity.action = 'idle'
       entity.actionUntil = 0
     }
@@ -2180,6 +2251,7 @@ export class WorldScene {
       else if (entity.action === 'cheer' || entity.action === 'trick') clip = 'Cheer'
       else if (entity.action === 'point') clip = 'Point'
       else if (entity.action === 'throw') clip = 'Throw'
+      else if (entity.action === 'sit') clip = 'Sit'
       else if (isPetting) clip = 'Pet'
       else if (isWaving) clip = 'Wave'
       else if (entity.action === 'play') clip = 'Play'
@@ -2236,6 +2308,18 @@ export class WorldScene {
       for (const arm of entity.avatar.arms) {
         arm.upper.rotation.x = -0.1
         arm.upper.rotation.z = arm === entity.avatar.arms[1] ? -2.05 : 2.05
+      }
+    }
+    if (entity.action === 'sit') {
+      for (const leg of entity.avatar.legs) {
+        leg.upper.rotation.x = -1.25
+        leg.lower.rotation.x = 1.35
+      }
+      entity.avatar.torso.position.y = 0.63
+      for (const arm of entity.avatar.arms) {
+        arm.upper.rotation.x = 0.28
+        arm.upper.rotation.z = arm === entity.avatar.arms[1] ? -0.18 : 0.18
+        arm.lower.rotation.x = -0.45
       }
     }
 
@@ -2318,7 +2402,10 @@ export class WorldScene {
         const playerMoving = localPlayer.action === 'walk' || localPlayer.action === 'run'
         if (playerMoving) pet.busyUntil = 0
         const busy = pet.busyUntil > nowMs
-        if (firstPerson) {
+        if (localPlayer.seatedSeat) {
+          desired.set(localPlayer.seatedSeat.position.x + 1.15, 0, localPlayer.seatedSeat.position.z + 0.65)
+          pet.action = pet.group.position.distanceTo(desired) < 0.2 ? 'idle' : 'walk'
+        } else if (firstPerson) {
           const orbit = Math.sin(this.clock.elapsedTime * 0.42 + hashId(pet.id) * 0.001) * 0.14
           const forward = pet.wellbeing.sleeping
             ? FIRST_PERSON_PET_FORWARD - 1.0
@@ -2436,8 +2523,8 @@ export class WorldScene {
         this.spawnDust(foot, pet.custom.color, 1)
       }
       const auraMaterial = pet.aura.material as THREE.MeshBasicMaterial
-      auraMaterial.opacity = 0.15 + Math.sin(this.clock.elapsedTime * 2.2 + pet.wanderAt * 0.0002) * 0.06 + (pet.mood === 'excited' ? 0.08 : 0)
-      const auraScale = 1 + Math.sin(this.clock.elapsedTime * 2.5 + pet.wanderAt * 0.0002) * 0.07
+      auraMaterial.opacity = 0.08 + Math.sin(this.clock.elapsedTime * 2.2 + pet.wanderAt * 0.0002) * 0.035 + (pet.mood === 'excited' ? 0.035 : 0)
+      const auraScale = 1 + Math.sin(this.clock.elapsedTime * 2.5 + pet.wanderAt * 0.0002) * 0.04
       pet.aura.scale.setScalar(auraScale)
       if (nowMs > pet.moodParticleAt && petDistance < 14) {
         pet.moodParticleAt = nowMs + 4300 + Math.random() * 4200
@@ -2618,7 +2705,9 @@ export class WorldScene {
     let safeT = 1
     const segmentRadius = Math.sqrt(denominator) * 0.5 + 4
     const cameraCandidates = this.collisionGrid.near((target.x + desired.x) * 0.5, (target.z + desired.z) * 0.5, segmentRadius)
+    const seated = this.players.get(this.localPlayerId)?.seatedSeat
     for (const collider of cameraCandidates) {
+      if (seated && (collider.kind === 'bench' || collider.kind === 'structure') && Math.hypot(collider.x - seated.position.x, collider.z - seated.position.z) < 2.4) continue
       if (!collider.height || collider.height < 0.2) continue
       const radius = collider.cameraRadius ?? collider.radius + 0.25
       const ox = target.x - collider.x
@@ -2646,13 +2735,14 @@ export class WorldScene {
     }
 
     if (this.viewMode === 'first') {
-      this.walkBobPhase += dt * (this.localRunning ? 13 : this.localMoving ? 7.8 : 1.5)
-      const stride = this.localRunning ? 1.5 : this.localMoving ? 1 : 0.12
+      const seated = !!player.seatedSeat
+      this.walkBobPhase += seated ? 0 : dt * (this.localRunning ? 13 : this.localMoving ? 7.8 : 1.5)
+      const stride = seated ? 0 : this.localRunning ? 1.5 : this.localMoving ? 1 : 0.12
       const bobY = Math.sin(this.walkBobPhase * 2) * 0.028 * stride + Math.sin(this.clock.elapsedTime * 1.25) * 0.0025
       const bobX = Math.sin(this.walkBobPhase) * 0.018 * stride
       const right = new THREE.Vector3(Math.cos(player.group.rotation.y), 0, -Math.sin(player.group.rotation.y))
       const eye = player.group.position.clone()
-        .add(new THREE.Vector3(0, 1.64 + bobY, 0))
+        .add(new THREE.Vector3(0, (seated ? 0.9 : 1.64) + bobY, 0))
         .addScaledVector(right, bobX)
       eye.addScaledVector(new THREE.Vector3(Math.sin(player.group.rotation.y), 0, Math.cos(player.group.rotation.y)), 0.04)
       this.camera.position.lerp(eye, Math.min(1, dt * 18))
@@ -2669,7 +2759,7 @@ export class WorldScene {
       return
     }
 
-    const target = player.group.position.clone().add(new THREE.Vector3(0, 1.25, 0))
+    const target = player.group.position.clone().add(new THREE.Vector3(0, player.seatedSeat ? 0.78 : 1.25, 0))
     const horizontal = Math.cos(this.cameraPitch) * this.cameraDistance
     const desired = target.clone().add(new THREE.Vector3(
       Math.sin(this.cameraYaw) * horizontal,
@@ -2832,6 +2922,8 @@ export class WorldScene {
       entities,
       fps: this.fps,
       nearbyCount,
+      nearbySeat: local.seatedSeat ? null : this.nearestSeat(local.group.position),
+      seatedSeat: local.seatedSeat,
     })
     if (this.selectedId) this.setSelected(this.selectedId)
   }

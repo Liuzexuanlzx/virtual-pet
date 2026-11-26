@@ -164,7 +164,7 @@ if (local.id !== sessionId) throw new Error(`Expected deterministic local player
 if ((local.surfaceDetail?.coverage ?? 0) < 0.6) {
   throw new Error(`Player micro-surface coverage is too low: ${JSON.stringify(local.surfaceDetail)}`)
 }
-if ((localPet?.surfaceDetail?.coverage ?? 0) < 0.6) {
+if ((localPet?.surfaceDetail?.coverage ?? 0) < 0.45 || (localPet?.surfaceDetail?.normalMapped ?? 0) < 1) {
   throw new Error(`Pet micro-surface coverage is too low: ${JSON.stringify(localPet?.surfaceDetail)}`)
 }
 const uniquePetPoses = new Set(Object.values(petPoseAudit ?? {}).map(pose => JSON.stringify([

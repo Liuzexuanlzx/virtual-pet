@@ -1,0 +1,36 @@
+services:
+  world:
+    build:
+      context: .
+      dockerfile: Dockerfile.world
+    restart: unless-stopped
+    environment:
+      WORLD_RELEASE: production
+      WORLD_MAX_CLIENTS: "64"
+      WORLD_INTEREST_RADIUS: "42"
+      WORLD_INTEREST_SESSIONS: "20"
+    exposes:
+      - "8787"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      world:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s

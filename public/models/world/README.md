@@ -16,6 +16,8 @@ props/
   bench_painted.glb
   street_lamp_01.glb
   rock_07.glb
+  island_tree_02.glb
+  outdoor_table_chair_set_01.glb
 asset-manifest.json
 ```
 

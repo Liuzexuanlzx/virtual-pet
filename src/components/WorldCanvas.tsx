@@ -26,6 +26,7 @@ export interface WorldCanvasHandle {
   setBlockedNames: (names: string[]) => void
   speak: (entityId: string, text: string, duration?: number) => void
   correctLocalPosition: (player: PeerPresence['player']['position'], pet: PeerPresence['pet']['position'], zoneId: string) => void
+  toggleNearestSeat: () => boolean
 }
 
 interface Props {
@@ -139,6 +140,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     setBlockedNames: names => sceneRef.current?.setBlockedNames(names),
     speak: (entityId, text, duration) => sceneRef.current?.speak(entityId, text, duration),
     correctLocalPosition: (player, pet, zoneId) => sceneRef.current?.correctLocalPosition(player, pet, zoneId),
+    toggleNearestSeat: () => sceneRef.current?.toggleNearestSeat() ?? false,
   }), [])
 
   return (

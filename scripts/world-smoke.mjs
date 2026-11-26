@@ -92,7 +92,7 @@ if (typeof fullnessBefore !== 'number' || typeof fullnessAfter !== 'number' || f
 await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
 await pageA.getByLabel('Your meadow name').waitFor({ state: 'visible', timeout: 20000 })
 const entryText = await pageA.locator('body').innerText()
-if (!entryText.includes('20') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 20-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
+if (!entryText.includes('22') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 22-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
 if (!entryText.includes('Guest preview: no account or password required')) throw new Error('Guest identity and password policy is not visible before entry.')
 await capture(pageA, '01-entry.png', true)
 await enter(pageA, 'Mia')
@@ -109,7 +109,7 @@ try {
   await pageA.waitForFunction(() => {
     const props = window.__virtualPetWorldScene?.debugState().externalProps
     return props?.status === 'loaded' && props.counts.bench >= 2 && props.counts.bench <= 16 &&
-      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4
+      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4 && props.counts.heroTree >= 1 && props.counts.seatingSet >= 1
   }, null, { timeout: 20000 })
 } catch {
   const diagnostics = await pageA.evaluate(() => window.__virtualPetWorldScene?.debugState().externalProps)
@@ -128,6 +128,17 @@ if (!localPlayer?.joints || localPlayer.joints.boneCount < 45 || localPlayer.joi
 if (!localPet?.joints || localPet.joints.source !== 'home-model' || localPet.joints.meshes < 1 || localPet.visualSource !== 'home') {
   throw new Error(`Home-matched pet contract failed: ${JSON.stringify(localPet?.joints)}`)
 }
+const homePadMeshes = await pageA.evaluate(() => {
+  const scene = window.__virtualPetWorldScene
+  const pet = [...scene.pets.values()].find(candidate => candidate.isLocal)
+  const leaks = []
+  pet?.model.traverse(object => {
+    if (!object.isMesh || !object.visible) return
+    if (/pillow|floor.?pad|base.?pad|cushion/i.test(object.name)) leaks.push(object.name)
+  })
+  return leaks
+})
+if (homePadMeshes.length) throw new Error(`Home-only pad leaked into World: ${JSON.stringify(homePadMeshes)}`)
 const footReferenceDrift = Math.max(
   Math.abs((localPlayer?.lowestFootHeight ?? 0) - (localPlayer?.footReferenceHeight ?? 0)),
   Math.abs((localPet?.lowestFootHeight ?? 0) - (localPet?.footReferenceHeight ?? 0)),
@@ -162,12 +173,46 @@ if (firstView.environment.textureResolution < 1024 || firstView.environment.shad
 if (firstView.detailBudgets.players > firstView.detailBudgets.maxPlayers || firstView.detailBudgets.pets > firstView.detailBudgets.maxPets) {
   throw new Error(`Actor detail budgets were exceeded: ${JSON.stringify(firstView.detailBudgets)}`)
 }
+if (firstView.seats.total < 10) throw new Error(`Too few interactive seats were registered: ${JSON.stringify(firstView.seats)}`)
 if (firstView.environment.shoreFoam < 3 || firstView.environment.waterRipples < 6 || firstView.environment.waterBumpScale <= 0) {
   throw new Error(`Dynamic water layers are incomplete: ${JSON.stringify(firstView.environment)}`)
 }
 const windLeavesSpawned = await pageA.evaluate(() => window.__virtualPetWorldScene.debugWindGust())
 if (windLeavesSpawned < 10) throw new Error(`Wind gust spawned too few leaves: ${windLeavesSpawned}`)
 await pageA.waitForFunction(expected => window.__virtualPetWorldScene.debugState().windLeaves >= expected, Math.min(10, windLeavesSpawned), { timeout: 3000 })
+const seatSetup = await pageA.evaluate(() => {
+  const scene = window.__virtualPetWorldScene
+  const seat = scene.environment.seats[0]
+  const player = scene.players.get(scene.localPlayerId)
+  if (!seat || !player) return null
+  const original = { x: player.group.position.x, y: player.group.position.y, z: player.group.position.z }
+  player.group.position.set(seat.position.x, 0, seat.position.z + 1.2)
+  player.target.copy(player.group.position)
+  return { original, seatId: seat.id }
+})
+await pageA.getByRole('button', { name: /Sit on/i }).waitFor({ state: 'visible', timeout: 3000 })
+await pageA.getByRole('button', { name: /Sit on/i }).click()
+await pageA.waitForFunction(id => {
+  const state = window.__virtualPetWorldScene.debugState()
+  return state.seats.seated?.id === id && state.players.find(player => player.local)?.action === 'sit'
+}, seatSetup?.seatId, { timeout: 3000 })
+const seatedState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
+const seatAudit = {
+  seatedId: seatedState.seats.seated?.id ?? null,
+  seatedAction: seatedState.players.find(player => player.local)?.action,
+  seatedY: seatedState.players.find(player => player.local)?.position.y,
+  total: seatedState.seats.total,
+}
+if (!seatSetup || !seatAudit.seatedId || seatAudit.seatedAction !== 'sit' || seatAudit.seatedY < 0.3) {
+  throw new Error(`Seat interaction failed: ${JSON.stringify(seatAudit)}`)
+}
+await pageA.getByRole('button', { name: /Stand up/i }).click()
+await pageA.evaluate(original => {
+  const scene = window.__virtualPetWorldScene
+  const player = scene.players.get(scene.localPlayerId)
+  player.group.position.set(original.x, original.y, original.z)
+  player.target.copy(player.group.position)
+}, seatSetup.original)
 const initialOverlaps = firstView.players.filter(player => player.visible && typeof player.staticClearance === 'number' && player.staticClearance < -0.045)
 if (initialOverlaps.length) throw new Error(`Residents spawned inside static colliders: ${JSON.stringify(initialOverlaps.map(player => ({ name: player.name, clearance: player.staticClearance })))}`)
 const initialPetOverlaps = firstView.pets.filter(pet => pet.visible && typeof pet.staticClearance === 'number' && pet.staticClearance < -0.045)
@@ -417,7 +462,7 @@ const nightState = await pageA.evaluate(() => window.__virtualPetWorldScene.debu
 if (!nightState.environment.firefliesVisible || nightState.environment.rainVisible) {
   throw new Error(`Night weather did not switch to the expected effects: ${JSON.stringify(nightState.environment)}`)
 }
-if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 20) {
+if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 22) {
   throw new Error(`Night lighting or POI coverage is invalid: ${JSON.stringify(nightState.environment)}`)
 }
 if (nightState.environment.ambientResidents < 7) throw new Error(`Static ambient residents are missing: ${nightState.environment.ambientResidents}`)
@@ -518,6 +563,8 @@ console.log(JSON.stringify({
     externalProps: firstView.externalProps,
     petLinkSpecies: petLinkAudit.length,
     petMotionStyles: motionStyles,
+    seatInteraction: seatAudit,
+    homePadMeshes,
     surfaceDetail: firstView.environment.surfaceDetail,
     petCameraDistance: followedPet.distanceToCamera,
     petCatchUpBoost: boostedPet.catchUpBoost,
