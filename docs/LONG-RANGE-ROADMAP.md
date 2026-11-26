@@ -115,7 +115,7 @@ The estimates below assume a small team of 3–5 people. A single part-time deve
 Deliverables:
 
 - One golden-path demo with a fixed camera route.
-- Automated p50/p95 frame-time, draw-call, triangle and load-time capture.
+- Automated p50/p95 frame-time, draw-call, triangle, load-time and payload-size capture.
 - Asset inventory with source, license, LOD count, texture dimensions and fallback.
 - A written decision on minimum desktop and mobile device classes.
 - Freeze new zone count until the budget is stable.

@@ -423,7 +423,13 @@ const selectedCard = pageA.locator('aside').filter({ hasText: 'Nearby companion'
 const selectedText = await selectedCard.innerText()
 if (!selectedText.includes('Ready to say hello')) throw new Error(`Closest companion was not within interaction range: ${selectedText}`)
 await capture(pageA, '05-selected.png')
-await selectedCard.getByRole('button', { name: 'Pet', exact: true }).click()
+const petButton = selectedCard.getByRole('button', { name: 'Pet', exact: true })
+for (let attempt = 0; attempt < 30; attempt++) {
+  if (await petButton.isEnabled()) break
+  await pageA.waitForTimeout(250)
+}
+if (!(await petButton.isEnabled())) throw new Error(`Remote companion stayed busy: ${selectedText}`)
+await petButton.click()
 await pageA.getByText(/You gently pet/i).first().waitFor({ state: 'visible' })
 await pageA.waitForFunction(() => window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.activeClip === 'Pet', null, { timeout: 2500 })
 await pageA.waitForTimeout(450)

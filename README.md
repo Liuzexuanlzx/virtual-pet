@@ -154,6 +154,7 @@ npm run lint
 npm run check:data
 npm run build
 npm run validate:assets
+npm run check:payload
 npm run smoke:world
 npm run smoke:character
 npm run smoke:resolution
@@ -173,6 +174,7 @@ npm run smoke:load
 - `check:english`: rejects CJK text in tracked source, documentation, UI strings, and repository-facing configuration.
 - `check:data`: validates zone, POI, resident, route, map, weather, and chat contracts.
 - `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K/2K textures, Meshopt compression, triangle limits and per-role file-size budgets for external props.
+- `check:payload`: enforces public/model, public and production dist size budgets so asset growth cannot silently increase user download cost.
 - `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
 - `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, speech, dual-browser chat, weather, shared activity, and true 4K capture.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.

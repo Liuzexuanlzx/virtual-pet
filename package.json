@@ -15,6 +15,8 @@
     "assets:mouths": "node scripts/generate-mouths.mjs",
     "assets:optimize": "node scripts/optimize-models.mjs",
     "assets:external": "node scripts/fetch-external-assets.mjs && npm run assets:optimize",
+    "assets:textures": "node scripts/compress-textures.mjs",
+    "assets:textures:props": "node scripts/compress-textures.mjs public/models/world/props",
     "validate:assets": "node scripts/validate-world-assets.mjs",
     "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs",
     "smoke:character": "node scripts/character-smoke.mjs",
@@ -35,7 +37,8 @@
     "check:rest": "node scripts/check-rest.mjs",
     "check:hygiene": "node scripts/check-repo-hygiene.mjs",
     "check:compression": "node scripts/optimize-models.mjs --check",
-    "verify": "npm run check:english && npm run lint && npm run check:data && npm run check:hunger && npm run check:hygiene && npm run check:compression && npm run build && npm run validate:assets",
+    "check:payload": "node scripts/check-payload-budget.mjs",
+    "verify": "npm run check:english && npm run lint && npm run check:data && npm run check:hunger && npm run check:hygiene && npm run check:compression && npm run build && npm run validate:assets && npm run check:payload",
     "check:data": "node scripts/check-world-data.mjs"
   },
   "dependencies": {

@@ -90,6 +90,7 @@ Visual acceptance is more cautious. The current contact sheet shows:
 | First-person hand normal-mapped materials | 4 / 8 |
 | World normal-mapped materials | 23 / 81 (28.4%) |
 | External CC0 assets | 6, including Fern 02 |
+| External texture payload | Color/ORM WebP; normals JPEG; about 22MB public payload |
 | Static environment probe | enabled / 4 bakes during weather sweep |
 | Water depth layer / opacity | enabled / 0.80 |
 | Environment mesh budget | 308 meshes |

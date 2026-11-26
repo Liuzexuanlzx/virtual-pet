@@ -54,6 +54,7 @@ npm run validate:assets
 - External props load asynchronously after the fog and collision layout are ready.
 - A failed request leaves the procedural fallback untouched.
 - External meshes cast and receive shadows and use anisotropic 1K/2K textures according to their measured role budget.
+- WebP is used for color/ORM textures where it reduces payload; normal maps remain JPEG to avoid lossy normal distortion. `npm run assets:textures:props` reproduces the transform.
 - Lamp replacements hide only the fallback mesh hierarchy; the original point light remains active for predictable lighting.
 - Rocks inherit the fallback location and target diameter, then are re-grounded from their own bounds.
 - Background tabs pause world updates and composer rendering so a second world tab does not monopolize the GPU.
