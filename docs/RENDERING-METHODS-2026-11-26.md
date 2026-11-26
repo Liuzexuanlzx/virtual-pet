@@ -105,3 +105,56 @@ Footsteps now use synthesized surface profiles for grass, stone, wood and path. 
 3. **Baked local reflection probes at major POIs**: improve water, metal, rock and wood without per-frame tracing.
 4. **Three to five near-field fern/shrub variants**: continue CC0 migration selectively, with instancing and a strict triangle budget.
 5. **Neural or learned materials only after a native renderer or WebGPU path exists**: not a current WebGL deliverable.
+
+## 2026 Research Sweep Additions
+
+A broader search across 2025–2026 proceedings and preprints found a more active Gaussian/LOD line than the first pass. The practical conclusion remains the same, but one experiment is now worth scheduling.
+
+### New papers worth tracking
+
+| Work | Venue / signal | Relevant idea | Revised decision |
+|---|---|---|---|
+| [Octree-GS](https://doi.org/10.1109/TPAMI.2025.3568201) | TPAMI 2025 | Octree-structured Gaussian LOD for consistent real-time rendering | Supports hierarchical LOD; not a direct replacement for meshes |
+| [A LoD of Gaussians](https://doi.org/10.1145/3799902.3811076) | SIGGRAPH 2026 | Out-of-core training/rendering for ultra-large Gaussian scenes | Future background streaming reference |
+| [Budgeted-GS](https://doi.org/10.48550/arXiv.2610.03162) | 2026 preprint | Factored LOD for real-time large-scale Gaussian scenes | Useful for a bounded background prototype |
+| [Mobile-GS](https://doi.org/10.48550/arXiv.2603.11531) | ICLR 2026 | Real-time Gaussian rendering for mobile devices | Makes mobile 3DGS worth measuring, not assuming |
+| [Matryoshka Gaussian Splatting](https://doi.org/10.1007/978-3-032-36984-0_18) | 2026 proceedings | Compact multi-scale Gaussian representation | Compression/LOD reference |
+| [HiGS](https://doi.org/10.48550/arXiv.2606.00352) | 2026 preprint | Hierarchical rendering architecture for real-time 3DGS | Reinforces cluster/LOD direction |
+| [WebSplatter](https://doi.org/10.5281/zenodo.21798976) | 2026 preprint | In-browser Gaussian rendering across devices via WebGPU | Optional background lab candidate |
+| [Vertex Features for Neural Global Illumination](https://doi.org/10.1145/3757377.3763826) | SIGGRAPH Asia 2025 | Neural lighting signals attached to mesh vertices | Research reference; baked probes remain cheaper |
+| [Real-Time Neural Hair G-Buffer Anti-Aliasing](https://doi.org/10.1145/3829340.3842162) | SIGGRAPH Asia 2026 | Learned representation for hair rendering | Not applicable to current stylised fur |
+| [Gabor Fields](https://doi.org/10.1145/3811369) | ACM TOG 2026 | Orientation-selective LOD for volumetric rendering | Not applicable to current mesh environment |
+| [Neural Harmonic Textures](https://doi.org/10.1007/978-3-032-37032-7_18) | 2026 proceedings | Compact primitive-based neural texture representation | Future offline material distillation |
+| [Neural Texture Compression using Hypernetworks](https://doi.org/10.48550/arXiv.2606.26913) | 2026 preprint | Small neural texture codecs | Future texture pipeline experiment |
+| [Six Ways to Draw Vangers with WebGPU](https://doi.org/10.48550/arXiv.2608.17390) | 2026 preprint | Editable multi-layer height-field rendering | Terrain research only |
+| [Efficient Parsing and Rendering of Large-Scale Terrain Data Based on WebGPU](https://doi.org/10.1145/3844212.3844228) | 2026 conference | WebGPU terrain data parsing and rendering | Future large-world WebGPU path |
+| [UNIC: Neural Garment Deformation Field](https://doi.org/10.48550/arXiv.2603.25580) | 2026 preprint | Neural garment deformation for real-time clothed animation | Future avatar research |
+| [PhysSkin++](https://doi.org/10.48550/arXiv.2603.23194) | 2026 preprint | Self-supervised neural skinning for interactive physics | Research reference, not a default rig replacement |
+
+### Open-source projects reviewed
+
+| Project | License | Use in this project | Decision |
+|---|---|---|---|
+| [GaussianSplats3D](https://github.com/mkkellogg/GaussianSplats3D) | MIT | Three.js WebGL Gaussian renderer | Background-only experiment candidate |
+| [Gaussian-Splat-Lite](https://github.com/WilliamLiu-1997/Gaussian-Splat-Lite) | Apache-2.0 | WebGL2/WebGPU, streamable RAD/SOG/LCC2 LOD | Strongest 3DGS experiment candidate |
+| [web-splat](https://github.com/KeKsBoTer/web-splat) | Apache-2.0 | Rust/WGPU browser splat renderer | Research reference; not a drop-in |
+| [pmndrs/drei](https://github.com/pmndrs/drei) | MIT | Detailed LOD, Instances, Environment, Bvh patterns | Borrow patterns, do not migrate architecture |
+| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | MIT | Accelerated ray/BVH queries | Candidate for precise camera/prop queries |
+| [gltf-transform](https://github.com/donmccurdy/glTF-Transform) | MIT | Mesh optimization, texture transforms | Already aligned with the pipeline |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | MIT | Mesh compression and simplification | Already in the pipeline |
+| [KTX-Software](https://github.com/KhronosGroup/KTX-Software) | Apache-2.0 | KTX2/Basis texture toolchain | Add a measured texture experiment |
+
+Do not use repositories without a clear license, even if their screenshots look better.
+
+## Revised 3DGS Position
+
+The project should run:
+
+1. A time-boxed, isolated **background-only 3DGS lab**.
+2. Use `Gaussian-Splat-Lite` or `GaussianSplats3D`, not a full renderer replacement.
+3. Load one fixed distant scene, not interactive characters or props.
+4. Keep the current WebGL mesh scene as the default.
+5. Expose the splat scene only as an optional Detail-mode experiment.
+6. Reject it if it cannot maintain the current low-end device class, fallback path and load-time budget.
+
+The likely best outcome is not “replace the world with 3DGS”; it is “use one baked splat vista as a beautiful static background behind the editable mesh world”.

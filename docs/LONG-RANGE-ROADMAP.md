@@ -55,6 +55,28 @@ Every new rendering or content method must pass this gate before it becomes part
 
 No method is accepted because a paper reports high FPS on a different renderer or GPU.
 
+## 2026 Research Revision
+
+A broader 2025–2026 sweep changed one scheduling decision:
+
+- HLOD/impostors, KTX2 textures and authored hero assets remain the highest-return work.
+- 3DGS should get a time-boxed background-only lab, not a default-renderer rewrite.
+- WebGPU is an optional high-quality path, not a baseline requirement.
+- Neural garment, neural skinning and neural GI papers are research references only.
+
+The detailed evidence and open-source candidates are in [RENDERING-METHODS-2026-11-26.md](RENDERING-METHODS-2026-11-26.md).
+
+### 3DGS lab go/no-go gate
+
+Run for two weeks at most:
+
+1. Build one static background scene from a fixed viewpoint.
+2. Load it through Gaussian-Splat-Lite behind a feature flag.
+3. Do not attach collision, pets, chairs or player animation to it.
+4. Measure first load, memory, frame time and mobile fallback.
+5. Ship only if it beats the current background on visual value without breaking the current device class.
+6. Otherwise archive the experiment and keep the mesh world.
+
 ## Paper-to-Runtime Policy
 
 ### Adopt as offline compilation or baked data
@@ -112,6 +134,7 @@ Deliverables:
 - Per-POI static reflection probes.
 - Texture compression path, preferably KTX2/Basis with a clear fallback.
 - Material atlas and draw-call report.
+- Optional BVH acceleration for expensive camera/prop queries where profiling proves a win.
 - Automatic quality drop for unsupported devices.
 
 Why first:
@@ -160,6 +183,22 @@ Exit criteria:
 - The world has one memorable place, not only a larger map.
 - The interaction produces state changes, memories and audio feedback.
 
+### Phase 3.5 — Background 3DGS lab (2 weeks, optional)
+
+This phase is intentionally time-boxed and does not block the core roadmap.
+
+- One fixed distant vista.
+- One splat renderer behind a flag.
+- One LOD/compression format.
+- WebGL mesh world remains the default and fallback.
+- No collision, gameplay or character integration.
+
+Exit criteria:
+
+- First load and memory stay within the documented staging budget.
+- Visual comparison is made at a fixed camera.
+- The experiment is archived if it cannot run on the target mid-range device.
+
 ### Phase 4 — Production hardening (4–6 weeks)
 
 This phase turns the course vertical slice into an invite-only staging service:
@@ -178,7 +217,7 @@ Exit criteria:
 - A failed release can be rolled back without losing cloud saves.
 - A real low-end device remains playable at a documented reduced quality tier.
 
-### Phase 5 — Public beta (6–10 weeks)
+## Phase 5 — Public beta (6–10 weeks)
 
 Only after the first four phases:
 
@@ -250,8 +289,9 @@ If we add runtime neural or Gaussian methods:
 6. Replace the nearest 3–5 procedural trees with authored variants.
 7. Add a hero pet LOD0/LOD1/LOD2 pipeline.
 8. Add surface-specific sampled audio assets.
-9. Build one authored 5–10 minute gameplay loop.
-10. Run the 30–50 user invite-only staging test.
+9. Run the two-week background-only 3DGS lab behind a flag.
+10. Build one authored 5–10 minute gameplay loop.
+11. Run the 30–50 user invite-only staging test.
 
 ## Release Philosophy
 
