@@ -197,6 +197,8 @@ export class RoomScene {
   private restBase = new THREE.Group()
   private restBounds = new THREE.Box3()
   private roomLights = new Map<THREE.Light, number>()
+  private lightsDirty = true
+  private lastLightRestProgress = -1
 
   setSleeping(sleeping: boolean) {
     this.sleeping = sleeping
@@ -207,6 +209,7 @@ export class RoomScene {
 
   private captureRestBounds() {
     if (!this.rig) return
+    this.lightsDirty = true
     // Measure the neutral pose even when a model finishes loading during sleep.
     this.petPose.rotation.z = 0
     this.petPose.scale.setScalar(1)
@@ -381,7 +384,7 @@ export class RoomScene {
       this.furniture.remove(c)
       disposeRig(c)
     }
-    for (const light of this.roomLights.keys()) if (!this.scene.getObjectById(light.id)) this.roomLights.delete(light)
+    this.lightsDirty = true
     let lit = false
     for (const it of items) {
       const withLight = it.type === 'lamp' && !lit
@@ -524,11 +527,7 @@ export class RoomScene {
       if (!this.restBounds.isEmpty()) applyRestPose(this.petPose, this.restBounds, this.rig.species!, this.restProgress)
       if (this.rig.species === 'Chubby') this.petPose.position.y += .08 * this.restProgress
     }
-    this.scene.traverse(o => {
-      if (!(o instanceof THREE.Light)) return
-      if (!this.roomLights.has(o)) this.roomLights.set(o, o.intensity)
-      o.intensity = this.roomLights.get(o)! * (1 - this.restProgress * .78)
-    })
+    this.updateLighting()
     if (this.food && this.rig) {
       this.feedingTime += dt
       const elapsed = this.feedingTime
@@ -560,6 +559,24 @@ export class RoomScene {
       this.highlight.scale.setScalar(s)
     }
     this.renderer.render(this.scene, this.camera)
+  }
+
+  private updateLighting() {
+    if (this.lightsDirty) {
+      const lights = new Map<THREE.Light, number>()
+      this.scene.traverse(object => {
+        if (object instanceof THREE.Light) {
+          lights.set(object, this.roomLights.get(object) ?? object.intensity)
+        }
+      })
+      this.roomLights = lights
+      this.lightsDirty = false
+    } else if (this.restProgress === this.lastLightRestProgress) {
+      return
+    }
+    const brightness = 1 - this.restProgress * .78
+    for (const [light, intensity] of this.roomLights) light.intensity = intensity * brightness
+    this.lastLightRestProgress = this.restProgress
   }
 
   resize(w: number, h: number) {
