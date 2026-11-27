@@ -1,39 +1,37 @@
 import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const env = {
   ...process.env,
   VITE_WORLD_SERVER_URL: process.env.VITE_WORLD_SERVER_URL || 'ws://127.0.0.1:8787/world',
 }
 const children = new Set()
+let stopping = false
 
-function launch(command, args) {
-  const child = spawn(command, args, { stdio: 'inherit', env })
+function shutdown(code, signal = 'SIGTERM') {
+  if (stopping) return
+  stopping = true
+  process.exitCode = code
+  for (const child of children) child.kill(signal)
+}
+
+function launch(name, args) {
+  const child = spawn(process.execPath, args, { stdio: 'inherit', env })
   children.add(child)
-  child.on('exit', () => children.delete(child))
-  return child
+  child.once('error', error => {
+    console.error(`Could not start ${name}: ${error.message}`)
+    shutdown(1)
+  })
+  child.once('close', (code, signal) => {
+    children.delete(child)
+    if (stopping) return
+    if (code !== 0) console.error(`${name} exited with ${signal || 'code ' + code}`)
+    shutdown(code ?? 1)
+  })
 }
 
-const world = launch(process.execPath, ['server/world-server.mjs'])
-const vite = launch('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', process.env.VITE_DEV_PORT || '3000'])
-
-function shutdown(signal = 'SIGINT') {
-  for (const child of children) {
-    if (!child.killed) child.kill(signal)
-  }
-  setTimeout(() => process.exit(0), 300)
-}
-
-world.on('exit', code => {
-  if (code && code !== 0) {
-    console.error(`World server exited with code ${code}`)
-    shutdown('SIGTERM')
-  }
-})
-vite.on('exit', code => {
-  if (code && code !== 0) {
-    console.error(`Vite exited with code ${code}`)
-    shutdown('SIGTERM')
-  }
-})
-process.on('SIGINT', () => shutdown('SIGINT'))
-process.on('SIGTERM', () => shutdown('SIGTERM'))
+const vite = fileURLToPath(new URL('./bin/vite.js', import.meta.resolve('vite/package.json')))
+process.on('SIGINT', () => shutdown(0, 'SIGINT'))
+process.on('SIGTERM', () => shutdown(0))
+launch('World server', ['server/world-server.mjs'])
+launch('Vite', [vite, '--host', '127.0.0.1', '--port', process.env.VITE_DEV_PORT || '3000'])
