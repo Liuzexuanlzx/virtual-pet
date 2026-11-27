@@ -32,6 +32,15 @@ await page.evaluate(() => {
   localStorage.setItem('virtual-pet-blocked-players', JSON.stringify(['Troublemaker']))
   localStorage.setItem('virtual-pet-player-name', 'Export Buddy')
   localStorage.setItem('virtual-pet-allow-petting', 'false')
+  localStorage.setItem('virtual-pet-meadow-trail-v1', JSON.stringify({
+    version: 1,
+    step: 2,
+    run: 3,
+    startedAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_300_000,
+    completedAt: null,
+    rewardMemoryId: null,
+  }))
 })
 await page.reload({ waitUntil: 'networkidle' })
 await page.getByTestId('export-save').waitFor({ state: 'visible' })
@@ -45,7 +54,7 @@ await download.saveAs(exportPath)
 const exported = JSON.parse(await readFile(exportPath, 'utf8'))
 if (exported.format !== 'virtual-pet-save' || exported.version !== 1) throw new Error(`Unexpected export envelope: ${JSON.stringify(exported)}`)
 if (exported.state?.custom?.name !== 'Export Buddy' || exported.state?.fullness !== 91) throw new Error('Exported state did not preserve companion data.')
-if (exported.world?.discovery?.length !== 2 || exported.world?.blockedPlayers?.[0] !== 'Troublemaker' || exported.world?.allowPetting !== false) {
+if (exported.world?.discovery?.length !== 2 || exported.world?.blockedPlayers?.[0] !== 'Troublemaker' || exported.world?.allowPetting !== false || exported.world?.meadowTrail?.step !== 2) {
   throw new Error(`Exported world data is incomplete: ${JSON.stringify(exported.world)}`)
 }
 
@@ -68,8 +77,9 @@ const importedWorld = await page.evaluate(() => ({
   blocked: JSON.parse(localStorage.getItem('virtual-pet-blocked-players') || '[]'),
   playerName: localStorage.getItem('virtual-pet-player-name'),
   allowPetting: localStorage.getItem('virtual-pet-allow-petting'),
+  meadowTrail: JSON.parse(localStorage.getItem('virtual-pet-meadow-trail-v1') || 'null'),
 }))
-if (importedWorld.discovery.length !== 2 || importedWorld.blocked[0] !== 'Troublemaker' || importedWorld.playerName !== 'Export Buddy' || importedWorld.allowPetting !== 'false') {
+if (importedWorld.discovery.length !== 2 || importedWorld.blocked[0] !== 'Troublemaker' || importedWorld.playerName !== 'Export Buddy' || importedWorld.allowPetting !== 'false' || importedWorld.meadowTrail?.run !== 3) {
   throw new Error(`Imported world data is incomplete: ${JSON.stringify(importedWorld)}`)
 }
 await secondPage.waitForFunction(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').custom?.name === 'Export Buddy', null, { timeout: 5000 })

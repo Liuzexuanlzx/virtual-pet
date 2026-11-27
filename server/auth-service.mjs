@@ -132,11 +132,25 @@ function validateSaveWorld(raw) {
   const blockedPlayers = Array.isArray(world.blockedPlayers)
     ? world.blockedPlayers.filter(value => typeof value === 'string').slice(0, 100)
     : []
+  const trailStep = Number(world.meadowTrail?.step)
+  const trailRun = Number(world.meadowTrail?.run)
+  const meadowTrail = world.meadowTrail && typeof world.meadowTrail === 'object' && !Array.isArray(world.meadowTrail) && world.meadowTrail.version === 1
+    ? {
+        version: 1,
+        step: [0, 1, 2, 3].includes(trailStep) ? trailStep : 0,
+        run: Number.isSafeInteger(trailRun) && trailRun > 0 && trailRun <= 100_000 ? trailRun : 1,
+        startedAt: Number.isFinite(Number(world.meadowTrail.startedAt)) && Number(world.meadowTrail.startedAt) > 0 ? Number(world.meadowTrail.startedAt) : null,
+        updatedAt: Number.isFinite(Number(world.meadowTrail.updatedAt)) && Number(world.meadowTrail.updatedAt) > 0 ? Number(world.meadowTrail.updatedAt) : null,
+        completedAt: Number.isFinite(Number(world.meadowTrail.completedAt)) && Number(world.meadowTrail.completedAt) > 0 ? Number(world.meadowTrail.completedAt) : null,
+        rewardMemoryId: typeof world.meadowTrail.rewardMemoryId === 'string' ? world.meadowTrail.rewardMemoryId.slice(0, 96) : null,
+      }
+    : null
   return {
     discovery,
     blockedPlayers,
     playerName: typeof world.playerName === 'string' ? world.playerName.normalize('NFKC').trim().slice(0, 18) : '',
     allowPetting: world.allowPetting !== false,
+    meadowTrail,
   }
 }
 
