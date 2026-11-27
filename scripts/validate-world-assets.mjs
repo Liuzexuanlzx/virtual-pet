@@ -170,7 +170,7 @@ async function validateAsset(base, directory, requiredClips, requiredBones, mini
     triangles,
     weightedVertices,
     weightSum: `${minWeightSum.toFixed(4)}-${maxWeightSum.toFixed(4)}`,
-    sourceBlend: path.relative(root, blend),
+    sourceBlend: path.relative(root, blend).split(path.sep).join('/'),
   }
 }
 
