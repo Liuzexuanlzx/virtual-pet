@@ -509,11 +509,11 @@ function sendPresence(targetClient, presence, known) {
   if (sent) {
     if (known) telemetry.presenceDeltaOut += 1
     else telemetry.fullPresenceOut += 1
+    targetClient.observedSessions.add(presence.sessionId)
   }
-  targetClient.observedSessions.add(presence.sessionId)
 }
 
-function syncInterest(sourceSession) {
+function syncInterest(sourceSession, previousPresence) {
   const sourceClient = sessionClients.get(sourceSession)
   const sourcePresence = presenceBySession.get(sourceSession)
   if (!sourceClient || !sourcePresence) return
@@ -529,20 +529,28 @@ function syncInterest(sourceSession) {
   selected.sort((left, right) => left.distance - right.distance)
   if (selected.length > MAX_VISIBLE_SESSIONS) telemetry.interestLimited += selected.length - MAX_VISIBLE_SESSIONS
   const selectedSessions = new Set(selected.slice(0, MAX_VISIBLE_SESSIONS).map(candidate => candidate.otherSession))
-  for (const otherSession of selectedSessions) {
-    const otherClient = sessionClients.get(otherSession)
-    const otherPresence = presenceBySession.get(otherSession)
-    if (!otherClient || !otherPresence) continue
-    sendPresence(otherClient, sourcePresence, otherClient.observedSessions.has(sourceSession))
-    if (!sourceClient.observedSessions.has(otherSession)) sendPresence(sourceClient, otherPresence, false)
-  }
+  // Free outgoing slots before adding equally distant replacement peers.
   for (const otherSession of [...sourceClient.observedSessions]) {
-    if (otherSession === sourceSession) continue
     if (selectedSessions.has(otherSession)) continue
     sourceClient.observedSessions.delete(otherSession)
     safeSend(sourceClient.socket, { type: 'leave', sessionId: otherSession })
+  }
+  for (const otherSession of selectedSessions) {
+    if (!sourceClient.observedSessions.has(otherSession)) {
+      sendPresence(sourceClient, presenceBySession.get(otherSession), false)
+    }
+  }
+  // Each recipient independently decides whether the sender fits in its view.
+  for (const { otherSession } of selected) {
     const otherClient = sessionClients.get(otherSession)
-    if (otherClient?.observedSessions.delete(sourceSession)) {
+    sendPresence(otherClient, sourcePresence, otherClient.observedSessions.has(sourceSession))
+  }
+  if (previousPresence && pointDistance(previousPresence.player.position, sourcePresence.player.position) > 0) {
+    for (const otherSession of spatialIndex.nearbySessions(previousPresence.player.position, INTEREST_RADIUS)) {
+      const otherPresence = presenceBySession.get(otherSession)
+      if (!otherPresence || withinInterest(sourcePresence, otherPresence)) continue
+      const otherClient = sessionClients.get(otherSession)
+      if (!otherClient?.observedSessions.delete(sourceSession)) continue
       safeSend(otherClient.socket, { type: 'leave', sessionId: sourceSession })
     }
   }
@@ -677,7 +685,7 @@ wss.on('connection', (socket, request) => {
           zoneId: presence.player.zoneId,
         })
       }
-      syncInterest(presence.sessionId)
+      syncInterest(presence.sessionId, previousPresence)
       return
     }
 
