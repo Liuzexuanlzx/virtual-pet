@@ -27,13 +27,14 @@ Current evidence from the live checks:
 | Trees | 94 |
 | Seats | 49 |
 | External CC0 assets | 6 |
-| Environment meshes | 308 |
+| Environment meshes | 311 |
 | Transparent meshes | 38 |
 | Shadow casters | 217 |
-| Environment triangles | 1,005,089 |
-| Standalone FPS | 60.04 |
+| Environment triangles | 1,005,095 |
+| Standalone FPS | 60.07 |
 | Frame time | 16.65 ms |
-| Frame p95 / p99 | 17.8 / 21.5 ms |
+| Frame p95 / p99 | 18.6 / 24.3 ms |
+| Hero-tree far LOD | 57,151 → 2 triangles |
 | World normal-mapped materials | 23 / 81 |
 | Cloud variants | 8 groups / 64 puffs / 8 variants |
 | First-person hand groups | 8 finger groups / 20 meshes |
@@ -284,7 +285,7 @@ If we add runtime neural or Gaussian methods:
 
 1. Capture a baseline contact sheet and p95 frame-time report.
 2. Add the runtime admission gate to CI.
-3. Implement tree/vista impostor LOD behind a feature flag.
+3. Extend the hero-tree impostor pipeline to procedural tree/vista clusters behind a feature tier.
 4. Add KTX2/Basis texture conversion experiment.
 5. Add per-POI environment probes.
 6. Replace the nearest 3–5 procedural trees with authored variants.

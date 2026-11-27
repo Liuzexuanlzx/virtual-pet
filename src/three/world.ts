@@ -47,7 +47,15 @@ import { FirstPersonView } from './firstPersonView'
 import { auditSurfaceMaterials } from './surfaceDetail'
 import { CollisionGrid } from './collision'
 import { petMotionFor, PET_ACTION_LIBRARY } from './petMotion'
-import { loadExternalWorldProps, placeExternalProp, type ExternalWorldProps } from './worldProps'
+import {
+  createHeroTreeImpostor,
+  HERO_TREE_LOD,
+  loadExternalWorldProps,
+  orientHeroTreeImpostor,
+  placeExternalProp,
+  type ExternalWorldPropRole,
+  type ExternalWorldProps,
+} from './worldProps'
 
 interface WorldSceneOptions {
   sessionId: string
@@ -61,6 +69,13 @@ interface WorldSceneOptions {
   onSnapshot?: (snapshot: WorldSnapshot) => void
   onSelect?: (entity: SelectedEntity | null) => void
   onZoneChange?: (zoneId: string) => void
+}
+
+interface ExternalHeroTreeLod {
+  role: 'heroTree'
+  high: THREE.Object3D
+  mid: THREE.Mesh | null
+  fallback: THREE.Object3D
 }
 
 interface PlayerEntity {
@@ -376,7 +391,7 @@ export class WorldScene {
   private nextWindGustAt = performance.now() + 7000
   private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
   private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0, heroTree: 0, seatingSet: 0, groundFern: 0 }
-  private externalLods: Array<{ role: 'heroTree'; high: THREE.Object3D; fallback: THREE.Object3D }> = []
+  private externalLods: ExternalHeroTreeLod[] = []
   private detailedPlayerIds = new Set<string>()
   private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
@@ -538,7 +553,7 @@ export class WorldScene {
     this.externalPropsStatus = 'loading'
     void loadExternalWorldProps().then((templates: ExternalWorldProps) => {
       if (this.disposed) return
-      const fallbacks: Record<keyof ExternalWorldProps, THREE.Object3D[]> = {
+      const fallbacks: Record<ExternalWorldPropRole, THREE.Object3D[]> = {
         bench: [],
         heroLamp: [],
         heroRock: [],
@@ -547,14 +562,16 @@ export class WorldScene {
         groundFern: [],
       }
       this.environment.root.traverse(object => {
-        const role = object.userData.externalReplacement as keyof ExternalWorldProps | undefined
+        const role = object.userData.externalReplacement as ExternalWorldPropRole | undefined
         if (role && fallbacks[role]) fallbacks[role].push(object)
       })
-      for (const [role, objects] of Object.entries(fallbacks) as Array<[keyof ExternalWorldProps, THREE.Object3D[]]>) {
+      for (const [role, objects] of Object.entries(fallbacks) as Array<[ExternalWorldPropRole, THREE.Object3D[]]>) {
         for (const fallback of objects) {
           const high = placeExternalProp(this.environment.root, templates[role], fallback, role)
           if (role === 'heroTree') {
-            this.externalLods.push({ role: 'heroTree', high, fallback })
+            const mid = createHeroTreeImpostor(this.environment.root, templates.heroTree, fallback, templates.heroTreeImpostor)
+            if (mid) mid.visible = false
+            this.externalLods.push({ role: 'heroTree', high, mid, fallback })
             fallback.visible = false
           } else if (role === 'heroLamp') {
             fallback.traverse(object => {
@@ -566,6 +583,7 @@ export class WorldScene {
           this.externalPropCounts[role] += 1
         }
       }
+      this.updateHeroTreeLodLighting()
       this.externalPropsStatus = 'loaded'
     }).catch(error => {
       this.externalPropsStatus = 'failed'
@@ -1220,12 +1238,8 @@ export class WorldScene {
         status: this.externalPropsStatus,
         counts: this.externalPropCounts,
       },
-      externalLods: this.externalLods.map(lod => ({
-        role: lod.role,
-        highVisible: lod.high.visible,
-        fallbackVisible: lod.fallback.visible,
-        distance: distance2D(plain(lod.high.position), plain(localPosition)),
-      })),
+      externalLods: this.externalLods.map(lod => this.externalLodAudit(lod, localPosition)),
+      heroTreeLodPolicy: this.qualityMode === 'detail' ? 'detail' : 'impostor',
       detailBudgets: {
         players: this.detailedPlayerIds.size,
         pets: this.detailedPetIds.size,
@@ -1289,27 +1303,61 @@ export class WorldScene {
     }
   }
 
-  private updateExternalLods(position: THREE.Vector3) {
-    for (const lod of this.externalLods) {
-      const far = distance2D(plain(position), plain(lod.high.position)) > 48
-      lod.high.visible = !far
-      lod.fallback.visible = far
+  private meshTriangleCount(root: THREE.Object3D | null) {
+    if (!root) return 0
+    let triangles = 0
+    root.traverse(object => {
+      const mesh = object as THREE.Mesh
+      if (!mesh.isMesh || !mesh.geometry) return
+      const positions = mesh.geometry.getAttribute('position')
+      triangles += mesh.geometry.index ? mesh.geometry.index.count / 3 : (positions?.count ?? 0) / 3
+    })
+    return Math.round(triangles)
+  }
+
+  private externalLodAudit(lod: ExternalHeroTreeLod, position: THREE.Vector3) {
+    return {
+      role: lod.role,
+      level: lod.high.visible ? 'high' : lod.mid?.visible ? 'impostor' : 'fallback',
+      highVisible: lod.high.visible,
+      midVisible: !!lod.mid?.visible,
+      fallbackVisible: lod.fallback.visible,
+      midReady: !!lod.mid,
+      viewIndex: Number(lod.mid?.userData.viewIndex) || 0,
+      highTriangles: this.meshTriangleCount(lod.high),
+      midTriangles: this.meshTriangleCount(lod.mid),
+      fallbackTriangles: this.meshTriangleCount(lod.fallback),
+      distance: distance2D(plain(position), plain(lod.high.position)),
     }
   }
 
-  debugExternalLodsAt(x: number, z: number) {
-    const position = new THREE.Vector3(x, 0, z)
+  private updateExternalLods(position: THREE.Vector3, impostorEnabled = this.qualityMode !== 'detail') {
     for (const lod of this.externalLods) {
-      const far = distance2D(plain(position), plain(lod.high.position)) > 48
-      lod.high.visible = !far
-      lod.fallback.visible = far
+      const distance = distance2D(plain(position), plain(lod.high.position))
+      const useImpostor = impostorEnabled && !!lod.mid && distance > HERO_TREE_LOD.highDistance
+      const keepHigh = distance <= (impostorEnabled && lod.mid ? HERO_TREE_LOD.highDistance : HERO_TREE_LOD.legacyHighDistance)
+      lod.high.visible = keepHigh
+      if (lod.mid) {
+        lod.mid.visible = useImpostor
+        if (useImpostor) orientHeroTreeImpostor(lod.mid, this.camera.position)
+      }
+      lod.fallback.visible = !keepHigh && !useImpostor
     }
-    return this.externalLods.map(lod => ({
-      role: lod.role,
-      highVisible: lod.high.visible,
-      fallbackVisible: lod.fallback.visible,
-      distance: distance2D(plain(position), plain(lod.high.position)),
-    }))
+  }
+
+  debugExternalLodsAt(x: number, z: number, impostorEnabled = this.qualityMode !== 'detail') {
+    const position = new THREE.Vector3(x, 0, z)
+    this.updateExternalLods(position, impostorEnabled)
+    return this.externalLods.map(lod => this.externalLodAudit(lod, position))
+  }
+
+  private updateHeroTreeLodLighting() {
+    const tint = new THREE.Color().copy(this.environment.hemi.color)
+      .multiplyScalar(THREE.MathUtils.clamp(this.environment.hemi.intensity / 1.65, 0.32, 1))
+    for (const lod of this.externalLods) {
+      const material = lod.mid?.material as THREE.MeshBasicMaterial | undefined
+      material?.color.copy(tint)
+    }
   }
 
   debugMovePetBehind(distance = 10) {
@@ -1515,6 +1563,7 @@ export class WorldScene {
       this.scene.fog.far = weather === 'rain' ? 108 : weather === 'night' ? 126 : 168
     }
     for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.55 : 1.85
+    this.updateHeroTreeLodLighting()
   }
 
   setWaypoint(poiId: string | null) {

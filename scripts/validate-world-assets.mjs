@@ -257,6 +257,30 @@ async function validateExternalAssets() {
     const file = path.join(root, 'public/models/world/props', asset.output)
     const info = await stat(file)
     if (info.size > budget.bytes) throw new Error(`${asset.id}: ${(info.size / 1024 / 1024).toFixed(1)} MiB exceeds the ${(budget.bytes / 1024 / 1024).toFixed(0)} MiB budget.`)
+    let lodSummary = null
+    const impostor = asset.lod?.impostor
+    if (asset.role === 'hero-tree' && !impostor) throw new Error(`${asset.id}: hero tree is missing its impostor LOD metadata.`)
+    if (impostor) {
+      for (const field of ['output', 'views', 'tileSize', 'maxBytes']) {
+        if (!impostor[field]) throw new Error(`${asset.id}: impostor LOD is missing ${field}.`)
+      }
+      if (path.basename(impostor.output) !== impostor.output || !impostor.output.endsWith('.png')) {
+        throw new Error(`${asset.id}: unsafe impostor LOD filename.`)
+      }
+      if (impostor.views !== 4 || impostor.tileSize !== 256) throw new Error(`${asset.id}: unexpected impostor atlas layout.`)
+      const lodFile = path.join(root, 'public/models/world/props', impostor.output)
+      const lodInfo = await stat(lodFile)
+      if (lodInfo.size < 32 * 1024 || lodInfo.size > impostor.maxBytes) {
+        throw new Error(`${asset.id}: impostor atlas is ${lodInfo.size} bytes; expected 32768-${impostor.maxBytes} bytes.`)
+      }
+      const lodBytes = await readFile(lodFile)
+      const dimensions = textureDimensions(lodBytes)
+      if (!dimensions || dimensions.width !== impostor.views * impostor.tileSize || dimensions.height !== impostor.tileSize) {
+        throw new Error(`${asset.id}: impostor atlas dimensions are invalid: ${JSON.stringify(dimensions)}.`)
+      }
+      if (lodBytes[24] !== 8 || lodBytes[25] !== 6) throw new Error(`${asset.id}: impostor atlas must be 8-bit RGBA PNG.`)
+      lodSummary = `${dimensions.width}x${dimensions.height} ${Math.round(lodInfo.size / 1024)} KiB`
+    }
     const glb = await readGlb(file)
     if (glb.version !== 2) throw new Error(`${asset.id}: expected glTF 2, got ${glb.version}`)
     if (!glb.json.extensionsUsed?.includes('EXT_meshopt_compression')) throw new Error(`${asset.id}: runtime GLB is missing Meshopt compression.`)
@@ -307,6 +331,7 @@ async function validateExternalAssets() {
       resolution,
       textureCompression,
       maxTextureDimension,
+      lod: lodSummary,
     })
   }
   return results

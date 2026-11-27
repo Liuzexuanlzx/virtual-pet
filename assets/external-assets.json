@@ -39,7 +39,15 @@
       "simplifyRatio": 0.025,
       "textureCompression": "jpeg",
       "output": "island_tree_02.glb",
-      "role": "hero-tree"
+      "role": "hero-tree",
+      "lod": {
+        "impostor": {
+          "output": "island_tree_02_impostor.png",
+          "views": 4,
+          "tileSize": 256,
+          "maxBytes": 524288
+        }
+      }
     },
     {
       "id": "outdoor_table_chair_set_01",

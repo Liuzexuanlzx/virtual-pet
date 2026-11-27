@@ -1,18 +1,29 @@
 import * as THREE from 'three'
 import { createGLTFLoader } from './gltfLoader'
 
-export interface ExternalWorldProps {
+export type ExternalWorldPropRole = 'bench' | 'heroLamp' | 'heroRock' | 'heroTree' | 'seatingSet' | 'groundFern'
+
+export interface ExternalWorldProps extends Record<ExternalWorldPropRole, THREE.Group> {
   bench: THREE.Group
   heroLamp: THREE.Group
   heroRock: THREE.Group
   heroTree: THREE.Group
   seatingSet: THREE.Group
   groundFern: THREE.Group
+  heroTreeImpostor: THREE.Texture | null
 }
 
-const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
+export const HERO_TREE_LOD = {
+  highDistance: 24,
+  legacyHighDistance: 48,
+  views: 4,
+  tileSize: 256,
+} as const
 
-function prepareScene(scene: THREE.Group, role: keyof ExternalWorldProps) {
+const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
+const heroTreeImpostorGeometry = new THREE.PlaneGeometry(1, 1)
+
+function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
   scene.traverse(object => {
     const mesh = object as THREE.Mesh
     if (!mesh.isMesh) return
@@ -49,14 +60,28 @@ async function loadProp(file: string) {
   return gltf.scene as THREE.Group
 }
 
+async function loadHeroTreeImpostor() {
+  try {
+    const texture = await new THREE.TextureLoader().loadAsync(`${assetBase}models/world/props/island_tree_02_impostor.png`)
+    texture.name = 'island-tree-impostor-4-view'
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 4
+    return texture
+  } catch (error) {
+    console.warn('Hero-tree impostor atlas failed to load; keeping the procedural LOD fallback', error)
+    return null
+  }
+}
+
 export async function loadExternalWorldProps(): Promise<ExternalWorldProps> {
-  const [bench, heroLamp, heroRock, heroTree, seatingSet, groundFern] = await Promise.all([
+  const [bench, heroLamp, heroRock, heroTree, seatingSet, groundFern, heroTreeImpostor] = await Promise.all([
     loadProp('bench_painted.glb'),
     loadProp('street_lamp_01.glb'),
     loadProp('rock_07.glb'),
     loadProp('island_tree_02.glb'),
     loadProp('outdoor_table_chair_set_01.glb'),
     loadProp('fern_02.glb'),
+    loadHeroTreeImpostor(),
   ])
   return {
     bench: prepareScene(bench, 'bench'),
@@ -65,6 +90,7 @@ export async function loadExternalWorldProps(): Promise<ExternalWorldProps> {
     heroTree: prepareScene(heroTree, 'heroTree'),
     seatingSet: prepareScene(seatingSet, 'seatingSet'),
     groundFern: prepareScene(groundFern, 'groundFern'),
+    heroTreeImpostor,
   }
 }
 
@@ -72,7 +98,7 @@ export function placeExternalProp(
   parent: THREE.Object3D,
   template: THREE.Group,
   fallback: THREE.Object3D,
-  role: keyof ExternalWorldProps,
+  role: ExternalWorldPropRole,
 ) {
   const clone = template.clone(true)
   const wrapper = new THREE.Group()
@@ -93,4 +119,57 @@ export function placeExternalProp(
   }
   parent.add(wrapper)
   return wrapper
+}
+
+export function createHeroTreeImpostor(
+  parent: THREE.Object3D,
+  template: THREE.Group,
+  fallback: THREE.Object3D,
+  source: THREE.Texture | null,
+) {
+  if (!source) return null
+  const raw = template.userData.rawSize as number[]
+  const height = Math.max(Number(fallback.userData.targetHeight) || raw[1] || 1, 0.1)
+  const width = height * Math.max(raw[0] || 1, 0.1) / Math.max(raw[1] || 1, 0.1)
+  const map = source.clone()
+  map.wrapS = THREE.ClampToEdgeWrapping
+  map.wrapT = THREE.ClampToEdgeWrapping
+  map.repeat.set(1 / HERO_TREE_LOD.views, 1)
+  map.offset.set(0, 0)
+  map.needsUpdate = true
+
+  const material = new THREE.MeshBasicMaterial({
+    map,
+    alphaTest: 0.18,
+    depthWrite: true,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  })
+  const mesh = new THREE.Mesh(heroTreeImpostorGeometry, material)
+  mesh.name = 'hero-tree-impostor'
+  mesh.position.set(fallback.position.x, height * 0.5, fallback.position.z)
+  mesh.rotation.y = fallback.rotation.y
+  mesh.scale.set(width, height, 1)
+  mesh.castShadow = false
+  mesh.receiveShadow = false
+  mesh.userData.baseYaw = fallback.rotation.y
+  mesh.userData.viewIndex = 0
+  mesh.userData.triangles = 2
+  parent.add(mesh)
+  return mesh
+}
+
+export function orientHeroTreeImpostor(mesh: THREE.Mesh, cameraPosition: THREE.Vector3) {
+  const material = mesh.material as THREE.MeshBasicMaterial
+  const map = material.map
+  if (!map) return
+  const bearing = Math.atan2(cameraPosition.x - mesh.position.x, cameraPosition.z - mesh.position.z)
+  mesh.rotation.y = bearing
+  const baseYaw = Number(mesh.userData.baseYaw) || 0
+  const relative = bearing - baseYaw
+  const view = ((Math.round(relative / (Math.PI * 2 / HERO_TREE_LOD.views)) % HERO_TREE_LOD.views) + HERO_TREE_LOD.views) % HERO_TREE_LOD.views
+  if (mesh.userData.viewIndex === view) return
+  mesh.userData.viewIndex = view
+  map.offset.x = view / HERO_TREE_LOD.views
+  map.needsUpdate = true
 }
