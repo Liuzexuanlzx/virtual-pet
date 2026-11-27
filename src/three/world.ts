@@ -446,6 +446,9 @@ export class WorldScene {
   private smoothedFps = 60
   private frameTimeMs = 16.7
   private lastResolutionChange = 0
+  private lightFrustum = new THREE.Frustum()
+  private lightProjection = new THREE.Matrix4()
+  private staticPointLights: Array<{ light: THREE.PointLight; bounds: THREE.Sphere }> = []
   private shadowMapSize = 1024
   private lastShadowRefresh = 0
   private viewWidth = 1
@@ -502,6 +505,11 @@ export class WorldScene {
     this.scene.background = new THREE.Color('#cfe4de')
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     this.environment = buildWorldEnvironment(this.scene)
+    this.environment.root.traverse(object => {
+      if (!(object instanceof THREE.PointLight) || object.distance <= 0) return
+      const center = object.getWorldPosition(new THREE.Vector3())
+      this.staticPointLights.push({ light: object, bounds: new THREE.Sphere(center, object.distance) })
+    })
     if (this.qualityMode === 'performance' || this.mobileDevice) this.environment.sun.shadow.mapSize.set(512, 512)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
     this.loadExternalProps()
@@ -1443,6 +1451,7 @@ export class WorldScene {
     this.composer.setSize(renderWidth, renderHeight)
     this.camera.aspect = renderWidth / renderHeight
     this.camera.updateProjectionMatrix()
+    this.updatePointLights()
     this.composer.render()
     const image = this.canvas.toDataURL('image/png')
     const pixelRatio = this.qualityCeiling * this.resolutionScale
@@ -1452,6 +1461,7 @@ export class WorldScene {
     this.composer.setSize(this.viewWidth, this.viewHeight)
     this.camera.aspect = this.viewWidth / this.viewHeight
     this.camera.updateProjectionMatrix()
+    this.updatePointLights()
     this.composer.render()
     return image
   }
@@ -3128,6 +3138,26 @@ export class WorldScene {
     if (this.selectedId) this.setSelected(this.selectedId)
   }
 
+  private updatePointLights() {
+    this.camera.updateMatrixWorld()
+    this.lightProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
+    this.lightFrustum.setFromProjectionMatrix(this.lightProjection)
+    let visible = 0
+    for (const { light, bounds } of this.staticPointLights) {
+      light.visible = this.lightFrustum.intersectsSphere(bounds)
+      if (light.visible) visible++
+    }
+    // Pad with out-of-view lights to reuse shader programs as the camera turns.
+    let padding = Math.ceil(visible / 8) * 8 - visible
+    for (const { light } of this.staticPointLights) {
+      if (padding === 0) break
+      if (!light.visible) {
+        light.visible = true
+        padding--
+      }
+    }
+  }
+
   private loop = () => {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
@@ -3170,6 +3200,7 @@ export class WorldScene {
     this.updateExternalLods(this.players.get(this.localPlayerId)?.group.position ?? this.camera.position)
     if (this.environmentProbeDirty && now - this.lastEnvironmentProbeBake > 1200) this.bakeEnvironmentProbe()
     this.updateCamera(dt)
+    this.updatePointLights()
     this.updateFirstPersonVisibility()
     this.updateSelectionRing()
     this.updateLabels()
@@ -3191,6 +3222,8 @@ export class WorldScene {
     if (!this.environmentProbeCamera || !this.environmentProbe) return
     const previous = this.scene.environment
     this.scene.environment = null
+    // A reflection probe sees all six directions, independently of the player camera.
+    for (const { light } of this.staticPointLights) light.visible = true
     this.environmentProbeCamera.update(this.renderer, this.scene)
     this.scene.environment = this.environmentProbe.texture
     this.scene.environmentIntensity = 0.34
