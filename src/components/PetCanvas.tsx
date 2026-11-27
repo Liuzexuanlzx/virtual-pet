@@ -22,12 +22,21 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   const ref = useRef<HTMLCanvasElement>(null)
   const scene = useRef<PetScene | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const fallbackRef = useRef<HTMLDivElement>(null)
   const interactive = mode !== 'still'
 
   // The scene owns its initial interactive mode; later mode changes are handled below.
   useEffect(() => {
-    const canvas = ref.current!
-    const s = new PetScene(canvas, interactive, groundShadow)
+    const canvas = ref.current
+    if (!canvas) return
+    let s: PetScene
+    try {
+      s = new PetScene(canvas, interactive, groundShadow)
+    } catch (error) {
+      console.warn('The pet preview could not start in this browser.', error)
+      if (fallbackRef.current) fallbackRef.current.hidden = false
+      return
+    }
     scene.current = s
     const ro = new ResizeObserver(() => {
       const element = box.current
@@ -59,7 +68,8 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
     <div ref={box} className={className} role={mode === 'pet' ? 'button' : 'img'} aria-label={label ?? `${custom.name}, a ${custom.species.toLowerCase()} companion`} tabIndex={mode === 'pet' ? 0 : -1}
       onWheel={zoomWheel}
       onKeyDown={mode === 'pet' ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scene.current?.pet() } } : undefined}>
-      <canvas ref={ref} className="h-full w-full outline-none" />
+      <div ref={fallbackRef} hidden className="absolute inset-0 grid place-items-center bg-[#e9e3d7] p-4 text-center text-[11px] text-[#52645c]">3D preview unavailable on this browser.</div>
+      <canvas ref={ref} className={`h-full w-full outline-none `} />
     </div>
   )
 }

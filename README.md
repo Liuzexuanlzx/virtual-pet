@@ -23,6 +23,8 @@ npm run dev:world
 
 Open `http://127.0.0.1:3000/`, care for the pet in My room, then open Shared meadow. Guest play remains available without an account. In Settings, a local-development magic link or configured GitHub OAuth can upgrade the guest save into a versioned cloud save. Virtual Pet never creates or stores a password: email ownership or GitHub's verified email proves account ownership.
 
+The same browser build runs on Windows, macOS, Android and iPhone. Use `npm run dev:world:lan` for phone testing over Wi-Fi, or `npm run smoke:mobile` for the 390x844 touch and layout check. See [Windows, macOS and Mobile Support](docs/CROSS-PLATFORM.md) for requirements, safe-area behavior and firewall guidance.
+
 Local mode returns the development sign-in link directly in the browser. Production requires `RESEND_API_KEY` and `AUTH_EMAIL_FROM` for email or GitHub OAuth credentials. See [Accounts And Cloud Saves](docs/ACCOUNTS-AND-CLOUD-SAVES.md) and [Identity And Password Management](docs/PM-CRITICAL-AUDIT-50.md#identity-and-password-management).
 
 ## Core Experience
@@ -195,13 +197,14 @@ npm run smoke:load
 - `smoke:onboarding`: completes the persisted feed, enter-world, discovery and social first-session path.
 - `smoke:trail`: completes the three-stop Meadow Trail through the live World UI, checks the reward memory, reload persistence, memory page, and replay reset path.
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
+- `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets and real movement input.
 - `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
 - `smoke:monitor`: verifies JSON health output and Prometheus text metrics.
 - `smoke:load`: verifies synthetic clients in three distant interest groups and checks total population, near-field visibility, indexed candidate reduction, delta traffic, and backpressure telemetry. Set `WORLD_LOAD_CLIENTS` to exercise larger isolated envelopes; the committed safety cap remains 64.
 
-Test evidence defaults to `/tmp/virtual-pet-check`, `/tmp/virtual-pet-character-check`, `/tmp/virtual-pet-ws-check`, and related temporary directories.
+Test evidence uses the operating system temporary directory, so the same scripts run on Windows, macOS and Linux.
 
 ## Project Structure
 

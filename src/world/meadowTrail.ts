@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import { createUuid } from '../lib/uuid'
 import { WORLD_MEADOW_TRAIL_KEY } from './storageKeys'
 
 export const MEADOW_TRAIL_VERSION = 1 as const
@@ -99,7 +100,7 @@ export function advanceMeadowTrail(expectedStep: 0 | 1 | 2, rewardMemoryId?: str
   const now = Date.now()
   const nextStep = (expectedStep + 1) as MeadowTrailStep
   const memoryId = nextStep === 3
-    ? (rewardMemoryId || `meadow-trail-${now}-${crypto.randomUUID()}`).slice(0, 96)
+    ? (rewardMemoryId || `meadow-trail-${now}-${createUuid()}`).slice(0, 96)
     : null
   return commit({
     ...current,

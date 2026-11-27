@@ -14,8 +14,15 @@ export const PLAY_PLACES: { id: PlayPlace; name: string; detail: string; mood: s
 export default function PlayBackdrop({ place }: { place: PlayPlace }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
-    const canvas = ref.current!
-    const r = new T.WebGLRenderer({canvas, antialias: true})
+    const canvas = ref.current
+    if (!canvas) return
+    let r: T.WebGLRenderer
+    try {
+      r = new T.WebGLRenderer({canvas, antialias: true})
+    } catch {
+      canvas.hidden = true
+      return
+    }
     r.setPixelRatio(Math.min(devicePixelRatio, 2))
     r.outputColorSpace = T.SRGBColorSpace
     r.toneMapping = T.ACESFilmicToneMapping

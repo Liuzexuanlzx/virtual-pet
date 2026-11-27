@@ -27,6 +27,22 @@ jobs:
       - run: npm run verify
       - name: Account, cloud-save, CSRF, and authenticated WebSocket smoke test
         run: npm run smoke:auth
+      - name: Mobile layout and touch smoke test
+        run: |
+          AUTH_REQUIRED_FOR_WORLD=false WORLD_SERVER_PORT=8795 VITE_DEV_PORT=3015 VITE_WORLD_SERVER_URL=ws://127.0.0.1:8795/world npm run dev:world > /tmp/mobile-world.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:8795/health >/dev/null && curl --fail --silent http://127.0.0.1:3015/ >/dev/null; then
+              break
+            fi
+            sleep 1
+            if [ "$attempt" -eq 45 ]; then
+              cat /tmp/mobile-world.log
+              exit 1
+            fi
+          done
+          CHROMIUM_SOFTWARE_WEBGL=1 WORLD_URL=http://127.0.0.1:3015/world npm run smoke:mobile
 
   server-smoke:
     name: WebSocket 64-client protocol and backpressure test
@@ -85,3 +101,20 @@ jobs:
         with:
           name: world-server-log-192
           path: /tmp/world-server-192.log
+
+  portability:
+    name: Build on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run verify

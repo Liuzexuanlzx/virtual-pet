@@ -10,6 +10,7 @@ import {
   CloudRain,
   Compass,
   Crosshair,
+  Ellipsis,
   Eye,
   Flag,
   Footprints,
@@ -40,6 +41,7 @@ import WorldCanvas, { type WorldCanvasHandle } from '../components/WorldCanvas'
 import WorldMap, { WorldMiniMap } from '../components/WorldMap'
 import MeadowTrailCard from '../components/MeadowTrailCard'
 import { usePet } from '../lib/store'
+import { createUuid } from '../lib/uuid'
 import { useAuth } from '../lib/auth'
 import type { Memory, PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
@@ -171,7 +173,7 @@ export default function World() {
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
   const { trail, advance: advanceTrail, restart: restartTrail } = useMeadowTrail()
-  const [guestSessionId] = useState(() => crypto.randomUUID())
+  const [guestSessionId] = useState(() => createUuid())
   const sessionId = user ? `account-${user.id}` : guestSessionId
   const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
   const [draftName, setDraftName] = useState(playerName)
@@ -198,6 +200,7 @@ export default function World() {
   const [helpOpen, setHelpOpen] = useState(false)
   const [nearbyOpen, setNearbyOpen] = useState(false)
   const [photoMode, setPhotoMode] = useState(false)
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
   const worldRef = useRef<WorldCanvasHandle>(null)
   const snapshotRef = useRef(snapshot)
   const blockedRef = useRef(blockedNames)
@@ -417,7 +420,7 @@ export default function World() {
     if (trail.step === 2) {
       const mapBoard = WORLD_POIS.find(poi => poi.id === MEADOW_TRAIL_TARGETS[2])
       if (!mapBoard || distance2D(snapshot.player, mapBoard.position) > 3.2) return
-      const rewardMemoryId = crypto.randomUUID()
+      const rewardMemoryId = createUuid()
       const next = advanceTrail(2, rewardMemoryId)
       if (!next) return
       const memory = meadowTrailMemory(next, state.custom.name)
@@ -620,7 +623,7 @@ export default function World() {
     }
     const duration = action === 'wave' ? 1200 : 2100
     const event: InteractionEvent = {
-      id: crypto.randomUUID(),
+      id: createUuid(),
       fromId: action === 'play' ? selectedPetId : sessionId,
       fromName: action === 'play' ? state.custom.name : playerName,
       targetId: selected.id,
@@ -646,7 +649,7 @@ export default function World() {
     }
     if (action === 'play' && selected.type === 'pet') {
       const memory: Memory = {
-        id: crypto.randomUUID(),
+        id: createUuid(),
         when: new Date().toISOString(),
         activity: 'Shared play in Sunny Meadow',
         friend: selected.ownerName ?? 'A meadow friend',
@@ -774,7 +777,7 @@ export default function World() {
   }
 
   return (
-    <div className="relative h-dvh min-h-[620px] overflow-hidden bg-[#bcd3c3] text-[#173b34]" data-transport={transport}>
+    <div className="world-shell relative h-dvh min-h-dvh overflow-hidden bg-[#bcd3c3] text-[#173b34] md:min-h-[620px]" data-transport={transport}>
       <span className="sr-only" data-testid="world-transport">{transport}</span>
       <WorldCanvas
         ref={worldRef}
@@ -826,15 +829,15 @@ export default function World() {
 
       {!photoMode && (
         <>
-          <header className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-3 p-4 md:p-6">
-            <div className="pointer-events-auto flex items-center gap-3 rounded-[22px] border border-white/55 bg-[#fbf7ed]/90 p-2.5 pr-4 shadow-[0_14px_38px_-15px_rgba(15,49,40,.55)] backdrop-blur-xl">
+          <header className="world-header pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 p-4 md:gap-3 md:p-6">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/90 p-2 pr-3 shadow-[0_14px_38px_-15px_rgba(15,49,40,.55)] backdrop-blur-xl md:gap-3 md:p-2.5 md:pr-4">
               <button className="grid h-11 w-11 place-items-center rounded-2xl bg-[#204d43] text-white transition hover:bg-[#173c34]" onClick={() => nav('/')} title="Return to Home" aria-label="Return to Home">
                 <ArrowLeft size={18} />
               </button>
-              <div>
-                <p className="text-[9px] font-semibold uppercase tracking-[0.23em] text-[#758179]">Virtual Pet · one shared world</p>
+              <div className="min-w-0">
+                <p className="hidden text-[9px] font-semibold uppercase tracking-[0.23em] text-[#758179] sm:block">Virtual Pet · one shared world</p>
                 <div className="mt-0.5 flex items-center gap-2">
-                  <h1 className="font-display text-[21px] italic leading-none">Sunny Meadow</h1>
+                  <h1 className="font-display truncate text-[19px] italic leading-none md:text-[21px]">Sunny Meadow</h1>
                   <span className="flex items-center gap-1 rounded-full bg-[#e7ecdf] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#426252]" title={transportLabel}>
                     <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#4d9760]' : transport === 'broadcast' ? 'bg-[#c39a55]' : transport === 'auth-required' ? 'bg-[#b16d3f]' : 'animate-pulse bg-[#9b8a70]'}`} /> {transport === 'websocket' ? 'server' : transport === 'reconnecting' ? 'syncing' : transport === 'broadcast' ? 'local' : transport === 'auth-required' ? 'sign in' : 'linking'}
                   </span>
@@ -842,44 +845,79 @@ export default function World() {
               </div>
             </div>
 
-            <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+            <div className="pointer-events-auto flex max-w-[48vw] flex-col items-end gap-2 md:max-w-none md:flex-row md:flex-wrap md:items-center">
               {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="rounded-full border border-[#b16d3f]/40 bg-[#fff4e2]/95 px-3 py-2 text-[10px] font-semibold text-[#7b4325] shadow-sm" data-testid="world-sign-in">Sign in to join</button>}
-              <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex" title={transportLabel}>
-                <Users size={13} /> {onlineCount} online
-                <span className="text-[#a4aca6]">·</span>
-                <span>{transport === 'websocket' ? 'WS' : transport === 'reconnecting' ? 'Retry' : transport === 'broadcast' ? 'Local' : transport === 'auth-required' ? 'Sign in' : '…'}</span>
-                <span className="text-[#a4aca6]">·</span>
-                <span>{Math.round(snapshot.fps)} fps</span>
+              <div className="hidden items-center gap-2 md:flex">
+                <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex" title={transportLabel}>
+                  <Users size={13} /> {onlineCount} online
+                  <span className="text-[#a4aca6]">·</span>
+                  <span>{transport === 'websocket' ? 'WS' : transport === 'reconnecting' ? 'Retry' : transport === 'broadcast' ? 'Local' : transport === 'auth-required' ? 'Sign in' : '…'}</span>
+                  <span className="text-[#a4aca6]">·</span>
+                  <span>{Math.round(snapshot.fps)} fps</span>
+                </div>
+                <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
+                  <WeatherIcon size={17} />
+                </button>
+                <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setViewMode(mode => mode === 'first' ? 'third' : 'first')} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
+                  <Eye size={17} />
+                </button>
+                <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
+                  {state.quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
+                </button>
+                <button className={`world-icon-button ${emoteOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
+                  <Music2 size={17} />
+                </button>
+                <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)">
+                  <MapIcon size={17} />
+                </button>
+                <button className={`world-icon-button ${chatOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }} title="Chat (C)">
+                  <MessageCircle size={17} />
+                </button>
+                <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode">
+                  <Camera size={17} />
+                </button>
+                <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setHelpOpen(open => !open) }} title="Help">
+                  <HelpCircle size={17} />
+                </button>
+                <button className="world-icon-button hidden sm:grid" onClick={() => { worldRef.current?.releasePointerLock(); setDebugOpen(open => !open) }} title="Debug tools">
+                  <Settings2 size={17} />
+                </button>
               </div>
-              <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
-                <WeatherIcon size={17} />
-              </button>
-              <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setViewMode(mode => mode === 'first' ? 'third' : 'first')} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
-                <Eye size={17} />
-              </button>
-              <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
-                {state.quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
-              </button>
-              <button className={`world-icon-button ${emoteOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
-                <Music2 size={17} />
-              </button>
-              <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)">
-                <MapIcon size={17} />
-              </button>
-              <button className={`world-icon-button ${chatOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }} title="Chat (C)">
-                <MessageCircle size={17} />
-              </button>
-              <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode">
-                <Camera size={17} />
-              </button>
-              <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setHelpOpen(open => !open) }} title="Help">
-                <HelpCircle size={17} />
-              </button>
-              <button className="world-icon-button hidden sm:grid" onClick={() => { worldRef.current?.releasePointerLock(); setDebugOpen(open => !open) }} title="Debug tools">
-                <Settings2 size={17} />
+              <button className={`world-icon-button md:hidden ${mobileToolsOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setMobileToolsOpen(open => !open) }} aria-label="Open world tools" aria-expanded={mobileToolsOpen} data-testid="world-mobile-tools-button">
+                <Ellipsis size={18} />
               </button>
             </div>
           </header>
+
+          {mobileToolsOpen && (
+            <>
+              <button type="button" aria-label="Close world tools" className="absolute inset-0 z-30 bg-[#102e27]/35 backdrop-blur-[2px] md:hidden" onClick={() => setMobileToolsOpen(false)} />
+              <aside className="world-mobile-tools absolute z-40 rounded-[24px] border border-white/50 bg-[#fbf7ed]/96 p-3 shadow-[0_24px_70px_-20px_rgba(12,35,29,.8)] backdrop-blur-xl md:hidden" data-testid="world-mobile-tools">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <div>
+                    <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#74847b]">Sunny Meadow</p>
+                    <h2 className="font-display text-[19px] italic text-[#24483f]">World tools</h2>
+                  </div>
+                  <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-[#e8e3d7] text-[#486156]" onClick={() => setMobileToolsOpen(false)} aria-label="Close world tools"><X size={15} /></button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { key: 'weather', label: WEATHER_LABELS[weather], icon: <WeatherIcon size={17} />, action: cycleWeather },
+                    { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: () => setViewMode(mode => mode === 'first' ? 'third' : 'first') },
+                    { key: 'sound', label: state.quiet ? 'Sound on' : 'Sound off', icon: state.quiet ? <Volume2 size={17} /> : <VolumeX size={17} />, action: () => update(current => { current.quiet = !current.quiet; return current }) },
+                    { key: 'actions', label: 'Actions', icon: <Music2 size={17} />, action: () => setEmoteOpen(true) },
+                    { key: 'photo', label: 'Photo mode', icon: <Camera size={17} />, action: () => setPhotoMode(true) },
+                    { key: 'help', label: 'Help', icon: <HelpCircle size={17} />, action: () => setHelpOpen(true) },
+                  ].map(item => (
+                    <button key={item.key} type="button" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#d8d0c2] bg-white/70 px-3 text-left text-[11px] font-semibold text-[#3f5a50] active:scale-[0.98]" data-testid={`world-tool-${item.key}`} onClick={() => { item.action(); setMobileToolsOpen(false) }}>
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#e7ecdf] text-[#31574b]">{item.icon}</span>
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </aside>
+            </>
+          )}
 
           <div className="pointer-events-none absolute left-1/2 top-[142px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 md:top-[91px]">
             <div className="flex items-center gap-2 rounded-full border border-white/45 bg-[#183e35]/76 px-4 py-2 text-[10px] text-white shadow-lg backdrop-blur-md">
@@ -986,7 +1024,7 @@ export default function World() {
             />
           )}
 
-          <div className="absolute bottom-5 left-4 z-30 grid grid-cols-3 gap-1.5 md:hidden" aria-label="Movement controls">
+          <div className="world-bottom-controls world-left-controls absolute left-4 z-30 grid grid-cols-3 gap-1.5 md:hidden" aria-label="Movement controls" data-testid="world-mobile-movement">
             <span />
             <MobileControl label="Forward" code="KeyW"><ChevronDown size={18} className="rotate-180" /></MobileControl>
             <span />
@@ -995,14 +1033,14 @@ export default function World() {
             <MobileControl label="Right" code="KeyD"><ChevronDown size={18} className="-rotate-90" /></MobileControl>
           </div>
 
-          <div className="absolute bottom-5 right-4 z-30 flex items-center gap-2 md:hidden">
-            <button className="grid h-11 w-11 place-items-center rounded-full border border-white/50 bg-[#fbf7ed]/92 text-[#31574b] shadow-lg backdrop-blur" onClick={() => setNearbyOpen(open => !open)} aria-label="Nearby companions"><Users size={18} /></button>
+          <div className="world-bottom-controls world-right-controls absolute right-4 z-30 flex items-center gap-2 md:hidden" data-testid="world-mobile-utilities">
+            <button className="grid h-11 w-11 place-items-center rounded-full border border-white/50 bg-[#fbf7ed]/92 text-[#31574b] shadow-lg backdrop-blur" onClick={() => setNearbyOpen(open => !open)} aria-label="Nearby companions" data-testid="world-mobile-nearby"><Users size={18} /></button>
             <button className="grid h-11 w-11 place-items-center rounded-full border border-white/50 bg-[#fbf7ed]/92 text-[#31574b] shadow-lg backdrop-blur" onClick={() => setMapOpen(true)} aria-label="Open map"><MapIcon size={18} /></button>
             <button className="grid h-11 w-11 place-items-center rounded-full bg-[#204d43] text-white shadow-lg" onClick={() => setChatOpen(open => !open)} aria-label="Open chat"><MessageCircle size={18} /></button>
           </div>
 
           {activity.active && (
-            <div className="absolute bottom-[82px] right-4 z-20 md:hidden">
+            <div className="world-activity-pill absolute right-4 z-20 md:hidden">
               <ActivityPill activity={activity} countdown={activityCountdown} onThrow={throwSharedBall} />
             </div>
           )}
@@ -1523,10 +1561,14 @@ function MobileControl({ label, code, children }: { label: string; code: string;
   }
   return (
     <button
-      className="grid h-12 w-12 touch-none place-items-center rounded-2xl border border-white/45 bg-[#fbf7ed]/88 text-[#2d5145] shadow-lg backdrop-blur active:scale-95 active:bg-[#e9e4d6]"
+      className="grid h-11 w-11 touch-none place-items-center rounded-2xl border border-white/45 bg-[#fbf7ed]/88 text-[#2d5145] shadow-lg backdrop-blur active:scale-95 active:bg-[#e9e4d6]"
       aria-label={label}
-      onPointerDown={event => { event.currentTarget.setPointerCapture(event.pointerId); set(true) }}
-      onPointerUp={() => set(false)}
+      onPointerDown={event => {
+        event.preventDefault()
+        try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* synthetic and older touch pointers */ }
+        set(true)
+      }}
+      onPointerUp={event => { event.preventDefault(); set(false) }}
       onPointerCancel={() => set(false)}
       onPointerLeave={() => set(false)}
     >

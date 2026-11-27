@@ -26,15 +26,41 @@ interface PresenceHandlers {
 
 const MAX_CLIENT_PEERS = 20
 
-function websocketUrl() {
-  const configured = import.meta.env.VITE_WORLD_SERVER_URL as string | undefined
+function isLoopbackHost(hostname: string) {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]'
+}
+
+export function resolveWebSocketUrl(
+  configured: string | undefined,
+  pageLocation: Pick<Location, 'host' | 'hostname' | 'protocol'>,
+  production = import.meta.env.PROD,
+) {
   if (!configured) {
-    if (!import.meta.env.PROD || typeof window === 'undefined') return null
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    return `${protocol}//${window.location.host}/world`
+    if (!production) return null
+    const protocol = pageLocation.protocol === 'https:' ? 'wss:' : 'ws:'
+    return `${protocol}//${pageLocation.host}/world`
   }
-  if (configured.startsWith('ws://') || configured.startsWith('wss://')) return configured
-  return `wss://${configured.replace(/^https?:\/\//, '').replace(/\/$/, '')}/world`
+
+  const explicitSocket = configured.startsWith('ws://') || configured.startsWith('wss://')
+  const explicitHttp = configured.startsWith('http://') || configured.startsWith('https://')
+  const raw = explicitSocket || explicitHttp
+    ? configured
+    : `wss://${configured.replace(/\/$/, '')}/world`
+  const url = new URL(raw)
+  if (url.protocol === 'http:') url.protocol = 'ws:'
+  if (url.protocol === 'https:') url.protocol = 'wss:'
+  if (url.protocol !== 'ws:' && url.protocol !== 'wss:') throw new Error(`Unsupported world URL protocol: ${url.protocol}`)
+
+  if (isLoopbackHost(url.hostname) && !isLoopbackHost(pageLocation.hostname)) {
+    url.hostname = pageLocation.hostname
+  }
+  if (!url.pathname || url.pathname === '/') url.pathname = '/world'
+  return url.toString()
+}
+
+function websocketUrl() {
+  if (typeof window === 'undefined') return null
+  return resolveWebSocketUrl(import.meta.env.VITE_WORLD_SERVER_URL as string | undefined, window.location)
 }
 
 /**

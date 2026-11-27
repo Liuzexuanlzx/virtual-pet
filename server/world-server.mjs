@@ -826,6 +826,17 @@ const maintenanceTimer = setInterval(() => {
 }, 15_000)
 maintenanceTimer.unref()
 
+httpServer.on('error', error => {
+  if (error?.code === 'EADDRINUSE') {
+    console.error(`World server port ${PORT} is already in use. Stop the old process or set WORLD_SERVER_PORT.`)
+  } else if (error?.code === 'EACCES') {
+    console.error(`World server is not allowed to bind port ${PORT}. Use a port above 1024 or grant permission.`)
+  } else {
+    console.error('World server failed to start:', error?.message || error)
+  }
+  process.exit(1)
+})
+
 httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`Virtual Pet world server listening on ws://localhost:${PORT}/world`)
   console.log(`Health check: http://localhost:${PORT}/health`)

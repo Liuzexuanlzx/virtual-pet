@@ -176,3 +176,65 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* Cross-device gameplay shell: phone safe areas, touch gestures and compact HUD. */
+#root {
+  min-height: 100%;
+}
+
+.world-shell {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.world-shell button {
+  touch-action: manipulation;
+}
+
+.world-header {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  padding-left: max(1rem, env(safe-area-inset-left));
+}
+
+.world-bottom-controls {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+.world-left-controls {
+  left: max(1rem, env(safe-area-inset-left));
+}
+
+.world-right-controls {
+  right: max(1rem, env(safe-area-inset-right));
+}
+
+.world-activity-pill {
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: calc(5.125rem + env(safe-area-inset-bottom));
+}
+
+.world-mobile-tools {
+  top: calc(max(1rem, env(safe-area-inset-top)) + 5.5rem);
+  right: max(1rem, env(safe-area-inset-right));
+  width: min(21rem, calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 2rem));
+}
+
+@media (min-width: 768px) {
+  .world-header {
+    padding: 1.5rem;
+  }
+}
+
+@media (max-width: 767px) {
+  [data-sonner-toaster] {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (max-width: 359px) {
+  [data-testid="world-mobile-nearby"] {
+    display: none;
+  }
+}

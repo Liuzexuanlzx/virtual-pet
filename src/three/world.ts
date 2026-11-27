@@ -433,6 +433,7 @@ export class WorldScene {
   private qualityMode: RenderQuality
   private blockedNames = new Set<string>()
   private qualityReduced = false
+  private mobileDevice = false
   private resolutionScale = 1
   private qualityCeiling = 1
   private smoothedFps = 60
@@ -459,16 +460,21 @@ export class WorldScene {
     this.qualityMode = options.renderQuality
     this.cameraYaw = this.viewMode === 'first' ? 0 : Math.PI
     const automationQuality = navigator.webdriver === true
-    this.reduced = options.reduced || automationQuality
+    this.mobileDevice = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) < 600
+    this.reduced = options.reduced || automationQuality || this.mobileDevice
     const devicePixelRatio = window.devicePixelRatio || 1
-    this.qualityCeiling = automationQuality || this.qualityMode === 'performance' ? 1 : Math.min(1.5, Math.max(1, devicePixelRatio))
-    this.resolutionScale = this.qualityMode === 'performance' ? 0.82 : 1
-    this.qualityReduced = this.qualityMode === 'performance'
-    this.shadowMapSize = this.qualityMode === 'performance' ? 512 : 1024
+    this.qualityCeiling = automationQuality || this.qualityMode === 'performance'
+      ? 1
+      : this.mobileDevice
+        ? Math.min(1.25, Math.max(1, devicePixelRatio))
+        : Math.min(1.5, Math.max(1, devicePixelRatio))
+    this.resolutionScale = this.qualityMode === 'performance' ? 0.82 : this.mobileDevice ? 0.9 : 1
+    this.qualityReduced = this.qualityMode === 'performance' || this.mobileDevice
+    this.shadowMapSize = this.qualityMode === 'performance' || this.mobileDevice ? 512 : 1024
 
     this.renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: this.qualityMode !== 'performance' && !automationQuality && devicePixelRatio <= 1.25,
+      antialias: this.qualityMode !== 'performance' && !automationQuality && !this.mobileDevice && devicePixelRatio <= 1.25,
       powerPreference: 'high-performance',
     })
     this.renderer.setPixelRatio(this.qualityCeiling)
@@ -489,21 +495,21 @@ export class WorldScene {
     this.scene.background = new THREE.Color('#cfe4de')
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     this.environment = buildWorldEnvironment(this.scene)
-    if (this.qualityMode === 'performance') this.environment.sun.shadow.mapSize.set(512, 512)
+    if (this.qualityMode === 'performance' || this.mobileDevice) this.environment.sun.shadow.mapSize.set(512, 512)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
     this.loadExternalProps()
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.setPixelRatio(this.qualityCeiling)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), options.reduced || this.qualityMode === 'performance' ? 0.05 : 0.16, 0.3, 0.91)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), this.reduced ? 0.05 : 0.16, 0.3, 0.91)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
     this.sharpenPass = new ShaderPass(CrispShader)
-    this.sharpenPass.uniforms.amount.value = options.reduced || this.qualityMode === 'performance' ? 0.1 : 0.24
+    this.sharpenPass.uniforms.amount.value = this.reduced ? 0.1 : 0.24
     this.composer.addPass(this.sharpenPass)
-    this.sharpenPass.enabled = this.qualityMode !== 'performance'
-    this.bloom.enabled = !this.reduced && this.qualityMode !== 'performance'
+    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
+    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
 
     this.selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(0.58, 0.74, 40),
@@ -3110,10 +3116,10 @@ export class WorldScene {
     this.composer.setPixelRatio(pixelRatio)
     this.renderer.setSize(this.viewWidth, this.viewHeight, false)
     this.composer.setSize(this.viewWidth, this.viewHeight)
-    this.qualityReduced = this.qualityMode === 'performance' || next < 0.86
+    this.qualityReduced = this.mobileDevice || this.qualityMode === 'performance' || next < 0.86
     this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
     this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
-    const shadowSize = this.qualityMode === 'performance' ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.7 ? 512 : 1024
+    const shadowSize = this.qualityMode === 'performance' || this.mobileDevice ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.7 ? 512 : 1024
     if (shadowSize !== this.shadowMapSize) {
       this.shadowMapSize = shadowSize
       this.environment.sun.shadow.mapSize.set(shadowSize, shadowSize)

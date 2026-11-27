@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { launchChromium, tempPath } from './browser-runtime.mjs'
 import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
 
@@ -6,15 +7,10 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
 const homeUrl = baseUrl.replace(/\/world\/?$/, '/')
-const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-check'
+const outputDir = process.env.OUTPUT_DIR || tempPath('virtual-pet-check')
 await mkdir(outputDir, { recursive: true })
 
-const launchOptions = {
-  headless: true,
-  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  args: ['--ignore-gpu-blocklist', '--enable-webgl'],
-}
-const browser = await chromium.launch(launchOptions)
+const browser = await launchChromium(chromium)
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
 const errors = []
 
@@ -355,7 +351,7 @@ const recoveredPet = await pageA.evaluate(() => window.__virtualPetWorldScene.de
 if (recoveredPet.teleportCount !== 0) throw new Error(`Pet used a teleport instead of catch-up movement: ${recoveredPet.teleportCount}`)
 if (boostedPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not exercised: ${boostedPet.catchUpBoost}`)
 
-const browserB = await chromium.launch(launchOptions)
+const browserB = await launchChromium(chromium)
 const contextB = await browserB.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
 const pageB = await contextB.newPage()
 watch(pageB, 'B')

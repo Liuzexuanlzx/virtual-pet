@@ -1,13 +1,10 @@
 import { createRequire } from 'node:module'
+import { launchChromium } from './browser-runtime.mjs'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const appUrl = process.env.APP_URL || 'http://127.0.0.1:3000'
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  args: ['--ignore-gpu-blocklist', '--enable-webgl'],
-})
+const browser = await launchChromium(chromium)
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } })
 const page = await context.newPage()
 const errors = []

@@ -24,10 +24,19 @@ export default function RoomCanvas({ custom, room, mood = 'happy', reduced = fal
   const ref = useRef<HTMLCanvasElement>(null)
   const scene = useRef<RoomScene | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const fallbackRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const canvas = ref.current!
-    const s = new RoomScene(canvas)
+    const canvas = ref.current
+    if (!canvas) return
+    let s: RoomScene
+    try {
+      s = new RoomScene(canvas)
+    } catch (error) {
+      console.warn('The room preview could not start in this browser.', error)
+      if (fallbackRef.current) fallbackRef.current.hidden = false
+      return
+    }
     scene.current = s
     const ro = new ResizeObserver(() => {
       const element = box.current
@@ -59,7 +68,8 @@ export default function RoomCanvas({ custom, room, mood = 'happy', reduced = fal
 
   return (
     <div ref={box} className={className} role="img" aria-label={label ?? `${custom.name}'s little room`}>
-      <canvas ref={ref} className={`h-full w-full outline-none ${decorating ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`} />
+      <div ref={fallbackRef} hidden className="absolute inset-0 grid place-items-center bg-[#e9e3d7] p-4 text-center text-[11px] text-[#52645c]">3D room unavailable on this browser.</div>
+      <canvas ref={ref} className={`h-full w-full outline-none  ${decorating ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`} />
     </div>
   )
 }

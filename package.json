@@ -41,7 +41,9 @@
     "check:compression": "node scripts/optimize-models.mjs --check",
     "check:payload": "node scripts/check-payload-budget.mjs",
     "verify": "npm run check:english && npm run lint && npm run check:data && npm run check:hunger && npm run check:hygiene && npm run check:compression && npm run build && npm run validate:assets && npm run check:payload",
-    "check:data": "node scripts/check-world-data.mjs"
+    "check:data": "node scripts/check-world-data.mjs",
+    "dev:world:lan": "node scripts/dev-all.mjs --lan",
+    "smoke:mobile": "node scripts/mobile-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
@@ -85,6 +87,6 @@
     "vite": "^7.2.4"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=20.19.0"
   }
 }

@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module'
+import { launchChromium, pythonPath, tempPath } from './browser-runtime.mjs'
 import { mkdir, copyFile, writeFile } from 'node:fs/promises'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
@@ -6,17 +7,13 @@ import path from 'node:path'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
-const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-character-check'
+const outputDir = process.env.OUTPUT_DIR || tempPath('virtual-pet-character-check')
 const referenceDir = path.resolve('docs/character-qa/reference')
 const updateReferences = process.env.UPDATE_CHARACTER_REFS === '1'
 const sessionId = process.env.CHARACTER_SESSION_ID || '00000000-0000-4000-8000-000000000002'
 await mkdir(outputDir, { recursive: true })
 
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  args: ['--ignore-gpu-blocklist', '--enable-webgl'],
-})
+const browser = await launchChromium(chromium)
 const page = await browser.newPage({ viewport: { width: 720, height: 760 }, deviceScaleFactor: 1 })
 await page.addInitScript(id => {
   Object.defineProperty(Crypto.prototype, 'randomUUID', { configurable: true, value: () => id })
@@ -146,7 +143,7 @@ if (updateReferences) {
     await copyFile(path.join(outputDir, name), path.join(referenceDir, name))
   }
 } else {
-  const comparison = spawnSync('python3', ['scripts/compare-character-images.py', outputDir, referenceDir], { encoding: 'utf8' })
+  const comparison = spawnSync(pythonPath(), ['scripts/compare-character-images.py', outputDir, referenceDir], { encoding: 'utf8' })
   if (comparison.status !== 0) {
     throw new Error(`Character visual regression failed:\n${comparison.stdout}${comparison.stderr}`)
   }

@@ -1,16 +1,14 @@
 import { createRequire } from 'node:module'
+import { launchChromium, tempPath } from './browser-runtime.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const appUrl = process.env.APP_URL || 'http://127.0.0.1:3000'
-const outputDir = process.env.OUTPUT_DIR || '/tmp/virtual-pet-save-check'
+const outputDir = process.env.OUTPUT_DIR || tempPath('virtual-pet-save-check')
 await mkdir(outputDir, { recursive: true })
-const browser = await chromium.launch({
-  headless: true,
-  executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-})
+const browser = await launchChromium(chromium)
 const context = await browser.newContext({ acceptDownloads: true })
 const page = await context.newPage()
 const errors = []

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { WorldScene } from '../three/world'
 import type { PetCustom, RenderQuality } from '../types/pet'
 import type {
@@ -67,6 +67,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<WorldScene | null>(null)
+  const [unsupported, setUnsupported] = useState(false)
   const snapshotRef = useRef(onSnapshot)
   const selectRef = useRef(onSelect)
   const zoneRef = useRef(onZoneChange)
@@ -84,19 +85,25 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     let stopped = false
     const timer = window.setTimeout(() => {
       if (stopped) return
-      scene = new WorldScene(canvas, {
-        sessionId,
-        playerName,
-        playerColor,
-        petCustom,
-        petWellbeing,
-        reduced,
-        renderQuality,
-        viewMode,
-        onSnapshot: snapshot => snapshotRef.current(snapshot),
-        onSelect: entity => selectRef.current(entity),
-        onZoneChange: zoneId => zoneRef.current(zoneId),
-      })
+      try {
+        scene = new WorldScene(canvas, {
+          sessionId,
+          playerName,
+          playerColor,
+          petCustom,
+          petWellbeing,
+          reduced,
+          renderQuality,
+          viewMode,
+          onSnapshot: snapshot => snapshotRef.current(snapshot),
+          onSelect: entity => selectRef.current(entity),
+          onZoneChange: zoneId => zoneRef.current(zoneId),
+        })
+      } catch (error) {
+        console.warn('The 3D world could not start in this browser.', error)
+        if (!stopped) setUnsupported(true)
+        return
+      }
       sceneRef.current = scene
       observer = new ResizeObserver(() => {
         const element = boxRef.current
@@ -149,9 +156,17 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
         ref={canvasRef}
         tabIndex={0}
         aria-label={`${playerName} exploring the shared Virtual Pet meadow with ${petCustom.name}`}
-        className="h-full w-full cursor-crosshair outline-none"
+        className="h-full w-full cursor-crosshair touch-none select-none outline-none"
         data-testid="world-canvas"
       />
+      {unsupported && (
+        <div className="absolute inset-0 z-20 grid place-items-center bg-[#173d34] p-6 text-center text-white" role="alert">
+          <div className="max-w-sm rounded-3xl border border-white/20 bg-white/10 p-6 backdrop-blur">
+            <p className="font-display text-2xl italic">This device could not start 3D.</p>
+            <p className="mt-3 text-sm leading-relaxed text-white/70">Enable WebGL or hardware acceleration, then reload. The Home screens remain available on browsers without 3D.</p>
+          </div>
+        </div>
+      )}
     </div>
   )
 })
