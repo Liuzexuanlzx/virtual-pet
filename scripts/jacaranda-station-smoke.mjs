@@ -17,7 +17,9 @@ async function enter(name) {
   })
   page.on('pageerror', error => errors.push(`${name}: ${error.message}`))
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
-  await page.getByLabel('Your meadow name').fill(name)
+  const nameInput = page.getByLabel('Your meadow name')
+  await nameInput.waitFor({ state: 'visible', timeout: testTimeout(30000) })
+  await nameInput.fill(name)
   await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(30000) })
   return page
