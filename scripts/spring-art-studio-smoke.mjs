@@ -12,6 +12,7 @@ const errors = []
 
 async function enter(name) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
   page.on('console', message => {
     if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text())
   })
@@ -61,7 +62,7 @@ try {
     }
   })
   if (state.zoneId !== 'spring-art-studio') throw new Error(`Spring studio was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 24 || state.colliders < 270) throw new Error(`Spring studio world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 25 || state.colliders < 270) throw new Error(`Spring studio world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.springStudio?.levels !== 3 || state.springStudio?.easels !== 1 || state.springStudio?.domeRibs !== 8) {
     throw new Error(`Spring studio landmark contract failed: ${JSON.stringify(state.springStudio)}`)
   }

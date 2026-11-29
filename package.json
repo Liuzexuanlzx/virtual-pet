@@ -48,7 +48,8 @@
     "smoke:scenes": "node scripts/scene-lab-smoke.mjs",
     "smoke:room-theme": "node scripts/room-theme-smoke.mjs",
     "smoke:station": "node scripts/jacaranda-station-smoke.mjs",
-    "smoke:spring": "node scripts/spring-art-studio-smoke.mjs"
+    "smoke:spring": "node scripts/spring-art-studio-smoke.mjs",
+    "smoke:autumn": "node scripts/autumn-maple-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

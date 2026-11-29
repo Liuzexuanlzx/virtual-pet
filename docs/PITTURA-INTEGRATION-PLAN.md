@@ -66,12 +66,12 @@ Acceptance:
 
 ## Step 4: Remaining Seasonal Scenes
 
-Status: in progress. Spring Art Studio is implemented; the three summer-adjacent scenes below remain blocked until this scene passes the full acceptance gate.
+Status: in progress. Spring Art Studio and Autumn Maple Island are implemented; the two remaining scenes stay blocked until the latest scene passes its full acceptance gate.
 
 Promote one scene at a time in this order:
 
 1. Spring Art Studio - implemented in `spring-art-studio`
-2. Autumn Maple Island - blocked
+2. Autumn Maple Island - implemented in `autumn-maple-island`
 3. Winter Hot Spring - blocked
 4. Sakura Waterside Room - blocked
 

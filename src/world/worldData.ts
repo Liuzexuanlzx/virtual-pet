@@ -414,6 +414,15 @@ export const WORLD_ZONES: WorldZone[] = [
     color: '#c87f8d',
     soft: '#f4e3e2',
   },
+  {
+    id: 'autumn-maple-island',
+    name: 'Autumn Maple Island',
+    tagline: 'Twin hex pavilions, a mirror lake and crimson maples wrapped in drifting leaves',
+    center: { x: -66, y: 0, z: -24 },
+    radius: 10.2,
+    color: '#a74d32',
+    soft: '#f0dfce',
+  },
 ]
 
 export const WORLD_POIS: WorldPoi[] = [
@@ -656,6 +665,16 @@ export const WORLD_POIS: WorldPoi[] = [
     icon: 'sparkles',
     mapX: 15,
     mapY: 67,
+  },
+  {
+    id: 'autumn-maple-island',
+    zoneId: 'autumn-maple-island',
+    name: 'Autumn Maple Island',
+    description: 'A mirror lake surrounds twin hexagonal pavilions beneath a glowing crimson maple canopy.',
+    position: { x: -66, y: 0, z: -24 },
+    icon: 'tree',
+    mapX: 15,
+    mapY: 37,
   },
 ]
 

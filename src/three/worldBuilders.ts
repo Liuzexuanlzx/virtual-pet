@@ -1237,8 +1237,8 @@ function addLeafBurst(center: THREE.Vector3, radius: number, leafIndex: number, 
   }
 }
 
-function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0, hero = false) {
-  if (!placementClear(x, z, 1.0, 'bench')) return new THREE.Group()
+function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0, hero = false, forcePlacement = false) {
+  if (!forcePlacement && !placementClear(x, z, 1.0, 'bench')) return new THREE.Group()
   const wood = activeBuild?.woodMaterial ?? standardMaterial('#a47851', 0.95)
   const metal = activeBuild?.benchMetalMaterial ?? standardMaterial('#3f504b', 0.55, 0.15)
   const cushion = activeBuild?.benchCushionMaterial ?? standardMaterial('#708878', 0.94)
@@ -1528,6 +1528,7 @@ export interface WorldEnvironment {
   signs: THREE.Sprite[]
   ambientResidents: number
   springStudio: SpringStudioAudit
+  autumnMaple: AutumnMapleAudit
   colliders: WorldCollider[]
   seats: SeatInfo[]
   treeAudits: TreeAudit[]
@@ -1549,6 +1550,15 @@ interface SpringStudioAudit {
   domeRibs: number
   flowerInstances: number
   groundPetals: number
+}
+
+interface AutumnMapleAudit {
+  pavilions: number
+  pavilionTiers: number
+  mapleTrees: number
+  groundLeaves: number
+  lanterns: number
+  lakeColliders: number
 }
 
 function materialBatchKey(material: THREE.Material) {
@@ -1829,8 +1839,9 @@ function makeJacarandaTree(
   canopyA: THREE.Material,
   canopyB: THREE.Material,
   dense = false,
-) {
-  if (!placementClear(x, z, 0.42 * scale, 'tree')) return
+  forcePlacement = false,
+): boolean {
+  if (!forcePlacement && !placementClear(x, z, 0.42 * scale, 'tree')) return false
   const bark = activeBuild?.barkMaterial ?? standardMaterial('#71533f', 1)
   const trunk = addCylinder(root, bark, x, 2.5 * scale, z, 0.2 * scale, 0.32 * scale, 5 * scale, 14)
   trunk.castShadow = true
@@ -1845,17 +1856,19 @@ function makeJacarandaTree(
     branch.rotation.x = Math.sin(angle) * 0.65
     branch.castShadow = true
   }
-  const clusters = dense ? [
-    [0, 5.18, 0, 1.28], [-1.0, 4.92, 0.12, 0.92], [1.02, 5.0, -0.08, 1.0],
-    [-0.35, 5.05, 0.95, 0.88], [0.48, 5.32, -0.92, 0.9], [1.5, 5.08, 0.72, 0.68],
-    [-1.45, 5.12, -0.64, 0.72], [-0.82, 5.56, -0.72, 0.62], [0.78, 5.62, 0.58, 0.65],
-    [-0.1, 5.82, 0.1, 0.72], [1.72, 5.34, -0.48, 0.52], [-1.66, 5.35, 0.55, 0.54],
-    [0.18, 4.74, -1.34, 0.62], [-0.24, 4.8, 1.38, 0.6], [1.05, 5.48, 1.28, 0.46],
-  ] as const : [
+  const clusters: Array<readonly [number, number, number, number]> = dense ? Array.from({ length: 23 }, (_, index) => {
+    if (index === 0) return [0, 5.35, 0, 0.82] as const
+    const ring = Math.floor((index - 1) / 7)
+    const slot = (index - 1) % 7
+    const angle = slot / 7 * Math.PI * 2 + ring * 0.35
+    const distance = ring === 0 ? 0.68 : ring === 1 ? 1.16 : 1.55
+    const size = (ring === 0 ? 0.8 : ring === 1 ? 0.68 : 0.55) * (0.9 + pseudoRandom(index + 3201) * 0.2)
+    return [Math.cos(angle) * distance, 5.08 + ring * 0.26 + (slot % 2 ? 0.12 : -0.06), Math.sin(angle) * distance, size] as const
+  }) : [
     [0, 5.1, 0, 1.75], [-1.15, 4.75, 0.2, 1.2], [1.2, 4.85, -0.1, 1.3],
     [-0.35, 4.9, 1.05, 1.15], [0.45, 5.25, -1.05, 1.2], [1.65, 5.1, 0.85, 0.88],
     [-1.55, 5.15, -0.75, 0.92],
-  ] as const
+  ]
   clusters.forEach(([dx, y, dz, size], index) => {
     const canopy = addMesh(
       root,
@@ -1864,9 +1877,10 @@ function makeJacarandaTree(
       V3(x + dx * scale, y * scale, z + dz * scale),
       V3(1.15, 0.72, 1.05),
     )
-    canopy.castShadow = index < 3
+    canopy.castShadow = index < (dense ? 5 : 3)
   })
   registerCollider(x, z, 0.34 * scale, 'tree', 2.2 * scale, 5.5 * scale)
+  return true
 }
 
 function createSpringPaintingTexture() {
@@ -2182,6 +2196,344 @@ function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials
     domeRibs: 8,
     flowerInstances: flowerCount,
     groundPetals: groundPetalCount,
+  }
+}
+
+interface AutumnMapleMaterials {
+  path: THREE.Material
+  wood: THREE.Material
+  lampLights: THREE.PointLight[]
+  waterRipples: THREE.Mesh[]
+}
+
+function makeHexRoof(
+  parent: THREE.Group,
+  radius: number,
+  height: number,
+  roofMaterial: THREE.Material,
+  trimMaterial: THREE.Material,
+) {
+  const roof = new THREE.Group()
+  const sides = 6
+  const rows = 5
+  const columns = 6
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  const topRadius = 0.1
+  const pointAt = (face: number, u: number, v: number) => {
+    const angleA = face / sides * Math.PI * 2
+    const angleB = (face + 1) / sides * Math.PI * 2
+    const topA = V3(Math.cos(angleA) * topRadius, height, Math.sin(angleA) * topRadius)
+    const topB = V3(Math.cos(angleB) * topRadius, height, Math.sin(angleB) * topRadius)
+    const bottomA = V3(Math.cos(angleA) * radius, 0, Math.sin(angleA) * radius)
+    const bottomB = V3(Math.cos(angleB) * radius, 0, Math.sin(angleB) * radius)
+    const top = topA.lerp(topB, u)
+    const bottom = bottomA.lerp(bottomB, u)
+    const cornerLift = Math.pow(Math.abs(u - 0.5) * 2, 2.2) * 0.22 * v * v
+    const sag = Math.sin(v * Math.PI) * height * 0.17
+    return V3(
+      THREE.MathUtils.lerp(top.x, bottom.x, v),
+      THREE.MathUtils.lerp(top.y, bottom.y, v) - sag + cornerLift,
+      THREE.MathUtils.lerp(top.z, bottom.z, v),
+    )
+  }
+  for (let side = 0; side < sides; side++) {
+    const offset = positions.length / 3
+    for (let row = 0; row <= rows; row++) {
+      const v = row / rows
+      for (let column = 0; column <= columns; column++) {
+        const u = column / columns
+        const point = pointAt(side, u, v)
+        positions.push(point.x, point.y, point.z)
+        uvs.push(u, v)
+      }
+    }
+    for (let row = 0; row < rows; row++) {
+      for (let column = 0; column < columns; column++) {
+        const a = offset + row * (columns + 1) + column
+        const b = a + columns + 1
+        indices.push(a, b, a + 1, a + 1, b, b + 1)
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  roof.add(new THREE.Mesh(geometry, roofMaterial))
+  for (let side = 0; side < sides; side++) {
+    const ridgePoints = Array.from({ length: 9 }, (_, index) => pointAt(side, 0, index / 8))
+    const ridge = addMesh(roof, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ridgePoints), 12, 0.032, 6, false), trimMaterial, V3(0, 0, 0))
+    ridge.castShadow = true
+    addBeamBetween(roof, trimMaterial, pointAt(side, 0, 1), pointAt(side, 1, 1), 0.03, 6)
+  }
+  parent.add(roof)
+  return roof
+}
+
+function addPalaceLantern(
+  parent: THREE.Group,
+  x: number,
+  y: number,
+  z: number,
+  scale: number,
+  glowMaterial: THREE.Material,
+  redMaterial: THREE.Material,
+  lampLights: THREE.PointLight[],
+) {
+  const lantern = new THREE.Group()
+  lantern.position.set(x, y, z)
+  lantern.scale.setScalar(scale)
+  parent.add(lantern)
+  addCylinder(lantern, redMaterial, 0, 0.26, 0, 0.012, 0.012, 0.3, 6)
+  addCylinder(lantern, redMaterial, 0, 0.11, 0, 0.13, 0.15, 0.055, 6)
+  addCylinder(lantern, glowMaterial, 0, 0, 0, 0.12, 0.105, 0.2, 8)
+  addCylinder(lantern, redMaterial, 0, -0.12, 0, 0.075, 0.12, 0.055, 6)
+  addCylinder(lantern, redMaterial, 0, -0.25, 0, 0.025, 0.035, 0.18, 6)
+  const light = new THREE.PointLight('#ffb45a', 0.62, 5.5, 1.8)
+  light.position.set(0, -0.02, 0)
+  lantern.add(light)
+  lampLights.push(light)
+  return lantern
+}
+
+function makeHexPavilion(
+  root: THREE.Group,
+  x: number,
+  z: number,
+  scale: number,
+  tiers: 1 | 2,
+  materials: {
+    marble: THREE.Material
+    red: THREE.Material
+    roof: THREE.Material
+    glow: THREE.Material
+    lampLights: THREE.PointLight[]
+  },
+) {
+  const group = new THREE.Group()
+  group.name = tiers === 2 ? 'autumn-grand-pavilion' : 'autumn-waterside-pavilion'
+  group.position.set(x, 0.065, z)
+  group.scale.setScalar(scale)
+  root.add(group)
+
+  addCylinder(group, materials.marble, 0, 0.04, 0, 2.5, 2.58, 0.08, 48)
+  addCylinder(group, materials.marble, 0, 0.11, 0, 2.28, 2.34, 0.06, 48)
+  const radius = 1.9
+  const columnHeight = 1.82
+  for (let column = 0; column < 6; column++) {
+    const angle = column / 6 * Math.PI * 2
+    const px = Math.cos(angle) * radius
+    const pz = Math.sin(angle) * radius
+    addCylinder(group, materials.marble, px, 0.24, pz, 0.14, 0.16, 0.12, 12)
+    addCylinder(group, materials.red, px, 0.24 + columnHeight * 0.5, pz, 0.085, 0.1, columnHeight, 12)
+    registerCollider(x + px * scale, z + pz * scale, 0.11 * scale, 'structure', 0.18 * scale, 2.5 * scale)
+  }
+  const lowerBeam = addMesh(group, new THREE.TorusGeometry(radius, 0.07, 6, 6), materials.red, V3(0, columnHeight + 0.18, 0), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  lowerBeam.castShadow = true
+  for (let side = 0; side < 6; side++) {
+    const angleA = side / 6 * Math.PI * 2
+    const angleB = (side + 1) / 6 * Math.PI * 2
+    const a = V3(Math.cos(angleA) * 2.16, 0, Math.sin(angleA) * 2.16)
+    const b = V3(Math.cos(angleB) * 2.16, 0, Math.sin(angleB) * 2.16)
+    const mid = a.clone().lerp(b, 0.5)
+    const dx = b.x - a.x
+    const dz = b.z - a.z
+    const length = Math.hypot(dx, dz)
+    const rotation = -Math.atan2(dz, dx)
+    addCylinder(group, materials.marble, a.x, 0.62, a.z, 0.07, 0.09, 0.75, 8)
+    if (Math.cos((angleA + angleB) * 0.5) > 0.8) continue
+    for (const y of [0.44, 0.78]) addBox(group, materials.marble, mid.x, y, mid.z, length - 0.12, 0.055, 0.055, rotation)
+  }
+  for (const side of [-1, 1]) addPalaceLantern(group, side * 0.65, columnHeight + 0.02, 0.25, 0.86, materials.glow, materials.red, materials.lampLights)
+  const lowerRoof = makeHexRoof(group, 2.42, 0.76, materials.roof, materials.marble)
+  lowerRoof.position.y = columnHeight + 0.2
+
+  if (tiers === 2) {
+    addCylinder(group, materials.marble, 0, 2.62, 0, 2.1, 2.16, 0.13, 44)
+    const upperRadius = 1.68
+    const upperHeight = 1.15
+    for (let column = 0; column < 6; column++) {
+      const angle = column / 6 * Math.PI * 2
+      addCylinder(group, materials.red, Math.cos(angle) * upperRadius, 2.68 + upperHeight * 0.5, Math.sin(angle) * upperRadius, 0.065, 0.078, upperHeight, 10)
+    }
+    addMesh(group, new THREE.TorusGeometry(upperRadius, 0.055, 6, 6), materials.red, V3(0, 3.82, 0), undefined, new THREE.Euler(Math.PI / 2, 0, 0)).castShadow = true
+    for (let side = 0; side < 6; side++) {
+      const angle = side / 6 * Math.PI * 2
+      addCylinder(group, materials.marble, Math.cos(angle) * 1.94, 2.98, Math.sin(angle) * 1.94, 0.045, 0.055, 0.52, 7)
+    }
+    const upperRoof = makeHexRoof(group, 2.24, 0.86, materials.roof, materials.marble)
+    upperRoof.position.y = 3.9
+    addCylinder(group, materials.marble, 0, 4.98, 0, 0.045, 0.085, 0.42, 10)
+    addMesh(group, new THREE.ConeGeometry(0.12, 0.34, 6), materials.marble, V3(0, 5.2, 0))
+  } else {
+    addCylinder(group, materials.marble, 0, columnHeight + 1.0, 0, 0.035, 0.07, 0.3, 8)
+    addMesh(group, new THREE.ConeGeometry(0.09, 0.24, 6), materials.marble, V3(0, columnHeight + 1.26, 0))
+  }
+}
+
+function makeAutumnMapleIsland(root: THREE.Group, materials: AutumnMapleMaterials): AutumnMapleAudit {
+  const build = activeBuild
+  if (!build) throw new Error('Autumn Maple Island requires an active world build context')
+  const centerX = -66
+  const centerZ = -24
+  const lanternCountBefore = materials.lampLights.length
+  const lakeRadius = 9.45
+  const islandRadius = 5.72
+  const islandY = 0.065
+  const marble = build.stoneMaterial.clone()
+  marble.color.set('#e7e0d2')
+  marble.roughness = 0.84
+  const red = withSurfaceDetail(standardMaterial('#8f332a', 0.82), 'wood', [3, 3], 0.09, 301)
+  const roof = withSurfaceDetail(standardMaterial('#33484a', 0.76), 'stone', [4, 4], 0.1, 303)
+  const glow = new THREE.MeshStandardMaterial({ color: '#ffe1a1', emissive: '#ff9e3d', emissiveIntensity: 0.7, roughness: 0.35 })
+  const water = new THREE.MeshStandardMaterial({
+    color: '#40585d',
+    roughness: 0.16,
+    metalness: 0.18,
+    bumpMap: build.textures.waterBump,
+    bumpScale: 0.075,
+    roughnessMap: build.textures.waterBump,
+    side: THREE.DoubleSide,
+    emissive: '#15282b',
+    emissiveIntensity: 0.08,
+  })
+  const ripple = new THREE.MeshBasicMaterial({ color: '#9eb8b5', side: THREE.DoubleSide })
+  const mapleA = standardMaterial('#a82b1e', 0.9)
+  const mapleB = standardMaterial('#d95a26', 0.88)
+
+  addCircle(root, water, centerX, 0.018, centerZ, lakeRadius, 96)
+  addCylinder(root, build.stoneMaterial, centerX, islandY * 0.5, centerZ, islandRadius, islandRadius * 1.035, islandY, 64)
+  addCircle(root, build.stoneMaterial, centerX, islandY + 0.002, centerZ, islandRadius - 0.06, 64)
+  for (let rockIndex = 0; rockIndex < 22; rockIndex++) {
+    if (rockIndex === 0) continue
+    const angle = rockIndex / 22 * Math.PI * 2
+    const radius = islandRadius + 0.02 + (rockIndex % 3) * 0.06
+    const size = 0.28 + (rockIndex % 4) * 0.07
+    makeRock(
+      root,
+      centerX + Math.cos(angle) * radius,
+      centerZ + Math.sin(angle) * radius,
+      size * 1.2,
+      size * 0.72,
+      size,
+      angle,
+      1700 + rockIndex,
+    )
+  }
+
+  addSmoothPathRibbon(root, materials.path, [[-38, -36], [-45, -32], [-51, -27.5], [-55.8, -24.7]], 3)
+  for (let plank = 0; plank < 12; plank++) {
+    addBox(root, materials.wood, -56.3 - plank * 0.38, 0.105, -24.2, 0.36, 0.11, 2.15)
+  }
+  for (const side of [-1, 1]) {
+    addBox(root, materials.wood, -58.4, 0.18, -24.2 + side * 1.07, 4.7, 0.14, 0.12)
+    for (const x of [-56.4, -58.4, -60.4]) addBox(root, materials.wood, x, 0.43, -24.2 + side * 1.07, 0.12, 0.72, 0.12)
+  }
+
+  makeHexPavilion(root, -67.2, -25.0, 1.1, 2, { marble, red, roof, glow, lampLights: materials.lampLights })
+  makeHexPavilion(root, -63.3, -21.6, 0.7, 1, { marble, red, roof, glow, lampLights: materials.lampLights })
+  addPalaceLantern(root, -58.4, 1.02, -25.45, 0.72, glow, red, materials.lampLights)
+  addPalaceLantern(root, -58.4, 1.02, -22.95, 0.72, glow, red, materials.lampLights)
+
+  let mapleTrees = 0
+  for (const [x, z, scale] of [
+    [-70.8, -26.4, 0.92], [-69.8, -20.5, 0.86], [-62.0, -21.0, 0.72],
+    [-62.1, -27.5, 0.74], [-66.0, -18.6, 0.7], [-70.8, -23.5, 0.84],
+  ] as const) {
+    if (makeJacarandaTree(root, x, z, scale, mapleA, mapleB, true, true)) mapleTrees++
+  }
+
+  const leafShape = new THREE.Shape()
+  leafShape.moveTo(0, -0.055)
+  leafShape.lineTo(0.022, -0.012)
+  leafShape.lineTo(0.075, -0.005)
+  leafShape.lineTo(0.038, 0.028)
+  leafShape.lineTo(0.055, 0.067)
+  leafShape.lineTo(0.018, 0.05)
+  leafShape.lineTo(0, 0.086)
+  leafShape.lineTo(-0.018, 0.05)
+  leafShape.lineTo(-0.055, 0.067)
+  leafShape.lineTo(-0.038, 0.028)
+  leafShape.lineTo(-0.075, -0.005)
+  leafShape.lineTo(-0.022, -0.012)
+  leafShape.closePath()
+  const mapleLeafGeometry = new THREE.ShapeGeometry(leafShape, 2)
+  const groundLeafItems: THREE.Matrix4[] = []
+  const groundLeafColors: THREE.Color[] = []
+  const dummy = new THREE.Object3D()
+  const leafPalette = ['#7b1712', '#a52518', '#ce3a1d', '#e35a22', '#f0812f', '#65100e']
+  let attempts = 0
+  while (groundLeafItems.length < 240 && attempts < 2000) {
+    attempts++
+    const angle = pseudoRandom(attempts + 1901) * Math.PI * 2
+    const radius = 1.2 + Math.sqrt(pseudoRandom(attempts + 2001)) * (islandRadius - 1.5)
+    const x = centerX + Math.cos(angle) * radius
+    const z = centerZ + Math.sin(angle) * radius
+    if (Math.hypot(x + 67.2, z + 25) < 2.65 * 1.1 || Math.hypot(x + 63.3, z + 21.6) < 1.75 * 0.7) continue
+    if (x > -61.1 && Math.abs(z + 24.2) < 1.35) continue
+    dummy.position.set(x, islandY + 0.028 + pseudoRandom(attempts + 2101) * 0.018, z)
+    dummy.rotation.set(-Math.PI / 2 + (pseudoRandom(attempts + 2201) - 0.5) * 0.3, pseudoRandom(attempts + 2301) * Math.PI * 2, (pseudoRandom(attempts + 2401) - 0.5) * 0.3)
+    dummy.scale.setScalar(0.7 + pseudoRandom(attempts + 2501) * 0.7)
+    dummy.updateMatrix()
+    groundLeafItems.push(dummy.matrix.clone())
+    groundLeafColors.push(new THREE.Color(leafPalette[attempts % leafPalette.length]))
+  }
+  const groundLeaves = new THREE.InstancedMesh(
+    mapleLeafGeometry,
+    new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, side: THREE.DoubleSide }),
+    groundLeafItems.length,
+  )
+  groundLeafItems.forEach((matrix, index) => {
+    groundLeaves.setMatrixAt(index, matrix)
+    groundLeaves.setColorAt(index, groundLeafColors[index])
+  })
+  groundLeaves.name = 'autumn-maple-ground-leaves'
+  groundLeaves.castShadow = false
+  groundLeaves.receiveShadow = true
+  if (groundLeaves.instanceColor) groundLeaves.instanceColor.needsUpdate = true
+  root.add(groundLeaves)
+
+  const rippleGeometry = mergeGeometries([0.42, 0.94, 1.46].map(radius => new THREE.RingGeometry(radius, radius + 0.05, 32)), false)
+  if (rippleGeometry) {
+    const rippleMesh = addMesh(
+      root,
+      rippleGeometry,
+      ripple,
+      V3(centerX, 0.035, centerZ),
+      undefined,
+      new THREE.Euler(-Math.PI / 2, 0, 0),
+    )
+    rippleMesh.userData.phase = 0.24
+    rippleMesh.userData.keepDynamic = true
+    rippleMesh.castShadow = false
+    rippleMesh.receiveShadow = false
+    materials.waterRipples.push(rippleMesh)
+  }
+
+  makeBench(root, -61.2, -25.2, -Math.PI / 2, false, true)
+  makeBench(root, -69.3, -27.2, 2.45, false, true)
+  materials.lampLights.push(makeLamp(root, -60.9, -22.0))
+  materials.lampLights.push(makeLamp(root, -69.8, -26.9))
+  makeSign(root, 'AUTUMN MAPLE ISLAND', -55.6, -21.8, -Math.PI / 2)
+
+  let lakeColliders = 0
+  for (let index = 1; index < 32; index++) {
+    if (index === 1 || index === 31) continue
+    const angle = index / 32 * Math.PI * 2
+    registerCollider(centerX + Math.cos(angle) * 7.62, centerZ + Math.sin(angle) * 7.62, 1.25, 'water', 1.3, 0.2)
+    lakeColliders++
+  }
+
+  return {
+    pavilions: 2,
+    pavilionTiers: 3,
+    mapleTrees,
+    groundLeaves: groundLeafItems.length,
+    lanterns: materials.lampLights.length - lanternCountBefore,
+    lakeColliders,
   }
 }
 
@@ -2741,6 +3093,13 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     shoreFoamMeshes: shoreFoam,
     waterRipples,
     lampLights,
+  })
+
+  const autumnMaple = makeAutumnMapleIsland(root, {
+    path,
+    wood,
+    lampLights,
+    waterRipples,
   })
 
   // Moon Lake: a broad lake, timber dock and lantern reflections.
@@ -3361,6 +3720,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     signs,
     ambientResidents,
     springStudio,
+    autumnMaple,
     colliders: build.colliders,
     treeAudits: build.treeAudits,
     seats: build.seats,

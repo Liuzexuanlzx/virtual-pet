@@ -12,6 +12,7 @@ const errors = []
 
 async function enter(name) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
+  await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
   page.on('console', message => {
     if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(`${name}: ${message.text()}`)
   })
@@ -65,7 +66,7 @@ try {
     }
   })
   if (state.zoneId !== 'jacaranda-station') throw new Error(`Station zone was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 24 || state.colliders < 265) throw new Error(`Station contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 25 || state.colliders < 265) throw new Error(`Station contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.transport !== 'websocket') throw new Error(`Station transport failed: ${JSON.stringify(state)}`)
   if (pageB && state.remoteSessions !== 1) throw new Error(`Station multiplayer presence failed: ${JSON.stringify(state)}`)
   if (screenshotPath) await pageA.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })

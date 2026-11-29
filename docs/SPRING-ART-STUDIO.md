@@ -41,7 +41,7 @@ npm run smoke:mobile
 
 - map destination and Demo travel;
 - local zone becomes `spring-art-studio`;
-- 24 POI rings, at least 270 colliders and WebSocket transport;
+- 25 POI rings, at least 270 colliders and WebSocket transport;
 - three tower levels, one easel and eight dome ribs;
 - 156 flower instances and 180 ground petals;
 - seating and animated pond ripples remain available.
@@ -50,9 +50,9 @@ npm run smoke:mobile
 
 The build reuses shared world materials and the existing static batching pipeline. Transparent meshes are limited to the glazed door, rotunda, dome, pond surface, shoreline foam and two ripples. The Apple M5 acceptance run measured:
 
-- 59.92 FPS and 16.69 ms average frame time;
-- 19.7 ms p95 and 24.1 ms p99;
-- 312 environment meshes, 45 transparent meshes and 207 shadow casters;
-- 1,034,819 environment triangles and 128 environment materials.
+- 60.12 FPS and 16.63 ms average frame time;
+- 20.0 ms p95 and 26.5 ms p99 after the later autumn integration;
+- 320 environment meshes, 45 transparent meshes and 211 shadow casters;
+- 1,061,719 environment triangles and 135 environment materials.
 
 All values remain under the 320-mesh, 45-transparent, 220-shadow-caster, 1.15M-triangle and 140-material gates.

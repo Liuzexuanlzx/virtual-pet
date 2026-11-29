@@ -91,7 +91,7 @@ if (typeof fullnessBefore !== 'number' || typeof fullnessAfter !== 'number' || f
 await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
 await pageA.getByLabel('Your meadow name').waitFor({ state: 'visible', timeout: testTimeout(20000) })
 const entryText = await pageA.locator('body').innerText()
-if (!entryText.includes('24') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 24-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
+if (!entryText.includes('25') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 25-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
 if (!entryText.includes('Guest preview: no account or password required')) throw new Error('Guest identity and password policy is not visible before entry.')
 await capture(pageA, '01-entry.png', true)
 await enter(pageA, 'Mia')
@@ -522,7 +522,7 @@ const nightState = await pageA.evaluate(() => window.__virtualPetWorldScene.debu
 if (!nightState.environment.firefliesVisible || nightState.environment.rainVisible) {
   throw new Error(`Night weather did not switch to the expected effects: ${JSON.stringify(nightState.environment)}`)
 }
-if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 24) {
+if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 25) {
   throw new Error(`Night lighting or POI coverage is invalid: ${JSON.stringify(nightState.environment)}`)
 }
 if (nightState.environment.ambientResidents < 7) throw new Error(`Static ambient residents are missing: ${nightState.environment.ambientResidents}`)

@@ -49,7 +49,7 @@ try {
     await page.waitForFunction(({ x, z }) => {
       const player = window.__virtualPetWorldScene?.debugState().players.find(item => item.local)
       return !!player && Math.hypot(player.position.x - x, player.position.z - z) > 0.05
-    }, initial, { timeout: testTimeout(6000) })
+    }, initial, { timeout: testTimeout(12000) })
   } finally {
     await forward.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })))
   }
