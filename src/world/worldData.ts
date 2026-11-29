@@ -405,6 +405,15 @@ export const WORLD_ZONES: WorldZone[] = [
     color: '#7567a8',
     soft: '#e9e3f2',
   },
+  {
+    id: 'spring-art-studio',
+    name: 'Spring Art Studio',
+    tagline: 'A cream cottage and glass-domed studio framed by cherry blossom and painting easels',
+    center: { x: -66, y: 0, z: 32 },
+    radius: 8.8,
+    color: '#c87f8d',
+    soft: '#f4e3e2',
+  },
 ]
 
 export const WORLD_POIS: WorldPoi[] = [
@@ -637,6 +646,16 @@ export const WORLD_POIS: WorldPoi[] = [
     icon: 'sparkles',
     mapX: 88,
     mapY: 74,
+  },
+  {
+    id: 'spring-art-studio',
+    zoneId: 'spring-art-studio',
+    name: 'Spring Art Studio',
+    description: 'A glass-domed garden studio where cherry petals drift across easels and a quiet spring pond.',
+    position: { x: -66, y: 0, z: 32 },
+    icon: 'sparkles',
+    mapX: 15,
+    mapY: 67,
   },
 ]
 

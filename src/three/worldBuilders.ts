@@ -176,6 +176,40 @@ function addCircle(
   )
 }
 
+function addOrganicPatch(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  radius: number,
+  scaleX: number,
+  scaleZ: number,
+  seed: number,
+) {
+  const geometry = new THREE.CircleGeometry(radius, 56)
+  const positions = geometry.getAttribute('position') as THREE.BufferAttribute
+  for (let index = 0; index < positions.count; index++) {
+    const px = positions.getX(index)
+    const py = positions.getY(index)
+    const distance = Math.hypot(px, py)
+    if (distance < radius * 0.02) continue
+    const angle = Math.atan2(py, px)
+    const edge = 0.9 + Math.sin(angle * 5 + seed) * 0.055 + Math.sin(angle * 11 + seed * 0.7) * 0.035
+    positions.setXY(index, px * edge, py * edge)
+  }
+  positions.needsUpdate = true
+  geometry.computeVertexNormals()
+  return addMesh(
+    parent,
+    geometry,
+    material,
+    V3(x, y, z),
+    V3(scaleX, scaleZ, 1),
+    new THREE.Euler(-Math.PI / 2, 0, 0),
+  )
+}
+
 function addCylinder(
   parent: THREE.Object3D,
   material: THREE.Material,
@@ -248,6 +282,44 @@ function addPathRibbon(
     const joint = addCircle(parent, material, x, y + 0.001, z, width / 2, 24)
     joint.castShadow = false
   }
+  return ribbon
+}
+
+function addSmoothPathRibbon(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  points: Array<[number, number]>,
+  width: number,
+  y = 0.03,
+) {
+  const curve = new THREE.CatmullRomCurve3(points.map(([x, z]) => V3(x, y, z)), false, 'centripetal')
+  const segments = Math.max(24, points.length * 10)
+  const positions: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  for (let index = 0; index <= segments; index++) {
+    const t = index / segments
+    const point = curve.getPoint(t)
+    const tangent = curve.getTangent(t)
+    const length = Math.hypot(tangent.x, tangent.z) || 1
+    const nx = -tangent.z / length
+    const nz = tangent.x / length
+    const halfWidth = width * 0.5 * (0.94 + Math.sin(t * Math.PI) * 0.06)
+    positions.push(point.x + nx * halfWidth, y, point.z + nz * halfWidth)
+    positions.push(point.x - nx * halfWidth, y, point.z - nz * halfWidth)
+    uvs.push(0, t * 7, 1, t * 7)
+    if (index === segments) continue
+    const vertex = index * 2
+    indices.push(vertex, vertex + 1, vertex + 2, vertex + 1, vertex + 3, vertex + 2)
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  const ribbon = new THREE.Mesh(geometry, material)
+  ribbon.receiveShadow = true
+  parent.add(ribbon)
   return ribbon
 }
 
@@ -1455,6 +1527,7 @@ export interface WorldEnvironment {
   butterflies: THREE.Group[]
   signs: THREE.Sprite[]
   ambientResidents: number
+  springStudio: SpringStudioAudit
   colliders: WorldCollider[]
   seats: SeatInfo[]
   treeAudits: TreeAudit[]
@@ -1468,6 +1541,14 @@ export interface WorldEnvironment {
   textureResolution: number
   shadowMapSize: number
   windUniforms: WindUniforms[]
+}
+
+interface SpringStudioAudit {
+  levels: number
+  easels: number
+  domeRibs: number
+  flowerInstances: number
+  groundPetals: number
 }
 
 function materialBatchKey(material: THREE.Material) {
@@ -1747,6 +1828,7 @@ function makeJacarandaTree(
   scale: number,
   canopyA: THREE.Material,
   canopyB: THREE.Material,
+  dense = false,
 ) {
   if (!placementClear(x, z, 0.42 * scale, 'tree')) return
   const bark = activeBuild?.barkMaterial ?? standardMaterial('#71533f', 1)
@@ -1763,7 +1845,13 @@ function makeJacarandaTree(
     branch.rotation.x = Math.sin(angle) * 0.65
     branch.castShadow = true
   }
-  const clusters = [
+  const clusters = dense ? [
+    [0, 5.18, 0, 1.28], [-1.0, 4.92, 0.12, 0.92], [1.02, 5.0, -0.08, 1.0],
+    [-0.35, 5.05, 0.95, 0.88], [0.48, 5.32, -0.92, 0.9], [1.5, 5.08, 0.72, 0.68],
+    [-1.45, 5.12, -0.64, 0.72], [-0.82, 5.56, -0.72, 0.62], [0.78, 5.62, 0.58, 0.65],
+    [-0.1, 5.82, 0.1, 0.72], [1.72, 5.34, -0.48, 0.52], [-1.66, 5.35, 0.55, 0.54],
+    [0.18, 4.74, -1.34, 0.62], [-0.24, 4.8, 1.38, 0.6], [1.05, 5.48, 1.28, 0.46],
+  ] as const : [
     [0, 5.1, 0, 1.75], [-1.15, 4.75, 0.2, 1.2], [1.2, 4.85, -0.1, 1.3],
     [-0.35, 4.9, 1.05, 1.15], [0.45, 5.25, -1.05, 1.2], [1.65, 5.1, 0.85, 0.88],
     [-1.55, 5.15, -0.75, 0.92],
@@ -1779,6 +1867,322 @@ function makeJacarandaTree(
     canopy.castShadow = index < 3
   })
   registerCollider(x, z, 0.34 * scale, 'tree', 2.2 * scale, 5.5 * scale)
+}
+
+function createSpringPaintingTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 320
+  const ctx = canvas.getContext('2d')!
+  const sky = ctx.createLinearGradient(0, 0, 0, 320)
+  sky.addColorStop(0, '#dce9df')
+  sky.addColorStop(0.5, '#f5dfd7')
+  sky.addColorStop(1, '#d7b7a0')
+  ctx.fillStyle = sky
+  ctx.fillRect(0, 0, 512, 320)
+  ctx.fillStyle = '#f6cf9a'
+  ctx.beginPath()
+  ctx.arc(382, 82, 42, 0, Math.PI * 2)
+  ctx.fill()
+  for (let layer = 0; layer < 4; layer++) {
+    ctx.fillStyle = ['#8ca896', '#73917e', '#58786b', '#3e6056'][layer]
+    ctx.beginPath()
+    ctx.moveTo(0, 190 + layer * 24)
+    for (let point = 0; point <= 8; point++) {
+      const x = point * 64
+      const y = 190 + layer * 24 - Math.sin(point * 1.43 + layer) * (32 - layer * 4)
+      ctx.lineTo(x, y)
+    }
+    ctx.lineTo(512, 320)
+    ctx.lineTo(0, 320)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.strokeStyle = 'rgba(255, 247, 232, .58)'
+  ctx.lineWidth = 3
+  for (let stroke = 0; stroke < 18; stroke++) {
+    ctx.beginPath()
+    ctx.moveTo(18 + stroke * 27, 118 + Math.sin(stroke) * 18)
+    ctx.quadraticCurveTo(42 + stroke * 23, 84 + Math.cos(stroke * 1.7) * 22, 78 + stroke * 21, 112)
+    ctx.stroke()
+  }
+  for (let flower = 0; flower < 42; flower++) {
+    const x = 34 + pseudoRandom(flower + 301) * 444
+    const y = 216 + pseudoRandom(flower + 401) * 72
+    ctx.fillStyle = flower % 3 === 0 ? '#fff1ef' : flower % 3 === 1 ? '#e891a7' : '#f7c5d0'
+    ctx.beginPath()
+    ctx.arc(x, y, 2.5 + pseudoRandom(flower + 501) * 3.5, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = 'spring-studio-watercolor'
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = 4
+  return texture
+}
+
+interface SpringStudioMaterials {
+  path: THREE.Material
+  stone: THREE.Material
+  wood: THREE.Material
+  water: THREE.Material
+  shoreFoam: THREE.Material
+  shoreFoamMeshes: THREE.Mesh[]
+  waterRipples: THREE.Mesh[]
+  lampLights: THREE.PointLight[]
+}
+
+function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials): SpringStudioAudit {
+  const siteX = -68.1
+  const siteZ = 31.8
+  const wall = withSurfaceDetail(standardMaterial('#f2dfc6', 0.9), 'stone', [3, 3], 0.08, 201)
+  const wallWarm = withSurfaceDetail(standardMaterial('#e9c4b1', 0.9), 'stone', [3, 3], 0.07, 203)
+  const trim = standardMaterial('#f7e8d7', 0.86)
+  const roseTrim = standardMaterial('#c9808e', 0.78)
+  const roof = withSurfaceDetail(standardMaterial('#617b78', 0.84), 'granular', [5, 5], 0.14, 205)
+  const brass = standardMaterial('#a97c4f', 0.5, 0.2)
+  const glass = new THREE.MeshStandardMaterial({
+    color: '#d9ebe5',
+    emissive: '#8bb8b1',
+    emissiveIntensity: 0.06,
+    roughness: 0.18,
+    metalness: 0.02,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })
+  const blossomA = standardMaterial('#eaa5b7', 0.9)
+  const blossomB = standardMaterial('#f7cad4', 0.92)
+  const groundPetalMaterial = standardMaterial('#f0b7c5', 0.94)
+  const leaf = standardMaterial('#658464', 0.94)
+  const painting = new THREE.MeshStandardMaterial({
+    map: createSpringPaintingTexture(),
+    roughness: 0.76,
+    side: THREE.DoubleSide,
+  })
+  withSurfaceDetail(painting, 'fabric', [2, 2], 0.08, 207)
+
+  addSmoothPathRibbon(root, materials.path, [[-38, 36], [-46, 36.1], [-53, 35], [-58.5, 32.5], [-61.2, 31.8]], 2.7)
+  addOrganicPatch(root, materials.stone, -63.2, 0.04, 31.6, 3.55, 1.18, 0.82, 5.2)
+
+  const studio = new THREE.Group()
+  studio.name = 'spring-art-studio-building'
+  studio.position.set(siteX, 0, siteZ)
+  studio.rotation.y = Math.PI / 2
+  root.add(studio)
+
+  addBox(studio, materials.stone, -0.5, 0.1, -0.25, 6.2, 0.2, 4.1)
+  addBox(studio, wall, -1.55, 1.95, -0.3, 3.35, 3.7, 2.85)
+  addBox(studio, wallWarm, -3.14, 1.85, -0.3, 0.18, 3.5, 2.7)
+  for (const side of [-1, 1]) {
+    const roofPanel = addMesh(
+      studio,
+      new THREE.BoxGeometry(3.75, 0.13, 1.95),
+      roof,
+      V3(-1.55, 4.08, -0.3 + side * 0.72),
+      undefined,
+      new THREE.Euler(-side * 0.58, 0, 0),
+    )
+    roofPanel.castShadow = true
+  }
+  addMesh(studio, new THREE.CylinderGeometry(0.1, 0.1, 3.8, 10), roseTrim, V3(-1.55, 4.55, -0.3), undefined, new THREE.Euler(0, 0, Math.PI / 2))
+  addBox(studio, materials.stone, -1.55, 0.22, 1.15, 1.55, 0.18, 0.68)
+  addBox(studio, materials.stone, -1.55, 0.11, 1.42, 1.25, 0.12, 0.5)
+  addBox(studio, roseTrim, -1.55, 1.28, 1.145, 0.98, 2.28, 0.08)
+  const doorGlass = addMesh(studio, new THREE.PlaneGeometry(0.73, 1.87), glass, V3(-1.55, 1.23, 1.19))
+  doorGlass.castShadow = false
+  doorGlass.receiveShadow = false
+  addBox(studio, materials.wood, -1.55, 1.23, 1.23, 0.06, 1.88, 0.05)
+  for (const y of [0.55, 1.15, 1.75]) addBox(studio, roseTrim, -1.55, y, 1.23, 0.8, 0.035, 0.035)
+  for (const x of [-1.98, -1.78, -1.32, -1.12]) addBox(studio, roseTrim, x, 1.27, 1.23, 0.035, 1.95, 0.035)
+  addCylinder(studio, brass, -1.18, 1.18, 1.27, 0.035, 0.035, 0.1, 10).rotation.x = Math.PI / 2
+  addMesh(studio, new THREE.CircleGeometry(0.48, 22, 0, Math.PI), wallWarm, V3(-1.55, 2.55, 1.19))
+  addBox(studio, trim, -1.55, 3.04, 1.18, 1.2, 0.12, 0.12)
+  addBox(studio, materials.wood, -2.55, 2.17, 1.18, 1.05, 1.25, 0.07)
+  addMesh(studio, new THREE.PlaneGeometry(0.88, 1.06), standardMaterial('#9ebbb2', 0.28, 0.04), V3(-2.55, 2.17, 1.23))
+  addBox(studio, roseTrim, -2.55, 2.17, 1.26, 0.04, 1.1, 0.04)
+  addBox(studio, roseTrim, -2.55, 2.17, 1.26, 0.94, 0.04, 0.04)
+  for (const x of [-3.02, -2.08]) addBox(studio, roseTrim, x, 2.17, 1.24, 0.055, 1.14, 0.05)
+  for (const x of [-2.86, -2.24]) {
+    addBox(studio, materials.wood, x, 1.46, 1.28, 0.32, 0.22, 0.24)
+    addMesh(studio, organicCanopyGeometry(0.15, 230 + Math.round((x + 3) * 10)), leaf, V3(x, 1.57, 1.31), V3(1.2, 0.55, 0.8)).castShadow = false
+  }
+
+  const towerX = 1.08
+  const towerZ = -0.42
+  addCylinder(studio, wallWarm, towerX, 1.62, towerZ, 1.04, 1.14, 3.24, 28)
+  addCylinder(studio, materials.stone, towerX, 3.24, towerZ, 1.86, 1.77, 0.2, 36)
+  addMesh(studio, new THREE.TorusGeometry(1.77, 0.045, 8, 44), roseTrim, V3(towerX, 3.37, towerZ), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  for (let post = 0; post < 18; post++) {
+    const angle = post / 18 * Math.PI * 2
+    addCylinder(studio, trim, towerX + Math.cos(angle) * 1.72, 3.65, towerZ + Math.sin(angle) * 1.72, 0.028, 0.038, 0.58, 7)
+  }
+  const rail = addMesh(studio, new THREE.TorusGeometry(1.72, 0.035, 7, 48), roseTrim, V3(towerX, 3.94, towerZ), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  rail.castShadow = true
+  for (const angle of [0.18, 1.35, 2.55, 3.82, 5.16]) {
+    addBox(studio, roseTrim, towerX + Math.cos(angle) * 1.58, 3.43, towerZ + Math.sin(angle) * 1.58, 0.34, 0.22, 0.3, -angle)
+    addMesh(studio, organicCanopyGeometry(0.19, 260 + Math.round(angle * 10)), blossomA, V3(towerX + Math.cos(angle) * 1.58, 3.64, towerZ + Math.sin(angle) * 1.58), V3(1, 0.75, 1)).castShadow = false
+  }
+
+  for (let column = 0; column < 8; column++) {
+    const angle = column / 8 * Math.PI * 2
+    addCylinder(studio, trim, towerX + Math.cos(angle) * 1.43, 4.18, towerZ + Math.sin(angle) * 1.43, 0.055, 0.075, 1.85, 8)
+  }
+  const rotunda = addMesh(studio, new THREE.CylinderGeometry(1.48, 1.48, 1.85, 28, 1, true), glass, V3(towerX, 4.18, towerZ))
+  rotunda.castShadow = false
+  rotunda.receiveShadow = false
+  addMesh(studio, new THREE.TorusGeometry(1.49, 0.045, 8, 44), roseTrim, V3(towerX, 5.11, towerZ), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  const dome = addMesh(studio, new THREE.SphereGeometry(1.49, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), glass, V3(towerX, 5.12, towerZ))
+  dome.castShadow = false
+  dome.receiveShadow = false
+  for (let rib = 0; rib < 8; rib++) {
+    const angle = rib / 8 * Math.PI * 2
+    const points = Array.from({ length: 9 }, (_, index) => {
+      const phi = index / 8 * Math.PI / 2
+      return V3(Math.cos(angle) * Math.cos(phi) * 1.52, Math.sin(phi) * 1.52, Math.sin(angle) * Math.cos(phi) * 1.52)
+    })
+    addMesh(studio, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 12, 0.025, 6, false), roseTrim, V3(towerX, 5.12, towerZ))
+  }
+  addCylinder(studio, brass, towerX, 6.78, towerZ, 0.025, 0.035, 0.34, 8)
+  addMesh(studio, new THREE.ConeGeometry(0.11, 0.28, 5), brass, V3(towerX, 7.0, towerZ), undefined, new THREE.Euler(0, 0.4, 0.18))
+
+  for (let step = 0; step < 15; step++) {
+    const angle = 1.05 + step * 0.25
+    const radius = 2.05
+    const stepHeight = 0.13 + step * 0.205
+    addBox(
+      studio,
+      materials.stone,
+      towerX + Math.cos(angle) * radius,
+      stepHeight,
+      towerZ + Math.sin(angle) * radius,
+      0.78,
+      0.13,
+      0.43,
+      -angle,
+    )
+  }
+  const stairRailPoints = Array.from({ length: 18 }, (_, index) => {
+    const angle = 1.05 + index / 17 * 3.75
+    return V3(towerX + Math.cos(angle) * 2.32, 0.65 + index / 17 * 2.85, towerZ + Math.sin(angle) * 2.32)
+  })
+  addMesh(studio, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stairRailPoints), 28, 0.035, 7, false), brass, V3(0, 0, 0))
+
+  const cottageCenter = { x: siteX - 0.3, z: siteZ + 1.55 }
+  const towerCenter = { x: siteX + towerZ, z: siteZ - towerX }
+  registerCollider(cottageCenter.x, cottageCenter.z, 2.35, 'structure', 2.5, 4.85)
+  registerCollider(towerCenter.x, towerCenter.z, 2.45, 'structure', 2.7, 7.1)
+
+  const pondX = -62.2
+  const pondZ = 36.3
+  addMesh(root, new THREE.TorusGeometry(1.8, 0.12, 9, 40), materials.stone, V3(pondX, 0.07, pondZ), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  addCircle(root, materials.water, pondX, 0.095, pondZ, 1.72, 48)
+  materials.shoreFoamMeshes.push(addShoreFoamRing(root, materials.shoreFoam, pondX, 0.105, pondZ, 1.69, 0.3))
+  materials.waterRipples.push(addWaterRipple(root, pondX - 0.5, 0.112, pondZ + 0.2, 0.15))
+  materials.waterRipples.push(addWaterRipple(root, pondX + 0.55, 0.112, pondZ - 0.35, 0.62))
+  for (const [x, z, scale, seed] of [[pondX - 1.25, pondZ - 0.9, 0.34, 911], [pondX + 1.2, pondZ + 0.8, 0.31, 912], [pondX + 1.55, pondZ - 0.75, 0.27, 913]] as const) {
+    makeRock(root, x, z, scale, scale * 0.62, scale, seed * 0.17, seed, false)
+  }
+  addCircle(root, leaf, pondX - 0.45, 0.116, pondZ + 0.38, 0.18, 16)
+  addCircle(root, leaf, pondX + 0.42, 0.117, pondZ - 0.15, 0.14, 16)
+  registerCollider(pondX, pondZ, 1.92, 'water', 2.02, 0.25)
+
+  const easel = new THREE.Group()
+  easel.name = 'spring-studio-easel'
+  easel.position.set(-61.2, 0, 29.8)
+  easel.rotation.y = Math.PI * 0.46
+  root.add(easel)
+  addBeamBetween(easel, materials.wood, V3(-0.44, 0.02, -0.22), V3(-0.2, 1.68, 0.05), 0.035, 7)
+  addBeamBetween(easel, materials.wood, V3(0.44, 0.02, -0.22), V3(0.2, 1.68, 0.05), 0.035, 7)
+  addBeamBetween(easel, materials.wood, V3(0, 0.02, 0.32), V3(0, 1.62, 0.03), 0.035, 7)
+  addBox(easel, materials.wood, 0, 0.82, 0.05, 1.05, 0.09, 0.18)
+  addBox(easel, materials.wood, 0, 1.34, -0.01, 1.2, 0.9, 0.07)
+  addMesh(easel, new THREE.PlaneGeometry(1.08, 0.78), painting, V3(0, 1.34, 0.04))
+  addCylinder(easel, materials.wood, 0.55, 1.04, 0.18, 0.16, 0.18, 0.06, 12)
+  registerCollider(-61.2, 29.8, 0.68, 'structure', 0.76, 1.9)
+
+  makeBench(root, -60.1, 33.3, 0)
+  makeBench(root, -63.1, 27.4, Math.PI, true)
+  materials.lampLights.push(makeLamp(root, -59.3, 32.5))
+  materials.lampLights.push(makeLamp(root, -65.7, 27.2))
+  makeSign(root, 'SPRING ART STUDIO', -60.4, 27.2, Math.PI / 2)
+  makeJacarandaTree(root, -71.0, 35.2, 1.1, blossomA, blossomB, true)
+  makeJacarandaTree(root, -58.7, 37.3, 0.88, blossomB, blossomA, true)
+
+  const flowerCenters = [[-64.8, 35.5, 1.2], [-60.7, 35.1, 1.05], [-68.9, 28.1, 1.1], [-61.9, 27.7, 0.95]]
+  for (const [x, z, radius] of flowerCenters) {
+    addCircle(root, standardMaterial('#725f4f', 1), x, 0.045, z, radius, 24)
+    for (const side of [-1, 1]) addBox(root, materials.stone, x + side * radius * 0.72, 0.11, z, 0.13, 0.18, radius * 1.5, side * 0.25)
+  }
+  const flowerCount = 156
+  const blossomGeometry = new THREE.IcosahedronGeometry(0.055, 0)
+  const flowerMesh = new THREE.InstancedMesh(blossomGeometry, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.82 }), flowerCount)
+  const stemMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.008, 0.011, 0.26, 4), leaf, flowerCount)
+  const dummy = new THREE.Object3D()
+  const colors = ['#f3a7b8', '#f8d5dc', '#e788a0', '#fff0dc', '#dda0b7']
+  for (let index = 0; index < flowerCount; index++) {
+    const patch = flowerCenters[index % flowerCenters.length]
+    const angle = pseudoRandom(index + 701) * Math.PI * 2
+    const radius = Math.sqrt(pseudoRandom(index + 801)) * patch[2] * 0.83
+    const x = patch[0] + Math.cos(angle) * radius
+    const z = patch[1] + Math.sin(angle) * radius
+    const height = 0.17 + pseudoRandom(index + 901) * 0.22
+    dummy.position.set(x, height, z)
+    dummy.rotation.set(0, pseudoRandom(index + 1001) * Math.PI, 0)
+    dummy.scale.setScalar(0.72 + pseudoRandom(index + 1101) * 0.7)
+    dummy.updateMatrix()
+    flowerMesh.setMatrixAt(index, dummy.matrix)
+    flowerMesh.setColorAt(index, new THREE.Color(colors[index % colors.length]))
+    dummy.position.y = height * 0.5
+    dummy.scale.set(1, height / 0.26, 1)
+    dummy.updateMatrix()
+    stemMesh.setMatrixAt(index, dummy.matrix)
+  }
+  flowerMesh.name = 'spring-studio-flowers'
+  stemMesh.name = 'spring-studio-flower-stems'
+  flowerMesh.castShadow = false
+  stemMesh.castShadow = false
+  if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true
+  root.add(flowerMesh, stemMesh)
+
+  const groundPetalCount = 180
+  const groundPetals = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.085, 0.042), groundPetalMaterial, groundPetalCount)
+  for (let index = 0; index < groundPetalCount; index++) {
+    const patch = index % 3 === 0 ? [-61.2, 30.2, 3.2] : [-68.0, 35.2, 3.6]
+    const angle = pseudoRandom(index + 1201) * Math.PI * 2
+    const radius = Math.sqrt(pseudoRandom(index + 1301)) * patch[2]
+    dummy.position.set(patch[0] + Math.cos(angle) * radius, 0.055, patch[1] + Math.sin(angle) * radius)
+    dummy.rotation.set(-Math.PI / 2, 0, pseudoRandom(index + 1401) * Math.PI)
+    dummy.scale.setScalar(0.72 + pseudoRandom(index + 1501) * 0.8)
+    dummy.updateMatrix()
+    groundPetals.setMatrixAt(index, dummy.matrix)
+  }
+  groundPetals.name = 'spring-studio-ground-petals'
+  groundPetals.castShadow = false
+  groundPetals.receiveShadow = false
+  root.add(groundPetals)
+
+  makePerchedBird(root, -59.7, 1.34, 30.05, -1.25, '#f4eadb', 23)
+  for (let bloom = 0; bloom < 22; bloom++) {
+    const angle = bloom * 2.39996
+    const radius = 1.2 + (bloom % 5) * 0.55
+    addMesh(
+      root,
+      organicCanopyGeometry(0.09 + (bloom % 3) * 0.025, 1500 + bloom),
+      bloom % 2 ? blossomA : leaf,
+      V3(-68.0 + Math.cos(angle) * radius, 0.32 + (bloom % 4) * 0.17, 35.2 + Math.sin(angle) * radius),
+      V3(1, 0.7, 1),
+    ).castShadow = false
+  }
+
+  return {
+    levels: 3,
+    easels: 1,
+    domeRibs: 8,
+    flowerInstances: flowerCount,
+    groundPetals: groundPetalCount,
+  }
 }
 
 export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
@@ -2327,6 +2731,17 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   }
   lampLights.push(makeLamp(root, 64, 36.6))
   signs.push(makeSign(root, 'JACARANDA STATION', 56.7, 34.0, Math.PI / 2))
+
+  const springStudio = makeSpringArtStudio(root, {
+    path,
+    stone,
+    wood,
+    water: waterMat,
+    shoreFoam: shoreFoamMaterial,
+    shoreFoamMeshes: shoreFoam,
+    waterRipples,
+    lampLights,
+  })
 
   // Moon Lake: a broad lake, timber dock and lantern reflections.
   addCircle(root, waterMat, 0, 0.055, -43, 10.2, 96)
@@ -2945,6 +3360,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     butterflies,
     signs,
     ambientResidents,
+    springStudio,
     colliders: build.colliders,
     treeAudits: build.treeAudits,
     seats: build.seats,
