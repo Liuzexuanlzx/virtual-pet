@@ -28,13 +28,39 @@ async function enter(name, feed) {
 
 try {
   const first = await enter('Visit Tester', true)
-  await enter('Visit Partner', false)
+  const second = await enter('Visit Partner', false)
+  await second.bringToFront()
+  await second.waitForTimeout(1000)
   await first.bringToFront()
+
+  let approachDistance = Number.POSITIVE_INFINITY
+  for (let attempt = 0; attempt < 12 && approachDistance > 4.5; attempt++) {
+    approachDistance = await first.evaluate(() => {
+      const scene = window.__virtualPetWorldScene
+      const state = scene?.debugState()
+      const local = state?.players.find(candidate => candidate.local)
+      const remotePets = state?.pets.filter(pet => pet.remote) || []
+      if (!scene || !local || !remotePets.length) return Number.POSITIVE_INFINITY
+      const nearest = remotePets.reduce((best, pet) => {
+        const distance = Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z)
+        return distance < best.distance ? { pet, distance } : best
+      }, { pet: remotePets[0], distance: Number.POSITIVE_INFINITY })
+      if (nearest.distance > 4.4) {
+        scene.cameraYaw = Math.atan2(local.position.x - nearest.pet.position.x, local.position.z - nearest.pet.position.z)
+      }
+      return nearest.distance
+    })
+    if (approachDistance <= 4.5) break
+    await first.keyboard.down('w')
+    await first.waitForTimeout(500)
+    await first.keyboard.up('w')
+    await first.waitForTimeout(150)
+  }
   await first.waitForFunction(() => {
     const scene = window.__virtualPetWorldScene?.debugState()
     const player = scene?.players.find(candidate => candidate.local)
-    return player && scene.pets.some(pet => pet.remote && Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z) < 5)
-  }, null, { timeout: 20000 })
+    return !!player && scene.pets.some(pet => pet.remote && Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z) < 4.8)
+  }, null, { timeout: 15000 })
   await first.getByRole('button', { name: /Nearby/ }).first().click()
   await first.locator('aside').filter({ hasText: 'Nearby souls' }).getByRole('button').filter({ hasText: 'Momo' }).first().click()
   const selected = first.locator('aside').filter({ hasText: 'Nearby companion' })
