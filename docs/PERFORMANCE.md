@@ -67,7 +67,7 @@ Presence is replaceable state, so overload sheds visual peers instead of disconn
 
 The headless SwiftShader regression on 2026-11-26 moved from roughly 5-6 FPS before the optimization pass to about 60 FPS after material tiering and adaptive scaling settled at 0.92. This is software-rendering evidence, not a substitute for real-device p50/p95, thermal and memory testing.
 
-A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs, while the 26-zone world smoke profile holds around 17-20 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
+A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs, while the 27-zone world smoke profile holds around 17-20 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
 
 ### Texture Codec Regression
 
@@ -75,12 +75,21 @@ The all-WebP external texture pass reduced download size but regressed the frame
 
 The shipped catalog therefore keeps JPEG on `Island Tree 02` and WebP on the other color/ORM textures. Five fresh production-preview runs after that change measured 56.62-60.23 FPS and p95 frame times of 17.6-21.9 ms on the 1280x800 DPR1 automation viewport. `smoke:performance` now fails a hardware renderer when p95 exceeds 30 ms. Software renderers retain the existing 20 FPS floor because their frame-tail distribution is not comparable with the hardware budget.
 
-After Winter Hot Spring integration, the Apple M5 acceptance path measured 58.65 FPS, 27.7 ms p95 and 36.1 ms p99 with 317 environment meshes, 45 transparent meshes, 213 shadow casters, 1,071,643 triangles and 130 materials.
+The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. The p95 gate now uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
 
 Run:
 
 ```bash
-npm run smoke:performance
+WORLD_URL=http://localhost:3024/world npm run smoke:performance
 npm run smoke:resolution
 npm run smoke:load
 ```
+
+Use a production preview for the release performance gate:
+
+```bash
+npm run build
+npm run preview -- --port 3024 --strictPort
+```
+
+The dev server remains suitable for functional smoke tests, but its React/Vite instrumentation is not the production frame-time baseline.

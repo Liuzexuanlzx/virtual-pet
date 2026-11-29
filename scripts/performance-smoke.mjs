@@ -18,8 +18,10 @@ await page.getByRole('button', { name: /Enter the meadow/i }).click()
 await page.waitForFunction(() => !!window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.animated, null, { timeout: 30000 })
 await page.waitForFunction(() => window.__virtualPetWorldScene.debugState().externalProps.status === 'loaded', null, { timeout: 30000 })
 await page.waitForTimeout(3000)
+await page.evaluate(() => window.__virtualPetWorldScene.debugResetFrameStats())
+await page.waitForTimeout(12000)
 
-const result = await page.evaluate(async () => {
+const result = await page.evaluate(() => {
   const scene = window.__virtualPetWorldScene
   const state = scene.debugState()
   const environmentCounts = { meshes: 0, transparentMeshes: 0, shadowCasters: 0, triangles: 0, materials: 0 }
@@ -37,28 +39,17 @@ const result = await page.evaluate(async () => {
   })
   environmentCounts.materials = environmentMaterials.size
   environmentCounts.triangles = Math.round(environmentCounts.triangles)
-  let frames = 0
-  const frameTimes = []
-  const started = performance.now()
-  while (performance.now() - started < 4000) {
-    const frameStarted = performance.now()
-    await new Promise(resolve => requestAnimationFrame(resolve))
-    frameTimes.push(performance.now() - frameStarted)
-    frames++
-  }
-  const elapsed = performance.now() - started
-  const sorted = frameTimes.slice().sort((a, b) => a - b)
-  const percentile = fraction => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * fraction)))]
+  const frameStats = scene.debugFrameStats()
   const gl = scene.renderer.getContext()
   const debugRenderer = gl.getExtension('WEBGL_debug_renderer_info')
   const rendererName = debugRenderer
     ? gl.getParameter(debugRenderer.UNMASKED_RENDERER_WEBGL)
     : gl.getParameter(gl.RENDERER)
   return {
-    frameTimes,
-    percentile: { p50: percentile(0.5), p95: percentile(0.95), p99: percentile(0.99) },
-    fps: frames * 1000 / elapsed,
-    frameMs: elapsed / frames,
+    percentile: { p50: frameStats.p50, p95: frameStats.p95, p99: frameStats.p99 },
+    frameSamples: frameStats.samples,
+    fps: frameStats.fps,
+    frameMs: frameStats.frameMs,
     resolutionScale: state.resolutionScale,
     renderPixelRatio: state.renderPixelRatio,
     shadowMapSize: state.environment.shadowMapSize,
@@ -74,7 +65,15 @@ const softwareRenderer = /swiftshader|llvmpipe|software/i.test(result.rendererNa
 const hardwareP95BudgetMs = 30
 if (result.fps < 20) throw new Error(`Performance smoke fell below 20 FPS: ${JSON.stringify(result)}`)
 if (!softwareRenderer && result.percentile.p95 > hardwareP95BudgetMs) {
-  throw new Error(`Hardware frame p95 ${result.percentile.p95.toFixed(2)}ms exceeded ${hardwareP95BudgetMs}ms on ${result.rendererName}`)
+  throw new Error(`Hardware frame p95 ${result.percentile.p95.toFixed(2)}ms exceeded ${hardwareP95BudgetMs}ms on ${result.rendererName}: ${JSON.stringify({
+    fps: Number(result.fps.toFixed(2)),
+    frameMs: Number(result.frameMs.toFixed(2)),
+    frameSamples: result.frameSamples,
+    resolutionScale: result.resolutionScale,
+    renderPixelRatio: result.renderPixelRatio,
+    shadowMapSize: result.shadowMapSize,
+    environmentCounts: result.environmentCounts,
+  })}`)
 }
 if (result.renderPixelRatio > 1.5 || result.shadowMapSize > 1024) throw new Error(`Render budget exceeded: ${JSON.stringify(result)}`)
 if (result.foliageCards > 22000 || result.environmentCounts.transparentMeshes > 45) throw new Error(`Environment density budget exceeded: ${JSON.stringify(result)}`)
@@ -93,6 +92,7 @@ console.log(JSON.stringify({
     p95: Number(result.percentile.p95.toFixed(2)),
     p99: Number(result.percentile.p99.toFixed(2)),
   },
+  frameSamples: result.frameSamples,
   renderer: result.rendererName,
   hardwareP95BudgetMs: softwareRenderer ? null : hardwareP95BudgetMs,
   resolutionScale: result.resolutionScale,

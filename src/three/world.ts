@@ -365,6 +365,7 @@ const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'spring-art-studio': { x: -58.2, y: 0, z: 31.2 },
   'autumn-maple-island': { x: -60.7, y: 0, z: -24.2 },
   'winter-hot-spring': { x: -59.5, y: 0, z: -61.5 },
+  'sakura-waterside-room': { x: 64, y: 0, z: -22.6 },
 }
 
 const POI_CAMERA_YAW: Record<string, number> = {
@@ -375,18 +376,21 @@ const POI_CAMERA_YAW: Record<string, number> = {
   'spring-art-studio': 1.84,
   'autumn-maple-island': Math.PI / 2,
   'winter-hot-spring': 1.15,
+  'sakura-waterside-room': 0,
 }
 
 const POI_CAMERA_DISTANCE: Record<string, number> = {
   'spring-art-studio': 14.2,
   'autumn-maple-island': 15,
   'winter-hot-spring': 12.8,
+  'sakura-waterside-room': 12.8,
 }
 
 const POI_CAMERA_PITCH: Record<string, number> = {
   'spring-art-studio': 0.31,
   'autumn-maple-island': 0.3,
   'winter-hot-spring': 0.32,
+  'sakura-waterside-room': 0.31,
 }
 
 export class WorldScene {
@@ -455,6 +459,9 @@ export class WorldScene {
   private fps = 60
   private fpsFrames = 0
   private fpsStartedAt = performance.now()
+  private frameTimeSamples = new Float32Array(1800)
+  private frameTimeSampleCursor = 0
+  private frameTimeSampleCount = 0
   private snapshotAt = 0
   private reduced: boolean
   private qualityMode: RenderQuality
@@ -1346,6 +1353,8 @@ export class WorldScene {
         winterHotSpring: this.environment.winterHotSpring,
         winterSteamParticles: this.environment.winterSteam.geometry.getAttribute('position').count,
         winterSnowParticles: this.environment.winterSnow.geometry.getAttribute('position').count,
+        sakuraWaterside: this.environment.sakuraWaterside,
+        sakuraPetalParticles: this.environment.sakuraPetals.geometry.getAttribute('position').count,
         trees: {
           total: treeAudits.length,
           willows: willowAudits.length,
@@ -1366,6 +1375,26 @@ export class WorldScene {
         shadowMapSize: this.shadowMapSize,
         surfaceDetail: auditSurfaceMaterials(this.environment.root),
       },
+    }
+  }
+
+  debugResetFrameStats() {
+    this.frameTimeSampleCursor = 0
+    this.frameTimeSampleCount = 0
+  }
+
+  debugFrameStats() {
+    const samples = Array.from(this.frameTimeSamples.subarray(0, this.frameTimeSampleCount)).sort((a, b) => a - b)
+    if (!samples.length) return { samples: 0, fps: 0, frameMs: 0, p50: 0, p95: 0, p99: 0 }
+    const percentile = (fraction: number) => samples[Math.min(samples.length - 1, Math.max(0, Math.floor(samples.length * fraction)))]
+    const average = samples.reduce((sum, value) => sum + value, 0) / samples.length
+    return {
+      samples: samples.length,
+      fps: 1000 / average,
+      frameMs: average,
+      p50: percentile(0.5),
+      p95: percentile(0.95),
+      p99: percentile(0.99),
     }
   }
 
@@ -1935,7 +1964,9 @@ export class WorldScene {
         ? ['#9b1c14', '#c9361d', '#e45a22', '#f08a32', '#7c120f']
         : currentZoneId === 'winter-hot-spring'
           ? ['#f7fbff', '#dce9f7', '#c9dced', '#ffffff', '#b9cfe4']
-          : ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
+          : currentZoneId === 'sakura-waterside-room'
+            ? ['#fff1f5', '#f7bdd0', '#ee9bb7', '#ffe0e8', '#f4c7d4']
+            : ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
     const available = Math.max(0, 42 - this.windLeaves.length)
     const spawnCount = Math.min(count, available)
     for (let index = 0; index < spawnCount; index++) {
@@ -2848,6 +2879,7 @@ export class WorldScene {
     waterMaterial.bumpScale = 0.062 + Math.sin(this.clock.elapsedTime * 1.1) * 0.018
     waterMaterial.roughness = 0.22 + Math.sin(this.clock.elapsedTime * 0.31) * 0.04
     this.environment.winterWater.bumpScale = 0.075 + Math.sin(this.clock.elapsedTime * 1.24) * 0.018
+    this.environment.sakuraWater.bumpScale = 0.06 + Math.sin(this.clock.elapsedTime * 1.36) * 0.014
     const localPlayerPosition = localPlayer?.group.position
     if (localPlayerPosition && Math.hypot(localPlayerPosition.x + 66, localPlayerPosition.z + 64) < 32) {
       const steamPositions = this.environment.winterSteam.geometry.getAttribute('position') as THREE.BufferAttribute
@@ -2877,6 +2909,21 @@ export class WorldScene {
         snowPositions.setXYZ(index, x, y, z)
       }
       snowPositions.needsUpdate = true
+    }
+    if (localPlayerPosition && Math.hypot(localPlayerPosition.x - 64, localPlayerPosition.z + 28) < 30) {
+      const sakuraPositions = this.environment.sakuraPetals.geometry.getAttribute('position') as THREE.BufferAttribute
+      for (let index = 0; index < sakuraPositions.count; index++) {
+        let y = sakuraPositions.getY(index) - dt * (0.28 + index % 5 * 0.04)
+        let x = sakuraPositions.getX(index) + Math.sin(this.clock.elapsedTime * 0.9 + index * 0.8) * dt * 0.1
+        let z = sakuraPositions.getZ(index) + Math.cos(this.clock.elapsedTime * 0.72 + index * 1.2) * dt * 0.055
+        if (y < 0.12) {
+          y = 4.8 + Math.random() * 1.8
+          x = 64 + (Math.random() - 0.5) * 13
+          z = -28 + (Math.random() - 0.5) * 10
+        }
+        sakuraPositions.setXYZ(index, x, y, z)
+      }
+      sakuraPositions.needsUpdate = true
     }
     for (const foam of this.environment.shoreFoam) {
       const phase = foam.userData.phase as number
@@ -3214,7 +3261,8 @@ export class WorldScene {
       if (light.visible) visible++
     }
     // Pad with out-of-view lights to reuse shader programs as the camera turns.
-    let padding = Math.ceil(visible / 8) * 8 - visible
+    const lightAlignment = this.qualityReduced ? 1 : 4
+    let padding = Math.ceil(visible / lightAlignment) * lightAlignment - visible
     for (const { light } of this.staticPointLights) {
       if (padding === 0) break
       if (!light.visible) {
@@ -3227,10 +3275,14 @@ export class WorldScene {
   private loop = () => {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
-    const dt = Math.min(0.05, this.clock.getDelta())
+    const rawDt = this.clock.getDelta()
+    const dt = Math.min(0.05, rawDt)
     // Hidden tabs keep their last authoritative snapshot, but must not compete
     // with the foreground world for CPU, GPU memory, or WebGL command time.
     if (document.visibilityState !== 'visible') return
+    this.frameTimeSamples[this.frameTimeSampleCursor] = rawDt * 1000
+    this.frameTimeSampleCursor = (this.frameTimeSampleCursor + 1) % this.frameTimeSamples.length
+    this.frameTimeSampleCount = Math.min(this.frameTimeSampleCount + 1, this.frameTimeSamples.length)
     this.frameTimeMs = THREE.MathUtils.damp(this.frameTimeMs, dt * 1000, 7, dt)
     const now = performance.now()
     this.fpsFrames++
@@ -3244,9 +3296,9 @@ export class WorldScene {
         const maxScale = this.qualityMode === 'performance' ? 0.82 : 1
         if (this.smoothedFps < 43 && this.resolutionScale > minScale) {
           this.setResolutionScale(this.resolutionScale - (this.smoothedFps < 32 ? 0.16 : 0.09))
-        } else if (this.smoothedFps < 51 && this.resolutionScale > minScale + 0.08) {
+        } else if (this.smoothedFps < 57 && this.resolutionScale > minScale) {
           this.setResolutionScale(this.resolutionScale - 0.05)
-        } else if (this.smoothedFps > 58 && this.resolutionScale < maxScale) {
+        } else if (this.smoothedFps > 59.8 && this.resolutionScale < maxScale) {
           this.setResolutionScale(this.resolutionScale + 0.04)
         }
       }
@@ -3313,7 +3365,7 @@ export class WorldScene {
     this.qualityReduced = this.mobileDevice || this.qualityMode === 'performance' || next < 0.86
     this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
     this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
-    const shadowSize = this.qualityMode === 'performance' || this.mobileDevice ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.7 ? 512 : 1024
+    const shadowSize = this.qualityMode === 'performance' || this.mobileDevice ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.78 ? 512 : 1024
     if (shadowSize !== this.shadowMapSize) {
       this.shadowMapSize = shadowSize
       this.environment.sun.shadow.mapSize.set(shadowSize, shadowSize)

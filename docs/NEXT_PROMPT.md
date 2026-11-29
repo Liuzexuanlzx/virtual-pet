@@ -8,12 +8,12 @@ The project already has:
 
 - Home care, feeding, sleeping, customization and local persistence;
 - Home → World state continuity, including Fullness, Energy, Mood, sleeping, body size and 3D accessories;
-- one lazy-loaded `/world` route with 26 zones and a roughly 168m playable meadow;
+- one lazy-loaded `/world` route with 27 zones and a roughly 168m playable meadow;
 - 16 deterministic resident player/pet pairs;
 - real Blender-generated skinned players and pets;
 - a Node.js WebSocket world server with 64-client cap, 42m/area interest management, proximity-validated interactions, target locks, rate limits, reconnect backoff and metrics;
 - a same-origin BroadcastChannel fallback;
-- exploration Field Notes, data-driven 26-zone map, seat interactions, chat, weather, shared fetch, photo mode and procedural audio;
+- exploration Field Notes, data-driven 27-zone map, seat interactions, chat, weather, shared fetch, photo mode and procedural audio;
 - static scene batching, distance culling, animation LOD, on-demand GLB loading and adaptive rendering;
 - passing `lint`, `build`, `validate:assets`, `smoke:world`, `smoke:ws` and 24-client `smoke:load`.
 

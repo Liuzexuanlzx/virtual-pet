@@ -1531,6 +1531,9 @@ export interface WorldEnvironment {
   winterWater: THREE.MeshStandardMaterial
   winterSteam: THREE.Points
   winterSnow: THREE.Points
+  sakuraWaterside: SakuraWatersideAudit
+  sakuraWater: THREE.MeshStandardMaterial
+  sakuraPetals: THREE.Points
   colliders: WorldCollider[]
   seats: SeatInfo[]
   treeAudits: TreeAudit[]
@@ -1571,6 +1574,16 @@ interface WinterHotSpringAudit {
   snowDrifts: number
   plumTrees: number
   snowPines: number
+}
+
+interface SakuraWatersideAudit {
+  house: number
+  sakuraTrees: number
+  blossomInstances: number
+  groundPetals: number
+  fallingPetals: number
+  streamColliders: number
+  lanterns: number
 }
 
 function materialBatchKey(material: THREE.Material) {
@@ -2785,7 +2798,6 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
     alphaTest: 0.02,
   }))
   steam.name = 'winter-hot-spring-steam'
-  steam.frustumCulled = false
   root.add(steam)
 
   const snowPositions = new Float32Array(140 * 3)
@@ -2806,7 +2818,6 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
     alphaTest: 0.02,
   }))
   snowParticles.name = 'winter-hot-spring-snow'
-  snowParticles.frustumCulled = false
   root.add(snowParticles)
 
   return {
@@ -2822,6 +2833,237 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
     water,
     steam,
     snow: snowParticles,
+  }
+}
+
+interface SakuraWatersideMaterials {
+  path: THREE.Material
+  wood: THREE.Material
+  lampLights: THREE.PointLight[]
+}
+
+interface SakuraWatersideResult {
+  audit: SakuraWatersideAudit
+  water: THREE.MeshStandardMaterial
+  petals: THREE.Points
+}
+
+function createSakuraBlossomGeometry() {
+  const petals: THREE.BufferGeometry[] = []
+  for (let petal = 0; petal < 5; petal++) {
+    const angle = petal / 5 * Math.PI * 2
+    const geometry = new THREE.CircleGeometry(0.06, 8)
+    geometry.scale(0.72, 1.15, 1)
+    geometry.rotateX(-Math.PI / 2)
+    geometry.translate(Math.cos(angle) * 0.055, 0.018, Math.sin(angle) * 0.055)
+    geometry.rotateY(-angle)
+    petals.push(geometry)
+  }
+  return mergeGeometries(petals, false)
+}
+
+function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMaterials): SakuraWatersideResult {
+  const build = activeBuild
+  if (!build) throw new Error('Sakura Waterside Room requires an active world build context')
+  const centerX = 64
+  const centerZ = -28
+  const streamPoints: Array<[number, number]> = [[57, -25.6], [60, -25.2], [63, -25.4], [66, -25.8], [69, -26.2], [72, -25.7]]
+  const water = new THREE.MeshStandardMaterial({
+    color: '#4e9fac',
+    roughness: 0.17,
+    metalness: 0.12,
+    bumpMap: build.textures.waterBump,
+    bumpScale: 0.07,
+    roughnessMap: build.textures.waterBump,
+    emissive: '#183e46',
+    emissiveIntensity: 0.1,
+    side: THREE.DoubleSide,
+  })
+  const warm = flatMaterial('#ffe0b5')
+  const blossomMaterial = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+  })
+  const roof = standardMaterial('#4b5862', 0.8)
+  const blossomGeometry = createSakuraBlossomGeometry()
+
+  addSmoothPathRibbon(root, materials.path, [[56, 8], [59, 0], [61, -8], [62, -14], [63, -18.5]], 3)
+  const stream = addSmoothPathRibbon(root, water, streamPoints, 3.15, 0.065)
+  stream.name = 'sakura-stream-surface'
+
+  const treeData = [
+    [60.1, -31.0, 0.96], [67.9, -30.8, 1.04], [59.8, -22.2, 0.78], [68.3, -22.0, 0.84],
+  ] as const
+  const blossomMatrices: THREE.Matrix4[] = []
+  const blossomColors: THREE.Color[] = []
+  const dummy = new THREE.Object3D()
+  const palette = ['#fff4f7', '#ffd4e1', '#f8b8cb', '#ef9eb8']
+  treeData.forEach(([x, z, scale], treeIndex) => {
+    addCylinder(root, build.barkMaterial, x, 2.15 * scale, z, 0.14 * scale, 0.24 * scale, 4.3 * scale, 12)
+    for (let branch = 0; branch < 5; branch++) {
+      const angle = branch / 5 * Math.PI * 2 + treeIndex * 0.4
+      addBeamBetween(
+        root,
+        build.barkMaterial,
+        V3(x, 2.3 * scale, z),
+        V3(x + Math.cos(angle) * 1.35 * scale, (3.6 + branch % 2 * 0.35) * scale, z + Math.sin(angle) * 1.35 * scale),
+        0.065 * scale,
+        8,
+      )
+    }
+    registerCollider(x, z, 0.31 * scale, 'tree', 1.7 * scale, 5.1 * scale)
+    for (let blossom = 0; blossom < 80; blossom++) {
+      const ring = Math.floor(blossom / 28)
+      const angle = pseudoRandom(blossom + treeIndex * 311 + 5401) * Math.PI * 2
+      const radius = (0.45 + Math.sqrt(pseudoRandom(blossom + treeIndex * 317 + 5501)) * (1.65 + ring * 0.25)) * scale
+      const height = (3.45 + ring * 0.48 + (pseudoRandom(blossom + treeIndex * 331 + 5601) - 0.5) * 0.72) * scale
+      dummy.position.set(x + Math.cos(angle) * radius, height, z + Math.sin(angle) * radius * 0.86)
+      dummy.rotation.set(pseudoRandom(blossom + treeIndex * 337 + 5701) * 0.8, angle, pseudoRandom(blossom + treeIndex * 347 + 5801) * 0.7)
+      dummy.scale.setScalar((0.8 + pseudoRandom(blossom + treeIndex * 349 + 5901) * 0.55) * scale)
+      dummy.updateMatrix()
+      blossomMatrices.push(dummy.matrix.clone())
+      blossomColors.push(new THREE.Color(palette[(blossom + treeIndex) % palette.length]))
+    }
+  })
+  const blossoms = new THREE.InstancedMesh(blossomGeometry, blossomMaterial, blossomMatrices.length)
+  blossomMatrices.forEach((matrix, index) => {
+    blossoms.setMatrixAt(index, matrix)
+    blossoms.setColorAt(index, blossomColors[index])
+  })
+  blossoms.name = 'sakura-instanced-blossoms'
+  blossoms.castShadow = false
+  blossoms.receiveShadow = false
+  if (blossoms.instanceColor) blossoms.instanceColor.needsUpdate = true
+  root.add(blossoms)
+
+  const house = new THREE.Group()
+  house.position.set(64, 0, -31.2)
+  root.add(house)
+  addBox(house, build.stoneMaterial, 0, 0.1, 0, 6.3, 0.2, 4.2)
+  addBox(house, build.woodMaterial, 0, 1.5, 0, 5.9, 2.7, 3.8)
+  addBox(house, materials.wood, 0, 3.16, 1.91, 5.92, 0.72, 0.16)
+  addBox(house, materials.wood, 0, 2.87, 2.0, 6.08, 0.16, 0.24)
+  addBox(house, warm, 0, 1.4, 1.92, 3.8, 1.7, 0.06)
+  for (const x of [-1.9, -0.95, 0, 0.95, 1.9]) addBox(house, materials.wood, x, 1.4, 1.97, 0.065, 1.75, 0.05)
+  for (const y of [0.58, 1.16, 1.74, 2.25]) addBox(house, materials.wood, 0, y, 1.97, 3.86, 0.055, 0.05)
+  for (const side of [-1, 1]) {
+    const roofPanel = addMesh(house, new THREE.BoxGeometry(6.6, 0.15, 2.55), roof, V3(0, 3.08, side * 0.93), undefined, new THREE.Euler(-side * 0.48, 0, 0))
+    roofPanel.castShadow = true
+  }
+  addMesh(house, new THREE.CylinderGeometry(0.1, 0.1, 6.5, 8), roof, V3(0, 3.62, 0), undefined, new THREE.Euler(0, 0, Math.PI / 2))
+  for (let plank = 0; plank < 10; plank++) addBox(house, materials.wood, 0, 0.18, 2.25 + plank * 0.19, 6.55, 0.1, 0.18)
+  for (const x of [-3.18, 3.18]) {
+    for (const z of [2.25, 3.65]) addBox(house, materials.wood, x, 0.62, z, 0.1, 0.95, 0.1)
+    addBox(house, materials.wood, x, 1.17, 2.95, 0.1, 0.1, 1.45)
+  }
+  addMesh(house, new THREE.TorusGeometry(0.58, 0.055, 8, 28), materials.wood, V3(-1.9, 1.75, 2.04))
+  addMesh(house, new THREE.CircleGeometry(0.51, 28), warm, V3(-1.9, 1.75, 2.0))
+  registerCollider(64, -31.2, 2.9, 'structure', 3.2, 4.0)
+
+  for (let plank = 0; plank < 13; plank++) {
+    addBox(root, materials.wood, 64, 0.09 + Math.sin(plank / 12 * Math.PI) * 0.1, -23.8 - plank * 0.32, 2.3, 0.09, 0.3)
+  }
+  for (const side of [-1, 1]) {
+    for (const z of [-24.1, -25.0, -25.9, -26.8]) addBox(root, materials.wood, 64 + side * 1.12, 0.56, z, 0.08, 0.92, 0.08)
+    for (const y of [0.48, 0.88]) {
+      const points = Array.from({ length: 9 }, (_, index) => {
+        const z = -23.8 - index / 8 * 3.9
+        return V3(64 + side * 1.12, y + Math.sin(index / 8 * Math.PI) * 0.12, z)
+      })
+      addMesh(root, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 14, 0.035, 6, false), materials.wood, V3(0, 0, 0))
+    }
+  }
+
+  for (const [x, z, scale, withLight] of [[60.5, -27.4, 0.85, false], [68.0, -27.2, 0.78, false]] as const) {
+    addCylinder(root, build.stoneMaterial, x, 0.16, z, 0.42, 0.48, 0.3, 8)
+    addCylinder(root, build.stoneMaterial, x, 0.58, z, 0.16, 0.2, 0.5, 8)
+    addCylinder(root, warm, x, 0.98, z, 0.26, 0.24, 0.32, 6)
+    addMesh(root, new THREE.ConeGeometry(0.52, 0.28, 6), roof, V3(x, 1.27, z), V3(scale, 1, scale))
+    if (withLight) {
+      const light = new THREE.PointLight('#ffc07b', 0.7, 6, 1.7)
+      light.position.set(x, 1.0, z)
+      root.add(light)
+      materials.lampLights.push(light)
+    }
+    registerCollider(x, z, 0.42 * scale, 'structure', 0.5 * scale, 1.65 * scale)
+  }
+
+  for (let rock = 0; rock < 14; rock++) {
+    const t = rock / 13
+    const x = 57.5 + t * 13.5
+    const z = -25.5 - Math.sin(t * Math.PI) * 0.55
+    const side = rock % 2 ? 1 : -1
+    if (Math.abs(x - 64) < 2.0) continue
+    makeRock(root, x, z + side * 1.85, 0.32 + (rock % 3) * 0.06, 0.24, 0.3, rock * 0.7, 6100 + rock)
+  }
+
+  makeBench(root, 60.2, -22.1, Math.PI, false, true)
+  makeBench(root, 66.5, -22.6, Math.PI, false, true)
+  makeSign(root, 'SAKURA WATERSIDE', 59.0, -19.1, -Math.PI / 2)
+
+  const groundPositions = new Float32Array(160 * 3)
+  for (let index = 0; index < 160; index++) {
+    const angle = pseudoRandom(index + 6301) * Math.PI * 2
+    const radius = 1.2 + Math.sqrt(pseudoRandom(index + 6401)) * 7.4
+    groundPositions[index * 3] = centerX + Math.cos(angle) * radius
+    groundPositions[index * 3 + 1] = 0.055 + pseudoRandom(index + 6501) * 0.015
+    groundPositions[index * 3 + 2] = centerZ + Math.sin(angle) * radius * 0.78
+  }
+  const petalTexture = createWinterSoftTexture()
+  const groundGeometry = new THREE.BufferGeometry()
+  groundGeometry.setAttribute('position', new THREE.BufferAttribute(groundPositions, 3))
+  const groundPetals = new THREE.Points(groundGeometry, new THREE.PointsMaterial({
+    color: '#f1aec1',
+    map: petalTexture,
+    size: 0.085,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    alphaTest: 0.02,
+  }))
+  groundPetals.name = 'sakura-ground-petals'
+  root.add(groundPetals)
+
+  const fallingPositions = new Float32Array(80 * 3)
+  for (let index = 0; index < 80; index++) {
+    fallingPositions[index * 3] = centerX + (pseudoRandom(index + 6601) - 0.5) * 14
+    fallingPositions[index * 3 + 1] = 0.4 + pseudoRandom(index + 6701) * 5.5
+    fallingPositions[index * 3 + 2] = centerZ + (pseudoRandom(index + 6801) - 0.5) * 11
+  }
+  const fallingGeometry = new THREE.BufferGeometry()
+  fallingGeometry.setAttribute('position', new THREE.BufferAttribute(fallingPositions, 3))
+  const fallingPetals = new THREE.Points(fallingGeometry, new THREE.PointsMaterial({
+    color: '#f5bed0',
+    map: petalTexture,
+    size: 0.14,
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false,
+    alphaTest: 0.02,
+  }))
+  fallingPetals.name = 'sakura-falling-petals'
+  root.add(fallingPetals)
+
+  let streamColliders = 0
+  const streamCurve = new THREE.CatmullRomCurve3(streamPoints.map(([x, z]) => V3(x, 0, z)), false, 'centripetal')
+  for (let index = 0; index <= 16; index++) {
+    const point = streamCurve.getPoint(index / 16)
+    if (Math.abs(point.x - 64) < 1.8) continue
+    registerCollider(point.x, point.z, 1.55, 'water', 1.7, 0.25)
+    streamColliders++
+  }
+
+  return {
+    audit: {
+      house: 1,
+      sakuraTrees: treeData.length,
+      blossomInstances: blossomMatrices.length,
+      groundPetals: 160,
+      fallingPetals: 80,
+      streamColliders,
+      lanterns: 2,
+    },
+    water,
+    petals: fallingPetals,
   }
 }
 
@@ -3396,6 +3638,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     lampLights,
   })
 
+  const sakuraWaterside = makeSakuraWatersideRoom(root, {
+    path,
+    wood,
+    lampLights,
+  })
+
   // Moon Lake: a broad lake, timber dock and lantern reflections.
   addCircle(root, waterMat, 0, 0.055, -43, 10.2, 96)
   shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 0, 0.064, -43, 9.82, 2.4))
@@ -3818,7 +4066,17 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     depthWrite: false,
     side: THREE.DoubleSide,
   })
+  const staticPoiRingGeometries: THREE.BufferGeometry[] = []
+  const staticPoiIds: string[] = []
   for (const poi of WORLD_POIS) {
+    if (poi.id !== 'fetch-field') {
+      const geometry = new THREE.RingGeometry(0.66, 0.78, 36)
+      geometry.rotateX(-Math.PI / 2)
+      geometry.translate(poi.position.x, 0.075, poi.position.z)
+      staticPoiRingGeometries.push(geometry)
+      staticPoiIds.push(poi.id)
+      continue
+    }
     const ring = addMesh(
       root,
       new THREE.RingGeometry(0.66, 0.78, 36),
@@ -3829,6 +4087,16 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     )
     ring.castShadow = false
     poiRings.set(poi.id, ring)
+  }
+  const mergedPoiRings = mergeGeometries(staticPoiRingGeometries, false)
+  staticPoiRingGeometries.forEach(geometry => geometry.dispose())
+  if (mergedPoiRings) {
+    const staticRings = new THREE.Mesh(mergedPoiRings, poiRingMaterial)
+    staticRings.name = 'static-poi-rings'
+    staticRings.castShadow = false
+    staticRings.receiveShadow = false
+    root.add(staticRings)
+    for (const id of staticPoiIds) poiRings.set(id, staticRings)
   }
 
   // Small decorative flowers and stones.
@@ -3983,7 +4251,8 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   }
 
   ball.userData.keepDynamic = true
-  poiRings.forEach(ring => { ring.userData.keepDynamic = true })
+  const fetchRing = poiRings.get('fetch-field')
+  if (fetchRing) fetchRing.userData.keepDynamic = true
   const ambientResidents = addAmbientLife(root)
   const foliage = addLeafCardInstances(root, build)
   simplifyStaticEnvironmentMaterials(root)
@@ -4019,6 +4288,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     winterWater: winterHotSpring.water,
     winterSteam: winterHotSpring.steam,
     winterSnow: winterHotSpring.snow,
+    sakuraWaterside: sakuraWaterside.audit,
+    sakuraWater: sakuraWaterside.water,
+    sakuraPetals: sakuraWaterside.petals,
     colliders: build.colliders,
     treeAudits: build.treeAudits,
     seats: build.seats,

@@ -22,6 +22,8 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 
 ![Winter Hot Spring](docs/screenshots/winter-hot-spring-v1.jpg)
 
+![Sakura Waterside Room](docs/screenshots/sakura-waterside-room-v1.jpg)
+
 ## Play The Prototype
 
 There is no hosted player URL yet. To run the current build locally:
@@ -67,7 +69,7 @@ Local mode returns the development sign-in link directly in the browser. Product
 
 ### 3. One persistent shared world
 
-- **26 zones across roughly 168 m**, including Starfall Ridge, Cedar Pass, Jacaranda Station, Spring Art Studio, Autumn Maple Island and Winter Hot Spring, with no user-visible room list or room code.
+- **27 zones across roughly 168 m**, including Starfall Ridge, Cedar Pass, Jacaranda Station and all four seasonal Pittura scenes, with no user-visible room list or room code.
 - **16 groups of deterministic residents** patrol from a shared clock, so tabs do not generate different worlds.
 - Regional content includes Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls.
 - WebSocket is the primary multiplayer transport. Same-origin BroadcastChannel remains a browser-only fallback.
@@ -216,6 +218,7 @@ npm run smoke:load
 - `smoke:spring`: verifies Spring Art Studio travel, tower/easel/flower contracts, water detail, seating, collider count and WebSocket transport.
 - `smoke:autumn`: verifies Autumn Maple Island travel, twin pavilions, maple/leaf count, lake collision, seating, water detail and WebSocket transport.
 - `smoke:winter`: verifies Winter Hot Spring travel, courtyard structures, lanterns, snow drift count, steam/snow particles, seating and WebSocket transport.
+- `smoke:sakura`: verifies Sakura Waterside Room travel, tea room/bridge/stream contracts, sculpted blossom instances, ground/falling petals, seating and WebSocket transport.
 - `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
@@ -237,7 +240,7 @@ src/
     World.tsx                   Entry, HUD, chat, interactions, map, demo tools
   components/
     WorldCanvas.tsx             React ↔ Three.js lifecycle
-    WorldMap.tsx                26-zone map, minimap, discovery, POIs
+    WorldMap.tsx                27-zone map, minimap, discovery, POIs
     MeadowTrailCard.tsx         World objective progress, reward and replay UI
   world/
     petWellbeing.ts             Home → World care-state derivation

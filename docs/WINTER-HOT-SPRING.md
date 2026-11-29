@@ -41,16 +41,16 @@ npm run smoke:mobile
 
 - map destination and Demo travel;
 - local zone becomes `winter-hot-spring`;
-- 26 POI rings and at least 360 colliders;
+- 27 POI rings and at least 360 colliders;
 - one hot spring, four lanterns and three snow drifts;
 - 56 steam particles and 140 snow particles;
 - at least 58 interactive seats, water detail and WebSocket transport.
 
 ## Runtime Budget
 
-The full 26-zone scene remains inside the existing environment gates:
+The full 27-zone scene remains inside the existing environment gates:
 
-- 58.65 FPS and 17.05 ms average frame time;
-- 27.7 ms p95 and 36.1 ms p99;
-- 317 environment meshes, 45 transparent meshes and 213 shadow casters;
-- 1,071,643 environment triangles and 130 environment materials.
+- 58.58 FPS and 17.07 ms average frame time in the final production-preview run;
+- 18.0 ms p95 and 18.3 ms p99;
+- 295 environment meshes, 45 transparent meshes and 213 shadow casters;
+- 1,090,171 environment triangles and 132 environment materials.
