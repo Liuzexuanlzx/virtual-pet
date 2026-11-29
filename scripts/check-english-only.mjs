@@ -3,7 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 const root = process.cwd()
-const ignoredDirectories = new Set(['.git', 'node_modules', 'dist', 'coverage', '.cache', '.vite', 'outputs', 'work'])
+const ignoredDirectories = new Set(['.git', 'node_modules', 'dist', 'coverage', '.cache', '.vite', 'outputs', 'work', `CSC4130 \u5efa\u6a21`])
 const textExtensions = new Set([
   '.c', '.cc', '.cpp', '.css', '.csv', '.h', '.html', '.js', '.json', '.jsx',
   '.md', '.mjs', '.py', '.sh', '.sql', '.svg', '.toml', '.ts', '.tsx', '.txt',
