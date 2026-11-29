@@ -18,7 +18,7 @@
 
 - Return Home and select **Take Momo outside**.
 - On the entry screen, identify:
-  - 23 garden zones;
+  - 24 garden zones;
   - 16 resident groups;
   - current Fullness / Energy / readiness;
   - `Outfit + care synced`;
@@ -52,7 +52,7 @@
 ## 3:00–3:50 — Map and Exploration
 
 - Open the map with `M`.
-- Show the 23 zones, POIs, and player/pet markers.
+- Show the 24 zones, POIs, and player/pet markers.
 - Point out desaturated undiscovered areas and Field Notes progress.
 - Select **Fetch field** and show the waypoint line.
 - Use **Demo travel** to reach Play Garden.

@@ -49,7 +49,7 @@ Status: implemented.
 
 Implemented premises:
 
-- stable `jacaranda-station` zone and POI in the 23-zone world;
+- stable `jacaranda-station` zone and POI in the then-23-zone world;
 - local Three.js station build with platform, tram, canopy, rails, lamps, benches and Jacaranda trees;
 - static batching through the existing environment pipeline;
 - colliders for the tram, trees, benches and station structure;
@@ -66,14 +66,14 @@ Acceptance:
 
 ## Step 4: Remaining Seasonal Scenes
 
-Status: blocked.
+Status: in progress. Spring Art Studio is implemented; the three summer-adjacent scenes below remain blocked until this scene passes the full acceptance gate.
 
 Promote one scene at a time in this order:
 
-1. Spring Art Studio
-2. Autumn Maple Island
-3. Winter Hot Spring
-4. Sakura Waterside Room
+1. Spring Art Studio - implemented in `spring-art-studio`
+2. Autumn Maple Island - blocked
+3. Winter Hot Spring - blocked
+4. Sakura Waterside Room - blocked
 
 Each promotion uses the Step 3 runtime contract and must pass the same acceptance gates before the next scene begins.
 

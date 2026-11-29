@@ -362,6 +362,7 @@ const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'sunrise-terrace': { x: 50.1, y: 0, z: 8.2 },
   'crystal-falls': { x: 23.4, y: 0, z: -50.8 },
   'jacaranda-station': { x: 57.5, y: 0, z: 31.5 },
+  'spring-art-studio': { x: -58.2, y: 0, z: 31.2 },
 }
 
 const POI_CAMERA_YAW: Record<string, number> = {
@@ -369,6 +370,15 @@ const POI_CAMERA_YAW: Record<string, number> = {
   'sunrise-terrace': -Math.PI / 2,
   'crystal-falls': 0,
   'jacaranda-station': -2.15,
+  'spring-art-studio': 1.84,
+}
+
+const POI_CAMERA_DISTANCE: Record<string, number> = {
+  'spring-art-studio': 14.2,
+}
+
+const POI_CAMERA_PITCH: Record<string, number> = {
+  'spring-art-studio': 0.31,
 }
 
 export class WorldScene {
@@ -1323,6 +1333,7 @@ export class WorldScene {
         fogFar: this.scene.fog instanceof THREE.Fog ? this.scene.fog.far : null,
         poiRings: this.environment.poiRings.size,
         ambientResidents: this.environment.ambientResidents,
+        springStudio: this.environment.springStudio,
         trees: {
           total: treeAudits.length,
           willows: willowAudits.length,
@@ -1648,6 +1659,8 @@ export class WorldScene {
       }
     }
     if (POI_CAMERA_YAW[poi.id] !== undefined) this.cameraYaw = POI_CAMERA_YAW[poi.id]
+    if (POI_CAMERA_DISTANCE[poi.id] !== undefined) this.cameraDistance = Math.max(this.cameraDistance, POI_CAMERA_DISTANCE[poi.id])
+    if (POI_CAMERA_PITCH[poi.id] !== undefined) this.cameraPitch = POI_CAMERA_PITCH[poi.id]
     this.resolvePosition(target, 0.4)
     player.group.position.copy(target)
     player.target.copy(target)
@@ -1903,7 +1916,9 @@ export class WorldScene {
 
   private spawnWindGust(count = 18) {
     const origin = this.players.get(this.localPlayerId)?.group.position ?? this.camera.position
-    const palette = ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
+    const palette = zoneAt(plain(origin)).id === 'spring-art-studio'
+      ? ['#f7b7c8', '#ee91aa', '#ffd9e2', '#d97d98', '#f4c4b4']
+      : ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
     const available = Math.max(0, 42 - this.windLeaves.length)
     const spawnCount = Math.min(count, available)
     for (let index = 0; index < spawnCount; index++) {

@@ -135,6 +135,7 @@ function meadowTrailMemory(trail: MeadowTrailState, petName: string): Memory | n
 function footstepSurfaceForZone(zoneId: string) {
   if (zoneId === 'plaza' || zoneId === 'stage') return 'stone' as const
   if (zoneId === 'market-lane' || zoneId === 'sunrise-terrace') return 'path' as const
+  if (zoneId === 'spring-art-studio') return 'stone' as const
   if (zoneId === 'willow-creek') return 'wood' as const
   return 'grass' as const
 }
