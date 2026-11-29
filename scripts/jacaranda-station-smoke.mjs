@@ -66,7 +66,7 @@ try {
     }
   })
   if (state.zoneId !== 'jacaranda-station') throw new Error(`Station zone was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 25 || state.colliders < 265) throw new Error(`Station contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 26 || state.colliders < 265) throw new Error(`Station contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.transport !== 'websocket') throw new Error(`Station transport failed: ${JSON.stringify(state)}`)
   if (pageB && state.remoteSessions !== 1) throw new Error(`Station multiplayer presence failed: ${JSON.stringify(state)}`)
   if (screenshotPath) await pageA.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })

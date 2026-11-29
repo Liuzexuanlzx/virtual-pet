@@ -26,7 +26,7 @@ React pages
        │         ├─ zones, environment, weather, and effects
        │         └─ selection, interactions, and snapshots
        ├─ WorldMap.tsx
-       │    ├─ data-driven 25-zone map
+       │    ├─ data-driven 26-zone map
        │    ├─ live player/pet markers
        │    └─ waypoint, Field Notes, and demo travel
        ├─ useWorldDiscovery.ts
@@ -180,8 +180,8 @@ The server does not yet handle:
 
 `src/world/worldData.ts` owns:
 
-- 25 `WorldZone` definitions;
-- 25 POIs;
+- 26 `WorldZone` definitions;
+- 26 POIs;
 - 16 deterministic resident definitions and patrol points;
 - packet and presence contracts;
 - map snapshots and selected-entity contracts;

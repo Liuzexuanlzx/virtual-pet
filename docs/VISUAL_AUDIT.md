@@ -62,7 +62,7 @@ The character capture test reported `fallbackVisible: false` and all 14 expected
 
 ## Improvements in the Current Build
 
-- The world now includes 25 zones across roughly 168 m.
+- The world now includes 26 zones across roughly 168 m.
 - Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls were added.
 - Static scenery batches by material, so trees, rocks, fences, and decorations no longer require hundreds of independent draw calls.
 - The shadow camera follows the player and covers only the near field.
