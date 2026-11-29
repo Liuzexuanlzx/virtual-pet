@@ -941,8 +941,8 @@ export class PetScene {
     this.canvas = canvas
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
-    this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    // The standalone preview uses a textured contact shadow. Its meshes
+    // do not receive shadow maps; the room has its own shadow-casting light.
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 0.95
@@ -955,11 +955,6 @@ export class PetScene {
     this.scene.add(hemi)
     const key = new THREE.DirectionalLight(0xffffff, 1.9)
     key.position.set(2.6, 4.2, 2.8)
-    key.castShadow = true
-    key.shadow.mapSize.set(1024, 1024)
-    key.shadow.camera.left = key.shadow.camera.bottom = -3
-    key.shadow.camera.right = key.shadow.camera.top = 3
-    key.shadow.radius = 6
     this.scene.add(key)
     const rim = new THREE.DirectionalLight(0xffffff, 0.8)
     rim.position.set(-2.4, 2.2, -2.6)
@@ -1010,6 +1005,16 @@ export class PetScene {
   setReduced(r: boolean) { this.reduced = r }
   setCameraZoom(zoom: number) { this.cameraZoom = Math.max(0.65, Math.min(2, zoom)); this.frameCamera() }
   isReady() { return !!this.rig && (!this.rig.chubby || this.rig.body.children.length > 0) }
+  setVisible(visible: boolean) {
+    if (this.disposed) return
+    if (!visible) {
+      cancelAnimationFrame(this.raf)
+      this.raf = 0
+    } else if (!this.raf) {
+      this.clock.getDelta()
+      this.raf = requestAnimationFrame(this.loop)
+    }
+  }
   pet() { this.anim.hopT = 0; this.onPet?.() }
 
   dragAccessory(nx: number, ny: number) {

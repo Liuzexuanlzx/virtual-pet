@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeStaticChildren } from './mergeStaticChildren'
 import { WORLD_BOUNDS, WORLD_POIS, type SeatInfo } from '../world/worldData'
 import { getWorldTextures, TEXTURE_SIZE, type WorldTextures } from './worldTextures'
 import { getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
@@ -1203,6 +1204,8 @@ function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0, hero 
   for (const sx of [-0.8, 0.8]) {
     addMesh(group, new THREE.SphereGeometry(0.035, 10, 8), metal, V3(sx, 0.57, 0.23))
   }
+  // Replacement benches stay together for the asynchronous asset swap.
+  if (hero) mergeStaticChildren(group)
   root.add(group)
   registerCollider(x, z, 1.0, 'bench', 1.08, 1.1)
   activeBuild?.seats.push({
@@ -1702,6 +1705,24 @@ function mergeStaticWorldGeometry(root: THREE.Group) {
     batch.meshes.push(object)
   })
 
+  // Partition only the most expensive batches. Splitting small props as well
+  // costs more draw calls without removing much work outside the frustum.
+  for (const [key, batch] of Array.from(batches)) {
+    const vertices = batch.geometries.reduce((sum, geo) => sum + geo.getAttribute('position').count, 0)
+    if (vertices < 100_000 || batch.meshes.length < 2) continue
+    batches.delete(key)
+    batch.meshes.forEach((mesh, index) => {
+      const position = mesh.matrixWorld.elements
+      const cell = `${key}::${Math.floor(position[12] / 48)},${Math.floor(position[14] / 48)}`
+      let part = batches.get(cell)
+      if (!part) {
+        part = { ...batch, meshes: [], geometries: [] }
+        batches.set(cell, part)
+      }
+      part.meshes.push(mesh)
+      part.geometries.push(batch.geometries[index])
+    })
+  }
   for (const batch of batches.values()) {
     if (batch.meshes.length < 2) {
       batch.geometries.forEach(geometry => geometry.dispose())

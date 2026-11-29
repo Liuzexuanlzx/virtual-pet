@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeStaticChildren } from './mergeStaticChildren'
 
 /** Fixed architectural details, separate from the user's movable furniture. */
 export function buildCozyRoom(backZ: number, leftX: number): THREE.Group {
@@ -80,5 +81,6 @@ export function buildCozyRoom(backZ: number, leftX: number): THREE.Group {
     const flag=add(new THREE.ShapeGeometry(shape),[pink,sage,gold,cream][i%4],x,y,backZ+.095)
     flag.material = (flag.material as THREE.Material).clone(); flag.material.side=THREE.DoubleSide
   }
+  mergeStaticChildren(root)
   return root
 }

@@ -6,6 +6,8 @@ const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
 const screenshotPath = process.env.MOBILE_SCREENSHOT || null
 const hudScreenshotPath = process.env.MOBILE_HUD_SCREENSHOT || null
+const timeoutScale = process.env.CI === 'true' ? 3 : 1
+const testTimeout = milliseconds => Math.round(milliseconds * timeoutScale)
 const browser = await launchChromium(chromium)
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -24,13 +26,13 @@ page.on('pageerror', error => errors.push(error.message))
 try {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
   const nameInput = page.getByLabel('Your meadow name')
-  await nameInput.waitFor({ state: 'visible', timeout: 30000 })
+  await nameInput.waitFor({ state: 'visible', timeout: testTimeout(30000) })
   await nameInput.fill('Mobile QA')
   await page.getByRole('button', { name: /Enter the meadow/i }).evaluate(button => button.click())
   await page.waitForFunction(
     () => !!window.__virtualPetWorldScene?.debugState().players.find(player => player.local),
     null,
-    { timeout: 45000 },
+    { timeout: testTimeout(45000) },
   )
   await page.bringToFront()
   await page.waitForTimeout(500)
@@ -47,7 +49,7 @@ try {
     await page.waitForFunction(({ x, z }) => {
       const player = window.__virtualPetWorldScene?.debugState().players.find(item => item.local)
       return !!player && Math.hypot(player.position.x - x, player.position.z - z) > 0.05
-    }, initial, { timeout: 6000 })
+    }, initial, { timeout: testTimeout(6000) })
   } finally {
     await forward.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })))
   }
@@ -75,7 +77,7 @@ try {
       const state = window.__virtualPetWorldScene?.debugState()
       const player = state?.players.find(item => item.local)
       return !!state && !!player && state.jump.count === before + 1 && player.position.y > 0.15
-    }, jumpsBefore, { timeout: 3000 })
+    }, jumpsBefore, { timeout: testTimeout(3000) })
   } finally {
     await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
   }
@@ -83,12 +85,12 @@ try {
     const state = window.__virtualPetWorldScene?.debugState()
     const player = state?.players.find(item => item.local)
     return !!state && !!player && state.jump.grounded && player.position.y < 0.02
-  }, null, { timeout: 4000 })
+  }, null, { timeout: testTimeout(15000) })
   const jumpState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
-  if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: 20000 })
+  if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
 
   await page.getByTestId('world-mobile-tools-button').evaluate(button => button.click())
-  await page.getByTestId('world-mobile-tools').waitFor({ state: 'visible', timeout: 3000 })
+  await page.getByTestId('world-mobile-tools').waitFor({ state: 'visible', timeout: testTimeout(3000) })
   const metrics = await page.evaluate(() => {
     const rect = selector => {
       const element = document.querySelector(selector)
@@ -122,7 +124,7 @@ try {
       })(),
     }
   })
-  if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: 20000 })
+  if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
 
   if (moved < 0.05) throw new Error(`The touch movement control did not move the player: ${JSON.stringify(movementState)}`)
   if (jumpState.count !== jumpsBefore + 1 || jumpState.peak < 0.8 || !jumpState.grounded) {

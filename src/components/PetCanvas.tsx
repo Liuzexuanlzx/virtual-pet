@@ -45,7 +45,11 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
       if (r.width > 2 && r.height > 2) s.resize(Math.round(r.width), Math.round(r.height))
     })
     ro.observe(box.current!)
-    return () => { ro.disconnect(); s.dispose(); scene.current = null }
+    const visibility = new IntersectionObserver(entries => {
+      s.setVisible(entries[entries.length - 1].isIntersecting)
+    })
+    visibility.observe(canvas)
+    return () => { visibility.disconnect(); ro.disconnect(); s.dispose(); scene.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
