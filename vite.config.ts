@@ -17,6 +17,9 @@ const worldTarget = (() => {
 export default defineConfig({
   base: './',
   plugins: [inspectAttr(), react()],
+  optimizeDeps: {
+    entries: ['index.html'],
+  },
   build: {
     chunkSizeWarningLimit: 800,
     rollupOptions: {
