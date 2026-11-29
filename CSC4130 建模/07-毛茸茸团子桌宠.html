@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>毛茸茸团子桌宠工坊 · Fluffy Mochi Pets</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+      "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.12.5/index.js"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --ink: #2c313c;
+      --ink-sub: rgba(44, 49, 60, 0.64);
+      --glass: rgba(255, 253, 250, 0.88);
+      --border: rgba(164, 148, 132, 0.28);
+      --accent: #e07b42;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      background: radial-gradient(circle at 48% 36%, #fffdf8 0%, #f6ede2 54%, #e9ded0 100%);
+      color: var(--ink);
+    }
+    #canvas-wrap { position: fixed; inset: 0; z-index: 1; cursor: grab; }
+    #canvas-wrap.pet-mode { cursor: pointer; }
+    #canvas-wrap:active { cursor: grabbing; }
+    canvas { display: block; width: 100%; height: 100%; outline: none; }
+
+    #header {
+      position: fixed; top: 18px; left: 22px; z-index: 10; pointer-events: none;
+      display: flex; align-items: center; gap: 11px;
+    }
+    .badge-icon {
+      width: 42px; height: 42px; border-radius: 14px;
+      background: linear-gradient(135deg, #f6ad62, #de6e38);
+      color: #fff; font-size: 20px; display: grid; place-items: center;
+      box-shadow: 0 6px 18px rgba(222, 110, 56, 0.30);
+    }
+    .h-title { font-size: 16px; font-weight: 700; letter-spacing: 0.05em; }
+    .h-sub { font-size: 11.5px; color: var(--ink-sub); margin-top: 2px; }
+
+    #species-bar {
+      position: fixed; top: 18px; right: 20px; z-index: 12;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end;
+      max-width: min(740px, calc(100vw - 320px));
+    }
+    .sp-btn {
+      border: 1px solid var(--border); background: var(--glass);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      color: var(--ink); font-size: 12px; font-weight: 600;
+      padding: 6px 11px; border-radius: 999px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      box-shadow: 0 4px 12px rgba(60, 48, 38, 0.07);
+      transition: all 0.18s ease;
+    }
+    .sp-btn:hover { background: #fff; border-color: var(--accent); transform: translateY(-1px); }
+    .sp-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 6px 16px rgba(224, 123, 66, 0.34); }
+
+    #pet-bubble {
+      position: fixed; top: 88px; left: 50%; transform: translateX(-50%) translateY(-8px);
+      z-index: 14; padding: 8px 16px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.95); border: 1px solid rgba(224, 123, 66, 0.38);
+      color: #b85524; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 10px 26px rgba(184, 85, 36, 0.14);
+      opacity: 0; pointer-events: none; transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #pet-bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    #studio-panel {
+      position: fixed; right: 20px; top: 102px; z-index: 12; width: 274px;
+      max-height: calc(100vh - 196px); overflow-y: auto;
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 20px; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 14px 36px rgba(56, 44, 34, 0.12);
+      padding: 14px 15px; display: flex; flex-direction: column; gap: 13px;
+    }
+    #studio-panel::-webkit-scrollbar { width: 4px; }
+    #studio-panel::-webkit-scrollbar-thumb { background: rgba(168, 152, 134, 0.35); border-radius: 99px; }
+    .sec-title {
+      font-size: 11.5px; font-weight: 700; color: var(--ink-sub);
+      letter-spacing: 0.05em; margin-bottom: 7px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .chip-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.88);
+      color: var(--ink); font-size: 11.5px; font-weight: 600;
+      padding: 5px 10px; border-radius: 999px; cursor: pointer; transition: all 0.16s ease;
+    }
+    .chip-btn:hover { border-color: var(--accent); background: #fff; }
+    .chip-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .swatch-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .swatch {
+      width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+      border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.18);
+      transition: transform 0.15s ease;
+    }
+    .swatch:hover { transform: scale(1.18); }
+    .color-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+      border-radius: 999px; border: 1px solid var(--border); background: #fff;
+      font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .color-pill input[type="color"] { width: 16px; height: 16px; border: none; background: transparent; cursor: pointer; padding: 0; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+
+    #action-dock {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 12; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+      padding: 9px 14px; border-radius: 999px;
+      background: var(--glass); border: 1px solid var(--border);
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 14px 34px rgba(56, 44, 34, 0.13);
+      max-width: calc(100vw - 28px);
+    }
+    .act-btn {
+      border: 1px solid var(--border); background: rgba(255, 255, 255, 0.90);
+      color: var(--ink); font-size: 12.5px; font-weight: 600;
+      padding: 7px 14px; border-radius: 999px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: all 0.18s ease;
+    }
+    .act-btn:hover { background: #fff6f0; border-color: var(--accent); color: #b85524; transform: translateY(-2px); box-shadow: 0 6px 14px rgba(224, 123, 66, 0.22); }
+    .act-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    #hit-legend {
+      position: fixed; bottom: 22px; left: 22px; z-index: 10;
+      background: rgba(255, 253, 249, 0.82); border: 1px solid var(--border);
+      backdrop-filter: blur(12px); border-radius: 14px; padding: 10px 13px;
+      font-size: 11px; color: var(--ink-sub); line-height: 1.72;
+    }
+    #hit-legend b { color: var(--ink); }
+    @media (max-width: 960px) { #hit-legend { display: none; } #studio-panel { width: 236px; } }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <header id="header">
+    <div class="badge-icon">☁️</div>
+    <div>
+      <div class="h-title">毛茸茸团子桌宠工坊 · Fluffy Mochi</div>
+      <div class="h-sub">10 款同系柔焦体积绒毛团子萌宠 · 全部位弹性物理互动</div>
+    </div>
+  </header>
+
+  <nav id="species-bar"></nav>
+  <div id="pet-bubble"></div>
+
+  <aside id="studio-panel">
+    <div>
+      <div class="sec-title"><span>☁️ 毛发质感模式</span><span id="lbl-species">橘白团子猫</span></div>
+      <div class="chip-grid" id="finish-chips"></div>
+    </div>
+    <div>
+      <div class="sec-title"><span>🌬️ 绒毛蓬松长度</span><span id="lbl-fur">1.05×</span></div>
+      <input type="range" id="rng-fur" min="0.0" max="1.8" step="0.05" value="1.05" />
+    </div>
+    <div>
+      <div class="sec-title"><span>😊 实时表情切换</span></div>
+      <div class="chip-grid" id="expr-chips"></div>
+    </div>
+    <div>
+      <div class="sec-title"><span>💡 棚拍光影氛围</span></div>
+      <div class="chip-grid" id="light-chips"></div>
+    </div>
+    <div>
+      <div class="sec-title"><span>🎨 毛色染色（支持调色盘）</span></div>
+      <div class="swatch-row" id="body-swatches"></div>
+    </div>
+    <div>
+      <div class="sec-title"><span>🎀 配饰穿戴</span></div>
+      <div class="chip-grid" id="acc-chips"></div>
+    </div>
+    <div>
+      <div class="sec-title"><span>📏 体型比例</span><span id="lbl-size">1.00×</span></div>
+      <input type="range" id="rng-size" min="0.75" max="1.32" step="0.02" value="1.00" />
+    </div>
+  </aside>
+
+  <section id="action-dock">
+    <button class="act-btn" id="btn-stroke-mode">🖐️ 撸毛模式</button>
+    <button class="act-btn" data-act="pet">🤚 摸摸头</button>
+    <button class="act-btn" data-act="feed">🍰 张嘴投喂</button>
+    <button class="act-btn" data-act="hop">🦘 软弹蹦跳</button>
+    <button class="act-btn" data-act="dance">💃 转圈甩毛</button>
+    <button class="act-btn" data-act="sleep">💤 蜷缩打盹</button>
+  </section>
+
+  <div id="hit-legend">
+    <div><b>毛茸茸团子交互指南：</b></div>
+    <div>• <b>点击头部/肚肚</b>：软乎乎弹性回弹 + 爱心</div>
+    <div>• <b>点击耳朵/翅膀/尾巴</b>：对应部位物理抖动</div>
+    <div>• 开启<b>「撸毛模式」</b>：滑过全身拂动柔焦绒毛</div>
+    <div>• 移动鼠标：<b>团子身体与视线轻柔跟随</b></div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import gsap from 'gsap';
+
+    /* =========================================================================
+     * 一、28 层零斑点柔焦体积绒毛着色器（丝滑云朵渐变 + 轮廓绒光 + 物理摆动）
+     * ========================================================================= */
+    const FUR_SHELL_COUNT = 28;
+    const activeFurUniforms = [];
+
+    const FUR_VERT = `
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      varying vec3 vNormPos;
+      varying vec2 vUv;
+
+      uniform float uShellH;
+      uniform float uFurLenLocal;
+      uniform float uModelScale;
+      uniform vec3 uSwayLocal;
+      uniform float uTime;
+
+      void main() {
+        vUv = uv;
+        vNormPos = position * uModelScale;
+
+        float h = uShellH;
+        float h2 = h * h;
+        vec3 n = normalize(normal);
+        vec3 wind = vec3(
+          sin(uTime * 2.2 + vNormPos.y * 4.0) * 0.006,
+          -0.012,
+          cos(uTime * 1.9 + vNormPos.x * 4.0) * 0.006
+        ) / max(uModelScale, 0.0001);
+
+        vec3 displaced = position + n * (h * uFurLenLocal) + (uSwayLocal + wind) * h2;
+        vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
+        vNormalW = normalize(mat3(modelMatrix) * n);
+        vViewDir = normalize(cameraPosition - worldPos.xyz);
+        gl_Position = projectionMatrix * viewMatrix * worldPos;
+      }
+    `;
+
+    const FUR_FRAG = `
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      varying vec3 vNormPos;
+      varying vec2 vUv;
+
+      uniform float uShellH;
+      uniform float uDensity;
+      uniform vec3 uColor;
+      uniform vec3 uLightDir;
+      uniform vec3 uRimColor;
+      #ifdef USE_MAP
+        uniform sampler2D uMap;
+      #endif
+
+      float hash31(vec3 p) {
+        p = fract(p * 0.1031);
+        p += dot(p, p.yzx + 33.33);
+        return fract((p.x + p.y) * p.z);
+      }
+
+      float vnoise(vec3 x) {
+        vec3 i = floor(x);
+        vec3 f = fract(x);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mix(hash31(i + vec3(0,0,0)), hash31(i + vec3(1,0,0)), f.x),
+              mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
+          mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x),
+              mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y),
+          f.z
+        );
+      }
+
+      void main() {
+        vec3 baseCol = uColor;
+        #ifdef USE_MAP
+          baseCol *= texture2D(uMap, vUv).rgb;
+        #endif
+
+        vec3 N = normalize(vNormalW);
+        vec3 V = normalize(vViewDir);
+        vec3 L = normalize(uLightDir);
+        float ndotv = abs(dot(N, V));
+
+        float edgeMask = smoothstep(0.72, 0.06, ndotv);
+        float fineStrand = vnoise(vNormPos * uDensity) * 0.65 + vnoise(vNormPos * uDensity * 2.15) * 0.35;
+
+        float heightFade = pow(1.0 - uShellH, 1.32);
+        float strandSoft = smoothstep(0.18 + uShellH * 0.40, 0.82, fineStrand);
+        float fuzzyHalo = mix(0.22 * heightFade, (0.36 + 0.64 * strandSoft) * heightFade, edgeMask);
+        float alpha = fuzzyHalo * 0.24;
+        if (alpha < 0.008) discard;
+
+        float halfLambert = dot(N, L) * 0.5 + 0.5;
+        float rimGlow = pow(1.0 - ndotv, 1.8);
+        vec3 col = baseCol * (0.76 + 0.32 * halfLambert) * mix(0.96, 1.12, uShellH);
+        col += mix(baseCol, uRimColor, 0.42) * rimGlow * (0.28 + 0.44 * uShellH);
+
+        gl_FragColor = vec4(col, alpha);
+      }
+    `;
+
+    function buildFurShellsForMesh(mesh, modelScale, colorObj, texMap) {
+      const group = new THREE.Group();
+      const baseUniforms = {
+        uFurLenLocal: { value: 0.072 / Math.max(modelScale, 0.0001) },
+        uModelScale: { value: modelScale },
+        uDensity: { value: 96.0 },
+        uColor: { value: colorObj.clone() },
+        uLightDir: { value: new THREE.Vector3(0.55, 0.85, 0.65).normalize() },
+        uRimColor: { value: new THREE.Color(0xfff4e0) },
+        uSwayLocal: { value: new THREE.Vector3() },
+        uTime: { value: 0 },
+        uMap: { value: texMap || null }
+      };
+      activeFurUniforms.push(baseUniforms);
+
+      const defines = {};
+      if (texMap) defines.USE_MAP = 1;
+
+      for (let i = 1; i <= FUR_SHELL_COUNT; i++) {
+        const h = i / FUR_SHELL_COUNT;
+        const mat = new THREE.ShaderMaterial({
+          vertexShader: FUR_VERT,
+          fragmentShader: FUR_FRAG,
+          defines,
+          uniforms: { ...baseUniforms, uShellH: { value: h } },
+          transparent: true,
+          depthWrite: false,
+          side: THREE.FrontSide
+        });
+        const sh = new THREE.Mesh(mesh.geometry, mat);
+        sh.position.copy(mesh.position);
+        sh.quaternion.copy(mesh.quaternion);
+        sh.scale.copy(mesh.scale);
+        sh.renderOrder = 2 + i;
+        sh.userData.isFurShell = true;
+        group.add(sh);
+      }
+      return { group, uniforms: baseUniforms };
+    }
+
+    /* =========================================================================
+     * 二、程序化毛绒梯度贴图库 + 10 款同系可爱毛绒团子萌宠雕塑工厂
+     * ========================================================================= */
+    const origTexStore = new Map();
+    let texSeq = 1;
+    function registerTex(mesh, tex) {
+      if (!tex) return;
+      const k = 't_' + (texSeq++);
+      mesh.userData.texKey = k;
+      origTexStore.set(k, tex);
+    }
+    function getTex(mesh) {
+      return mesh.userData.texKey ? (origTexStore.get(mesh.userData.texKey) || null) : null;
+    }
+
+    function radialSpot(ctx, cx, cy, r, hex) {
+      const c = new THREE.Color(hex);
+      const R = Math.round(c.r * 255), G = Math.round(c.g * 255), B = Math.round(c.b * 255);
+      const g = ctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
+      g.addColorStop(0, `rgba(${R},${G},${B},0.98)`);
+      g.addColorStop(0.55, `rgba(${R},${G},${B},0.72)`);
+      g.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 512, 512);
+    }
+
+    function makeCoatTex(kind) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      const vGrad = (stops) => {
+        const g = ctx.createLinearGradient(0, 0, 0, 512);
+        stops.forEach(([p, col]) => g.addColorStop(p, col));
+        ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 512);
+      };
+
+      if (kind === 'orange') {
+        vGrad([[0, '#f8861e'], [0.58, '#ffa834'], [0.84, '#ffe8c6'], [1, '#fff6ea']]);
+      } else if (kind === 'calico') {
+        ctx.fillStyle = '#fff1d8'; ctx.fillRect(0, 0, 512, 512);
+        radialSpot(ctx, 155, 145, 190, '#fa861c');
+        radialSpot(ctx, 360, 140, 180, '#8e7060');
+      } else if (kind === 'cocoa') {
+        vGrad([[0, '#8a6c5a'], [0.55, '#a88c7a'], [0.88, '#efe2d2'], [1, '#f8efe4']]);
+      } else if (kind === 'bunny') {
+        vGrad([[0, '#ffb4c6'], [0.48, '#ffd9e2'], [0.82, '#fff5f7'], [1, '#fffdfc']]);
+        radialSpot(ctx, 138, 372, 48, '#ffa2b8');
+        radialSpot(ctx, 374, 372, 48, '#ffa2b8');
+      } else if (kind === 'fox') {
+        vGrad([[0, '#f27824'], [0.55, '#f69e46'], [0.78, '#fff2dc'], [1, '#fff9ee']]);
+        radialSpot(ctx, 256, 378, 120, '#fffaf0');
+      } else if (kind === 'bear') {
+        vGrad([[0, '#b87648'], [0.62, '#d29464'], [0.92, '#ecd2b6'], [1, '#f6e6d2']]);
+        radialSpot(ctx, 256, 372, 92, '#fff2de');
+      } else if (kind === 'panda') {
+        ctx.fillStyle = '#fcf9f4'; ctx.fillRect(0, 0, 512, 512);
+        radialSpot(ctx, 140, 72, 102, '#463f3c');
+        radialSpot(ctx, 372, 72, 102, '#463f3c');
+        radialSpot(ctx, 192, 353, 54, '#4a4340');
+        radialSpot(ctx, 320, 353, 54, '#4a4340');
+      } else if (kind === 'puppy') {
+        vGrad([[0, '#fffcf8'], [0.75, '#fff7ed'], [1, '#ffebd6']]);
+        radialSpot(ctx, 138, 372, 48, '#ffb8be');
+        radialSpot(ctx, 374, 372, 48, '#ffb8be');
+      } else if (kind === 'chick') {
+        vGrad([[0, '#ffcb38'], [0.60, '#ffe168'], [0.88, '#fff5c8'], [1, '#fffbe6']]);
+        radialSpot(ctx, 138, 372, 46, '#ffa49a');
+        radialSpot(ctx, 374, 372, 46, '#ffa49a');
+      } else if (kind === 'seal') {
+        vGrad([[0, '#b8d8eb'], [0.52, '#dcedf8'], [0.85, '#f6fbff'], [1, '#ffffff']]);
+        radialSpot(ctx, 138, 372, 46, '#ffbcc6');
+        radialSpot(ctx, 374, 372, 46, '#ffbcc6');
+      }
+
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    }
+
+    function tagMesh(obj, zone, furHex = '#ffffff', tex = null) {
+      obj.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = true;
+        o.receiveShadow = true;
+        o.userData.dyeZone = zone;
+        o.userData.origColor = furHex;
+        if (tex) registerTex(o, tex);
+      });
+    }
+
+    function buildMochiSculpt(spec) {
+      const root = new THREE.Group();
+      const k = spec.kind;
+      const tex = makeCoatTex(k);
+
+      const geo = new THREE.SphereGeometry(0.46, 64, 48);
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        if (k === 'seal') { x *= 1.24; y *= 0.80; z *= 1.12; }
+        else if (k === 'chick') { x *= 1.08; y *= 0.96; z *= 1.02; }
+        else if (k === 'fox') { x *= 1.14; y *= 0.90; z *= 1.04; }
+        else { x *= 1.18; y *= 0.88; z *= 1.02; }
+
+        if (['orange', 'calico', 'cocoa'].includes(k)) {
+          const eL = Math.exp(-(Math.pow((x + 0.25) / 0.22, 2) + Math.pow((z + 0.02) / 0.22, 2)));
+          const eR = Math.exp(-(Math.pow((x - 0.25) / 0.22, 2) + Math.pow((z + 0.02) / 0.22, 2)));
+          if (y > 0) y += (eL + eR) * 0.165;
+        } else if (k === 'fox') {
+          const eL = Math.exp(-(Math.pow((x + 0.24) / 0.19, 2) + Math.pow((z + 0.02) / 0.18, 2)));
+          const eR = Math.exp(-(Math.pow((x - 0.24) / 0.19, 2) + Math.pow((z + 0.02) / 0.18, 2)));
+          if (y > 0) y += (eL + eR) * 0.27;
+        } else if (k === 'bear' || k === 'panda') {
+          const eL = Math.exp(-(Math.pow((x + 0.31) / 0.18, 2) + Math.pow((z + 0.02) / 0.18, 2)));
+          const eR = Math.exp(-(Math.pow((x - 0.31) / 0.18, 2) + Math.pow((z + 0.02) / 0.18, 2)));
+          if (y > 0) y += (eL + eR) * 0.145;
+        } else if (k === 'chick') {
+          const tuft = Math.exp(-(Math.pow(x / 0.13, 2) + Math.pow((z + 0.01) / 0.13, 2)));
+          if (y > 0) y += tuft * 0.125;
+        }
+
+        if (y < -0.25) y = -0.25 + (y + 0.25) * 0.42;
+        pos.setXYZ(i, x, y, z);
+        uv.setXY(i, THREE.MathUtils.clamp((x / 1.16) + 0.5, 0, 1), THREE.MathUtils.clamp((y + 0.40) / 0.98, 0, 1));
+      }
+      geo.computeVertexNormals();
+
+      const bodyMesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.90 }));
+      tagMesh(bodyMesh, 'body', '#ffffff', tex);
+      root.add(bodyMesh);
+
+      const earGroup = new THREE.Group();
+      earGroup.name = 'EarGroup';
+      root.add(earGroup);
+
+      const tailGroup = new THREE.Group();
+      tailGroup.name = 'TailGroup';
+      root.add(tailGroup);
+
+      if (['orange', 'calico', 'cocoa'].includes(k)) {
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.18, 28, 22), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+        tail.scale.set(1.18, 0.92, 0.88);
+        tail.position.set(-0.56, -0.06, -0.04);
+        tagMesh(tail, 'tail', k === 'cocoa' ? '#987a68' : '#f49234');
+        tailGroup.add(tail);
+      } else if (k === 'bunny') {
+        [-1, 1].forEach((sx) => {
+          const ep = new THREE.Group();
+          ep.position.set(sx * 0.44, 0.24, 0.02);
+          ep.rotation.set(0.12, 0, -sx * 0.28);
+          const eGeo = new THREE.CapsuleGeometry(0.125, 0.34, 12, 24);
+          eGeo.scale(0.95, 1.0, 0.56);
+          const ear = new THREE.Mesh(eGeo, new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+          ear.position.set(sx * 0.06, -0.18, 0);
+          tagMesh(ear, 'ear', '#ffc4d2');
+          ep.add(ear);
+          earGroup.add(ep);
+        });
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.145, 24, 18), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+        puff.position.set(0, -0.10, -0.49);
+        tagMesh(puff, 'tail', '#fff8fa');
+        tailGroup.add(puff);
+      } else if (k === 'fox') {
+        const t1 = new THREE.Mesh(new THREE.SphereGeometry(0.22, 28, 22), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+        t1.scale.set(1.45, 1.05, 0.95); t1.position.set(-0.58, -0.04, -0.12); t1.rotation.z = -0.35;
+        tagMesh(t1, 'tail', '#f4862c');
+        const tTip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 18), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+        tTip.position.set(-0.78, 0.08, -0.12);
+        tagMesh(tTip, 'tail', '#fff4e4');
+        tailGroup.add(t1, tTip);
+      } else if (k === 'bear' || k === 'panda') {
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.135, 22, 16), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+        tail.position.set(0, -0.12, -0.49);
+        tagMesh(tail, 'tail', k === 'panda' ? '#4a4340' : '#d69866');
+        tailGroup.add(tail);
+      } else if (k === 'puppy') {
+        [-1, 1].forEach((sx) => {
+          const ep = new THREE.Group();
+          ep.position.set(sx * 0.45, 0.20, 0.04);
+          ep.rotation.set(0.10, 0, -sx * 0.36);
+          const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.22, 10, 20), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+          ear.scale.set(1.0, 1.0, 0.58); ear.position.set(sx * 0.05, -0.12, 0);
+          tagMesh(ear, 'ear', '#ffe8dc');
+          ep.add(ear);
+          earGroup.add(ep);
+        });
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(0.17, 24, 18), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+        puff.position.set(-0.54, 0.04, -0.10);
+        tagMesh(puff, 'tail', '#fffaf2');
+        tailGroup.add(puff);
+      } else if (k === 'chick') {
+        [-1, 1].forEach((sx) => {
+          const wing = new THREE.Mesh(new THREE.SphereGeometry(0.16, 24, 18), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+          wing.scale.set(1.15, 0.78, 0.72); wing.position.set(sx * 0.50, -0.04, 0.02); wing.rotation.z = -sx * 0.38;
+          tagMesh(wing, 'ear', '#ffd650');
+          earGroup.add(wing);
+        });
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+        tail.position.set(0, -0.06, -0.49);
+        tagMesh(tail, 'tail', '#ffd650');
+        tailGroup.add(tail);
+      } else if (k === 'seal') {
+        [-1, 1].forEach((sx) => {
+          const fin = new THREE.Mesh(new THREE.SphereGeometry(0.15, 22, 16), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+          fin.scale.set(1.35, 0.52, 0.78); fin.position.set(sx * 0.56, -0.18, 0.12); fin.rotation.y = -sx * 0.35;
+          tagMesh(fin, 'ear', '#dcecf8');
+          earGroup.add(fin);
+        });
+        [-0.08, 0.08].forEach((tx, ti) => {
+          const fl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 20, 14), new THREE.MeshStandardMaterial({ roughness: 0.9 }));
+          fl.scale.set(0.85, 0.42, 1.35); fl.position.set(tx, -0.16, -0.52); fl.rotation.y = ti === 0 ? 0.4 : -0.4;
+          tagMesh(fl, 'tail', '#cfe4f5');
+          tailGroup.add(fl);
+        });
+      }
+
+      const faceZ = k === 'seal' ? 0.49 : (k === 'chick' ? 0.47 : 0.48);
+      const faceMat = new THREE.MeshPhysicalMaterial({ color: 0x523428, roughness: 0.16, clearcoat: 0.85 });
+      const noseMat = new THREE.MeshPhysicalMaterial({ color: k === 'chick' ? 0xf69648 : (k === 'bunny' ? 0xf494a4 : 0x523428), roughness: 0.25, clearcoat: 0.6 });
+
+      const faceGroup = new THREE.Group();
+      faceGroup.name = 'FaceGroup';
+      root.add(faceGroup);
+
+      const eyes = [];
+      [-0.145, 0.145].forEach((ex, ei) => {
+        const eg = new THREE.Group();
+        eg.position.set(ex, -0.095, faceZ);
+        eg.userData.baseX = ex;
+        const openE = new THREE.Mesh(new THREE.SphereGeometry(0.042, 20, 16), faceMat);
+        openE.scale.set(0.95, 1.08, 0.72);
+        openE.userData.noFur = true;
+        const starHi = new THREE.Mesh(new THREE.OctahedronGeometry(0.019, 0), new THREE.MeshBasicMaterial({ color: 0xfff4aa }));
+        starHi.position.set(0.012, 0.016, 0.030); starHi.visible = false; starHi.userData.noFur = true;
+        const winkE = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.052, 8, 12), faceMat);
+        winkE.rotation.z = ei === 0 ? 1.15 : -1.15; winkE.visible = false; winkE.userData.noFur = true;
+        const blushE = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.012, 8, 16, Math.PI), faceMat);
+        blushE.position.y = -0.008; blushE.visible = false; blushE.userData.noFur = true;
+
+        eg.add(openE, starHi, winkE, blushE);
+        eg.userData = { openE, starHi, winkE, blushE, index: ei, baseX: ex };
+        faceGroup.add(eg);
+        eyes.push(eg);
+      });
+
+      if (k === 'chick') {
+        const beak = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 12), noseMat);
+        beak.scale.set(1.25, 0.72, 1.1); beak.position.set(0, -0.105, faceZ + 0.025); beak.userData.noFur = true;
+        faceGroup.add(beak);
+      } else if (['fox', 'bear', 'panda', 'bunny', 'seal', 'puppy'].includes(k)) {
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 12), noseMat);
+        nose.scale.set(1.28, 0.86, 0.72); nose.position.set(0, -0.088, faceZ + 0.015); nose.userData.noFur = true;
+        faceGroup.add(nose);
+      }
+
+      const closedMouth = new THREE.Group();
+      closedMouth.name = 'ClosedMouth';
+      if (k !== 'chick') {
+        [-0.028, 0.028].forEach((mx) => {
+          const arc = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0105, 8, 16, Math.PI * 0.9), faceMat);
+          arc.position.set(mx, -0.122, faceZ + 0.008); arc.rotation.z = Math.PI * 1.05; arc.userData.noFur = true;
+          closedMouth.add(arc);
+        });
+      }
+      faceGroup.add(closedMouth);
+
+      const feedingMouth = new THREE.Group();
+      feedingMouth.name = 'FeedingMouth';
+      feedingMouth.position.set(0, -0.135, faceZ + 0.016);
+      feedingMouth.visible = false;
+      const mouthCav = new THREE.Mesh(new THREE.SphereGeometry(0.045, 16, 12), new THREE.MeshStandardMaterial({ color: 0x86363e, roughness: 0.7 }));
+      mouthCav.scale.set(1.15, 1.05, 0.45); mouthCav.userData.noFur = true;
+      const mouthTongue = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf48698, roughness: 0.5 }));
+      mouthTongue.scale.set(1.1, 0.58, 0.55); mouthTongue.position.set(0, -0.018, 0.012); mouthTongue.userData.noFur = true;
+      feedingMouth.add(mouthCav, mouthTongue);
+      faceGroup.add(feedingMouth);
+
+      root.userData.defaultEyeStyle = spec.eyeStyle;
+      return { root, eyes };
+    }
+
+    /* =========================================================================
+     * 三、全系列 10 款精雕毛茸茸团子动物清单
+     * ========================================================================= */
+    const COMPANIONS = [
+      { id: 'MochiOrange', label: '橘白团子猫', icon: '🍊', kind: 'orange', eyeStyle: 'winkL',  height: 1.12, furLen: 0.070 },
+      { id: 'MochiCalico', label: '三花团子猫', icon: '🍡', kind: 'calico', eyeStyle: 'happy',  height: 1.12, furLen: 0.070 },
+      { id: 'MochiCocoa',  label: '可可团子猫', icon: '🍫', kind: 'cocoa',  eyeStyle: 'sleepy', height: 1.12, furLen: 0.070 },
+      { id: 'MochiBunny',  label: '垂耳奶糖兔', icon: '🐰', kind: 'bunny',  eyeStyle: 'happy',  height: 1.14, furLen: 0.072 },
+      { id: 'MochiFox',    label: '芝士小狐狸', icon: '🦊', kind: 'fox',    eyeStyle: 'winkL',  height: 1.18, furLen: 0.074 },
+      { id: 'MochiBear',   label: '焦糖小蜜熊', icon: '🐻', kind: 'bear',   eyeStyle: 'happy',  height: 1.14, furLen: 0.072 },
+      { id: 'MochiPanda',  label: '竹叶滚滚熊', icon: '🐼', kind: 'panda',  eyeStyle: 'happy',  height: 1.14, furLen: 0.072 },
+      { id: 'MochiPuppy',  label: '棉花糖萨摩', icon: '🐶', kind: 'puppy',  eyeStyle: 'starry', height: 1.12, furLen: 0.076 },
+      { id: 'MochiChick',  label: '奶黄小鸡崽', icon: '🐥', kind: 'chick',  eyeStyle: 'blush',  height: 1.08, furLen: 0.068 },
+      { id: 'MochiSeal',   label: '糯米小海豹', icon: '🦭', kind: 'seal',   eyeStyle: 'happy',  height: 1.06, furLen: 0.064 }
+    ];
+
+    const FINISH_MODES = [
+      { id: 'fur',   label: '☁️ 蓬松体积绒毛' },
+      { id: 'plush', label: '🧸 短绒植绒' },
+      { id: 'vinyl', label: '✨ 盲盒珠光手办' }
+    ];
+
+    const EXPRESSIONS = [
+      { id: 'default', label: '✨ 招牌神态' },
+      { id: 'happy',   label: '😊 豆豆眼' },
+      { id: 'starry',  label: '🌟 星星眼' },
+      { id: 'blush',   label: '🥰 弯眼笑' },
+      { id: 'winkL',   label: '😉 俏皮眨眼' },
+      { id: 'sleepy',  label: '😴 眯眼打盹' }
+    ];
+
+    const LIGHT_PRESETS = [
+      { id: 'studio', label: '☀️ 奶油棚拍', bg: 'radial-gradient(circle at 48% 36%, #fffdf8 0%, #f6ede2 54%, #e9ded0 100%)', key: 0xfff5e8, keyI: 1.85, rim: 0xffdfbe, rimI: 0.95, env: 0.56 },
+      { id: 'dark',   label: '🎬 Blender 暗棚', bg: 'radial-gradient(circle at 48% 36%, #3c3c42 0%, #2a2a30 58%, #1e1e24 100%)', key: 0xfff2dc, keyI: 1.95, rim: 0xffc88c, rimI: 1.25, env: 0.36 },
+      { id: 'peach',  label: '🌸 蜜桃柔光', bg: 'radial-gradient(circle at 48% 36%, #fff8fa 0%, #fae9ee 54%, #edd8df 100%)', key: 0xffeef2, keyI: 1.78, rim: 0xffc8dc, rimI: 1.05, env: 0.62 }
+    ];
+
+    const ACCESSORIES = [
+      { id: 'None',      label: '无配饰',   hex: '#f0c858', y: 0.98, z: 0 },
+      { id: 'Crown',     label: '👑 金皇冠', hex: '#f0c858', y: 0.98, z: 0 },
+      { id: 'Bow',       label: '🎀 蝴蝶结', hex: '#de7264', y: 0.86, z: 0.34, x: 0.26 },
+      { id: 'Star clip', label: '⭐ 星星夹', hex: '#eab448', y: 0.84, z: 0.36, x: -0.26 }
+    ];
+
+    const SWATCHES = ['#ffffff', '#ffd6a8', '#f7c8d6', '#ffe8a8', '#cdecd8', '#b8dcf5', '#dcc4f5', '#d8b498'];
+
+    /* =========================================================================
+     * 四、摄影棚场景、柔和光影与陶瓷展示台
+     * ========================================================================= */
+    const wrap = document.getElementById('canvas-wrap');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+    scene.environmentIntensity = 0.56;
+    pmrem.dispose();
+
+    const camera = new THREE.PerspectiveCamera(30, window.innerWidth / window.innerHeight, 0.1, 50);
+    camera.position.set(0.32, 1.32, 4.15);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.42, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.enablePan = false;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 5.8;
+    controls.minPolarAngle = 0.25;
+    controls.maxPolarAngle = Math.PI * 0.50;
+    controls.update();
+
+    scene.add(new THREE.HemisphereLight(0xfffdf8, 0xd8c6b6, 0.90));
+    const keyLight = new THREE.DirectionalLight(0xfff5e8, 1.85);
+    keyLight.position.set(3.2, 5.2, 3.6);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 0.5; keyLight.shadow.camera.far = 16;
+    keyLight.shadow.camera.left = -2.0; keyLight.shadow.camera.right = 2.0;
+    keyLight.shadow.camera.top = 2.0; keyLight.shadow.camera.bottom = -2.0;
+    keyLight.shadow.bias = -0.0004; keyLight.shadow.normalBias = 0.015; keyLight.shadow.radius = 3.2;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffdfbe, 0.95);
+    rimLight.position.set(-3.4, 3.0, -3.4);
+    scene.add(rimLight);
+
+    const pedBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.06, 1.16, 0.14, 64),
+      new THREE.MeshPhysicalMaterial({ color: 0xf4eadc, roughness: 0.42, clearcoat: 0.35 })
+    );
+    pedBase.position.y = -0.07; pedBase.receiveShadow = true;
+    const pedGold = new THREE.Mesh(
+      new THREE.TorusGeometry(1.06, 0.014, 14, 64),
+      new THREE.MeshStandardMaterial({ color: 0xebd078, roughness: 0.25, metalness: 0.65 })
+    );
+    pedGold.rotation.x = Math.PI * 0.5; pedGold.position.y = -0.004;
+    scene.add(pedBase, pedGold);
+
+    /* =========================================================================
+     * 五、材质装配、体积毛壳构建、配饰与表情控制
+     * ========================================================================= */
+    let currentSpec = COMPANIONS[0];
+    let currentFinish = 'fur';
+    let currentExpr = 'default';
+    let currentFurMult = 1.05;
+    let currentLight = 'studio';
+    let currentColor = '#ffffff';
+    let currentAcc = ACCESSORIES[0];
+    let currentSize = 1.0;
+    let strokeMode = false;
+    let currentRig = null;
+    let activeAction = 'idle';
+    let actionTimer = 0;
+    let isStroking = false;
+    let lastStrokeFx = 0;
+    let bubbleTimer = null;
+    const furSwayVel = new THREE.Vector3();
+    const furSwayTarget = new THREE.Vector3();
+
+    function applyFurAndMaterials(rig) {
+      if (!rig) return;
+      activeFurUniforms.length = 0;
+      rig.furWrappers.forEach(({ parent, wrapper }) => parent.remove(wrapper));
+      rig.furWrappers.length = 0;
+
+      const furWorldLen = rig.spec.furLen * currentFurMult;
+      const tintCol = new THREE.Color(currentColor);
+      const meshes = [];
+      rig.sculptRoot.traverse((o) => { if (o.isMesh && !o.userData.isFurShell && !o.userData.noFur) meshes.push(o); });
+
+      meshes.forEach((o) => {
+        const zone = o.userData.dyeZone;
+        const origHex = o.userData.origColor || '#ffffff';
+        const baseCol = new THREE.Color(origHex);
+        if (zone === 'body' || zone === 'ear' || zone === 'tail') baseCol.multiply(tintCol);
+        const texMap = getTex(o);
+
+        o.material = new THREE.MeshPhysicalMaterial({
+          color: baseCol,
+          map: texMap,
+          roughness: currentFinish === 'vinyl' ? 0.28 : 0.90,
+          clearcoat: currentFinish === 'vinyl' ? 0.72 : 0.0,
+          clearcoatRoughness: 0.14,
+          sheen: currentFinish !== 'vinyl' ? 0.75 : 0.0,
+          sheenRoughness: 0.55,
+          sheenColor: new THREE.Color(0xfff5e8)
+        });
+
+        if (currentFinish === 'fur' && furWorldLen > 0.002) {
+          const built = buildFurShellsForMesh(o, rig.modelScale, baseCol, texMap);
+          built.uniforms.uFurLenLocal.value = furWorldLen / Math.max(rig.modelScale, 0.0001);
+          const wrapper = new THREE.Group();
+          wrapper.add(built.group);
+          if (o.parent) {
+            o.parent.add(wrapper);
+            rig.furWrappers.push({ parent: o.parent, wrapper });
+          }
+        }
+      });
+    }
+
+    function applyExpression(rig, exprId) {
+      if (!rig) return;
+      const useExpr = (exprId === 'default') ? rig.spec.eyeStyle : exprId;
+      rig.eyes.forEach((e) => {
+        const u = e.userData;
+        u.openE.visible = (useExpr === 'happy' || useExpr === 'starry' || (useExpr === 'winkL' && u.index === 1));
+        u.starHi.visible = (useExpr === 'starry');
+        u.winkE.visible = (useExpr === 'sleepy' || (useExpr === 'winkL' && u.index === 0));
+        u.blushE.visible = (useExpr === 'blush');
+      });
+    }
+
+    function setMouthOpen(rig, open) {
+      if (!rig) return;
+      if (rig.closedMouth) rig.closedMouth.visible = !open;
+      if (rig.feedingMouth) rig.feedingMouth.visible = open;
+    }
+
+    function buildAccessoryMesh(spec) {
+      const g = new THREE.Group();
+      if (spec.id === 'Crown') {
+        const gold = new THREE.MeshStandardMaterial({ color: spec.hex, roughness: 0.24, metalness: 0.68 });
+        const gem = new THREE.MeshPhysicalMaterial({ color: 0xff7096, roughness: 0.1, clearcoat: 1.0 });
+        const band = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.024, 14, 36), gold);
+        band.rotation.x = Math.PI * 0.5; g.add(band);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          const p = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.13, 12), gold);
+          p.position.set(Math.cos(a) * 0.14, 0.065, Math.sin(a) * 0.14);
+          const pr = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), i % 2 === 0 ? gem : gold);
+          pr.position.set(Math.cos(a) * 0.14, 0.135, Math.sin(a) * 0.14);
+          g.add(p, pr);
+        }
+      } else if (spec.id === 'Bow') {
+        const bm = new THREE.MeshPhysicalMaterial({ color: spec.hex, roughness: 0.42, clearcoat: 0.25 });
+        g.add(new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 12), bm));
+        [-1, 1].forEach((sx) => {
+          const lp = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.032, 12, 22), bm);
+          lp.scale.set(1.25, 0.78, 0.55); lp.position.set(sx * 0.11, 0.02, 0); lp.rotation.z = -sx * 0.3;
+          g.add(lp);
+        });
+      } else if (spec.id === 'Star clip') {
+        const sh = new THREE.Shape();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? 0.11 : 0.048;
+          const a = (i / 10) * Math.PI * 2 - Math.PI * 0.5;
+          i === 0 ? sh.moveTo(Math.cos(a) * r, Math.sin(a) * r) : sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        sh.closePath();
+        g.add(new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.032, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 2 }), new THREE.MeshStandardMaterial({ color: spec.hex, roughness: 0.24, metalness: 0.55 })));
+      }
+      return g;
+    }
+
+    function updateAccessory(rig) {
+      if (!rig) return;
+      rig.accAnchor.clear();
+      if (!currentAcc || currentAcc.id === 'None') return;
+      const m = buildAccessoryMesh(currentAcc);
+      rig.accAnchor.add(m);
+      rig.accAnchor.position.set(currentAcc.x || 0, rig.height * currentAcc.y, currentAcc.z || 0);
+      if (currentAcc.id === 'Bow') rig.accAnchor.rotation.z = -0.35;
+      else if (currentAcc.id === 'Star clip') rig.accAnchor.rotation.z = 0.32;
+      else rig.accAnchor.rotation.z = 0;
+    }
+
+    const pointerNdc = new THREE.Vector2(0, 0);
+    const raycaster = new THREE.Raycaster();
+    const fxParticles = [];
+
+    function showBubble(text) {
+      const el = document.getElementById('pet-bubble');
+      el.textContent = text; el.classList.add('show');
+      clearTimeout(bubbleTimer);
+      bubbleTimer = setTimeout(() => el.classList.remove('show'), 2300);
+    }
+
+    function spawnBurstFx(origin, colorHex = 0xff7c98, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.045, 0),
+          new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.95 })
+        );
+        m.position.copy(origin).add(new THREE.Vector3((Math.random() - 0.5) * 0.42, Math.random() * 0.22, (Math.random() - 0.5) * 0.36));
+        scene.add(m);
+        fxParticles.push({ mesh: m, vy: 0.55 + Math.random() * 0.48, vx: (Math.random() - 0.5) * 0.30, vz: (Math.random() - 0.5) * 0.30, life: 1.0 });
+      }
+    }
+
+    function selectCompanion(spec) {
+      currentSpec = spec;
+      currentColor = '#ffffff';
+      document.getElementById('body-picker').value = '#ffffff';
+      document.getElementById('lbl-species').textContent = spec.label;
+
+      if (currentRig) { scene.remove(currentRig.root); currentRig = null; }
+      const { root: builtRaw, eyes } = buildMochiSculpt(spec);
+      builtRaw.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(builtRaw);
+      const sz = bb.getSize(new THREE.Vector3());
+      const ctr = bb.getCenter(new THREE.Vector3());
+      const modelScale = Math.min(spec.height / (sz.y || 1), 1.55 / (sz.x || 1));
+
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      builtRaw.scale.setScalar(modelScale);
+      builtRaw.position.set(-ctr.x * modelScale, -bb.min.y * modelScale, -ctr.z * modelScale);
+      bodyPivot.add(builtRaw);
+
+      const accAnchor = new THREE.Group();
+      bodyPivot.add(accAnchor);
+
+      const rig = {
+        spec, root, bodyPivot, sculptRoot: builtRaw, eyes,
+        earGroup: builtRaw.getObjectByName('EarGroup'),
+        tailGroup: builtRaw.getObjectByName('TailGroup'),
+        closedMouth: builtRaw.getObjectByName('ClosedMouth'),
+        feedingMouth: builtRaw.getObjectByName('FeedingMouth'),
+        accAnchor, modelScale, height: sz.y * modelScale,
+        baseRotY: 0.10, furWrappers: []
+      };
+      bodyPivot.rotation.y = rig.baseRotY;
+      root.scale.setScalar(currentSize);
+
+      applyFurAndMaterials(rig);
+      applyExpression(rig, currentExpr);
+      updateAccessory(rig);
+      scene.add(root);
+      currentRig = rig;
+
+      gsap.from(root.scale, { x: currentSize * 0.05, y: currentSize * 0.05, z: currentSize * 0.05, duration: 0.44, ease: 'back.out(1.6)' });
+      showBubble(`已换上毛茸茸的「${spec.label}」~ ☁️`);
+    }
+
+    function triggerSquash(sx = 1.15, sy = 0.85) {
+      if (!currentRig) return;
+      gsap.killTweensOf(currentRig.bodyPivot.scale);
+      gsap.fromTo(currentRig.bodyPivot.scale, { x: sx, y: sy, z: sx }, { x: 1, y: 1, z: 1, duration: 0.65, ease: 'elastic.out(1, 0.32)' });
+    }
+
+    function triggerAction(act) {
+      if (!currentRig) return;
+      activeAction = act;
+      if (act === 'pet') {
+        actionTimer = 2.0;
+        triggerSquash(1.14, 0.86);
+        applyExpression(currentRig, 'blush');
+        furSwayTarget.set(0.03, -0.02, 0.02);
+        spawnBurstFx(new THREE.Vector3(0, currentRig.height * 0.88 * currentSize, 0.2), 0xff7fa2, 10);
+        showBubble('舒服地眯起眼蹭蹭你~ ♥');
+      } else if (act === 'feed') {
+        actionTimer = 2.6;
+        setMouthOpen(currentRig, true);
+        showBubble('啊呜——张开小嘴吃掉草莓蛋糕！🍰');
+        const cake = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.105, 0.08, 18), new THREE.MeshStandardMaterial({ color: 0xffe4bc, roughness: 0.55 }));
+        const cream = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.108, 0.028, 18), new THREE.MeshStandardMaterial({ color: 0xfff9f5, roughness: 0.45 }));
+        cream.position.y = 0.052;
+        const berry = new THREE.Mesh(new THREE.ConeGeometry(0.034, 0.055, 12), new THREE.MeshStandardMaterial({ color: 0xe64a62, roughness: 0.35 }));
+        berry.position.y = 0.095;
+        cake.add(base, cream, berry);
+        cake.position.set(0, 0.72, 1.55);
+        scene.add(cake);
+        gsap.to(cake.position, {
+          x: 0, y: 0.38 * currentSize, z: 0.52 * currentSize, duration: 0.65, ease: 'power2.out',
+          onComplete: () => {
+            triggerSquash(1.12, 0.90);
+            gsap.to(cake.scale, {
+              x: 0.01, y: 0.01, z: 0.01, duration: 0.26, delay: 0.38,
+              onComplete: () => {
+                scene.remove(cake);
+                applyExpression(currentRig, 'starry');
+                spawnBurstFx(new THREE.Vector3(0, 0.92 * currentSize, 0.2), 0xffd258, 10);
+              }
+            });
+          }
+        });
+      } else if (act === 'hop') {
+        actionTimer = 1.65;
+        triggerSquash(0.88, 1.16);
+        spawnBurstFx(new THREE.Vector3(0, 0.72 * currentSize, 0), 0xffd468, 8);
+        showBubble('像糯米团子一样软弹跳起来！✨');
+      } else if (act === 'dance') {
+        actionTimer = 2.4;
+        showBubble('转圈甩毛舞起来~ 🎵');
+      } else if (act === 'sleep') {
+        actionTimer = 4.2;
+        applyExpression(currentRig, 'sleepy');
+        showBubble('呼噜呼噜……软毛团子睡着啦 💤');
+      }
+    }
+
+    /* =========================================================================
+     * 六、分区点击（耳/翅/尾/身体）与撸毛拂动交互
+     * ========================================================================= */
+    let downX = 0, downY = 0, lastMoveX = 0, lastMoveY = 0;
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downX = lastMoveX = e.clientX; downY = lastMoveY = e.clientY;
+      if (strokeMode) { isStroking = true; controls.enabled = false; }
+    });
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      const dx = e.clientX - lastMoveX, dy = e.clientY - lastMoveY;
+      lastMoveX = e.clientX; lastMoveY = e.clientY;
+      pointerNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      if (isStroking && strokeMode && currentRig) {
+        furSwayTarget.x = THREE.MathUtils.clamp(dx * 0.004, -0.05, 0.05);
+        furSwayTarget.y = THREE.MathUtils.clamp(-dy * 0.004, -0.05, 0.05);
+        if (performance.now() - lastStrokeFx > 120) {
+          raycaster.setFromCamera(pointerNdc, camera);
+          const hits = raycaster.intersectObject(currentRig.sculptRoot, true).filter((h) => !h.object.userData.isFurShell);
+          if (hits.length) {
+            lastStrokeFx = performance.now();
+            spawnBurstFx(hits[0].point, 0xff88a8, 3);
+            triggerSquash(1.06, 0.95);
+          }
+        }
+      }
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (isStroking) { isStroking = false; controls.enabled = true; furSwayTarget.set(0, 0, 0); return; }
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6 || !currentRig) return;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObject(currentRig.sculptRoot, true).filter((h) => !h.object.userData.isFurShell);
+      if (!hits.length) return;
+
+      const zone = hits[0].object.userData.dyeZone;
+      spawnBurstFx(hits[0].point, 0xff7fa2, 8);
+      if (zone === 'ear' && currentRig.earGroup) {
+        gsap.fromTo(currentRig.earGroup.rotation, { z: 0.24 }, { z: 0, duration: 0.72, ease: 'elastic.out(1, 0.3)' });
+        showBubble('软萌小耳朵/小翅膀抖了两下！✨');
+      } else if (zone === 'tail' && currentRig.tailGroup) {
+        gsap.fromTo(currentRig.tailGroup.rotation, { y: 0.65 }, { y: 0, duration: 0.75, ease: 'elastic.out(1, 0.28)' });
+        showBubble('抓到毛绒小尾巴啦~ 🐾');
+      } else {
+        triggerSquash(1.16, 0.84);
+        showBubble('戳到软绵绵的糯米小团子，Q 弹回弹~ ♥');
+      }
+    });
+
+    /* =========================================================================
+     * 七、UI 绑定与动画循环
+     * ========================================================================= */
+    const spBar = document.getElementById('species-bar');
+    COMPANIONS.forEach((sp, idx) => {
+      const b = document.createElement('button');
+      b.className = 'sp-btn' + (idx === 0 ? ' active' : '');
+      b.innerHTML = `<span>${sp.icon}</span><span>${sp.label}</span>`;
+      b.addEventListener('click', () => {
+        document.querySelectorAll('.sp-btn').forEach((x) => x.classList.toggle('active', x === b));
+        selectCompanion(sp);
+      });
+      spBar.appendChild(b);
+    });
+
+    const finWrap = document.getElementById('finish-chips');
+    FINISH_MODES.forEach((fm) => {
+      const b = document.createElement('button');
+      b.className = 'chip-btn' + (fm.id === currentFinish ? ' active' : '');
+      b.textContent = fm.label;
+      b.addEventListener('click', () => {
+        currentFinish = fm.id;
+        document.querySelectorAll('#finish-chips .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        if (currentRig) applyFurAndMaterials(currentRig);
+      });
+      finWrap.appendChild(b);
+    });
+
+    const exprWrap = document.getElementById('expr-chips');
+    EXPRESSIONS.forEach((ex) => {
+      const b = document.createElement('button');
+      b.className = 'chip-btn' + (ex.id === currentExpr ? ' active' : '');
+      b.textContent = ex.label;
+      b.addEventListener('click', () => {
+        currentExpr = ex.id;
+        document.querySelectorAll('#expr-chips .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        if (currentRig) applyExpression(currentRig, currentExpr);
+      });
+      exprWrap.appendChild(b);
+    });
+
+    const lightWrap = document.getElementById('light-chips');
+    LIGHT_PRESETS.forEach((lp) => {
+      const b = document.createElement('button');
+      b.className = 'chip-btn' + (lp.id === currentLight ? ' active' : '');
+      b.textContent = lp.label;
+      b.addEventListener('click', () => {
+        currentLight = lp.id;
+        document.querySelectorAll('#light-chips .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        document.body.style.background = lp.bg;
+        document.getElementById('header').style.color = lp.id === 'dark' ? '#fff7ee' : '';
+        keyLight.color.setHex(lp.key); keyLight.intensity = lp.keyI;
+        rimLight.color.setHex(lp.rim); rimLight.intensity = lp.rimI;
+        scene.environmentIntensity = lp.env;
+      });
+      lightWrap.appendChild(b);
+    });
+
+    const swRow = document.getElementById('body-swatches');
+    SWATCHES.forEach((hex, idx) => {
+      const s = document.createElement('div');
+      s.className = 'swatch'; s.style.background = idx === 0 ? 'conic-gradient(#ffb078, #ffdce6, #c6e6ff, #fff)' : hex;
+      s.title = idx === 0 ? '还原专属花色' : hex;
+      s.addEventListener('click', () => {
+        currentColor = hex; document.getElementById('body-picker').value = hex;
+        if (currentRig) applyFurAndMaterials(currentRig);
+      });
+      swRow.appendChild(s);
+    });
+    const colLbl = document.createElement('label');
+    colLbl.className = 'color-pill';
+    colLbl.innerHTML = `<span>🎨</span><input type="color" id="body-picker" value="${currentColor}" />`;
+    colLbl.querySelector('input').addEventListener('input', (e) => {
+      currentColor = e.target.value;
+      if (currentRig) applyFurAndMaterials(currentRig);
+    });
+    swRow.appendChild(colLbl);
+
+    const accWrap = document.getElementById('acc-chips');
+    ACCESSORIES.forEach((ac) => {
+      const b = document.createElement('button');
+      b.className = 'chip-btn' + (ac.id === currentAcc.id ? ' active' : '');
+      b.textContent = ac.label;
+      b.addEventListener('click', () => {
+        currentAcc = ac;
+        document.querySelectorAll('#acc-chips .chip-btn').forEach((x) => x.classList.toggle('active', x === b));
+        if (currentRig) updateAccessory(currentRig);
+      });
+      accWrap.appendChild(b);
+    });
+
+    document.getElementById('rng-fur').addEventListener('input', (e) => {
+      currentFurMult = parseFloat(e.target.value);
+      document.getElementById('lbl-fur').textContent = `${currentFurMult.toFixed(2)}×`;
+      if (currentRig) {
+        const len = currentRig.spec.furLen * currentFurMult / Math.max(currentRig.modelScale, 0.0001);
+        activeFurUniforms.forEach((u) => { u.uFurLenLocal.value = len; });
+      }
+    });
+
+    document.getElementById('rng-size').addEventListener('input', (e) => {
+      currentSize = parseFloat(e.target.value);
+      document.getElementById('lbl-size').textContent = `${currentSize.toFixed(2)}×`;
+      if (currentRig) currentRig.root.scale.setScalar(currentSize);
+    });
+
+    document.getElementById('btn-stroke-mode').addEventListener('click', (e) => {
+      strokeMode = !strokeMode;
+      e.currentTarget.classList.toggle('active', strokeMode);
+      wrap.classList.toggle('pet-mode', strokeMode);
+      showBubble(strokeMode ? '已开启撸毛模式：滑过宠物表面拂动柔焦绒毛！' : '已切换回 360° 旋转视角');
+    });
+
+    document.querySelectorAll('.act-btn[data-act]').forEach((b) => {
+      b.addEventListener('click', () => triggerAction(b.dataset.act));
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    selectCompanion(COMPANIONS[0]);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      furSwayVel.lerp(furSwayTarget, Math.min(1, dt * 8));
+      if (!isStroking) furSwayTarget.multiplyScalar(0.92);
+
+      if (currentRig) {
+        const r = currentRig;
+        if (actionTimer > 0) {
+          actionTimer -= dt;
+          if (actionTimer <= 0) {
+            activeAction = 'idle';
+            setMouthOpen(r, false);
+            applyExpression(r, currentExpr);
+          }
+        }
+
+        r.sculptRoot.scale.y = r.modelScale * (1 + Math.sin(t * 2.2) * 0.018);
+        if (r.tailGroup) r.tailGroup.rotation.y = Math.sin(t * 3.4) * 0.14;
+        if (r.earGroup) r.earGroup.rotation.z = Math.sin(t * 2.4) * 0.03;
+
+        r.eyes.forEach((eg) => {
+          eg.position.x = eg.userData.baseX + pointerNdc.x * 0.015;
+        });
+
+        let targetY = 0;
+        let targetRotZ = Math.sin(t * 0.9) * 0.024 - pointerNdc.x * 0.05;
+        let targetRotX = -pointerNdc.y * 0.05;
+        let targetRotY = r.baseRotY + pointerNdc.x * 0.22;
+
+        if (activeAction === 'pet') {
+          targetRotZ = Math.sin(t * 6.0) * 0.10; targetRotX = -0.07;
+        } else if (activeAction === 'feed') {
+          targetRotX = Math.sin(t * 10.5) * 0.07;
+          if (r.feedingMouth) r.feedingMouth.scale.y = 0.35 + Math.abs(Math.sin(t * 10.5)) * 0.75;
+        } else if (activeAction === 'hop') {
+          targetY = Math.abs(Math.sin(t * 7.2)) * 0.25;
+          targetRotZ = Math.sin(t * 7.2) * 0.08;
+          furSwayVel.y = -Math.cos(t * 7.2) * 0.035;
+        } else if (activeAction === 'dance') {
+          targetY = Math.abs(Math.sin(t * 6.4)) * 0.14;
+          targetRotY = r.baseRotY + (t * 4.8) % (Math.PI * 2);
+          furSwayVel.x = Math.cos(t * 6.4) * 0.04;
+        } else if (activeAction === 'sleep') {
+          targetY = -0.02; targetRotZ = 0.14; targetRotX = 0.10;
+        }
+
+        r.bodyPivot.position.y += (targetY - r.bodyPivot.position.y) * Math.min(1, dt * 10);
+        r.bodyPivot.rotation.z += (targetRotZ - r.bodyPivot.rotation.z) * Math.min(1, dt * 8);
+        r.bodyPivot.rotation.x += (targetRotX - r.bodyPivot.rotation.x) * Math.min(1, dt * 8);
+        r.bodyPivot.rotation.y += (targetRotY - r.bodyPivot.rotation.y) * Math.min(1, dt * 7);
+
+        const invScale = 1.0 / Math.max(r.modelScale, 0.0001);
+        for (let i = 0; i < activeFurUniforms.length; i++) {
+          activeFurUniforms[i].uTime.value = t;
+          activeFurUniforms[i].uSwayLocal.value.copy(furSwayVel).multiplyScalar(invScale);
+        }
+      }
+
+      for (let i = fxParticles.length - 1; i >= 0; i--) {
+        const p = fxParticles[i];
+        p.life -= dt * 0.95;
+        p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.y += dt * 4.2;
+        p.mesh.material.opacity = Math.max(0, p.life);
+        p.mesh.scale.setScalar(Math.max(0.01, p.life));
+        if (p.life <= 0) { scene.remove(p.mesh); fxParticles.splice(i, 1); }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
