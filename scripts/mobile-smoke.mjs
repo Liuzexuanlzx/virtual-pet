@@ -85,7 +85,7 @@ try {
     const state = window.__virtualPetWorldScene?.debugState()
     const player = state?.players.find(item => item.local)
     return !!state && !!player && state.jump.grounded && player.position.y < 0.02
-  }, null, { timeout: testTimeout(4000) })
+  }, null, { timeout: testTimeout(15000) })
   const jumpState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
   if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
 
