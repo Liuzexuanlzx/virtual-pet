@@ -4,6 +4,8 @@ import { launchChromium } from './browser-runtime.mjs'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const appUrl = process.env.APP_URL || 'http://127.0.0.1:3000'
+const timeoutScale = process.env.CI === 'true' ? 3 : 1
+const testTimeout = milliseconds => Math.round(milliseconds * timeoutScale)
 const browser = await launchChromium(chromium)
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 })
 const errors = []
@@ -14,7 +16,7 @@ page.on('pageerror', error => errors.push(error.message))
 
 try {
   await page.goto(`${appUrl}/scene-lab`, { waitUntil: 'domcontentloaded' })
-  await page.getByTestId('scene-lab').waitFor({ state: 'visible', timeout: 20000 })
+  await page.getByTestId('scene-lab').waitFor({ state: 'visible', timeout: testTimeout(20000) })
   const cards = page.getByTestId('scene-card')
   const count = await cards.count()
   if (count !== 6) throw new Error(`Expected six Scene Lab cards, got ${count}.`)
@@ -28,15 +30,16 @@ try {
   }
 
   await cards.first().click()
-  await page.waitForURL('**/scene-lab/spring-art-studio', { timeout: 10000 })
+  await page.waitForURL('**/scene-lab/spring-art-studio', { timeout: testTimeout(10000) })
+  await page.getByTestId('scene-viewer').waitFor({ state: 'visible', timeout: testTimeout(15000) })
   const frame = page.getByTestId('scene-frame')
-  await frame.waitFor({ state: 'visible', timeout: 10000 })
+  await frame.waitFor({ state: 'visible', timeout: testTimeout(20000) })
   const frameSrc = await frame.getAttribute('src')
   if (!frameSrc?.includes('spring-art-studio.html')) throw new Error(`Unexpected scene frame source: ${frameSrc}`)
 
   await page.getByRole('button', { name: 'Back to Scene Lab' }).click()
-  await page.waitForURL('**/scene-lab', { timeout: 10000 })
-  await page.getByTestId('scene-lab').waitFor({ state: 'visible', timeout: 10000 })
+  await page.waitForURL('**/scene-lab', { timeout: testTimeout(10000) })
+  await page.getByTestId('scene-lab').waitFor({ state: 'visible', timeout: testTimeout(15000) })
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
   console.log(JSON.stringify({
