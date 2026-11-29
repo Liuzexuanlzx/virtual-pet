@@ -200,6 +200,7 @@ npm run smoke:load
 - `smoke:trail`: completes the three-stop Meadow Trail through the live World UI, checks the reward memory, reload persistence, memory page, and replay reset path.
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
 - `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets, movement input and a complete jump/landing arc.
+- `smoke:scenes`: verifies the six Scene Lab cards, every standalone scene URL, full-screen routing and the return path.
 - `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
@@ -309,7 +310,7 @@ Recent rendering papers and the methods intentionally not adopted are reviewed i
 
 The complete save, onboarding, identity, movement, quality, asset and operations pass is recorded in [docs/ITERATION-2026-11-26.md](docs/ITERATION-2026-11-26.md).
 
-The standalone Pittura scene archive and duplicate policy are documented in [Pittura Scene Archive](docs/PITTURA-SCENES.md).
+The standalone Pittura scene archive and duplicate policy are documented in [Pittura Scene Archive](docs/PITTURA-SCENES.md). Open `/scene-lab` in the running app for the preview gallery. The staged promotion plan is documented in [Pittura Integration Plan](docs/PITTURA-INTEGRATION-PLAN.md).
 
 External asset acceptance, provenance, rejected candidates and runtime budgets are documented in [docs/EXTERNAL-ASSET-POLICY.md](docs/EXTERNAL-ASSET-POLICY.md).
 
