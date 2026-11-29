@@ -6,6 +6,8 @@ const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
 const screenshotPath = process.env.MOBILE_SCREENSHOT || null
 const hudScreenshotPath = process.env.MOBILE_HUD_SCREENSHOT || null
+const timeoutScale = process.env.CI === 'true' ? 3 : 1
+const testTimeout = milliseconds => Math.round(milliseconds * timeoutScale)
 const browser = await launchChromium(chromium)
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -47,7 +49,7 @@ try {
     await page.waitForFunction(({ x, z }) => {
       const player = window.__virtualPetWorldScene?.debugState().players.find(item => item.local)
       return !!player && Math.hypot(player.position.x - x, player.position.z - z) > 0.05
-    }, initial, { timeout: 6000 })
+    }, initial, { timeout: testTimeout(6000) })
   } finally {
     await forward.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })))
   }
@@ -75,7 +77,7 @@ try {
       const state = window.__virtualPetWorldScene?.debugState()
       const player = state?.players.find(item => item.local)
       return !!state && !!player && state.jump.count === before + 1 && player.position.y > 0.15
-    }, jumpsBefore, { timeout: 3000 })
+    }, jumpsBefore, { timeout: testTimeout(3000) })
   } finally {
     await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
   }
@@ -83,12 +85,12 @@ try {
     const state = window.__virtualPetWorldScene?.debugState()
     const player = state?.players.find(item => item.local)
     return !!state && !!player && state.jump.grounded && player.position.y < 0.02
-  }, null, { timeout: 4000 })
+  }, null, { timeout: testTimeout(4000) })
   const jumpState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
   if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: 20000 })
 
   await page.getByTestId('world-mobile-tools-button').evaluate(button => button.click())
-  await page.getByTestId('world-mobile-tools').waitFor({ state: 'visible', timeout: 3000 })
+  await page.getByTestId('world-mobile-tools').waitFor({ state: 'visible', timeout: testTimeout(3000) })
   const metrics = await page.evaluate(() => {
     const rect = selector => {
       const element = document.querySelector(selector)
