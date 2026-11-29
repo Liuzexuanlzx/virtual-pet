@@ -309,6 +309,8 @@ Recent rendering papers and the methods intentionally not adopted are reviewed i
 
 The complete save, onboarding, identity, movement, quality, asset and operations pass is recorded in [docs/ITERATION-2026-11-26.md](docs/ITERATION-2026-11-26.md).
 
+The standalone Pittura scene archive and duplicate policy are documented in [Pittura Scene Archive](docs/PITTURA-SCENES.md).
+
 External asset acceptance, provenance, rejected candidates and runtime budgets are documented in [docs/EXTERNAL-ASSET-POLICY.md](docs/EXTERNAL-ASSET-POLICY.md).
 
 This is still not a market-ready product. The world is primarily procedural low-poly art, and the characters remain generated skinned assets without hand-sculpted detail, production UVs, facial blend shapes, cloth simulation, a complete NavMesh, or a hand-authored animation state machine.
