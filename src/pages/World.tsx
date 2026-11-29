@@ -605,22 +605,22 @@ export default function World() {
   }
 
   function performInteraction(action: InteractionAction) {
-    if (!selected) return
+    if (!selected) return null
     if (!canReach) {
       toast('Move closer before interacting.')
-      return
+      return null
     }
     if (action === 'play' && !wellbeing.canPlay) {
       toast(wellbeing.sleeping ? `${state.custom.name} is asleep. Pet them gently to wake them.` : `${state.custom.name} is too hungry or tired to play. Return Home to feed or rest.`)
-      return
+      return null
     }
     if (selected.type === 'pet' && !canTouchPet) {
       toast(`${selected.ownerName ?? 'This owner'} has set this companion to “ask for space”.`)
-      return
+      return null
     }
     if (selectedBusy || (locks.current.get(selected.id) ?? 0) > Date.now()) {
       toast('That companion is already sharing a moment with someone else.')
-      return
+      return null
     }
     const duration = action === 'wave' ? 1200 : 2100
     const event: InteractionEvent = {
@@ -664,6 +664,7 @@ export default function World() {
     const phrase = action === 'pet' ? `You gently pet ${selected.name}.` : action === 'play' ? `${state.custom.name} and ${selected.name} play together.` : `You wave to ${selected.name}.`
     setMessages(current => [...current.slice(-49), systemMessage(phrase)])
     toast(phrase)
+    return event
   }
 
   function performEmote(action: EmoteAction) {
@@ -977,6 +978,7 @@ export default function World() {
 
           {selected && (
             <SelectionPanel
+              key={`${selected.id}:${snapshot.zoneId === 'play' ? 'garden' : 'meadow'}`}
               selected={selected}
               ownPet={selectedIsOwnPet}
               ownPlayer={selectedIsOwnPlayer}
@@ -984,9 +986,11 @@ export default function World() {
               canTouchPet={canTouchPet}
               busy={selectedBusy}
               canPlay={wellbeing.canPlay}
+              inPlayGarden={snapshot.zoneId === 'play'}
               wellbeing={wellbeing}
               onClose={() => setSelected(null)}
               onAction={performInteraction}
+              onViewMemories={() => nav('/memories')}
               onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is back at your side.`) }}
               onBlock={() => blockPlayer(selected.ownerName ?? selected.name)}
               onReport={() => reportPlayer(selected.ownerName ?? selected.name)}
@@ -1212,6 +1216,8 @@ function EntryStat({ value, label }: { value: string; label: string }) {
   )
 }
 
+type CompanionVisit = { step: 'invitation' | 'space' | 'played' } | { step: 'playing'; endsAt: number }
+
 function SelectionPanel({
   selected,
   ownPet,
@@ -1220,9 +1226,11 @@ function SelectionPanel({
   canTouchPet,
   busy,
   canPlay,
+  inPlayGarden,
   wellbeing,
   onClose,
   onAction,
+  onViewMemories,
   onRecall,
   onBlock,
   onReport,
@@ -1234,16 +1242,29 @@ function SelectionPanel({
   canTouchPet: boolean
   busy: boolean
   canPlay: boolean
+  inPlayGarden: boolean
   wellbeing: PetWellbeing
   onClose: () => void
-  onAction: (action: InteractionAction) => void
+  onAction: (action: InteractionAction) => InteractionEvent | null
+  onViewMemories: () => void
   onRecall: () => void
   onBlock: () => void
   onReport: () => void
 }) {
   const pet = selected.type === 'pet'
+  const [visit, setVisit] = useState<CompanionVisit | null>(null)
+  const canOfferVisit = canReach && !busy && canTouchPet
+  const showVisit = inPlayGarden && pet && !ownPet
+  const playing = visit?.step === 'playing'
+
+  useEffect(() => {
+    if (visit?.step !== 'playing') return
+    const timer = window.setTimeout(() => setVisit({ step: 'played' }), Math.max(0, visit.endsAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [visit])
+
   return (
-    <aside className="absolute right-4 top-[94px] z-30 w-[min(310px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/94 p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:right-6 md:top-[100px]">
+    <aside className="absolute right-4 top-[94px] z-30 max-h-[calc(100dvh-178px)] w-[min(310px,calc(100%-32px))] overflow-y-auto overscroll-contain rounded-[24px] border border-white/55 bg-[#fbf7ed]/94 p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:right-6 md:top-[100px]">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className={`grid h-11 w-11 place-items-center rounded-2xl ${pet ? 'bg-[#f2e3c9] text-[#8d6537]' : 'bg-[#dfeadf] text-[#416553]'}`}>
@@ -1263,14 +1284,58 @@ function SelectionPanel({
         {!canReach ? 'Move closer to unlock interactions.' : pet && !canTouchPet ? 'This owner asked for a quiet hello only.' : busy ? 'Currently sharing a moment with someone else.' : !canPlay ? 'Your companion needs food or rest before active play.' : `Ready to say hello · fullness ${wellbeing.fullness}% · energy ${wellbeing.energy}%`}
       </div>
 
+      {showVisit && (
+        <section className="mt-3 rounded-2xl border border-[#e2dbcd] bg-white/70 p-3" aria-label="Companion visit">
+          {!visit && (
+            <button className="selection-action w-full" disabled={!canOfferVisit} onClick={() => setVisit({ step: 'invitation' })}>
+              <MessageCircle size={14} /> Invite {selected.name}
+            </button>
+          )}
+          {visit?.step === 'invitation' && (
+            <>
+              <h4 className="text-[13px] font-semibold text-[#1c3b33]">Visit with {selected.name}</h4>
+              <p className="mt-1 text-[11px] text-[#53675d]">Share a playful moment in the garden, or let the companions carry on at their own pace.</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button className="selection-action border-[#214d43] bg-[#214d43] text-white hover:border-[#163a31] hover:bg-[#163a31]" disabled={!canOfferVisit || !canPlay} onClick={() => {
+                  const event = onAction('play')
+                  if (event) setVisit({ step: 'playing', endsAt: event.ts + event.duration })
+                }}><Play size={14} /> Play together</button>
+                <button className="selection-action" onClick={() => setVisit({ step: 'space' })}>Give some space</button>
+              </div>
+            </>
+          )}
+          {playing && (
+            <p className="text-[12px] font-medium text-[#1c3b33]" role="status">The companions are playing together…</p>
+          )}
+          {visit?.step === 'played' && (
+            <>
+              <div role="status">
+                <h4 className="text-[13px] font-semibold text-[#1c3b33]">A moment to remember</h4>
+                <p className="mt-1 text-[11px] text-[#53675d]">You can find this visit in Memories.</p>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button className="selection-action" onClick={onViewMemories}>View memories</button>
+                <button className="selection-action" onClick={() => setVisit(null)}>Back to the garden</button>
+              </div>
+            </>
+          )}
+          {visit?.step === 'space' && (
+            <>
+              <p className="text-[11px] text-[#53675d]" role="status">You give {selected.name} some space. The companions carry on with their visit.</p>
+              <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the garden</button>
+            </>
+          )}
+        </section>
+      )}
+
       <div className="mt-3 grid grid-cols-2 gap-2">
         {pet && (
-          <button className="selection-action" disabled={!canReach || busy || !canTouchPet} onClick={() => onAction('pet')}><Hand size={14} /> Pet</button>
+          <button className="selection-action" disabled={!canReach || busy || playing || !canTouchPet} onClick={() => onAction('pet')}><Hand size={14} /> Pet</button>
         )}
-        {pet && (
+        {pet && !showVisit && (
           <button className="selection-action" disabled={!canReach || busy || !canTouchPet || !canPlay} onClick={() => onAction('play')}><Play size={14} /> Play</button>
         )}
-        <button className="selection-action" disabled={!canReach || busy} onClick={() => onAction('wave')}><Sparkles size={14} /> Wave</button>
+        <button className="selection-action" disabled={!canReach || busy || playing} onClick={() => onAction('wave')}><Sparkles size={14} /> Wave</button>
         {ownPet ? (
           <button className="selection-action" onClick={onRecall}><Footprints size={14} /> Recall</button>
         ) : ownPlayer ? (
