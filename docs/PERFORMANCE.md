@@ -67,7 +67,7 @@ Presence is replaceable state, so overload sheds visual peers instead of disconn
 
 The headless SwiftShader regression on 2026-11-26 moved from roughly 5-6 FPS before the optimization pass to about 60 FPS after material tiering and adaptive scaling settled at 0.92. This is software-rendering evidence, not a substitute for real-device p50/p95, thermal and memory testing.
 
-A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs, while the 22-zone world smoke profile holds around 17-19 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
+A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs, while the 23-zone world smoke profile holds around 17-19 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
 
 ### Texture Codec Regression
 

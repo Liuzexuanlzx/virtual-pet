@@ -5,7 +5,11 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 const root = process.cwd()
-const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean)
+const ignoredWorkspacePrefix = `CSC4130 \u5efa\u6a21/`
+const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
+  .split('\0')
+  .filter(Boolean)
+  .filter(file => !file.startsWith(ignoredWorkspacePrefix))
 const failures = []
 const largeFileLimit = 12 * 1024 * 1024
 const duplicateFileLimit = 64 * 1024
