@@ -12,6 +12,8 @@ import SettingsPage from './pages/Settings'
 import Help from './pages/Help'
 
 const World = lazy(() => import('./pages/World'))
+const SceneLab = lazy(() => import('./pages/SceneLab'))
+const SceneViewer = lazy(() => import('./pages/SceneViewer'))
 
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
@@ -88,6 +90,7 @@ function Shell() {
             <Route path="/memories" element={<Memories />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/help" element={<Help />} />
+            <Route path="/scene-lab" element={<Suspense fallback={<SceneLoading />}><SceneLab /></Suspense>} />
           </Routes>
           <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
             <span>{user ? 'Cloud account connected' : 'Guest save on this device · No account needed'}</span>
@@ -105,6 +108,7 @@ export default function App() {
       <PetProvider>
         <Routes>
           <Route path="/world" element={<Suspense fallback={<WorldLoading />}><World /></Suspense>} />
+          <Route path="/scene-lab/:sceneId" element={<Suspense fallback={<SceneLoading />}><SceneViewer /></Suspense>} />
           <Route path="*" element={<ShellWithDesktop />} />
         </Routes>
         <Toaster position="bottom-center" toastOptions={{ style: { background: '#171717', color: '#f5f5f4', border: '1px solid #333', borderRadius: '14px' } }} />
@@ -120,6 +124,17 @@ function ShellWithDesktop() {
       <Shell />
       {state.desktop && <DesktopPet />}
     </>
+  )
+}
+
+function SceneLoading() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-[#173d34] text-[#f8f2e6]">
+      <div className="text-center">
+        <span className="mx-auto block h-2 w-2 animate-pulse rounded-full bg-[#f0cb83]" />
+        <p className="font-display mt-4 text-[24px] italic text-[#f0c57d]">Opening the scene prototype…</p>
+      </div>
+    </div>
   )
 }
 

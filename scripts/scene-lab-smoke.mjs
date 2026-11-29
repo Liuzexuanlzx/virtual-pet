@@ -1,0 +1,50 @@
+import { createRequire } from 'node:module'
+import { launchChromium } from './browser-runtime.mjs'
+
+const require = createRequire(import.meta.url)
+const { chromium } = require('playwright-core')
+const appUrl = process.env.APP_URL || 'http://127.0.0.1:3000'
+const browser = await launchChromium(chromium)
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 })
+const errors = []
+page.on('console', message => {
+  if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text())
+})
+page.on('pageerror', error => errors.push(error.message))
+
+try {
+  await page.goto(`${appUrl}/scene-lab`, { waitUntil: 'domcontentloaded' })
+  await page.getByTestId('scene-lab').waitFor({ state: 'visible', timeout: 20000 })
+  const cards = page.getByTestId('scene-card')
+  const count = await cards.count()
+  if (count !== 6) throw new Error(`Expected six Scene Lab cards, got ${count}.`)
+
+  const sceneUrls = await cards.evaluateAll(nodes => nodes.map(node => node.getAttribute('data-scene-url')))
+  for (const sceneUrl of sceneUrls) {
+    if (!sceneUrl) throw new Error('A Scene Lab card is missing its scene URL.')
+    const response = await page.request.get(new URL(sceneUrl, `${appUrl}/`).href)
+    if (response.status() !== 200) throw new Error(`Scene asset returned ${response.status()}: ${sceneUrl}`)
+    if (!response.headers()['content-type']?.includes('text/html')) throw new Error(`Scene asset is not HTML: ${sceneUrl}`)
+  }
+
+  await cards.first().click()
+  await page.waitForURL('**/scene-lab/spring-art-studio', { timeout: 10000 })
+  const frame = page.getByTestId('scene-frame')
+  await frame.waitFor({ state: 'visible', timeout: 10000 })
+  const frameSrc = await frame.getAttribute('src')
+  if (!frameSrc?.includes('spring-art-studio.html')) throw new Error(`Unexpected scene frame source: ${frameSrc}`)
+
+  await page.getByRole('button', { name: 'Back to Scene Lab' }).click()
+  await page.waitForURL('**/scene-lab', { timeout: 10000 })
+  await page.getByTestId('scene-lab').waitFor({ state: 'visible', timeout: 10000 })
+  if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
+
+  console.log(JSON.stringify({
+    ok: true,
+    sceneCount: count,
+    checkedAssets: sceneUrls.length,
+    viewer: 'spring-art-studio',
+  }, null, 2))
+} finally {
+  await browser.close()
+}

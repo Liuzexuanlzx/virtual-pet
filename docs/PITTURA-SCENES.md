@@ -1,6 +1,6 @@
 # Pittura Scene Archive
 
-The `pittura-3d` and `pittura-html` branches contained the same six standalone Three.js scene files. They are visual prototypes, not application routes or documentation for the playable runtime.
+The `pittura-3d` and `pittura-html` branches contained the same six standalone Three.js scene files. They remain visual prototypes rather than playable runtime modules, but `/scene-lab` now exposes them through an in-app preview gallery.
 
 ## Archived Here
 
@@ -11,7 +11,9 @@ The `pittura-3d` and `pittura-html` branches contained the same six standalone T
 | `autumn-maple-island.html` | Autumn maple pavilion island |
 | `desktop-pet-room.html` | Desktop-pet custom room |
 
-Open `outputs/pittura/index.html` to browse the archive.
+Open `outputs/pittura/index.html` to browse the raw archive, or use the application route `/scene-lab` for the integrated gallery and full-screen viewer.
+
+The staged promotion plan is documented in [PITTURA-INTEGRATION-PLAN.md](PITTURA-INTEGRATION-PLAN.md).
 
 ## Existing Duplicates
 

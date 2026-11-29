@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router'
+import { Boxes, ArrowUpRight } from 'lucide-react'
 
 const JOURNEYS = [
   ['Care for your companion', 'In My room, choose Feed, pick a food, and watch the fullness update. Feeding stops at 80% or more. Try a rest, or switch to Desktop view and open the room again.'],
@@ -32,6 +33,19 @@ export default function Help() {
           <button className="btn-ghost mt-7" onClick={() => nav('/')}>Back to my room</button>
         </section>
       </div>
+      <section className="card-soft flex flex-col gap-4 p-7 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-4">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#e8efe5] text-[#31574b]"><Boxes size={20} /></span>
+          <div>
+            <p className="kicker">Behind the scenes</p>
+            <h2 className="font-display mt-1 text-[24px] italic">Visit the visual Scene Lab.</h2>
+            <p className="mt-1 max-w-[580px] text-[11.5px] leading-relaxed text-muted-foreground">
+              Compare the high-detail standalone room and seasonal world prototypes before they are promoted into the playable Home or meadow.
+            </p>
+          </div>
+        </div>
+        <button className="btn-ink shrink-0" onClick={() => nav('/scene-lab')}>Open Scene Lab <ArrowUpRight size={14} /></button>
+      </section>
     </div>
   )
 }

@@ -1,0 +1,93 @@
+# Pittura Integration Plan
+
+The standalone Pittura HTML scenes are visual source material, not production runtime modules. They are promoted in strict order so that every step has a testable product result.
+
+## Step 1: Scene Lab Preview
+
+Status: implemented in the Scene Lab preview slice.
+
+Deliverables:
+
+- `/scene-lab` gallery listing all six standalone prototypes;
+- `/scene-lab/:sceneId` full-screen viewer with a safe route back;
+- development URLs served from `outputs/`;
+- production build copies all six prototypes into `dist/pittura/`;
+- scene archive integrity check and browser smoke test;
+- Help entry explaining that these are previews, not shared-world state.
+
+Acceptance:
+
+- `npm run verify` passes;
+- `npm run smoke:scenes` passes;
+- six scene URLs return standalone HTML;
+- `dist/pittura` contains all six outputs;
+- Scene Lab works without changing Home or World state.
+
+## Step 2: Desktop Pet Room In Home
+
+Status: blocked until Step 1 is merged and green.
+
+Deliverables:
+
+- remove CDN dependencies from `desktop-pet-room.html`;
+- extract a local Three.js scene factory;
+- reuse the current skinned Home pet and care state;
+- adapt furniture, wall and floor persistence to the app save schema;
+- add collision and camera constraints;
+- localize all product-facing UI;
+- add a visual regression capture.
+
+Acceptance:
+
+- Home visual regression passes;
+- save/restore and feeding still pass;
+- mobile frame budget passes;
+- no second WebGL renderer remains active during the World route.
+
+## Step 3: Summer Jacaranda Station In World
+
+Status: blocked until Step 2 is merged and green.
+
+Deliverables:
+
+- convert the station prototype into a local world subscene;
+- add a stable zone ID and POI entry point;
+- merge static meshes and instance repeated geometry;
+- create colliders for buildings, trees, rails and boundaries;
+- preserve pet follow, jump and multiplayer presence;
+- add scene loading, unloading and fallback behavior;
+- localize UI and remove remote CDN imports.
+
+Acceptance:
+
+- fixed-camera visual captures pass;
+- zone travel and multiplayer correction tests pass;
+- environment mesh, triangle and frame-time budgets pass;
+- desktop and mobile smoke tests pass.
+
+## Step 4: Remaining Seasonal Scenes
+
+Status: blocked.
+
+Promote one scene at a time in this order:
+
+1. Spring Art Studio
+2. Autumn Maple Island
+3. Winter Hot Spring
+4. Sakura Waterside Room
+
+Each promotion uses the Step 3 runtime contract and must pass the same acceptance gates before the next scene begins.
+
+## Step 5: Product Audit
+
+Status: blocked.
+
+Final checks:
+
+- Windows, macOS, desktop browser and mobile browser;
+- no CDN dependency in the playable build;
+- no second renderer or duplicated pet simulation;
+- persistence and account sync;
+- multiplayer interest filtering and scene transitions;
+- performance p95 and memory budgets;
+- moderation, accessibility and rollback documentation.
