@@ -79,6 +79,7 @@ export interface DecorItem {
 
 export type OnboardingStep = 'fed' | 'enteredWorld' | 'discovered' | 'social'
 export type RenderQuality = 'auto' | 'detail' | 'performance'
+export type RoomTheme = 'cozy' | 'studio'
 
 export interface OnboardingState {
   fed: boolean
@@ -99,6 +100,9 @@ export interface AppState {
   welcomed: Record<string, boolean>
   memories: Memory[]
   room: DecorItem[]
+  roomTheme: RoomTheme
+  roomWallColor: string
+  roomFloorTone: number
   desktop: boolean
   quiet: boolean
   motion: boolean

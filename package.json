@@ -45,7 +45,8 @@
     "dev:world:lan": "node scripts/dev-all.mjs --lan",
     "smoke:mobile": "node scripts/mobile-smoke.mjs",
     "check:scenes": "node scripts/check-scene-archive.mjs",
-    "smoke:scenes": "node scripts/scene-lab-smoke.mjs"
+    "smoke:scenes": "node scripts/scene-lab-smoke.mjs",
+    "smoke:room-theme": "node scripts/room-theme-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

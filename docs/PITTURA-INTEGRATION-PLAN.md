@@ -25,17 +25,16 @@ Acceptance:
 
 ## Step 2: Desktop Pet Room In Home
 
-Status: blocked until Step 1 is merged and green.
+Status: implemented.
 
-Deliverables:
+Implemented premises:
 
-- remove CDN dependencies from `desktop-pet-room.html`;
-- extract a local Three.js scene factory;
-- reuse the current skinned Home pet and care state;
-- adapt furniture, wall and floor persistence to the app save schema;
-- add collision and camera constraints;
-- localize all product-facing UI;
-- add a visual regression capture.
+- local `buildDesktopRoom()` Three.js scene factory;
+- existing skinned Home pet, feeding, sleeping and care state remain in `RoomScene`;
+- persisted `roomTheme`, wall finish and floor tone in the existing save;
+- furniture overlap guard and bounded camera zoom;
+- English Home Studio controls;
+- fixed-camera Studio visual regression: `docs/home-qa/reference/studio-room.jpg`.
 
 Acceptance:
 

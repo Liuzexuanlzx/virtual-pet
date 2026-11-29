@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { RoomScene } from '../three/room'
 import type { Mood } from '../three/pet'
-import type { DecorItem, PetCustom } from '../types/pet'
+import type { DecorItem, PetCustom, RoomTheme } from '../types/pet'
 import type { FoodType } from '../three/feeding'
 
 interface Props {
@@ -12,6 +12,9 @@ interface Props {
   feeding?: FoodType | null
   sleeping?: boolean
   decorating?: boolean
+  theme?: RoomTheme
+  wallColor?: string
+  floorTone?: number
   onPet?: () => void
   onDecorMove?: (id: string, x: number, y: number) => void
   onDecorSelect?: (id: string | null) => void
@@ -20,7 +23,7 @@ interface Props {
 }
 
 /** The 3D room: a little dollhouse diorama with the companion living inside. */
-export default function RoomCanvas({ custom, room, mood = 'happy', reduced = false, feeding = null, sleeping = false, decorating = false, onPet, onDecorMove, onDecorSelect, className, label }: Props) {
+export default function RoomCanvas({ custom, room, mood = 'happy', reduced = false, feeding = null, sleeping = false, decorating = false, theme = 'cozy', wallColor = '#f2efe8', floorTone = 0, onPet, onDecorMove, onDecorSelect, className, label }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const scene = useRef<RoomScene | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -49,6 +52,7 @@ export default function RoomCanvas({ custom, room, mood = 'happy', reduced = fal
   }, [])
 
   useEffect(() => { scene.current?.setCustom(custom) }, [custom])
+  useEffect(() => { scene.current?.setTheme(theme, wallColor, floorTone) }, [theme, wallColor, floorTone])
   useEffect(() => { scene.current?.setRoom(room) }, [room])
   useEffect(() => { scene.current?.setMood(mood) }, [mood])
   useEffect(() => {
@@ -67,7 +71,7 @@ export default function RoomCanvas({ custom, room, mood = 'happy', reduced = fal
   useEffect(() => { if (!decorating) scene.current?.select(null) }, [decorating])
 
   return (
-    <div ref={box} className={className} role="img" aria-label={label ?? `${custom.name}'s little room`}>
+    <div ref={box} className={className} role="img" aria-label={label ?? `${custom.name}'s little room`} data-testid="room-canvas" data-room-theme={theme}>
       <div ref={fallbackRef} hidden className="absolute inset-0 grid place-items-center bg-[#e9e3d7] p-4 text-center text-[11px] text-[#52645c]">3D room unavailable on this browser.</div>
       <canvas ref={ref} className={`h-full w-full outline-none  ${decorating ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`} />
     </div>

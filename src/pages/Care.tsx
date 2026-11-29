@@ -7,6 +7,7 @@ import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
 import { DECOR_CATALOG, FOODS } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
+import { FLOOR_THEMES, WALL_COLORS } from '../three/desktopRoom'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
 import { WORLD_ZONES } from '../world/worldData'
 import type { DecorItem, DecorType } from '../types/pet'
@@ -158,7 +159,7 @@ export default function Care() {
         <section className="card-soft relative self-start overflow-hidden" aria-label={`${state.custom.name}’s room`}>
           <div className="relative h-[440px] bg-[#f4f1ea] md:h-[500px]">
             <RoomCanvas custom={state.custom} room={state.room} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
-              sleeping={sleeping} feeding={eating?.type} decorating={decorating} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor}
+              sleeping={sleeping} feeding={eating?.type} decorating={decorating} theme={state.roomTheme} wallColor={state.roomWallColor} floorTone={state.roomFloorTone} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor}
               className="absolute inset-0" label={`${state.custom.name}'s little room`} />
             <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-[#25334d]/20 transition-opacity duration-700 motion-reduce:transition-none ${sleeping ? 'opacity-100' : 'opacity-0'}`} />
             {hungry && !sleeping && !eating && <div role="status" className="absolute left-1/2 top-[38%] z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-2xl border border-clay/30 bg-card/95 px-4 py-2.5 text-[12px] text-foreground shadow-lg"><span aria-hidden="true" className="text-lg">🍽</span><span>{state.custom.name}: I’m hungry… Could you feed me?</span><button className="rounded-full bg-clay px-3 py-1 text-white" onClick={() => setFoodOpen(true)}>Feed</button></div>}
@@ -208,6 +209,47 @@ export default function Care() {
             )}
           </div>
           <div role="status" aria-live="polite" className="sr-only">{sleeping ? `${state.custom.name} is sleeping. Use Wake up to wake your companion.` : eating ? `${state.custom.name} is eating ${eating.name.toLowerCase()}.` : ''}</div>
+          <details className="group border-t border-border/60 bg-card/80" data-testid="room-style-panel">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-[11px] font-medium text-muted-foreground transition hover:text-foreground">
+              <span className="flex items-center gap-2"><Sparkles size={13} /> Room studio · {state.roomTheme === 'studio' ? 'Desktop studio' : 'Cozy cottage'}</span>
+              <span className="text-[9px] uppercase tracking-[0.16em] text-muted-foreground/70 group-open:rotate-180 transition-transform">⌄</span>
+            </summary>
+            <div className="grid gap-3 px-5 pb-4 sm:grid-cols-[auto_1fr] sm:items-start">
+              <div>
+                <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Room theme</p>
+                <div className="mt-2 flex gap-2">
+                  {(['cozy', 'studio'] as const).map(theme => (
+                    <button key={theme} type="button" onClick={() => update(s => { s.roomTheme = theme; return s })}
+                      className={`rounded-full border px-3 py-1.5 text-[10px] font-semibold transition ${state.roomTheme === theme ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}>
+                      {theme === 'cozy' ? 'Cozy cottage' : 'Desktop studio'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              {state.roomTheme === 'studio' && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Wall finish</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {WALL_COLORS.map((color, index) => (
+                        <button key={color} type="button" aria-label={`Wall finish ${index + 1}`} title={`Wall finish ${index + 1}`} onClick={() => update(s => { s.roomWallColor = color; return s })}
+                          className={`h-7 w-7 rounded-full border-2 transition ${state.roomWallColor === color ? 'border-primary scale-110' : 'border-white/80 hover:scale-105'}`} style={{ backgroundColor: color }} />
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Floor tone</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {FLOOR_THEMES.map(([base], index) => (
+                        <button key={base} type="button" aria-label={`Floor tone ${index + 1}`} title={`Floor tone ${index + 1}`} onClick={() => update(s => { s.roomFloorTone = index; return s })}
+                          className={`h-7 w-7 rounded-full border-2 transition ${state.roomFloorTone === index ? 'border-primary scale-110' : 'border-white/80 hover:scale-105'}`} style={{ backgroundColor: base }} />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </details>
           {eating && (
             <div className="pointer-events-none absolute bottom-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-[12px] shadow-lg">
               {(() => { const FoodIcon = FOOD_ICON[eating.type]; return <FoodIcon size={20} className={FOOD_TINT[eating.type].split(' ')[1]} /> })()}
