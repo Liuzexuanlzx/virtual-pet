@@ -51,4 +51,4 @@ Station geometry uses shared materials and the existing static batching pipeline
 - environment triangles: 1,013,207;
 - environment materials: 118.
 
-All structural budgets remain below the existing mesh, transparency, triangle and material ceilings. Hardware p95 remains sensitive to the host machine and existing global scene load; this is measured separately from the station-specific travel and collision acceptance.
+All structural budgets remain below the existing mesh, transparency, triangle and material ceilings. On the same Apple M5 host, the current `main` baseline measured 33.4 ms p95, while repeated integrated-station samples measured 31.1–32.8 ms. This is not a station regression, although the machine's absolute p95 remains above the historical 30 ms target and should be rechecked on a controlled test host.
