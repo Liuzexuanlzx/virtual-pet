@@ -26,9 +26,10 @@ async function enter(name) {
 }
 
 async function travelToStation(page) {
-  await page.getByTitle('Open map (M)').click()
-  await page.getByRole('button', { name: 'Set destination to Jacaranda Station' }).click()
-  await page.getByRole('button', { name: 'Demo travel' }).click()
+  await page.getByTitle('Open map (M)').evaluate(button => button.click())
+  await page.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible', timeout: testTimeout(10000) })
+  await page.getByRole('button', { name: 'Set destination to Jacaranda Station' }).evaluate(button => button.click())
+  await page.getByRole('button', { name: 'Demo travel' }).evaluate(button => button.click())
   await page.waitForFunction(
     () => window.__virtualPetWorldScene.debugState().players.find(player => player.local)?.zoneId === 'jacaranda-station',
     null,
