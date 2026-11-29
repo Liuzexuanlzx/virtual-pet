@@ -26,13 +26,13 @@ page.on('pageerror', error => errors.push(error.message))
 try {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
   const nameInput = page.getByLabel('Your meadow name')
-  await nameInput.waitFor({ state: 'visible', timeout: 30000 })
+  await nameInput.waitFor({ state: 'visible', timeout: testTimeout(30000) })
   await nameInput.fill('Mobile QA')
   await page.getByRole('button', { name: /Enter the meadow/i }).evaluate(button => button.click())
   await page.waitForFunction(
     () => !!window.__virtualPetWorldScene?.debugState().players.find(player => player.local),
     null,
-    { timeout: 45000 },
+    { timeout: testTimeout(45000) },
   )
   await page.bringToFront()
   await page.waitForTimeout(500)
@@ -87,7 +87,7 @@ try {
     return !!state && !!player && state.jump.grounded && player.position.y < 0.02
   }, null, { timeout: testTimeout(4000) })
   const jumpState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
-  if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: 20000 })
+  if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
 
   await page.getByTestId('world-mobile-tools-button').evaluate(button => button.click())
   await page.getByTestId('world-mobile-tools').waitFor({ state: 'visible', timeout: testTimeout(3000) })
@@ -124,7 +124,7 @@ try {
       })(),
     }
   })
-  if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: 20000 })
+  if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
 
   if (moved < 0.05) throw new Error(`The touch movement control did not move the player: ${JSON.stringify(movementState)}`)
   if (jumpState.count !== jumpsBefore + 1 || jumpState.peak < 0.8 || !jumpState.grounded) {
