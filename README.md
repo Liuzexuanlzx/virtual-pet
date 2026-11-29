@@ -8,6 +8,8 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 
 ![Virtual Pet Home](docs/screenshots/home-v5.png)
 
+![Virtual Pet Home Studio](docs/home-qa/reference/studio-room.jpg)
+
 ![Virtual Pet entry screen](docs/screenshots/entry-v5.png)
 
 ![Virtual Pet shared world](docs/screenshots/world-v7.jpg)
@@ -201,6 +203,7 @@ npm run smoke:load
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
 - `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets, movement input and a complete jump/landing arc.
 - `smoke:scenes`: verifies the six Scene Lab cards, every standalone scene URL, full-screen routing and the return path.
+- `smoke:room-theme`: verifies the local Desktop Studio Home theme, persisted wall/floor finishes, camera bounds, fallback visibility and fixed-camera visual regression.
 - `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
@@ -233,6 +236,7 @@ src/
     worldData.ts                Zone, POI, resident, packet, snapshot contracts
   three/
     world.ts                    Players, pets, camera, interaction, LOD, sync
+  desktopRoom.ts              Local Desktop Studio room shell and procedural surfaces
     firstPersonView.ts          First-person arms, cuffs, hands, action poses
     worldBuilders.ts            Environment, batching, weather, vegetation
     worldAssets.ts              GLB loading, tinting, accessories, skinning

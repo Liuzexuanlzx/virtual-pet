@@ -1,16 +1,23 @@
 import * as THREE from 'three'
 import { buildPetRig, createRigAnim, disposeRig, layoutAccessoryOn, tickRig, type Mood, type Rig, type RigAnim } from './pet'
-import type { DecorItem, DecorType, PetCustom } from '../types/pet'
+import type { DecorItem, DecorType, PetCustom, RoomTheme } from '../types/pet'
 import { foodSprite, type FoodType } from './feeding'
 import { prepareMouth, setMouthOpening } from './mouth'
 import { applyRestPose } from './rest'
 import { buildCozyRoom } from './cozyRoom'
+import { buildDesktopRoom, normalizeFloorTone, normalizeWallColor } from './desktopRoom'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
 /** room shell dimensions */
 const ROOM = { w: 4.6, d: 3.2, h: 2.9, backZ: -1.7, leftX: -2.3 }
 const WALL_TYPES: DecorType[] = ['shelf', 'window', 'poster']
+
+export interface RoomSceneOptions {
+  theme?: RoomTheme
+  wallColor?: string
+  floorTone?: number
+}
 
 function mat(color: string, roughness = 0.9, metalness = 0.0) {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness })
@@ -180,6 +187,10 @@ export class RoomScene {
   private renderer: THREE.WebGLRenderer
   private scene = new THREE.Scene()
   private shell = new THREE.Group()
+  private roomTheme: RoomTheme = 'cozy'
+  private wallColor = '#f2efe8'
+  private floorTone = 0
+  private cameraDistance = 5.6
   private camera: THREE.PerspectiveCamera
   private clock = new THREE.Clock()
   private raf = 0
@@ -267,8 +278,11 @@ export class RoomScene {
 
   private canvas: HTMLCanvasElement
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, options: RoomSceneOptions = {}) {
     this.canvas = canvas
+    this.roomTheme = options.theme === 'studio' ? 'studio' : 'cozy'
+    this.wallColor = normalizeWallColor(options.wallColor)
+    this.floorTone = normalizeFloorTone(options.floorTone)
     const automationQuality = navigator.webdriver === true
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 2))
@@ -277,7 +291,7 @@ export class RoomScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.2
-    this.scene.background = new THREE.Color('#f4e7cf')
+    this.scene.background = new THREE.Color(this.roomTheme === 'studio' ? '#ded8cf' : '#f4e7cf')
 
     this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 60)
 
@@ -314,10 +328,15 @@ export class RoomScene {
     this.loop = this.loop.bind(this)
     this.raf = requestAnimationFrame(this.loop)
     this.updateCamera()
+    Object.defineProperty(window, '__virtualPetRoomScene', { value: this, configurable: true })
   }
 
   private buildShell() {
     this.scene.add(this.shell)
+    if (this.roomTheme === 'studio') {
+      this.shell.add(buildDesktopRoom(ROOM.backZ, ROOM.leftX, this.wallColor, this.floorTone))
+      return
+    }
     const floor = new THREE.Mesh(
       new THREE.PlaneGeometry(ROOM.w, ROOM.d),
       new THREE.MeshStandardMaterial({ map: floorTexture(), roughness: 0.92 })
@@ -349,8 +368,41 @@ export class RoomScene {
     this.shell.add(buildCozyRoom(ROOM.backZ, ROOM.leftX))
   }
 
+  debugState() {
+    let meshes = 0
+    let lights = 0
+    this.scene.traverse(object => {
+      if ((object as THREE.Mesh).isMesh) meshes++
+      if ((object as THREE.Light).isLight) lights++
+    })
+    return {
+      theme: this.roomTheme,
+      wallColor: this.wallColor,
+      floorTone: this.floorTone,
+      cameraDistance: this.cameraDistance,
+      decorCount: this.furniture.children.length,
+      meshes,
+      lights,
+    }
+  }
+
+  setTheme(theme: RoomTheme, wallColor: string, floorTone: number) {
+    const nextWall = normalizeWallColor(wallColor)
+    const nextFloor = normalizeFloorTone(floorTone)
+    if (theme === this.roomTheme && nextWall === this.wallColor && nextFloor === this.floorTone) return
+    this.roomTheme = theme
+    this.wallColor = nextWall
+    this.floorTone = nextFloor
+    this.scene.background = new THREE.Color(theme === 'studio' ? '#ded8cf' : '#f4e7cf')
+    this.scene.remove(this.shell)
+    disposeRig(this.shell)
+    this.shell = new THREE.Group()
+    this.buildShell()
+    this.lightsDirty = true
+  }
+
   private updateCamera() {
-    const r = 5.6
+    const r = this.cameraDistance
     this.camera.position.set(
       Math.sin(this.azimuth) * r + 0.2,
       2.05,
@@ -428,6 +480,21 @@ export class RoomScene {
     return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
   }
 
+  private decorPositionFree(type: DecorType, x: number, y: number, exceptId: string | null) {
+    const next = toWorld(type, x, y)
+    const isWall = WALL_TYPES.includes(type)
+    for (const child of this.furniture.children) {
+      if (!child.userData.decorId || child.userData.decorId === exceptId) continue
+      const otherType = child.userData.decorType as DecorType
+      if (WALL_TYPES.includes(otherType) !== isWall) continue
+      const distance = isWall
+        ? Math.hypot(child.position.x - next.x, child.position.y - next.y)
+        : Math.hypot(child.position.x - next.x, child.position.z - next.z)
+      if (distance < (isWall ? 0.34 : 0.38)) return false
+    }
+    return true
+  }
+
   private pickDecor(e: PointerEvent): { id: string; type: DecorType } | null {
     this.raycaster.setFromCamera(this.ndc(e), this.camera)
     const hits = this.raycaster.intersectObjects(this.furniture.children, true)
@@ -478,6 +545,7 @@ export class RoomScene {
         const plane = WALL_TYPES.includes(type) ? this.wallPlane : this.floorPlane
         if (this.raycaster.ray.intersectPlane(plane, pt)) {
           const { x, y } = toPercent(type, pt)
+          if (!this.decorPositionFree(type, x, y, g.userData.decorId as string)) return
           g.position.copy(toWorld(type, x, y))
           this.updateHighlight()
           this.pendingDecorMove = { id: g.userData.decorId, x, y }
@@ -506,6 +574,13 @@ export class RoomScene {
     el.addEventListener('pointerup', up)
     el.addEventListener('pointercancel', up)
     el.addEventListener('pointerleave', () => { this.anim.pointer.set(0, 0) })
+    el.addEventListener('wheel', this.onWheel, { passive: false })
+  }
+
+  private onWheel = (event: WheelEvent) => {
+    if (this.sleeping) return
+    event.preventDefault()
+    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + Math.sign(event.deltaY) * 0.35, 4.8, 7.2)
   }
 
   hop() {
@@ -594,6 +669,8 @@ export class RoomScene {
     disposeRig(this.restBase)
     this.roomLights.clear()
     disposeRig(this.shell)
+    this.canvas.removeEventListener('wheel', this.onWheel)
+    delete (window as typeof window & { __virtualPetRoomScene?: RoomScene }).__virtualPetRoomScene
     this.renderer.dispose()
   }
 }
