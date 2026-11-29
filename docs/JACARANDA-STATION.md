@@ -37,7 +37,7 @@ npm run smoke:mobile
 
 - map destination and Demo travel;
 - local zone becomes `jacaranda-station`;
-- 24 POI rings and at least 265 colliders;
+- 25 POI rings and at least 265 colliders;
 - two isolated browser clients connect through WebSocket and see each other;
 - the station is rendered in the shared world.
 

@@ -23,22 +23,22 @@ Current evidence from the live checks:
 
 | Metric | Current value |
 |---|---:|
-| Zones | 24 |
-| Trees | 94 |
-| Seats | 49 |
+| Zones | 25 |
+| Trees | 93 |
+| Seats | 56 |
 | External CC0 assets | 6 |
-| Environment meshes | 312 |
+| Environment meshes | 320 |
 | Transparent meshes | 45 |
-| Shadow casters | 207 |
-| Environment triangles | 1,034,819 |
-| Standalone FPS | 59.92 |
-| Frame time | 16.69 ms |
-| Frame p95 / p99 | 19.7 / 24.1 ms |
+| Shadow casters | 211 |
+| Environment triangles | 1,061,719 |
+| Standalone FPS | 60.12 |
+| Frame time | 16.63 ms |
+| Frame p95 / p99 | 20.0 / 26.5 ms |
 | Hero-tree far LOD | 57,151 → 2 triangles |
-| World normal-mapped materials | 23 / 81 |
+| World normal-mapped materials | 30 / 96 |
 | Cloud variants | 8 groups / 64 puffs / 8 variants |
 | First-person hand groups | 8 finger groups / 20 meshes |
-| Environment probe | 64px / 4 weather bakes |
+| Environment probe | 64px / 5 weather bakes |
 | Home pad leakage | 0 |
 
 This is already a strong course-project vertical slice. The next work should reduce visible repetition and improve hero content without turning the browser client into a neural-rendering runtime.
