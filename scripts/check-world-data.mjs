@@ -23,8 +23,8 @@ const {
   createChatMessage,
 } = await import(dataUrl)
 
-assert.equal(WORLD_ZONES.length, 22)
-assert.equal(WORLD_POIS.length, 22)
+assert.equal(WORLD_ZONES.length, 23)
+assert.equal(WORLD_POIS.length, 23)
 assert.equal(BOT_PLAYERS.length, 16)
 assert.deepEqual(Object.keys(WEATHER_LABELS).sort(), ['day', 'night', 'rain', 'sunset'])
 
@@ -72,4 +72,4 @@ assert.equal(message.text.length, 100)
 assert.equal(message.channel, 'world')
 assert.equal(message.zoneId, 'plaza')
 
-console.log('World data checks passed: 22 zones, 22 POIs, 16 residents, unique IDs, in-bounds routes, map contracts, and chat limits.')
+console.log('World data checks passed: 23 zones, 23 POIs, 16 residents, unique IDs, in-bounds routes, map contracts, and chat limits.')

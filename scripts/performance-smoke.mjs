@@ -16,7 +16,8 @@ await page.goto(baseUrl, { waitUntil: 'networkidle' })
 await page.getByLabel('Your meadow name').fill('Performance QA')
 await page.getByRole('button', { name: /Enter the meadow/i }).click()
 await page.waitForFunction(() => !!window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.animated, null, { timeout: 30000 })
-await page.waitForTimeout(5000)
+await page.waitForFunction(() => window.__virtualPetWorldScene.debugState().externalProps.status === 'loaded', null, { timeout: 30000 })
+await page.waitForTimeout(3000)
 
 const result = await page.evaluate(async () => {
   const scene = window.__virtualPetWorldScene

@@ -396,6 +396,15 @@ export const WORLD_ZONES: WorldZone[] = [
     color: '#56775f',
     soft: '#dfe9df',
   },
+  {
+    id: 'jacaranda-station',
+    name: 'Jacaranda Station',
+    tagline: 'A blossom-lined tram stop with a lavender canopy and platform seats',
+    center: { x: 64, y: 0, z: 36 },
+    radius: 8.5,
+    color: '#7567a8',
+    soft: '#e9e3f2',
+  },
 ]
 
 export const WORLD_POIS: WorldPoi[] = [
@@ -618,6 +627,16 @@ export const WORLD_POIS: WorldPoi[] = [
     icon: 'tree',
     mapX: 92,
     mapY: 7,
+  },
+  {
+    id: 'jacaranda-station',
+    zoneId: 'jacaranda-station',
+    name: 'Jacaranda Station',
+    description: 'A blossom-lined tram stop where the meadow meets the purple platform.',
+    position: { x: 64, y: 0, z: 36 },
+    icon: 'sparkles',
+    mapX: 88,
+    mapY: 74,
   },
 ]
 

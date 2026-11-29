@@ -305,7 +305,7 @@ Priority legend:
 | IT-02 | Low care state blocks active play/fetch while gentle petting remains available. | P0 | ✅ | World interaction guards and readiness UI |
 | IT-03 | Play and fetch in the world consume Home Energy. | P0 | ✅ | `World.tsx` updates shared AppState |
 | IT-04 | Pet color, body size and 3D accessory match the saved Home appearance. | P0 | ✅ | Tinted GLB + 3D accessory + scale mapping |
-| IT-05 | The playable world contains 22 zones and is approximately 168m across. | P0 | ✅ | `WORLD_BOUNDS = 84`, 22 `WORLD_ZONES` |
+| IT-05 | The playable world contains 23 zones and is approximately 168m across. | P0 | ✅ | `WORLD_BOUNDS = 84`, 23 `WORLD_ZONES` |
 | IT-06 | Festival Green, Lavender Farm, Sunrise Terrace and Crystal Falls have distinct 3D content. | P0 | ✅ | New authored zone sets in `worldBuilders.ts` |
 | IT-07 | Discovered zones persist as Field Notes across page reloads. | P0 | ✅ | `useWorldDiscovery.ts` + localStorage |
 | IT-08 | Map and Home display discovered-zone progress and the next blank page. | P0 | ✅ | Field Notes panel in Home and WorldMap |

@@ -14,6 +14,8 @@ The goal is not to imitate a commercial MMO. It is to complete the product chain
 
 ![Virtual Pet shared world](docs/screenshots/world-v7.jpg)
 
+![Jacaranda Station](docs/screenshots/jacaranda-station-v1.jpg)
+
 ## Play The Prototype
 
 There is no hosted player URL yet. To run the current build locally:
@@ -59,7 +61,7 @@ Local mode returns the development sign-in link directly in the browser. Product
 
 ### 3. One persistent shared world
 
-- **22 zones across roughly 168 m**, including Starfall Ridge and Cedar Pass, with no user-visible room list or room code.
+- **23 zones across roughly 168 m**, including Starfall Ridge, Cedar Pass and Jacaranda Station, with no user-visible room list or room code.
 - **16 groups of deterministic residents** patrol from a shared clock, so tabs do not generate different worlds.
 - Regional content includes Festival Green, Lavender Farm, Sunrise Terrace, and Crystal Falls.
 - WebSocket is the primary multiplayer transport. Same-origin BroadcastChannel remains a browser-only fallback.
@@ -204,6 +206,7 @@ npm run smoke:load
 - `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets, movement input and a complete jump/landing arc.
 - `smoke:scenes`: verifies the six Scene Lab cards, every standalone scene URL, full-screen routing and the return path.
 - `smoke:room-theme`: verifies the local Desktop Studio Home theme, persisted wall/floor finishes, camera bounds, fallback visibility and fixed-camera visual regression.
+- `smoke:station`: verifies Jacaranda Station map travel, zone transition, colliders, POI count and two-client WebSocket presence.
 - `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
@@ -225,7 +228,7 @@ src/
     World.tsx                   Entry, HUD, chat, interactions, map, demo tools
   components/
     WorldCanvas.tsx             React ↔ Three.js lifecycle
-    WorldMap.tsx                22-zone map, minimap, discovery, POIs
+    WorldMap.tsx                23-zone map, minimap, discovery, POIs
     MeadowTrailCard.tsx         World objective progress, reward and replay UI
   world/
     petWellbeing.ts             Home → World care-state derivation

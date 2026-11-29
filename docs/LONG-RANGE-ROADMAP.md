@@ -23,7 +23,7 @@ Current evidence from the live checks:
 
 | Metric | Current value |
 |---|---:|
-| Zones | 22 |
+| Zones | 23 |
 | Trees | 94 |
 | Seats | 49 |
 | External CC0 assets | 6 |

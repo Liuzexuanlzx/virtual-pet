@@ -46,7 +46,8 @@
     "smoke:mobile": "node scripts/mobile-smoke.mjs",
     "check:scenes": "node scripts/check-scene-archive.mjs",
     "smoke:scenes": "node scripts/scene-lab-smoke.mjs",
-    "smoke:room-theme": "node scripts/room-theme-smoke.mjs"
+    "smoke:room-theme": "node scripts/room-theme-smoke.mjs",
+    "smoke:station": "node scripts/jacaranda-station-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

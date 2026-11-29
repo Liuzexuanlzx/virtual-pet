@@ -45,17 +45,17 @@ Acceptance:
 
 ## Step 3: Summer Jacaranda Station In World
 
-Status: blocked until Step 2 is merged and green.
+Status: implemented.
 
-Deliverables:
+Implemented premises:
 
-- convert the station prototype into a local world subscene;
-- add a stable zone ID and POI entry point;
-- merge static meshes and instance repeated geometry;
-- create colliders for buildings, trees, rails and boundaries;
-- preserve pet follow, jump and multiplayer presence;
-- add scene loading, unloading and fallback behavior;
-- localize UI and remove remote CDN imports.
+- stable `jacaranda-station` zone and POI in the 23-zone world;
+- local Three.js station build with platform, tram, canopy, rails, lamps, benches and Jacaranda trees;
+- static batching through the existing environment pipeline;
+- colliders for the tram, trees, benches and station structure;
+- preserved pet following, jumping and two-client WebSocket presence;
+- map travel point and camera framing added;
+- no CDN import in the playable world runtime.
 
 Acceptance:
 

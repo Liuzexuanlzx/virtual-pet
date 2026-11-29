@@ -361,12 +361,14 @@ const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'lavender-farm': { x: -52.4, y: 0, z: 4.2 },
   'sunrise-terrace': { x: 50.1, y: 0, z: 8.2 },
   'crystal-falls': { x: 23.4, y: 0, z: -50.8 },
+  'jacaranda-station': { x: 57.5, y: 0, z: 31.5 },
 }
 
 const POI_CAMERA_YAW: Record<string, number> = {
   'lavender-farm': Math.PI / 2,
   'sunrise-terrace': -Math.PI / 2,
   'crystal-falls': 0,
+  'jacaranda-station': -2.15,
 }
 
 export class WorldScene {
@@ -1203,6 +1205,7 @@ export class WorldScene {
         position: plain(player.group.position),
         action: player.action,
         actionUntil: player.actionUntil,
+        zoneId: player.zoneId,
         airborne: player.isLocal ? !this.grounded : player.group.position.y > 0.04,
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],

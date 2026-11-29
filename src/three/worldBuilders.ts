@@ -1740,6 +1740,47 @@ function mergeStaticWorldGeometry(root: THREE.Group) {
   }
 }
 
+function makeJacarandaTree(
+  root: THREE.Group,
+  x: number,
+  z: number,
+  scale: number,
+  canopyA: THREE.Material,
+  canopyB: THREE.Material,
+) {
+  if (!placementClear(x, z, 0.42 * scale, 'tree')) return
+  const bark = activeBuild?.barkMaterial ?? standardMaterial('#71533f', 1)
+  const trunk = addCylinder(root, bark, x, 2.5 * scale, z, 0.2 * scale, 0.32 * scale, 5 * scale, 14)
+  trunk.castShadow = true
+  for (const [angle, reach] of [[0.2, 1.15], [1.3, 0.95], [2.4, 1.2], [3.7, 1.0], [5.1, 1.15]] as const) {
+    const branch = addMesh(
+      root,
+      new THREE.CylinderGeometry(0.08 * scale, 0.16 * scale, reach * scale, 10),
+      bark,
+      V3(x + Math.cos(angle) * reach * 0.28 * scale, 3.5 * scale, z + Math.sin(angle) * reach * 0.28 * scale),
+    )
+    branch.rotation.z = Math.cos(angle) * 0.8
+    branch.rotation.x = Math.sin(angle) * 0.65
+    branch.castShadow = true
+  }
+  const clusters = [
+    [0, 5.1, 0, 1.75], [-1.15, 4.75, 0.2, 1.2], [1.2, 4.85, -0.1, 1.3],
+    [-0.35, 4.9, 1.05, 1.15], [0.45, 5.25, -1.05, 1.2], [1.65, 5.1, 0.85, 0.88],
+    [-1.55, 5.15, -0.75, 0.92],
+  ] as const
+  clusters.forEach(([dx, y, dz, size], index) => {
+    const canopy = addMesh(
+      root,
+      new THREE.IcosahedronGeometry(size * scale, 1),
+      index % 2 ? canopyA : canopyB,
+      V3(x + dx * scale, y * scale, z + dz * scale),
+      V3(1.15, 0.72, 1.05),
+    )
+    canopy.castShadow = index < 3
+  })
+  registerCollider(x, z, 0.34 * scale, 'tree', 2.2 * scale, 5.5 * scale)
+}
+
 export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const root = new THREE.Group()
   root.name = 'world-environment'
@@ -2242,6 +2283,51 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const lampLights: THREE.PointLight[] = []
   const signs: THREE.Sprite[] = []
 
+  // Jacaranda Station: a blossom-lined stop with a platform, tram and canopy.
+  addCircle(root, flatMaterial('#d8cde8', 0.28), 64, 0.014, 36, 8.1, 64)
+  addPathRibbon(root, path, [[45, 35], [50, 34.6], [55, 35.1], [60, 35.8]], 3.2)
+  const jacarandaA = standardMaterial('#7868b7', 0.93)
+  const jacarandaB = standardMaterial('#9b86cf', 0.9)
+  const stationCream = standardMaterial('#f3e9d7', 0.9)
+  const stationPurple = standardMaterial('#6e5e9f', 0.86)
+  const stationMetal = standardMaterial('#49545b', 0.58, 0.18)
+  const stationGlass = new THREE.MeshStandardMaterial({ color: '#d9e7e2', roughness: 0.28, metalness: 0.05, emissive: '#8eb9ba', emissiveIntensity: 0.06 })
+  const platformZ = 36
+  addBox(root, stone, 64, 0.14, platformZ, 10.2, 0.28, 3.8)
+  addBox(root, stationCream, 64, 0.31, platformZ - 1.72, 10.2, 0.08, 0.18)
+  addBox(root, stationPurple, 64, 0.31, platformZ + 1.72, 10.2, 0.08, 0.18)
+  for (const x of [59.4, 63.4, 67.4, 70.2]) {
+    addBox(root, stationMetal, x, 0.18, 39.05, 0.14, 0.36, 0.14)
+    addBox(root, stationMetal, x, 0.18, 40.35, 0.14, 0.36, 0.14)
+  }
+  for (const z of [39.1, 40.3]) addBox(root, stationMetal, 64, 0.35, z, 18, 0.08, 0.08)
+  for (let x = 56; x <= 72; x += 1.2) addBox(root, wood, x, 0.2, 39.7, 0.16, 0.08, 2.1)
+  addBox(root, stationPurple, 64, 1.28, 40.45, 8.4, 2.3, 2.15)
+  const trainRoof = addMesh(root, new THREE.CylinderGeometry(1.18, 1.18, 8.5, 16, 1, false, 0, Math.PI), stationCream, V3(64, 2.36, 40.45), V3(1, 1, 1), new THREE.Euler(0, 0, Math.PI / 2))
+  trainRoof.castShadow = true
+  for (const x of [60.6, 62.3, 65.7, 67.4]) {
+    addBox(root, stationGlass, x, 1.68, 39.32, 1.15, 0.62, 0.03)
+    addBox(root, stationPurple, x, 1.02, 39.31, 1.34, 0.1, 0.08)
+  }
+  for (const x of [58.5, 69.5]) {
+    addBox(root, stationPurple, x, 0.86, 39.3, 0.7, 1.35, 0.06)
+    addBox(root, gold, x, 0.98, 39.25, 0.08, 0.08, 0.05)
+  }
+  registerCollider(64, 40.45, 3.5, 'structure', 4.1, 2.7)
+  addBox(root, stationPurple, 64, 3.0, platformZ - 0.25, 10.4, 0.18, 3.0)
+  for (const x of [59.2, 63.2, 67.2, 70.0]) addCylinder(root, stationMetal, x, 1.52, platformZ - 0.3, 0.055, 0.055, 2.8, 8)
+  for (const x of [60.5, 67.5]) makeBench(root, x, 34.4, Math.PI)
+  makeBench(root, 64, 34.2, Math.PI, true)
+  for (const [x, z, scale] of [[54.8, 38.0, 1.05], [71.8, 32.4, 1.1], [54.8, 43.8, 0.95], [72.2, 42.1, 1.0]] as const) {
+    makeJacarandaTree(root, x, z, scale, jacarandaA, jacarandaB)
+  }
+  for (const [x, z] of [[59.5, 33.3], [68.5, 33.3]]) {
+    addCylinder(root, wood, x, 0.34, z, 0.24, 0.2, 0.68, 12)
+    addMesh(root, new THREE.SphereGeometry(0.38, 14, 10), jacarandaB, V3(x, 0.78, z), V3(1, 0.75, 1)).castShadow = true
+  }
+  lampLights.push(makeLamp(root, 64, 36.6))
+  signs.push(makeSign(root, 'JACARANDA STATION', 56.7, 34.0, Math.PI / 2))
+
   // Moon Lake: a broad lake, timber dock and lantern reflections.
   addCircle(root, waterMat, 0, 0.055, -43, 10.2, 96)
   shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 0, 0.064, -43, 9.82, 2.4))
@@ -2614,7 +2700,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     [-48, 19, 1.35, 1], [-49, 42, 1.2, 2], [-33, 47, 1.15, 0], [-49, -18, 1.25, 2], [-44, -44, 1.1, 0], [-27, -48, 1.3, 1],
     [48, 20, 1.2, 1], [48, 43, 1.3, 0], [32, 47, 1.1, 2], [49, -17, 1.35, 1], [45, -44, 1.15, 2], [23, -49, 1.25, 0], [0, 49, 1.2, 1],
     [-70, 2, 1.35, 2], [-68, 24, 1.25, 0], [-58, -20, 1.2, 1], [-45, 58, 1.3, 2], [-21, 66, 1.2, 0],
-    [7, 69, 1.25, 1], [28, 64, 1.2, 2], [50, 53, 1.3, 0], [69, 32, 1.25, 1], [70, -8, 1.2, 2],
+    [7, 69, 1.25, 1], [28, 64, 1.2, 2], [50, 53, 1.3, 0], [76, 29, 1.25, 1], [70, -8, 1.2, 2],
     [62, -43, 1.3, 0], [38, -68, 1.25, 1], [5, -67, 1.2, 2], [-23, -65, 1.3, 0], [-55, -51, 1.2, 1],
   ] as const) makeTree(root, x, z, scale, tone)
 
