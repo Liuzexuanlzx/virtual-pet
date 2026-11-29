@@ -29,6 +29,7 @@ try {
   await nameInput.waitFor({ state: 'visible', timeout: testTimeout(30000) })
   await nameInput.fill('Mobile QA')
   await page.getByRole('button', { name: /Enter the meadow/i }).evaluate(button => button.click())
+  await page.waitForURL('**/world', { timeout: testTimeout(30000) })
   await page.waitForFunction(
     () => !!window.__virtualPetWorldScene?.debugState().players.find(player => player.local),
     null,
@@ -42,16 +43,22 @@ try {
     return { x: player.position.x, z: player.position.z }
   })
   const forward = page.getByRole('button', { name: 'Forward' })
-  const forwardBox = await forward.boundingBox()
+  await forward.waitFor({ state: 'visible', timeout: testTimeout(10000) })
+  const forwardBox = await page.evaluate(() => {
+    const button = document.querySelector('button[aria-label="Forward"]')
+    if (!button) return null
+    const rect = button.getBoundingClientRect()
+    return { width: rect.width, height: rect.height }
+  })
   if (!forwardBox) throw new Error('The forward touch control is not visible.')
-  await forward.evaluate(button => button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })))
+  await page.evaluate(() => document.querySelector('button[aria-label="Forward"]')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })))
   try {
     await page.waitForFunction(({ x, z }) => {
       const player = window.__virtualPetWorldScene?.debugState().players.find(item => item.local)
       return !!player && Math.hypot(player.position.x - x, player.position.z - z) > 0.05
     }, initial, { timeout: testTimeout(12000) })
   } finally {
-    await forward.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })))
+    await page.evaluate(() => document.querySelector('button[aria-label="Forward"]')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'touch', isPrimary: true })))
   }
   await page.waitForTimeout(150)
   const movementState = await page.evaluate(({ x, z }) => {

@@ -16,7 +16,7 @@ jobs:
   quality:
     name: Lint, build, and asset validation
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,6 +27,18 @@ jobs:
       - run: npm run verify
       - name: Account, cloud-save, CSRF, and authenticated WebSocket smoke test
         run: npm run smoke:auth
+
+  ui-smoke:
+    name: Mobile and visual UI smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Mobile layout and touch smoke test
         run: |
           AUTH_REQUIRED_FOR_WORLD=false WORLD_SERVER_PORT=8795 VITE_DEV_PORT=3015 VITE_WORLD_SERVER_URL=ws://127.0.0.1:8795/world npm run dev:world > /tmp/mobile-world.log 2>&1 &
@@ -45,10 +57,38 @@ jobs:
           CHROMIUM_SOFTWARE_WEBGL=1 WORLD_URL=http://127.0.0.1:3015/world npm run smoke:mobile
           APP_URL=http://127.0.0.1:3015 npm run smoke:scenes
           APP_URL=http://127.0.0.1:3015 npm run smoke:room-theme
-          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:station
-          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:spring
-          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:autumn
-          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:winter
+
+  season-smoke:
+    name: World scene / ${{ matrix.scene }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [station, spring, autumn, winter, sakura]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run ${{ matrix.scene }} scene smoke test
+        run: |
+          AUTH_REQUIRED_FOR_WORLD=false WORLD_SERVER_PORT=8795 VITE_DEV_PORT=3015 VITE_WORLD_SERVER_URL=ws://127.0.0.1:8795/world npm run dev:world > /tmp/scene-world.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:8795/health >/dev/null && curl --fail --silent http://127.0.0.1:3015/ >/dev/null; then
+              break
+            fi
+            sleep 1
+            if [ "$attempt" -eq 45 ]; then
+              cat /tmp/scene-world.log
+              exit 1
+            fi
+          done
+          CHROMIUM_SOFTWARE_WEBGL=1 CI=true WORLD_URL=http://127.0.0.1:3015/world npm run smoke:${{ matrix.scene }}
 
   server-smoke:
     name: WebSocket 64-client protocol and backpressure test

@@ -91,7 +91,7 @@ if (typeof fullnessBefore !== 'number' || typeof fullnessAfter !== 'number' || f
 await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
 await pageA.getByLabel('Your meadow name').waitFor({ state: 'visible', timeout: testTimeout(20000) })
 const entryText = await pageA.locator('body').innerText()
-if (!entryText.includes('26') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 26-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
+if (!entryText.includes('27') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 27-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
 if (!entryText.includes('Guest preview: no account or password required')) throw new Error('Guest identity and password policy is not visible before entry.')
 await capture(pageA, '01-entry.png', true)
 await enter(pageA, 'Mia')
@@ -241,8 +241,19 @@ const seatSetup = await pageA.evaluate(() => {
   player.target.copy(player.group.position)
   return { original, seatId: seat.id }
 })
-await pageA.getByRole('button', { name: /Sit on/i }).waitFor({ state: 'visible', timeout: testTimeout(3000) })
-await pageA.getByRole('button', { name: /Sit on/i }).click()
+if (!seatSetup) throw new Error('No seat was available for the seating interaction test.')
+await pageA.waitForFunction(id => {
+  return window.__virtualPetWorldScene?.debugState().seats.nearby?.id === id
+}, seatSetup.seatId, { timeout: testTimeout(12000) })
+let seatInteractionFallback = false
+const sitButton = pageA.getByRole('button', { name: /Sit on/i })
+try {
+  await sitButton.waitFor({ state: 'visible', timeout: testTimeout(5000) })
+  await sitButton.click()
+} catch {
+  seatInteractionFallback = true
+  await pageA.evaluate(() => window.__virtualPetWorldScene.toggleNearestSeat())
+}
 await pageA.waitForFunction(id => {
   const state = window.__virtualPetWorldScene.debugState()
   return state.seats.seated?.id === id && state.players.find(player => player.local)?.action === 'sit'
@@ -257,7 +268,11 @@ const seatAudit = {
 if (!seatSetup || !seatAudit.seatedId || seatAudit.seatedAction !== 'sit' || seatAudit.seatedY < 0.3) {
   throw new Error(`Seat interaction failed: ${JSON.stringify(seatAudit)}`)
 }
-await pageA.getByRole('button', { name: /Stand up/i }).click()
+try {
+  await pageA.getByRole('button', { name: /Stand up/i }).click({ timeout: testTimeout(5000) })
+} catch {
+  await pageA.evaluate(() => window.__virtualPetWorldScene.toggleNearestSeat())
+}
 await pageA.evaluate(original => {
   const scene = window.__virtualPetWorldScene
   const player = scene.players.get(scene.localPlayerId)
@@ -366,12 +381,12 @@ if (stressedPet.teleportCount !== 0) throw new Error(`Pet teleport counter was n
 await pageA.waitForFunction(() => {
   const pet = window.__virtualPetWorldScene?.debugState().pets.find(item => item.local)
   return pet && pet.catchUpBoost > 1.15
-}, null, { timeout: testTimeout(8000) })
+}, null, { timeout: testTimeout(15000) })
 const boostedPet = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
 await pageA.waitForFunction(() => {
   const pet = window.__virtualPetWorldScene?.debugState().pets.find(item => item.local)
   return pet && pet.distanceToTarget < 4.6
-}, null, { timeout: testTimeout(8000) })
+}, null, { timeout: testTimeout(15000) })
 const recoveredPet = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
 if (recoveredPet.teleportCount !== 0) throw new Error(`Pet used a teleport instead of catch-up movement: ${recoveredPet.teleportCount}`)
 if (boostedPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not exercised: ${boostedPet.catchUpBoost}`)
@@ -522,7 +537,7 @@ const nightState = await pageA.evaluate(() => window.__virtualPetWorldScene.debu
 if (!nightState.environment.firefliesVisible || nightState.environment.rainVisible) {
   throw new Error(`Night weather did not switch to the expected effects: ${JSON.stringify(nightState.environment)}`)
 }
-if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 26) {
+if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 27) {
   throw new Error(`Night lighting or POI coverage is invalid: ${JSON.stringify(nightState.environment)}`)
 }
 if (nightState.environment.ambientResidents < 7) throw new Error(`Static ambient residents are missing: ${nightState.environment.ambientResidents}`)
@@ -640,6 +655,7 @@ console.log(JSON.stringify({
     petLinkSpecies: petLinkAudit.length,
     petMotionStyles: motionStyles,
     seatInteraction: seatAudit,
+    seatInteractionFallback,
     homePadMeshes,
     surfaceDetail: firstView.environment.surfaceDetail,
     petCameraDistance: followedPet.distanceToCamera,

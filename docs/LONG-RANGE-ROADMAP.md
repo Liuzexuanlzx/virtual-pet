@@ -23,17 +23,17 @@ Current evidence from the live checks:
 
 | Metric | Current value |
 |---|---:|
-| Zones | 26 |
+| Zones | 27 |
 | Trees | 93 |
-| Seats | 58 |
+| Seats | 60 |
 | External CC0 assets | 6 |
-| Environment meshes | 317 |
+| Environment meshes | 295 |
 | Transparent meshes | 45 |
 | Shadow casters | 213 |
-| Environment triangles | 1,071,643 |
-| Standalone FPS | 58.65 |
-| Frame time | 17.05 ms |
-| Frame p95 / p99 | 27.7 / 36.1 ms |
+| Environment triangles | 1,090,171 |
+| Standalone FPS | 58.58 |
+| Frame time | 17.07 ms |
+| Frame p95 / p99 | 18.0 / 18.3 ms |
 | Hero-tree far LOD | 57,151 → 2 triangles |
 | World normal-mapped materials | 31 / 91 |
 | Cloud variants | 8 groups / 64 puffs / 8 variants |

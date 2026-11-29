@@ -432,6 +432,15 @@ export const WORLD_ZONES: WorldZone[] = [
     color: '#667f9e',
     soft: '#e7edf4',
   },
+  {
+    id: 'sakura-waterside-room',
+    name: 'Sakura Waterside Room',
+    tagline: 'A blossom-framed tea house, arched bridge and clear stream under drifting pink petals',
+    center: { x: 64, y: 0, z: -28 },
+    radius: 10.2,
+    color: '#c97d95',
+    soft: '#f6e5eb',
+  },
 ]
 
 export const WORLD_POIS: WorldPoi[] = [
@@ -694,6 +703,16 @@ export const WORLD_POIS: WorldPoi[] = [
     icon: 'sparkles',
     mapX: 15,
     mapY: 18,
+  },
+  {
+    id: 'sakura-waterside-room',
+    zoneId: 'sakura-waterside-room',
+    name: 'Sakura Waterside Room',
+    description: 'A warm waterside tea room, arched bridge and clear stream framed by sculpted sakura blossoms.',
+    position: { x: 64, y: 0, z: -28 },
+    icon: 'tree',
+    mapX: 88,
+    mapY: 35,
   },
 ]
 

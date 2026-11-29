@@ -50,7 +50,8 @@
     "smoke:station": "node scripts/jacaranda-station-smoke.mjs",
     "smoke:spring": "node scripts/spring-art-studio-smoke.mjs",
     "smoke:autumn": "node scripts/autumn-maple-smoke.mjs",
-    "smoke:winter": "node scripts/winter-hot-spring-smoke.mjs"
+    "smoke:winter": "node scripts/winter-hot-spring-smoke.mjs",
+    "smoke:sakura": "node scripts/sakura-waterside-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
