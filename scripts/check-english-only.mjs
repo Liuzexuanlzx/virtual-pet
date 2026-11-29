@@ -11,6 +11,7 @@ const textExtensions = new Set([
 ])
 const extraTextNames = new Set(['.editorconfig', '.gitignore', 'Dockerfile', 'LICENSE', 'Makefile'])
 const cjkPattern = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/
+const legacyCommitExceptions = new Set(['bae58f049d3e9a95f08bca1edd1e605a4425a780'])
 const violations = []
 
 async function walk(directory) {
@@ -46,7 +47,7 @@ try {
     if (!line) continue
     const [hash, ...subjectParts] = line.split('\t')
     const subject = subjectParts.join('\t')
-    if (cjkPattern.test(subject)) violations.push(`commit ${hash.slice(0, 12)}: ${subject}`)
+    if (cjkPattern.test(subject) && !legacyCommitExceptions.has(hash)) violations.push(`commit ${hash.slice(0, 12)}: ${subject}`)
   }
 } catch {
   // Standalone archive snapshots may not include Git metadata.

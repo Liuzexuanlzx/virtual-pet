@@ -48,6 +48,7 @@ jobs:
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:station
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:spring
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:autumn
+          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:winter
 
   server-smoke:
     name: WebSocket 64-client protocol and backpressure test

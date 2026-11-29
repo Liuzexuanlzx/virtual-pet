@@ -137,6 +137,7 @@ function footstepSurfaceForZone(zoneId: string) {
   if (zoneId === 'market-lane' || zoneId === 'sunrise-terrace') return 'path' as const
   if (zoneId === 'spring-art-studio') return 'stone' as const
   if (zoneId === 'autumn-maple-island') return 'wood' as const
+  if (zoneId === 'winter-hot-spring') return 'stone' as const
   if (zoneId === 'willow-creek') return 'wood' as const
   return 'grass' as const
 }

@@ -687,14 +687,13 @@ function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: nu
   const cloud = new THREE.Group()
   const seed = Math.floor(pseudoRandom(phase * 97 + x * 0.13 + z * 0.19) * 1_000_000)
   const random = (offset: number) => pseudoRandom(seed + offset)
-  const lit = new THREE.MeshStandardMaterial({ color: '#fffef9', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.58, vertexColors: true })
-  const shade = new THREE.MeshStandardMaterial({ color: '#e9f0ee', roughness: 1, emissive: '#e1ebe8', emissiveIntensity: 0.32, vertexColors: true })
+  const cloudMaterial = new THREE.MeshStandardMaterial({ color: '#fffef9', roughness: 1, emissive: '#f4f7f6', emissiveIntensity: 0.45, vertexColors: true })
   const baseOffsets = [
     [0, 0.08, 0, 1.02, 0], [-1.25, -0.04, 0.12, 0.78, 1], [1.28, 0, -0.08, 0.82, 0],
     [-2.25, -0.18, 0.06, 0.58, 1], [2.28, -0.16, 0.02, 0.62, 1], [-0.58, 0.34, -0.08, 0.66, 0],
     [0.68, 0.3, 0.02, 0.7, 0], [0, -0.24, 0.08, 0.76, 1],
   ] as const
-  const geometryBuckets: THREE.BufferGeometry[][] = [[], []]
+  const cloudGeometries: THREE.BufferGeometry[] = []
   baseOffsets.forEach(([baseX, baseY, baseZ, baseSize, materialIndex], index) => {
     const ox = baseX * (0.84 + random(index + 1) * 0.32)
     const oy = baseY + (random(index + 21) - 0.5) * 0.08
@@ -719,13 +718,12 @@ function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: nu
     geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
     geometry.scale(1.5, 0.84, 0.98)
     geometry.translate(ox, oy, oz)
-    geometryBuckets[materialIndex].push(geometry)
+    cloudGeometries.push(geometry)
   })
-  for (const [index, geometries] of geometryBuckets.entries()) {
-    const merged = mergeGeometries(geometries, false)
-    geometries.forEach(geometry => geometry.dispose())
-    if (!merged) continue
-    const puff = new THREE.Mesh(merged, index ? shade : lit)
+  const merged = mergeGeometries(cloudGeometries, false)
+  cloudGeometries.forEach(geometry => geometry.dispose())
+  if (merged) {
+    const puff = new THREE.Mesh(merged, cloudMaterial)
     puff.castShadow = false
     puff.receiveShadow = false
     cloud.add(puff)
@@ -1529,6 +1527,10 @@ export interface WorldEnvironment {
   ambientResidents: number
   springStudio: SpringStudioAudit
   autumnMaple: AutumnMapleAudit
+  winterHotSpring: WinterHotSpringAudit
+  winterWater: THREE.MeshStandardMaterial
+  winterSteam: THREE.Points
+  winterSnow: THREE.Points
   colliders: WorldCollider[]
   seats: SeatInfo[]
   treeAudits: TreeAudit[]
@@ -1559,6 +1561,16 @@ interface AutumnMapleAudit {
   groundLeaves: number
   lanterns: number
   lakeColliders: number
+}
+
+interface WinterHotSpringAudit {
+  springs: number
+  lanterns: number
+  steamParticles: number
+  snowParticles: number
+  snowDrifts: number
+  plumTrees: number
+  snowPines: number
 }
 
 function materialBatchKey(material: THREE.Material) {
@@ -2537,6 +2549,282 @@ function makeAutumnMapleIsland(root: THREE.Group, materials: AutumnMapleMaterial
   }
 }
 
+interface WinterHotSpringMaterials {
+  path: THREE.Material
+  wood: THREE.Material
+  lampLights: THREE.PointLight[]
+}
+
+interface WinterHotSpringResult {
+  audit: WinterHotSpringAudit
+  water: THREE.MeshStandardMaterial
+  steam: THREE.Points
+  snow: THREE.Points
+}
+
+function createWinterSnowTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createLinearGradient(0, 0, 512, 512)
+  gradient.addColorStop(0, '#f9fbfd')
+  gradient.addColorStop(0.55, '#e8edf2')
+  gradient.addColorStop(1, '#dce5ec')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 512, 512)
+  for (let index = 0; index < 1800; index++) {
+    const x = pseudoRandom(index + 4201) * 512
+    const y = pseudoRandom(index + 4301) * 512
+    const alpha = 0.04 + pseudoRandom(index + 4401) * 0.14
+    ctx.fillStyle = index % 4 === 0 ? `rgba(152,178,195,${alpha})` : `rgba(255,255,255,${alpha})`
+    const size = 0.45 + pseudoRandom(index + 4501) * 1.4
+    ctx.fillRect(x, y, size, size)
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = 'winter-snow-albedo'
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(4, 4)
+  texture.anisotropy = 4
+  return texture
+}
+
+function createWinterSoftTexture() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 64
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(32, 32, 1, 32, 32, 31)
+  gradient.addColorStop(0, 'rgba(255,255,255,0.95)')
+  gradient.addColorStop(0.35, 'rgba(241,247,255,0.52)')
+  gradient.addColorStop(1, 'rgba(226,239,255,0)')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, 64, 64)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = 'winter-soft-particle'
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+function makeWinterPine(
+  root: THREE.Group,
+  x: number,
+  z: number,
+  scale: number,
+  snowMaterial: THREE.Material,
+  needleMaterial: THREE.Material,
+) {
+  const bark = activeBuild?.barkMaterial ?? standardMaterial('#71533f', 1)
+  addCylinder(root, bark, x, 2.3 * scale, z, 0.16 * scale, 0.25 * scale, 4.6 * scale, 12)
+  for (let tier = 0; tier < 4; tier++) {
+    const y = (1.4 + tier * 0.9) * scale
+    const radius = (1.65 - tier * 0.28) * scale
+    addMesh(root, new THREE.ConeGeometry(radius, 1.8 * scale, 10, 1, true), needleMaterial, V3(x, y, z))
+    addMesh(root, new THREE.ConeGeometry(radius * 0.94, 0.5 * scale, 10, 1, true), snowMaterial, V3(x, y + 0.72 * scale, z))
+  }
+  registerCollider(x, z, 0.38 * scale, 'tree', 1.8 * scale, 6.2 * scale)
+}
+
+function makeWinterLantern(
+  root: THREE.Group,
+  x: number,
+  z: number,
+  scale: number,
+  stoneMaterial: THREE.Material,
+  snowMaterial: THREE.Material,
+  glowMaterial: THREE.Material,
+  lampLights: THREE.PointLight[],
+  withLight: boolean,
+) {
+  const group = new THREE.Group()
+  group.position.set(x, 0, z)
+  group.scale.setScalar(scale)
+  root.add(group)
+  addCylinder(group, stoneMaterial, 0, 0.13, 0, 0.34, 0.4, 0.26, 8)
+  addCylinder(group, stoneMaterial, 0, 0.54, 0, 0.16, 0.18, 0.55, 8)
+  addCylinder(group, stoneMaterial, 0, 0.85, 0, 0.43, 0.36, 0.14, 8)
+  addCylinder(group, glowMaterial, 0, 1.04, 0, 0.22, 0.25, 0.32, 6)
+  addMesh(group, new THREE.ConeGeometry(0.55, 0.32, 6), stoneMaterial, V3(0, 1.32, 0))
+  addMesh(group, new THREE.SphereGeometry(0.12, 10, 7), snowMaterial, V3(0, 1.49, 0), V3(1.4, 0.55, 1.4))
+  if (withLight) {
+    const light = new THREE.PointLight('#ffc27a', 0.7, 6.5, 1.7)
+    light.position.set(0, 1.05, 0)
+    group.add(light)
+    lampLights.push(light)
+  }
+  registerCollider(x, z, 0.42 * scale, 'structure', 0.5 * scale, 1.7 * scale)
+}
+
+function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMaterials): WinterHotSpringResult {
+  const build = activeBuild
+  if (!build) throw new Error('Winter Hot Spring requires an active world build context')
+  const centerX = -66
+  const centerZ = -64
+  const poolX = -63.2
+  const poolZ = -64.8
+  const snowTexture = createWinterSnowTexture()
+  const snow = withSurfaceDetail(new THREE.MeshStandardMaterial({
+    map: snowTexture,
+    bumpMap: snowTexture,
+    bumpScale: 0.035,
+    normalMap: getSurfaceNormalTexture('granular', [30, 30], 401),
+    normalScale: new THREE.Vector2(0.13, 0.13),
+    color: '#f4f7fa',
+    roughness: 0.92,
+  }), 'granular', [30, 30], 0.13, 401)
+  const snowFlat = flatMaterial('#e7edf2', 0.72)
+  const warmGlow = new THREE.MeshStandardMaterial({ color: '#ffe2b7', emissive: '#ff9d42', emissiveIntensity: 0.72, roughness: 0.4 })
+  const roof = standardMaterial('#45545d', 0.8)
+  const needle = standardMaterial('#233c33', 0.96)
+  const scarf = standardMaterial('#a84343', 0.92)
+  const dark = standardMaterial('#28303a', 0.85)
+  const water = new THREE.MeshStandardMaterial({
+    color: '#3f7f84',
+    roughness: 0.15,
+    metalness: 0.12,
+    bumpMap: build.textures.waterBump,
+    bumpScale: 0.085,
+    roughnessMap: build.textures.waterBump,
+    emissive: '#173d42',
+    emissiveIntensity: 0.16,
+  })
+
+  addSmoothPathRibbon(root, materials.path, [[-38, -36], [-45, -44], [-53, -52], [-58.8, -60.8], [-61.4, -62.2]], 3)
+  addOrganicPatch(root, snow, centerX, 0.018, centerZ, 8.4, 1.16, 0.82, 8.8)
+  addOrganicPatch(root, snowFlat, centerX + 0.3, 0.021, centerZ + 0.2, 7.9, 1.1, 0.78, 11.4)
+
+  const house = new THREE.Group()
+  house.position.set(-69.7, 0, -64.4)
+  house.rotation.y = Math.PI / 2
+  root.add(house)
+  addBox(house, build.stoneMaterial, 0, 0.11, 0, 4.6, 0.22, 3.8)
+  addBox(house, build.woodMaterial, 0, 1.45, 0, 4.1, 2.5, 3.1)
+  addBox(house, warmGlow, 0, 1.35, 1.57, 2.8, 1.55, 0.06)
+  for (const x of [-1.15, -0.38, 0.38, 1.15]) addBox(house, build.woodMaterial, x, 1.35, 1.62, 0.065, 1.64, 0.05)
+  for (const y of [0.82, 1.36, 1.9]) addBox(house, build.woodMaterial, 0, y, 1.62, 2.8, 0.055, 0.05)
+  for (const side of [-1, 1]) {
+    const roofPanel = addMesh(house, new THREE.BoxGeometry(4.55, 0.14, 2.1), roof, V3(0, 3.08, side * 0.77), undefined, new THREE.Euler(-side * 0.52, 0, 0))
+    roofPanel.castShadow = true
+    const snowPanel = addMesh(house, new THREE.BoxGeometry(4.62, 0.1, 2.13), snow, V3(0, 3.2, side * 0.77), undefined, new THREE.Euler(-side * 0.52, 0, 0))
+    snowPanel.castShadow = true
+  }
+  for (let plank = 0; plank < 9; plank++) addBox(house, build.woodMaterial, 0, 0.18, 2.0 + plank * 0.24, 4.5, 0.12, 0.22)
+  for (const x of [-2.05, 2.05]) addBox(house, build.woodMaterial, x, 0.62, 2.5, 0.1, 0.95, 0.1)
+  addBox(house, build.woodMaterial, 0, 1.21, 3.1, 4.4, 0.12, 0.12)
+  for (const x of [-1.9, -0.95, 0, 0.95, 1.9]) addBox(house, build.woodMaterial, x, 0.72, 3.1, 0.08, 1.05, 0.08)
+  materials.lampLights.push(new THREE.PointLight('#ffbe74', 0.9, 6, 1.6))
+  materials.lampLights[materials.lampLights.length - 1].position.set(-68.1, 1.8, -64.4)
+  root.add(materials.lampLights[materials.lampLights.length - 1])
+  registerCollider(-69.7, -64.4, 2.25, 'structure', 2.5, 4.3)
+
+  addMesh(root, new THREE.TorusGeometry(2.22, 0.2, 9, 48), build.stoneMaterial, V3(poolX, 0.09, poolZ), V3(1.1, 0.9, 1), new THREE.Euler(Math.PI / 2, 0, 0))
+  const poolWater = addMesh(root, new THREE.CircleGeometry(2.06, 64), water, V3(poolX, 0.115, poolZ), V3(1.1, 0.9, 1), new THREE.Euler(-Math.PI / 2, 0, 0))
+  poolWater.castShadow = false
+  addMesh(root, new THREE.RingGeometry(1.92, 2.02, 48), snowFlat, V3(poolX, 0.122, poolZ), V3(1.1, 0.9, 1), new THREE.Euler(-Math.PI / 2, 0, 0)).castShadow = false
+  for (let rockIndex = 0; rockIndex < 10; rockIndex++) {
+    const angle = rockIndex / 10 * Math.PI * 2
+    makeRock(root, poolX + Math.cos(angle) * 2.34 * 1.08, poolZ + Math.sin(angle) * 2.15, 0.34, 0.25, 0.3, angle, 2600 + rockIndex)
+  }
+  registerCollider(poolX, poolZ, 2.42, 'water', 2.55, 0.3)
+
+  const plum = makeJacarandaTree(root, -59.4, -67.3, 0.82, standardMaterial('#a5364d', 0.9), standardMaterial('#e3aeb8', 0.92), true, true)
+  makeWinterPine(root, -71.1, -67.7, 1.0, snow, needle)
+  makeWinterPine(root, -61.1, -69.0, 0.78, snow, needle)
+
+  let lanterns = 0
+  for (const [x, z, scale, withLight] of [
+    [-62.1, -61.3, 0.9, true], [-60.2, -66.3, 0.8, false], [-67.7, -67.7, 0.9, true], [-65.4, -61.2, 0.72, false],
+  ] as const) {
+    makeWinterLantern(root, x, z, scale, build.stoneMaterial, snow, warmGlow, materials.lampLights, withLight)
+    lanterns++
+  }
+
+  for (let bamboo = 0; bamboo < 7; bamboo++) {
+    const x = -68.8 + (bamboo % 3) * 0.28
+    const z = -60.8 - Math.floor(bamboo / 3) * 0.24
+    addCylinder(root, needle, x, 1.55 + (bamboo % 2) * 0.22, z, 0.035, 0.055, 3.1 + (bamboo % 2) * 0.44, 7)
+    addMesh(root, new THREE.SphereGeometry(0.12, 7, 5), snow, V3(x, 2.8 + (bamboo % 2) * 0.22, z), V3(1.3, 0.45, 1.3)).castShadow = false
+  }
+
+  addMesh(root, new THREE.SphereGeometry(0.32, 14, 10), snow, V3(-61.2, 0.34, -59.3), V3(1, 0.95, 1))
+  addMesh(root, new THREE.SphereGeometry(0.23, 14, 10), snow, V3(-61.2, 0.72, -59.3))
+  addMesh(root, new THREE.SphereGeometry(0.17, 12, 8), snow, V3(-61.2, 1.01, -59.3))
+  addMesh(root, new THREE.TorusGeometry(0.16, 0.035, 6, 16), scarf, V3(-61.2, 0.9, -59.3), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  addCylinder(root, dark, -61.2, 1.2, -59.3, 0.13, 0.16, 0.12, 10)
+  for (const x of [-61.26, -61.14]) addMesh(root, new THREE.SphereGeometry(0.015, 6, 4), dark, V3(x, 1.04, -59.15)).castShadow = false
+  registerCollider(-61.2, -59.3, 0.36, 'structure', 0.45, 1.35)
+
+  for (const [x, z, scaleX, scaleY, scaleZ] of [
+    [-61.0, -63.0, 1.2, 0.18, 0.65], [-68.7, -62.0, 1.3, 0.16, 0.7], [-65.2, -68.7, 1.6, 0.2, 0.72],
+  ] as const) {
+    addMesh(root, new THREE.SphereGeometry(1, 14, 8), snow, V3(x, scaleY * 0.6, z), V3(scaleX, scaleY, scaleZ))
+  }
+
+  makeBench(root, -62.0, -62.0, Math.PI, false, true)
+  makeBench(root, -64.7, -68.0, 0.25, false, true)
+  makeSign(root, 'WINTER HOT SPRING', -60.5, -56.8, -Math.PI / 2)
+
+  const particleTexture = createWinterSoftTexture()
+  const steamPositions = new Float32Array(56 * 3)
+  for (let index = 0; index < 56; index++) {
+    steamPositions[index * 3] = poolX + (pseudoRandom(index + 4701) - 0.5) * 2.5
+    steamPositions[index * 3 + 1] = 0.2 + pseudoRandom(index + 4801) * 1.9
+    steamPositions[index * 3 + 2] = poolZ + (pseudoRandom(index + 4901) - 0.5) * 1.8
+  }
+  const steamGeometry = new THREE.BufferGeometry()
+  steamGeometry.setAttribute('position', new THREE.BufferAttribute(steamPositions, 3))
+  const steam = new THREE.Points(steamGeometry, new THREE.PointsMaterial({
+    color: '#f0f5ff',
+    map: particleTexture,
+    size: 0.62,
+    transparent: true,
+    opacity: 0.28,
+    depthWrite: false,
+    alphaTest: 0.02,
+  }))
+  steam.name = 'winter-hot-spring-steam'
+  steam.frustumCulled = false
+  root.add(steam)
+
+  const snowPositions = new Float32Array(140 * 3)
+  for (let index = 0; index < 140; index++) {
+    snowPositions[index * 3] = centerX + (pseudoRandom(index + 5001) - 0.5) * 15
+    snowPositions[index * 3 + 1] = 0.5 + pseudoRandom(index + 5101) * 6.5
+    snowPositions[index * 3 + 2] = centerZ + (pseudoRandom(index + 5201) - 0.5) * 11
+  }
+  const snowGeometry = new THREE.BufferGeometry()
+  snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3))
+  const snowParticles = new THREE.Points(snowGeometry, new THREE.PointsMaterial({
+    color: '#f7fbff',
+    map: particleTexture,
+    size: 0.13,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    alphaTest: 0.02,
+  }))
+  snowParticles.name = 'winter-hot-spring-snow'
+  snowParticles.frustumCulled = false
+  root.add(snowParticles)
+
+  return {
+    audit: {
+      springs: 1,
+      lanterns,
+      steamParticles: 56,
+      snowParticles: 140,
+      snowDrifts: 3,
+      plumTrees: plum ? 1 : 0,
+      snowPines: 2,
+    },
+    water,
+    steam,
+    snow: snowParticles,
+  }
+}
+
 export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const root = new THREE.Group()
   root.name = 'world-environment'
@@ -3100,6 +3388,12 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     wood,
     lampLights,
     waterRipples,
+  })
+
+  const winterHotSpring = makeWinterHotSpring(root, {
+    path,
+    wood,
+    lampLights,
   })
 
   // Moon Lake: a broad lake, timber dock and lantern reflections.
@@ -3721,6 +4015,10 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     ambientResidents,
     springStudio,
     autumnMaple,
+    winterHotSpring: winterHotSpring.audit,
+    winterWater: winterHotSpring.water,
+    winterSteam: winterHotSpring.steam,
+    winterSnow: winterHotSpring.snow,
     colliders: build.colliders,
     treeAudits: build.treeAudits,
     seats: build.seats,

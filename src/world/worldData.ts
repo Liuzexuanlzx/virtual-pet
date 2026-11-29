@@ -423,6 +423,15 @@ export const WORLD_ZONES: WorldZone[] = [
     color: '#a74d32',
     soft: '#f0dfce',
   },
+  {
+    id: 'winter-hot-spring',
+    name: 'Winter Hot Spring',
+    tagline: 'A snowbound courtyard, steaming spring water and lantern-lit red plum branches',
+    center: { x: -66, y: 0, z: -64 },
+    radius: 10,
+    color: '#667f9e',
+    soft: '#e7edf4',
+  },
 ]
 
 export const WORLD_POIS: WorldPoi[] = [
@@ -675,6 +684,16 @@ export const WORLD_POIS: WorldPoi[] = [
     icon: 'tree',
     mapX: 15,
     mapY: 37,
+  },
+  {
+    id: 'winter-hot-spring',
+    zoneId: 'winter-hot-spring',
+    name: 'Winter Hot Spring',
+    description: 'Steam curls from a stone spring beside a warm engawa, snow lanterns and red plum blossoms.',
+    position: { x: -66, y: 0, z: -64 },
+    icon: 'sparkles',
+    mapX: 15,
+    mapY: 18,
   },
 ]
 

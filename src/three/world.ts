@@ -364,6 +364,7 @@ const POI_TRAVEL_POINTS: Record<string, Vec3> = {
   'jacaranda-station': { x: 57.5, y: 0, z: 31.5 },
   'spring-art-studio': { x: -58.2, y: 0, z: 31.2 },
   'autumn-maple-island': { x: -60.7, y: 0, z: -24.2 },
+  'winter-hot-spring': { x: -59.5, y: 0, z: -61.5 },
 }
 
 const POI_CAMERA_YAW: Record<string, number> = {
@@ -373,16 +374,19 @@ const POI_CAMERA_YAW: Record<string, number> = {
   'jacaranda-station': -2.15,
   'spring-art-studio': 1.84,
   'autumn-maple-island': Math.PI / 2,
+  'winter-hot-spring': 1.15,
 }
 
 const POI_CAMERA_DISTANCE: Record<string, number> = {
   'spring-art-studio': 14.2,
   'autumn-maple-island': 15,
+  'winter-hot-spring': 12.8,
 }
 
 const POI_CAMERA_PITCH: Record<string, number> = {
   'spring-art-studio': 0.31,
   'autumn-maple-island': 0.3,
+  'winter-hot-spring': 0.32,
 }
 
 export class WorldScene {
@@ -1339,6 +1343,9 @@ export class WorldScene {
         ambientResidents: this.environment.ambientResidents,
         springStudio: this.environment.springStudio,
         autumnMaple: this.environment.autumnMaple,
+        winterHotSpring: this.environment.winterHotSpring,
+        winterSteamParticles: this.environment.winterSteam.geometry.getAttribute('position').count,
+        winterSnowParticles: this.environment.winterSnow.geometry.getAttribute('position').count,
         trees: {
           total: treeAudits.length,
           willows: willowAudits.length,
@@ -1926,7 +1933,9 @@ export class WorldScene {
       ? ['#f7b7c8', '#ee91aa', '#ffd9e2', '#d97d98', '#f4c4b4']
       : currentZoneId === 'autumn-maple-island'
         ? ['#9b1c14', '#c9361d', '#e45a22', '#f08a32', '#7c120f']
-        : ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
+        : currentZoneId === 'winter-hot-spring'
+          ? ['#f7fbff', '#dce9f7', '#c9dced', '#ffffff', '#b9cfe4']
+          : ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
     const available = Math.max(0, 42 - this.windLeaves.length)
     const spawnCount = Math.min(count, available)
     for (let index = 0; index < spawnCount; index++) {
@@ -2838,6 +2847,37 @@ export class WorldScene {
     const waterMaterial = this.environment.water.material as THREE.MeshStandardMaterial
     waterMaterial.bumpScale = 0.062 + Math.sin(this.clock.elapsedTime * 1.1) * 0.018
     waterMaterial.roughness = 0.22 + Math.sin(this.clock.elapsedTime * 0.31) * 0.04
+    this.environment.winterWater.bumpScale = 0.075 + Math.sin(this.clock.elapsedTime * 1.24) * 0.018
+    const localPlayerPosition = localPlayer?.group.position
+    if (localPlayerPosition && Math.hypot(localPlayerPosition.x + 66, localPlayerPosition.z + 64) < 32) {
+      const steamPositions = this.environment.winterSteam.geometry.getAttribute('position') as THREE.BufferAttribute
+      for (let index = 0; index < steamPositions.count; index++) {
+        let y = steamPositions.getY(index) + dt * (0.12 + index % 5 * 0.018)
+        let x = steamPositions.getX(index) + Math.sin(this.clock.elapsedTime * 0.7 + index) * dt * 0.045
+        let z = steamPositions.getZ(index) + Math.cos(this.clock.elapsedTime * 0.55 + index * 1.3) * dt * 0.03
+        if (y > 2.3) {
+          y = 0.2 + Math.random() * 0.2
+          x = -63.2 + (Math.random() - 0.5) * 2.4
+          z = -64.8 + (Math.random() - 0.5) * 1.7
+        }
+        steamPositions.setXYZ(index, x, y, z)
+      }
+      steamPositions.needsUpdate = true
+
+      const snowPositions = this.environment.winterSnow.geometry.getAttribute('position') as THREE.BufferAttribute
+      for (let index = 0; index < snowPositions.count; index++) {
+        let y = snowPositions.getY(index) - dt * (0.55 + index % 4 * 0.08)
+        let x = snowPositions.getX(index) + Math.sin(this.clock.elapsedTime * 0.8 + index * 0.9) * dt * 0.08
+        let z = snowPositions.getZ(index) + Math.cos(this.clock.elapsedTime * 0.62 + index * 1.1) * dt * 0.05
+        if (y < 0.18) {
+          y = 5.4 + Math.random() * 1.4
+          x = -66 + (Math.random() - 0.5) * 14
+          z = -64 + (Math.random() - 0.5) * 10
+        }
+        snowPositions.setXYZ(index, x, y, z)
+      }
+      snowPositions.needsUpdate = true
+    }
     for (const foam of this.environment.shoreFoam) {
       const phase = foam.userData.phase as number
       const material = foam.material as THREE.MeshBasicMaterial

@@ -70,7 +70,7 @@ try {
     }
   })
   if (state.zoneId !== 'autumn-maple-island') throw new Error(`Autumn Maple Island was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 25 || state.colliders < 300) throw new Error(`Autumn island world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 26 || state.colliders < 300) throw new Error(`Autumn island world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.autumnMaple?.pavilions !== 2 || state.autumnMaple?.pavilionTiers !== 3 || state.autumnMaple?.mapleTrees < 5) {
     throw new Error(`Autumn pavilion or maple contract failed: ${JSON.stringify(state.autumnMaple)}`)
   }
