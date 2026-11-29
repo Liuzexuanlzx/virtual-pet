@@ -3,17 +3,17 @@ import { WebSocket } from 'ws'
 const endpoint = process.env.WORLD_WS_URL || 'ws://127.0.0.1:8787/world'
 const healthUrl = process.env.WORLD_HEALTH_URL || 'http://127.0.0.1:8787/health'
 
-function presence(id, name, x, zoneId = 'plaza') {
+function presence(id, name, x, zoneId = 'plaza', y = 0, action = 'idle') {
   return {
     sessionId: id,
     player: {
       id,
       name,
       color: '#315f56',
-      position: { x, y: 0, z: 6 },
+      position: { x, y, z: 6 },
       rotation: 0,
       zoneId,
-      action: 'idle',
+      action,
     },
     pet: {
       id: `pet-${id}`,
@@ -71,6 +71,13 @@ try {
   const afterNormal = await fetch(healthUrl).then(response => response.json())
   if (afterNormal.telemetry.movementClamped !== before.telemetry.movementClamped) throw new Error('Normal movement was incorrectly clamped.')
 
+  socketA.send(JSON.stringify({ type: 'presence', presence: presence(sessionA, 'Runner', 0.5, 'plaza', 1.1, 'jump') }))
+  await new Promise(resolve => setTimeout(resolve, 250))
+  const jumpPacket = observedA.at(-1)
+  if (jumpPacket?.player?.action !== 'jump' || jumpPacket.player.position.y < 1) {
+    throw new Error(`Jump action or height was not replicated: ${JSON.stringify(jumpPacket)}`)
+  }
+
   socketA.send(JSON.stringify({ type: 'chat', message: { id: `chat-1-${Date.now()}`, fromName: 'Runner', text: 'First message', channel: 'nearby', zoneId: 'plaza', ts: Date.now() } }))
   socketA.send(JSON.stringify({ type: 'chat', message: { id: `chat-2-${Date.now()}`, fromName: 'Runner', text: 'Second message', channel: 'nearby', zoneId: 'plaza', ts: Date.now() } }))
   socketA.send(JSON.stringify({ type: 'interaction', interaction: { id: `interaction-1-${Date.now()}`, fromId: sessionA, fromName: 'Runner', targetId: `pet-${sessionB}`, targetName: 'Watcher pet', action: 'wave', duration: 500, ts: Date.now() } }))
@@ -109,6 +116,7 @@ try {
     observedPetAfterHack: latest.pet.position,
     movementClamped: afterHack.telemetry.movementClamped,
     correctionsReceived: corrections.length,
+    jumpReplicated: true,
     teleportsAccepted: afterTravel.telemetry.teleportsAccepted,
     maxPlayerSpeed: afterTravel.limits.maxPlayerSpeed,
     teleportCooldownMs: afterTravel.limits.teleportCooldownMs,

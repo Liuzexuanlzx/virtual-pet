@@ -137,6 +137,22 @@ if (firstView.firstPersonHands.fingerGroups < 8 || firstView.firstPersonHands.ha
   throw new Error(`First-person hand detail contract failed: ${JSON.stringify(firstView.firstPersonHands)}`)
 }
 if (firstView.players.find(player => player.local)?.avatarVisible !== false) throw new Error('Local avatar was not hidden in first-person view.')
+const jumpBefore = firstView.jump?.count ?? 0
+await pageA.keyboard.press('Space')
+await pageA.waitForFunction(before => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  const player = state?.players.find(item => item.local)
+  return !!state && !!player && state.jump.count === before + 1 && player.airborne && player.position.y > 0.18
+}, jumpBefore, { timeout: 3000 })
+await pageA.waitForFunction(() => {
+  const state = window.__virtualPetWorldScene?.debugState()
+  const player = state?.players.find(item => item.local)
+  return !!state && !!player && state.jump.grounded && player.position.y < 0.02
+}, null, { timeout: 4000 })
+const jumpState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+if (jumpState.count !== jumpBefore + 1 || jumpState.peak < 0.8) {
+  throw new Error(`Keyboard jump contract failed: ${JSON.stringify(jumpState)}`)
+}
 if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) throw new Error('Player Dance clip is missing.')
 if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')
 const localPlayer = firstView.players.find(player => player.local)
@@ -621,6 +637,7 @@ console.log(JSON.stringify({
     inputLatencyMs,
     inEngineInputLatencyMs: followStateInputLatency,
     footReferenceDrift,
+    jump: jumpState,
     remoteApproachDistance: approachDistance,
     finalPetStaticClearance: followedPet.staticClearance,
     renderPixelRatio: followState.renderPixelRatio,

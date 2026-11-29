@@ -5,6 +5,7 @@ const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
 const screenshotPath = process.env.MOBILE_SCREENSHOT || null
+const hudScreenshotPath = process.env.MOBILE_HUD_SCREENSHOT || null
 const browser = await launchChromium(chromium)
 const context = await browser.newContext({
   viewport: { width: 390, height: 844 },
@@ -65,6 +66,27 @@ try {
   }, initial)
   const moved = movementState.moved
 
+  const jumpButton = page.getByRole('button', { name: 'Jump' })
+  if (!(await jumpButton.isVisible())) throw new Error('The mobile Jump control is not visible.')
+  const jumpsBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
+  await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
+  try {
+    await page.waitForFunction(before => {
+      const state = window.__virtualPetWorldScene?.debugState()
+      const player = state?.players.find(item => item.local)
+      return !!state && !!player && state.jump.count === before + 1 && player.position.y > 0.15
+    }, jumpsBefore, { timeout: 3000 })
+  } finally {
+    await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
+  }
+  await page.waitForFunction(() => {
+    const state = window.__virtualPetWorldScene?.debugState()
+    const player = state?.players.find(item => item.local)
+    return !!state && !!player && state.jump.grounded && player.position.y < 0.02
+  }, null, { timeout: 4000 })
+  const jumpState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+  if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: 20000 })
+
   await page.getByTestId('world-mobile-tools-button').evaluate(button => button.click())
   await page.getByTestId('world-mobile-tools').waitFor({ state: 'visible', timeout: 3000 })
   const metrics = await page.evaluate(() => {
@@ -103,6 +125,9 @@ try {
   if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: 20000 })
 
   if (moved < 0.05) throw new Error(`The touch movement control did not move the player: ${JSON.stringify(movementState)}`)
+  if (jumpState.count !== jumpsBefore + 1 || jumpState.peak < 0.8 || !jumpState.grounded) {
+    throw new Error(`Mobile jump did not complete a full arc: ${JSON.stringify(jumpState)}`)
+  }
   if (Math.abs(metrics.scroll[0] - metrics.viewport[0]) > 1) throw new Error(`Mobile page overflows horizontally: ${JSON.stringify(metrics.scroll)}`)
   if (!metrics.header || metrics.header.height > 112) throw new Error(`Mobile header is too tall: ${JSON.stringify(metrics.header)}`)
   if (!metrics.buttonSizes.length || metrics.buttonSizes.some(box => box.width < 44 || box.height < 44)) {
@@ -123,10 +148,13 @@ try {
     viewport: metrics.viewport,
     headerHeight: metrics.header.height,
     movementDelta: Number(moved.toFixed(3)),
+    jumpPeak: Number(jumpState.peak.toFixed(3)),
+    jumpCount: jumpState.count,
     toolCount: metrics.toolCount,
     transport: metrics.transport,
     render: metrics.quality,
     screenshot: screenshotPath,
+    hudScreenshot: hudScreenshotPath,
   }, null, 2))
 } finally {
   await context.close()

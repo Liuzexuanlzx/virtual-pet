@@ -233,6 +233,7 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 ## Rendering Budgets
 
 - Local movement accelerates and decelerates smoothly while retaining bounded collision substeps.
+- Jumping uses a bounded vertical velocity/gravity arc, grounded landing state, replicated action/height, and height-aware collision clearance for low props.
 - Resident and pet steering probes nearby static colliders and chooses a low-cost angled path instead of walking straight into obstacles.
 - Remote players and pets interpolate between accepted snapshots instead of jumping to packet positions.
 - Soft particle and heart textures are cached; short-lived sprite materials remain independently disposable.

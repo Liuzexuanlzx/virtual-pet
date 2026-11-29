@@ -20,7 +20,7 @@ export interface PetWellbeing {
   independence: number
   energyTrait: number
 }
-export type WorldAction = 'idle' | 'walk' | 'run' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep' | 'sit' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick'
+export type WorldAction = 'idle' | 'walk' | 'run' | 'jump' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep' | 'sit' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick'
 export type ChatChannel = 'nearby' | 'world' | 'system'
 export type InteractionAction = 'pet' | 'play' | 'wave'
 export type EmoteAction = 'wave' | 'cheer' | 'dance' | 'point' | 'throw' | 'trick'

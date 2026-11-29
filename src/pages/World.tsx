@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } 
 import { useNavigate } from 'react-router'
 import {
   ArrowLeft,
+  ArrowUp,
   ArrowUpRight,
   Ban,
   Camera,
@@ -951,7 +952,7 @@ export default function World() {
           <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden flex-col items-start gap-3 md:flex">
             <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => setMapOpen(true)} />
             <div className="rounded-2xl border border-white/35 bg-[#183e35]/80 px-3.5 py-2.5 text-[10px] text-white/80 shadow-lg backdrop-blur">
-              <span className="font-semibold text-white">WASD</span> walk · <span className="font-semibold text-white">Shift</span> run · click to capture mouse · <span className="font-semibold text-white">V</span> view · <span className="font-semibold text-white">Esc</span> release
+              <span className="font-semibold text-white">WASD</span> walk · <span className="font-semibold text-white">Shift</span> run · <span className="font-semibold text-white">Space</span> jump · click to capture mouse · <span className="font-semibold text-white">V</span> view · <span className="font-semibold text-white">Esc</span> release
             </div>
           </div>
 
@@ -1027,7 +1028,7 @@ export default function World() {
           <div className="world-bottom-controls world-left-controls absolute left-4 z-30 grid grid-cols-3 gap-1.5 md:hidden" aria-label="Movement controls" data-testid="world-mobile-movement">
             <span />
             <MobileControl label="Forward" code="KeyW"><ChevronDown size={18} className="rotate-180" /></MobileControl>
-            <span />
+            <MobileControl label="Jump" code="Space" accent><ArrowUp size={18} /></MobileControl>
             <MobileControl label="Left" code="KeyA"><ChevronDown size={18} className="rotate-90" /></MobileControl>
             <MobileControl label="Back" code="KeyS"><ChevronDown size={18} /></MobileControl>
             <MobileControl label="Right" code="KeyD"><ChevronDown size={18} className="-rotate-90" /></MobileControl>
@@ -1477,7 +1478,7 @@ function HelpPanel({
         <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
       </div>
       <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
-        <p><strong className="text-[#2d4a40]">Walk close.</strong> Click the 3D world to capture the mouse, then use WASD and the mouse to explore in first person. Press V for third person. Petting and play unlock at 4.8 metres.</p>
+        <p><strong className="text-[#2d4a40]">Walk close.</strong> Click the 3D world to capture the mouse, then use WASD and the mouse to explore in first person. Press Space to jump, or use the mobile Jump button. Press V for third person. Petting and play unlock at 4.8 metres.</p>
         <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
         <p><strong className="text-[#2d4a40]">One world.</strong> Nearby players and their pets share the same scene through the WebSocket server; actions like waves, dancing and pet tricks replicate automatically.</p>
       </div>
@@ -1555,13 +1556,13 @@ function Metric({ label, value }: { label: string; value: number }) {
   )
 }
 
-function MobileControl({ label, code, children }: { label: string; code: string; children: ReactNode }) {
+function MobileControl({ label, code, accent = false, children }: { label: string; code: string; accent?: boolean; children: ReactNode }) {
   const set = (down: boolean) => {
     window.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code }))
   }
   return (
     <button
-      className="grid h-11 w-11 touch-none place-items-center rounded-2xl border border-white/45 bg-[#fbf7ed]/88 text-[#2d5145] shadow-lg backdrop-blur active:scale-95 active:bg-[#e9e4d6]"
+      className={`grid h-11 w-11 touch-none place-items-center rounded-2xl border shadow-lg backdrop-blur active:scale-95 ${accent ? 'border-[#204d43] bg-[#204d43] text-white active:bg-[#173b34]' : 'border-white/45 bg-[#fbf7ed]/88 text-[#2d5145] active:bg-[#e9e4d6]'}`}
       aria-label={label}
       onPointerDown={event => {
         event.preventDefault()

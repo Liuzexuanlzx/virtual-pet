@@ -106,6 +106,7 @@ Priority legend:
 | PL-18 | Per-player material tinting changes clothing and accents on cloned skinned instances. | P1 | ✅ | Runtime material clone/tint |
 | PL-19 | Player animation update rate drops with distance from the local player. | P1 | ✅ | Animation LOD |
 | PL-20 | Player skin, shirt, pants and hair use fused smooth surfaces instead of visibly intersecting primitives. | P1 | ✅ | Voxel remesh + Catmull-Clark + soft weights |
+| PL-21 | Players can jump with Space or a mobile button, follow a gravity-driven arc, land cleanly, and replicate height/action to nearby clients. | P0 | ✅ | `WorldScene.requestJump()` + mobile Jump control + movement smoke |
 
 ## 5. Pet presence and behaviour
 

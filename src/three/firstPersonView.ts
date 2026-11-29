@@ -203,6 +203,13 @@ export class FirstPersonView {
       target.rightX = -0.95 + Math.sin(state.elapsed * 8) * 0.3
       target.rightY = 0.04
       target.rightZ = -0.36
+    } else if (action === 'jump') {
+      target.leftX = -0.04
+      target.rightX = -0.04
+      target.leftY = 0.055
+      target.rightY = 0.055
+      target.leftZ = -0.18
+      target.rightZ = -0.18
     }
 
     this.left.root.rotation.x = THREE.MathUtils.lerp(this.left.root.rotation.x, target.leftX, alpha)

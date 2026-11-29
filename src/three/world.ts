@@ -209,7 +209,7 @@ function spawnPointFor(sessionId: string) {
 function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: number, forward: number, right: number) {
   const heading = new THREE.Vector3(-Math.sin(cameraYaw), 0, -Math.cos(cameraYaw))
   const shoulder = new THREE.Vector3(Math.cos(cameraYaw), 0, -Math.sin(cameraYaw))
-  return playerPosition.clone().addScaledVector(heading, forward).addScaledVector(shoulder, right)
+  return playerPosition.clone().addScaledVector(heading, forward).addScaledVector(shoulder, right).setY(0)
 }
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
@@ -222,6 +222,8 @@ const DETAILED_PET_BUDGET = 10
 const PLAYER_DETAIL_RADIUS = 24
 const PET_DETAIL_RADIUS = 30
 const ACTOR_VISIBLE_RADIUS = 34
+const PLAYER_JUMP_SPEED = 6
+const PLAYER_GRAVITY = 14.5
 function petActionClip(action: string) {
   if (action === 'walk') return 'Walk'
   if (action === 'run' || action === 'fetch' || action === 'throw') return 'Run'
@@ -400,6 +402,11 @@ export class WorldScene {
   private lastZoneId = ''
   private keys = new Set<string>()
   private localVelocity = new THREE.Vector3()
+  private verticalVelocity = 0
+  private grounded = true
+  private jumpRequested = false
+  private jumpCount = 0
+  private jumpPeak = 0
   private inputStartedAt = 0
   private lastInputLatencyMs = 0
   private cameraYaw = Math.PI
@@ -851,6 +858,11 @@ export class WorldScene {
 
   private onKeyDown = (event: KeyboardEvent) => {
     if (this.isTyping()) return
+    if (event.code === 'Space') {
+      event.preventDefault()
+      if (!event.repeat) this.requestJump()
+      return
+    }
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
       event.preventDefault()
       const movementKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
@@ -1120,6 +1132,13 @@ export class WorldScene {
     if (document.pointerLockElement === this.canvas) document.exitPointerLock()
   }
 
+  requestJump() {
+    const player = this.players.get(this.localPlayerId)
+    if (!player || player.seatedSeat || !this.grounded || this.verticalVelocity > 0) return false
+    this.jumpRequested = true
+    return true
+  }
+
   setPlayerColor(color: string) {
     this.firstPersonView.setShirtColor(color)
   }
@@ -1176,6 +1195,7 @@ export class WorldScene {
         position: plain(player.group.position),
         action: player.action,
         actionUntil: player.actionUntil,
+        airborne: player.isLocal ? !this.grounded : player.group.position.y > 0.04,
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],
         joints: player.animated?.jointAudit ?? null,
@@ -1226,6 +1246,12 @@ export class WorldScene {
         distanceToCamera: this.camera.position.distanceTo(pet.group.position),
         steerOffset: pet.steerOffset,
       })),
+      jump: {
+        velocity: this.verticalVelocity,
+        grounded: this.grounded,
+        count: this.jumpCount,
+        peak: this.jumpPeak,
+      },
       fps: this.fps,
       frameTimeMs: this.frameTimeMs,
       lastInputLatencyMs: this.lastInputLatencyMs,
@@ -1613,6 +1639,10 @@ export class WorldScene {
     player.group.position.copy(target)
     player.target.copy(target)
     this.localVelocity.set(0, 0, 0)
+    this.verticalVelocity = 0
+    this.grounded = true
+    this.jumpRequested = false
+    player.group.position.y = 0
     player.action = 'idle'
     player.actionUntil = 0
     if (this.viewMode === 'first') player.group.rotation.y = this.cameraYaw + Math.PI
@@ -1659,6 +1689,9 @@ export class WorldScene {
     if (player.seatedSeat) {
       player.seatedSeat = null
       player.group.position.y = 0
+      this.verticalVelocity = 0
+      this.grounded = true
+      this.jumpRequested = false
       player.action = 'idle'
       player.actionUntil = 0
       this.resolvePosition(player.group.position, player.collisionRadius)
@@ -1669,6 +1702,9 @@ export class WorldScene {
     if (!seat) return false
     player.seatedSeat = seat
     player.group.position.set(seat.position.x, seat.position.y, seat.position.z)
+    this.verticalVelocity = 0
+    this.grounded = true
+    this.jumpRequested = false
     player.group.rotation.y = seat.rotation
     player.target.copy(player.group.position)
     player.action = 'sit'
@@ -1697,6 +1733,9 @@ export class WorldScene {
     player.target.copy(player.group.position)
     player.zoneId = zoneId
     this.localVelocity.set(0, 0, 0)
+    this.verticalVelocity = 0
+    this.grounded = true
+    this.jumpRequested = false
     pet.group.position.copy(vec(petPosition))
     this.resolvePosition(pet.group.position, pet.collisionRadius)
     pet.target.copy(pet.group.position)
@@ -1920,6 +1959,11 @@ export class WorldScene {
       }
     }
     for (const collider of this.collisionGrid.near(position.x, position.z)) {
+      if (collider.kind === 'water') {
+        pushOut(collider.x, collider.z, collider.radius)
+        continue
+      }
+      if (position.y > (collider.height ?? 1.4) + 0.06) continue
       pushOut(collider.x, collider.z, collider.radius)
     }
     return position
@@ -1938,10 +1982,11 @@ export class WorldScene {
     }
     for (const player of this.players.values()) {
       if (player.id === id || !player.group.visible) continue
+      if (Math.abs(player.group.position.y - position.y) > 1.1) continue
       pushOut(player.group.position.x, player.group.position.z, player.collisionRadius)
     }
     for (const pet of this.pets.values()) {
-      if (pet.id === id || !pet.group.visible) continue
+      if (pet.id === id || !pet.group.visible || position.y > 0.72) continue
       pushOut(pet.group.position.x, pet.group.position.z, pet.collisionRadius)
     }
     return position
@@ -1972,7 +2017,7 @@ export class WorldScene {
           let dz = right.group.position.z - left.group.position.z
           let distance = Math.hypot(dx, dz)
           const minDistance = left.radius + right.radius + 0.015
-          if (distance >= minDistance) continue
+          if (distance >= minDistance || Math.abs(left.group.position.y - right.group.position.y) > 1.1) continue
           if (distance < 0.001) {
             const angle = ((hashId(left.id) ^ hashId(right.id)) % 6283) / 1000
             dx = Math.cos(angle)
@@ -2173,11 +2218,41 @@ export class WorldScene {
       this.resolvePosition(player.group.position, player.collisionRadius)
     }
     if (player.seatedSeat) {
+      this.grounded = true
+      this.verticalVelocity = 0
+      this.jumpRequested = false
       player.action = 'sit'
       player.actionUntil = Number.POSITIVE_INFINITY
       player.zoneId = zoneAt(plain(player.group.position)).id
       player.target.copy(player.group.position)
       return
+    }
+    if (this.jumpRequested) {
+      this.jumpRequested = false
+      if (this.grounded) {
+        this.grounded = false
+        this.verticalVelocity = PLAYER_JUMP_SPEED
+        this.jumpPeak = 0
+        this.jumpCount += 1
+        player.action = 'jump'
+        player.actionUntil = Date.now() + 1400
+      }
+    }
+    if (!this.grounded) {
+      this.verticalVelocity -= PLAYER_GRAVITY * dt
+      player.group.position.y = Math.max(0, player.group.position.y + this.verticalVelocity * dt)
+      this.jumpPeak = Math.max(this.jumpPeak, player.group.position.y)
+      if (player.group.position.y <= 0 && this.verticalVelocity < 0) {
+        const impact = Math.abs(this.verticalVelocity)
+        player.group.position.y = 0
+        this.verticalVelocity = 0
+        this.grounded = true
+        if (impact > 1.5) this.spawnDust(player.group.position.clone(), '#d9cbb4', 3)
+        player.action = hasInput ? (wantsRun ? 'run' : 'walk') : 'idle'
+        player.actionUntil = 0
+      }
+    } else {
+      player.group.position.y = 0
     }
     if (hasInput) direction.normalize()
     const targetVelocity = hasInput ? direction.clone().multiplyScalar(wantsRun ? 6.6 : 3.9) : new THREE.Vector3()
@@ -2207,12 +2282,12 @@ export class WorldScene {
       if (travelled < distance * 0.18) this.localVelocity.multiplyScalar(0.25)
       const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(this.localVelocity.x, this.localVelocity.z)
       player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, frameRateAlpha(this.viewMode === 'first' ? 20 : 12, dt))
-      player.action = this.localRunning ? 'run' : 'walk'
+      if (this.grounded) player.action = this.localRunning ? 'run' : 'walk'
     } else {
       if (this.viewMode === 'first') {
         player.group.rotation.y = angleLerp(player.group.rotation.y, this.cameraYaw + Math.PI, frameRateAlpha(12, dt))
       }
-      if (Date.now() > player.actionUntil) player.action = 'idle'
+      if (this.grounded && Date.now() > player.actionUntil) player.action = 'idle'
     }
     player.target.copy(player.group.position)
     player.zoneId = zoneAt(plain(player.group.position)).id
@@ -2316,13 +2391,13 @@ export class WorldScene {
       return
     }
     const speed = entity.group.position.distanceTo(entity.target)
-    const moving = entity.action === 'walk' || entity.action === 'run'
+    const moving = entity.action === 'walk' || entity.action === 'run' || entity.action === 'jump'
     const multiplier = entity.action === 'run' ? 13 : 8
     if (moving || speed > 0.08) entity.walkPhase += dt * multiplier
     const stride = moving ? Math.sin(entity.walkPhase) * 0.48 : 0
     const bob = moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : Math.sin(this.clock.elapsedTime * 1.4 + entity.lookPhase) * 0.006
     const movingParticleSpeed = entity.action === 'run' ? 170 : 280
-    if (moving && localDistance < 30 && now > entity.footstepAt) {
+    if (moving && entity.group.position.y < 0.08 && localDistance < 30 && now > entity.footstepAt) {
       entity.footstepAt = now + movingParticleSpeed
       const side = Math.sin(entity.walkPhase) > 0 ? -1 : 1
       const sideVector = new THREE.Vector3(Math.cos(entity.group.rotation.y), 0, -Math.sin(entity.group.rotation.y))
@@ -2333,7 +2408,7 @@ export class WorldScene {
     const isWaving = entity.action === 'wave'
     const isPetting = entity.action === 'pet'
     const isCheering = entity.action === 'cheer' || entity.action === 'dance'
-    if (!entity.seatedSeat && now > entity.actionUntil && !['idle', 'walk', 'run'].includes(entity.action)) {
+    if (!entity.seatedSeat && now > entity.actionUntil && !['idle', 'walk', 'run', 'jump'].includes(entity.action)) {
       entity.action = 'idle'
       entity.actionUntil = 0
     }
@@ -2346,11 +2421,17 @@ export class WorldScene {
       gazeYaw = THREE.MathUtils.clamp(wrapped, -0.52, 0.52)
     }
     const blink = ((this.clock.elapsedTime + entity.lookPhase) % 4.2) > 4.04
+    const height = Math.max(0, entity.group.position.y)
+    entity.shadow.position.y = 0.015 - height
+    entity.shadow.scale.setScalar(1 + Math.min(0.35, height * 0.12))
+    if (entity.shadow.material instanceof THREE.MeshBasicMaterial) {
+      entity.shadow.material.opacity = Math.max(0.07, 0.23 - height * 0.08)
+    }
     if (localDistance < PLAYER_DETAIL_RADIUS) this.ensureAnimatedPlayer(entity)
 
     if (entity.animated) {
       let clip = 'Idle'
-      if (entity.action === 'run') clip = 'Run'
+      if (entity.action === 'run' || entity.action === 'jump') clip = 'Run'
       else if (entity.action === 'walk') clip = 'Walk'
       else if (entity.action === 'dance') clip = 'Dance'
       else if (entity.action === 'cheer' || entity.action === 'trick') clip = 'Cheer'
@@ -2377,6 +2458,9 @@ export class WorldScene {
         })
         entity.animationDebt = 0
       }
+      entity.animated.root.rotation.x = entity.action === 'jump'
+        ? THREE.MathUtils.clamp(-this.verticalVelocity * (entity.isLocal ? 0.012 : 0.008), -0.09, 0.13)
+        : 0
       return
     }
 
@@ -2398,6 +2482,16 @@ export class WorldScene {
       arm.upper.rotation.x = baseSwing
       arm.upper.rotation.z = i === 1 ? -0.06 : 0.06
       arm.lower.rotation.x = moving ? Math.max(0, stride * (i === 0 ? 1 : -1)) * 0.28 : 0
+    }
+    if (entity.action === 'jump') {
+      for (const leg of entity.avatar.legs) {
+        leg.upper.rotation.x = -0.32
+        leg.lower.rotation.x = 0.72
+      }
+      for (const arm of entity.avatar.arms) {
+        arm.upper.rotation.x = -0.18
+        arm.upper.rotation.z = arm === entity.avatar.arms[1] ? -0.48 : 0.48
+      }
     }
     const rightArm = entity.avatar.arms[1]
     if (isWaving) {
@@ -2547,7 +2641,7 @@ export class WorldScene {
             else pet.action = 'walk'
           }
         }
-        desired.copy(this.reachableCompanionTarget(localPlayer.group.position, desired, pet.collisionRadius))
+        desired.copy(this.reachableCompanionTarget(localPlayer.group.position, desired, pet.collisionRadius)).setY(0)
       } else if (!pet.isRemote) {
         const owner = this.players.get(pet.ownerId)
         if (owner && pet.busyUntil < nowMs) {
@@ -2556,6 +2650,7 @@ export class WorldScene {
           pet.target.copy(owner.group.position)
             .addScaledVector(behind, pet.wellbeing.followDistance)
             .addScaledVector(side, 0.82)
+            .setY(0)
           pet.action = owner.action === 'walk' || owner.action === 'run' ? 'walk' : 'idle'
         }
       }

@@ -52,6 +52,7 @@ Local mode returns the development sign-in link directly in the browser. Product
 - The action bar exposes `Wave / Cheer / Dance / Point / Throw / Pet trick` with shortcuts `1–6`; remote actions synchronize through presence.
 - Third-person camera collision shortens the boom when trees, benches, lamps, or large props would block the view.
 - Local movement uses acceleration/deceleration, bounded collision substeps, and frame-rate-independent turning.
+- `Space` and the mobile Jump button trigger a gravity-driven jump with a grounded landing state, replicated height/action, ground shadows and low-obstacle clearance.
 - Resident and pet steering probes nearby static colliders and chooses a low-cost angled path around obstacles.
 
 ### 3. One persistent shared world
@@ -143,6 +144,7 @@ Local mode returns the development sign-in link directly in the browser. Product
 |---|---|
 | Move | `WASD` or arrow keys, relative to first-person view |
 | Run | `Shift` |
+| Jump | `Space`, or the mobile Jump button |
 | Look | Click the canvas and move the mouse, or drag |
 | Release pointer | `Esc` |
 | Toggle first/third person | `V` or the view button |
@@ -153,7 +155,7 @@ Local mode returns the development sign-in link directly in the browser. Product
 | Map | `M` or Map |
 | Chat | `C` or Chat |
 | Close overlay | `Esc` |
-| Mobile movement | On-screen direction controls |
+| Mobile movement | On-screen direction controls and Jump button |
 | World sound | Volume control in the header |
 
 ## Verification
@@ -187,7 +189,7 @@ npm run smoke:load
 - `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K/2K textures, Meshopt compression, triangle limits and per-role file-size budgets for external props.
 - `check:payload`: enforces public/model, public and production dist size budgets so asset growth cannot silently increase user download cost.
 - `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
-- `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, speech, dual-browser chat, weather, shared activity, and true 4K capture.
+- `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, jump/landing, speech, dual-browser chat, weather, shared activity, and true 4K capture.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:performance`: checks measured software-rendering FPS, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
@@ -197,7 +199,7 @@ npm run smoke:load
 - `smoke:onboarding`: completes the persisted feed, enter-world, discovery and social first-session path.
 - `smoke:trail`: completes the three-stop Meadow Trail through the live World UI, checks the reward memory, reload persistence, memory page, and replay reset path.
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
-- `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets and real movement input.
+- `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets, movement input and a complete jump/landing arc.
 - `smoke:audio`: verifies the weather/rain mix, water proximity, movement cadence, interaction cues and mute path through the live World UI.
 - `smoke:ws`: verifies full presence plus compact deltas, smooth remote interpolation, chat, and synchronized actions across isolated browser contexts.
 - `smoke:movement`: verifies speed-hack clamping, authoritative client correction, legal zone travel, and reserved guest-name neutralization.
@@ -264,8 +266,8 @@ See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md).
 
 Current snapshot:
 
-- **247** verifiable requirements
-- **184** implemented
+- **248** verifiable requirements
+- **185** implemented
 - **34** partially implemented
 - **29** still design/future work
 

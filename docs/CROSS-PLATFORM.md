@@ -59,6 +59,7 @@ Deploy `dist/` to an HTTPS static host and run `server/world-server.mjs` as a pe
 ## Mobile Controls
 
 - Hold the on-screen direction pad to move.
+- Tap the green Jump button to leap; Space performs the same jump on a desktop keyboard.
 - Drag on the world canvas to look around.
 - Use the bottom-right utilities for nearby companions, map and chat.
 - Open the compact top-right tools menu for weather, camera, sound, actions, photo mode and help.

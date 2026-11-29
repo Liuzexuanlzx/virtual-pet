@@ -20,6 +20,7 @@ export interface WorldCanvasHandle {
   triggerInteraction: (interaction: InteractionEvent) => void
   triggerEmote: (action: EmoteAction) => void
   releasePointerLock: () => void
+  requestJump: () => boolean
   throwBall: () => void
   capture: () => string
   capture4k: () => string
@@ -141,6 +142,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     triggerInteraction: interaction => sceneRef.current?.triggerInteraction(interaction),
     triggerEmote: action => sceneRef.current?.triggerEmote(action),
     releasePointerLock: () => sceneRef.current?.releasePointerLock(),
+    requestJump: () => sceneRef.current?.requestJump() ?? false,
     throwBall: () => sceneRef.current?.throwBall(),
     capture: () => sceneRef.current?.capture() ?? '',
     capture4k: () => sceneRef.current?.capture4k() ?? '',

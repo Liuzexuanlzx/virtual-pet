@@ -27,6 +27,7 @@ The runtime loader lives in `src/three/worldAssets.ts`.
 | Idle | `Idle` |
 | Walk | `Walk` |
 | Run | `Run` |
+| Jump | `Run` base clip + procedural airborne lean and first-person hand pose |
 | Wave | `Wave` |
 | Pet target | `Pet` |
 | Play target | `Play` |
@@ -62,7 +63,8 @@ After `AnimationMixer.update()`, the runtime adds:
 - head look-at toward the nearest nearby entity;
 - eye-bone blink on a per-character phase;
 - speech state via the `Speak` clip and 3D speech bubble;
-- movement dust and mood particles.
+- movement dust and mood particles;
+- a gravity-driven jump arc with grounded landing, detached ground shadow and low-obstacle clearance.
 
 The head and eye adjustments are applied after the mixer update so authored clips remain the base layer.
 
