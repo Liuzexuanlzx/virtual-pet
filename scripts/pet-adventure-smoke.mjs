@@ -74,6 +74,10 @@ try {
   const beforeReturn = await page.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
   await page.getByTestId('world-bottom-pet').click()
   await page.getByTestId('pet-mode-companion').click()
+  const recallStart = await page.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
+  if (!recallStart.locatorVisible || recallStart.locatorUntil <= beforeReturn.locatorUntil) {
+    throw new Error('Calling an exploring pet did not refresh its locator beacon.')
+  }
   const recallTrace = await page.evaluate(() => new Promise(resolve => {
     const startedAt = performance.now()
     const samples = []
@@ -99,7 +103,7 @@ try {
   const returned = await page.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
   if (returned.teleportCount !== beforeReturn.teleportCount) throw new Error(`Recall used a teleport fallback instead of running back: ${JSON.stringify({ beforeReturn, returned, recallTrace })}`)
   if (returned.travelMode !== 'companion') throw new Error(`Recall did not finish within eight seconds: ${JSON.stringify({ beforeReturn, returned, recallTrace })}`)
-  if (returned.locatorVisible !== true) throw new Error('Find beacon did not remain visible after locating the pet.')
+  if (returned.locatorVisible !== true) throw new Error('Recall beacon did not remain visible until the pet returned.')
   if (errors.length) throw new Error(`Browser errors: ${errors.join('\n')}`)
 
   console.log(JSON.stringify({
