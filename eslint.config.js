@@ -26,7 +26,6 @@ export default tseslint.config(
   {
     files: [
       'src/components/ui/**/*.{ts,tsx}',
-      'src/components/PlayBackdrop.tsx',
       'src/lib/store.tsx',
       'src/lib/auth.tsx',
     ],

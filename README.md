@@ -220,7 +220,7 @@ npm run smoke:load
 - `smoke:accessibility`: verifies map focus trapping/restoration and the chat live region.
 - `smoke:ws-policy`: verifies terminal socket close codes do not enter an infinite reconnect loop.
 - `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets, movement input and a complete jump/landing arc.
-- `smoke:scenes`: verifies the six Scene Lab cards, every standalone scene URL, full-screen routing and the return path.
+- `smoke:scenes`: verifies the seven Scene Lab cards, every standalone scene URL, full-screen routing and the return path.
 - `smoke:room-theme`: verifies the local Desktop Studio Home theme, persisted wall/floor finishes, camera bounds, fallback visibility and fixed-camera visual regression.
 - `smoke:station`: verifies Jacaranda Station map travel, zone transition, colliders, POI count and two-client WebSocket presence.
 - `smoke:spring`: verifies Spring Art Studio travel, tower/easel/flower contracts, water detail, seating, collider count and WebSocket transport.

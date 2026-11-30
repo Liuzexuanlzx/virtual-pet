@@ -86,6 +86,18 @@ export const PITTURA_SCENES: PitturaScene[] = [
     sourceDirectory: 'pittura',
     outputFile: 'desktop-pet-room.html',
   },
+  {
+    id: 'fluffy-mochi-studio',
+    title: 'Fluffy Mochi Pet Studio',
+    subtitle: 'Ten soft-fur companions',
+    description: 'A tactile companion studio with layered fur shells, expressions, accessories, feeding and touch interactions.',
+    kind: 'interior',
+    accent: '#d77942',
+    soft: '#f3dfce',
+    sourceFile: 'fluffy-mochi-studio.html',
+    sourceDirectory: 'pittura',
+    outputFile: 'fluffy-mochi-studio.html',
+  },
 ]
 
 export function sceneById(id: string | undefined) {
