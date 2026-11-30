@@ -14,6 +14,7 @@ import Help from './pages/Help'
 const World = lazy(() => import('./pages/World'))
 const SceneLab = lazy(() => import('./pages/SceneLab'))
 const SceneViewer = lazy(() => import('./pages/SceneViewer'))
+const ModelLab = lazy(() => import('./pages/ModelLab'))
 
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
@@ -91,6 +92,7 @@ function Shell() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/help" element={<Help />} />
             <Route path="/scene-lab" element={<Suspense fallback={<SceneLoading />}><SceneLab /></Suspense>} />
+            <Route path="/model-lab" element={<Suspense fallback={<LabLoading />}><ModelLab /></Suspense>} />
           </Routes>
           <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
             <span>{user ? 'Cloud account connected' : 'Guest save on this device · No account needed'}</span>
@@ -123,6 +125,7 @@ function ShellWithDesktop() {
   const pageHasPrimaryViewport = location.pathname === '/'
     || location.pathname === '/customize'
     || location.pathname.startsWith('/scene-lab')
+    || location.pathname === '/model-lab'
   return (
     <>
       <Shell />
@@ -151,6 +154,17 @@ function WorldLoading() {
         </span>
         <p className="font-display mt-5 text-[24px] italic text-[#f0c57d]">Opening the meadow…</p>
         <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-white/45">Preparing the shared world</p>
+      </div>
+    </div>
+  )
+}
+
+function LabLoading() {
+  return (
+    <div className="grid min-h-[420px] place-items-center rounded-[28px] border border-border/70 bg-card text-center" role="status">
+      <div>
+        <span className="mx-auto block h-2 w-2 animate-pulse rounded-full bg-[#b87849]" />
+        <p className="font-display mt-3 text-[22px] italic">Preparing the model lab…</p>
       </div>
     </div>
   )

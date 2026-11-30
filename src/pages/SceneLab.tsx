@@ -1,4 +1,4 @@
-import { ArrowUpRight, Boxes, Cuboid, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Boxes, Cuboid, PawPrint, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { PITTURA_SCENES, sceneUrl } from '../world/pitturaScenes'
 
@@ -55,6 +55,21 @@ export default function SceneLab() {
             </div>
           </Link>
         ))}
+      </section>
+
+      <section className="card-soft flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between" data-testid="model-lab-entry">
+        <div className="flex items-start gap-4">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f0e1c5] text-[#8c6132]"><PawPrint size={20} /></span>
+          <div>
+            <p className="kicker">Companion asset lab</p>
+            <h2 className="font-display mt-1 text-[24px] italic">Inspect the mouth meshes and asset pipeline.</h2>
+            <p className="mt-1 max-w-[650px] text-[11.5px] leading-relaxed text-muted-foreground">
+              Preview all ten lightweight runtime mouth assets in one WebGL viewport and see how Blender sources, world models,
+              scene archives and visual-regression evidence connect to the shipped product.
+            </p>
+          </div>
+        </div>
+        <Link to="/model-lab" className="btn-ink shrink-0">Open Model Lab <ArrowUpRight size={14} /></Link>
       </section>
 
       <section className="card-soft flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between">

@@ -44,7 +44,10 @@ export default function Help() {
             </p>
           </div>
         </div>
-        <button className="btn-ink shrink-0" onClick={() => nav('/scene-lab')}>Open Scene Lab <ArrowUpRight size={14} /></button>
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row md:flex-col">
+          <button className="btn-ink" onClick={() => nav('/scene-lab')}>Open Scene Lab <ArrowUpRight size={14} /></button>
+          <button className="btn-ghost" onClick={() => nav('/model-lab')}>Open Model Lab <ArrowUpRight size={14} /></button>
+        </div>
       </section>
     </div>
   )

@@ -56,6 +56,7 @@ jobs:
           done
           CHROMIUM_SOFTWARE_WEBGL=1 WORLD_URL=http://127.0.0.1:3015/world npm run smoke:mobile
           APP_URL=http://127.0.0.1:3015 npm run smoke:scenes
+          APP_URL=http://127.0.0.1:3015 npm run smoke:mouths
           APP_URL=http://127.0.0.1:3015 npm run smoke:room-theme
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:renderer
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:accessibility
