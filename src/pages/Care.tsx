@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import RoomCanvas from '../components/RoomCanvas'
 import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
-import { DECOR_CATALOG, FOODS } from '../types/pet'
+import { DECOR_CATALOG, DEFAULT_ROOM, FOODS } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { FLOOR_THEMES, WALL_COLORS } from '../three/desktopRoom'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
@@ -67,6 +67,8 @@ export default function Care() {
     }, 3000)
   }
   const [decorating, setDecorating] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
+  const [confirmRoomReset, setConfirmRoomReset] = useState(false)
   const [selectedDecor, setSelectedDecor] = useState<string | null>(null)
   const [decorHistory, setDecorHistory] = useState<DecorItem[][]>([])
   const rememberRoom = () => setDecorHistory(history => [...history, structuredClone(state.room)])
@@ -84,6 +86,14 @@ export default function Care() {
     setDecorHistory(history => history.slice(0, -1))
     setSelectedDecor(null)
     toast('Last room change undone.')
+  }
+  const resetRoom = () => {
+    rememberRoom()
+    update(s => { s.room = structuredClone(DEFAULT_ROOM); return s })
+    setDecorating(true)
+    setSelectedDecor(null)
+    setConfirmRoomReset(false)
+    toast('The original furniture layout has been restored.')
   }
   const [hearts, setHearts] = useState<number[]>([])
   const full = state.fullness >= 80
@@ -112,13 +122,20 @@ export default function Care() {
           <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">A little pause.<br />A little {state.custom.name}.</h1>
           <p className="mt-3 text-[13.5px] text-muted-foreground">A small moment of care can make the day feel different.</p>
         </div>
-        <span className="hidden items-center gap-2 rounded-full border border-clay/30 bg-clay-soft px-4 py-2 text-[11px] text-clay sm:inline-flex">
-          <Sparkles size={13} /> {discovered.length}/{WORLD_ZONES.length} field notes · companion ready
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="hidden items-center gap-2 rounded-full border border-clay/30 bg-clay-soft px-4 py-2 text-[11px] text-clay sm:inline-flex">
+            <Sparkles size={13} /> {discovered.length}/{WORLD_ZONES.length} field notes · companion ready
+          </span>
+          {state.onboarding.completedAt && (
+            <button type="button" className="btn-ghost" aria-expanded={showGuide} aria-controls="first-session-guide" onClick={() => setShowGuide(open => !open)}>
+              {showGuide ? 'Hide starter guide' : 'Review starter guide'}
+            </button>
+          )}
+        </div>
       </div>
 
-      {!state.onboarding.completedAt && (
-        <section className="card-soft p-5 md:p-6" aria-labelledby="first-day-title" data-testid="first-session-guide">
+      {(!state.onboarding.completedAt || showGuide) && (
+        <section id="first-session-guide" className="card-soft p-5 md:p-6" aria-labelledby="first-day-title" data-testid="first-session-guide">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="kicker mb-2">A gentle first day</p>
@@ -225,6 +242,7 @@ export default function Care() {
                     </button>
                   ))}
                 </div>
+                <button type="button" className="btn-ghost mt-3" onClick={() => setConfirmRoomReset(true)}>Reset furniture layout</button>
               </div>
               {state.roomTheme === 'studio' && (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -312,6 +330,14 @@ export default function Care() {
             <span className="flex items-center gap-2 text-muted-foreground"><Bone size={14} /> Energy</span>
             <strong className="font-display text-[18px]">{state.energy}%</strong>
           </div>
+          <div className="text-[11px] leading-relaxed text-muted-foreground" aria-live="polite">
+            {!sleeping && wellbeing.energy <= 30 && (
+              <p>{state.custom.name} is getting tired. A rest helps before running out of energy.</p>
+            )}
+            {!sleeping && wellbeing.fullness <= 30 && (
+              <p>{state.custom.name} is getting hungry. A snack will make active play easier.</p>
+            )}
+          </div>
           <div className="h-px bg-border/70" />
           <p className="text-[11.5px] leading-relaxed text-muted-foreground">
             {sleeping ? `${state.custom.name} is sleeping peacefully. Wake up when you’re ready · +20 energy, up to 100%.` : hungry ? `${state.custom.name} has not eaten for 30 minutes and is asking for food.` : full ? 'A happy tummy can still enjoy a little taste. Pick any food to share another moment.' : 'Choose a snack and see exactly how it helps.'}
@@ -362,6 +388,17 @@ export default function Care() {
           </div>
         </aside>
       </div>
+
+      <Dialog open={confirmRoomReset} onOpenChange={setConfirmRoomReset}>
+        <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
+          <DialogHeader><DialogTitle className="font-display text-[22px] italic">Reset the furniture layout?</DialogTitle></DialogHeader>
+          <DialogDescription>Restore the original furniture and positions. You can undo this from the room editor.</DialogDescription>
+          <div className="flex justify-end gap-2.5">
+            <button type="button" className="btn-ghost" onClick={() => setConfirmRoomReset(false)}>Keep layout</button>
+            <button type="button" className="btn-ink" onClick={resetRoom}>Reset layout</button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ——— food dialog ——— */}
       <Dialog open={foodOpen} onOpenChange={setFoodOpen}>
