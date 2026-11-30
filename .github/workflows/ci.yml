@@ -55,14 +55,41 @@ jobs:
             fi
           done
           CHROMIUM_SOFTWARE_WEBGL=1 WORLD_URL=http://127.0.0.1:3015/world npm run smoke:mobile
-          APP_URL=http://127.0.0.1:3015 npm run smoke:scenes
-          APP_URL=http://127.0.0.1:3015 npm run smoke:mouths
-          APP_URL=http://127.0.0.1:3015 npm run smoke:ui-nav
-          APP_URL=http://127.0.0.1:3015 npm run smoke:home-controls
           APP_URL=http://127.0.0.1:3015 npm run smoke:safety
-          APP_URL=http://127.0.0.1:3015 npm run smoke:room-theme
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:renderer
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:accessibility
+
+  ui-lab-smoke:
+    name: Visual labs and home controls
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run Scene Lab, Model Lab and home-control smokes
+        run: |
+          VITE_DEV_PORT=3016 npm run dev -- --host 127.0.0.1 --port 3016 > /tmp/ui-lab.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:3016/ >/dev/null; then
+              break
+            fi
+            sleep 1
+            if [ "$attempt" -eq 45 ]; then
+              cat /tmp/ui-lab.log
+              exit 1
+            fi
+          done
+          APP_URL=http://127.0.0.1:3016 npm run smoke:scenes
+          APP_URL=http://127.0.0.1:3016 npm run smoke:mouths
+          APP_URL=http://127.0.0.1:3016 npm run smoke:ui-nav
+          APP_URL=http://127.0.0.1:3016 npm run smoke:home-controls
+          APP_URL=http://127.0.0.1:3016 npm run smoke:room-theme
 
   season-smoke:
     name: World scene / ${{ matrix.scene }}
