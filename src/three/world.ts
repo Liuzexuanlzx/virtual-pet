@@ -17,6 +17,7 @@ import {
   type MapEntity,
   type PeerPresence,
   type PetMood,
+  type PetTravelMode,
   type PetWellbeing,
   type SeatInfo,
   type SelectedEntity,
@@ -128,8 +129,13 @@ interface PetEntity {
   isLocal: boolean
   isRemote: boolean
   busyUntil: number
+  travelMode: PetTravelMode
   wanderAt: number
   wanderTarget: THREE.Vector3
+  explorePauseUntil: number
+  returnStartedAt: number
+  locator: THREE.Sprite | null
+  locatorUntil: number
   customKey: string
   footstepAt: number
   moodParticleAt: number
@@ -780,16 +786,21 @@ export class WorldScene {
       isLocal: config.isLocal,
       isRemote: config.isRemote,
       busyUntil: 0,
-      wanderAt: performance.now() + 2600 + Math.random() * 2600,
+      travelMode: 'companion',
+      wanderAt: Date.now() + 2600 + Math.random() * 2600,
       wanderTarget: config.position.clone(),
+      explorePauseUntil: 0,
+      returnStartedAt: 0,
+      locator: null,
+      locatorUntil: 0,
       customKey: petKey(config.custom),
       wellbeing: config.wellbeing ?? wellbeingForCustom(config.custom),
       footstepAt: 0,
-      moodParticleAt: performance.now() + 1800 + (hashId(config.id) % 4200),
+      moodParticleAt: Date.now() + 1800 + (hashId(config.id) % 4200),
       microAction: 'none',
       microActionStartedAt: 0,
       microActionUntil: 0,
-      nextMicroActionAt: performance.now() + 2400 + hashId(`${config.id}:micro`) % 3200,
+      nextMicroActionAt: Date.now() + 2400 + hashId(`${config.id}:micro`) % 3200,
       microActionCount: 0,
       catchUpBoost: 1,
       teleportCount: 0,
@@ -1048,6 +1059,40 @@ export class WorldScene {
     if (!wellbeing.sleeping && pet.action === 'sleep') pet.action = 'idle'
   }
 
+  setPetTravelMode(mode: Extract<PetTravelMode, 'companion' | 'exploring'>) {
+    const pet = this.pets.get(this.localPetId)
+    const player = this.players.get(this.localPlayerId)
+    if (!pet || !player) return
+    if (mode === 'companion') {
+      this.recallPet()
+      return
+    }
+    pet.travelMode = 'exploring'
+    pet.busyUntil = 0
+    pet.returnStartedAt = 0
+    pet.explorePauseUntil = 0
+    this.chooseExploreTarget(pet, player)
+    pet.action = pet.group.position.distanceTo(pet.wanderTarget) > 4 ? 'run' : 'walk'
+    this.spawnHearts(pet.group.position, 1)
+  }
+
+  locatePet() {
+    const pet = this.pets.get(this.localPetId)
+    const player = this.players.get(this.localPlayerId)
+    if (!pet || !player) return null
+    const dx = pet.group.position.x - player.group.position.x
+    const dz = pet.group.position.z - player.group.position.z
+    const directions = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'] as const
+    const angle = (Math.atan2(dx, -dz) + Math.PI * 2) % (Math.PI * 2)
+    const direction = directions[Math.round(angle / (Math.PI / 4)) % directions.length]
+    this.showPetLocator(pet)
+    return {
+      distance: Math.hypot(dx, dz),
+      direction,
+      zoneId: zoneAt(plain(pet.group.position)).id,
+    }
+  }
+
   setPetCustom(custom: PetCustom) {
     const local = this.pets.get(this.localPetId)
     if (!local) return
@@ -1096,6 +1141,8 @@ export class WorldScene {
     local.animated?.dispose()
     local.animated = undefined
     local.assetStatus = 'idle'
+    local.locator = null
+    local.locatorUntil = 0
   }
 
   speak(entityId: string, text: string, duration = 5200) {
@@ -1155,7 +1202,7 @@ export class WorldScene {
     if (mode === 'first') {
       const player = this.players.get(this.localPlayerId)
       const pet = this.pets.get(this.localPetId)
-      if (player && pet) {
+      if (player && pet && pet.travelMode === 'companion') {
         pet.group.position.copy(firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT))
         this.resolvePosition(pet.group.position, pet.collisionRadius)
         pet.target.copy(pet.group.position)
@@ -1257,6 +1304,7 @@ export class WorldScene {
         visible: pet.group.visible,
         rendered: pet.model.visible,
         position: plain(pet.group.position),
+        travelMode: pet.travelMode,
         action: pet.action,
         allowPetting: pet.allowPetting,
         accessory: pet.custom.accessory !== 'None',
@@ -1280,6 +1328,11 @@ export class WorldScene {
         teleportCount: pet.teleportCount,
         distanceToTarget: pet.group.position.distanceTo(pet.target),
         distanceToCamera: this.camera.position.distanceTo(pet.group.position),
+        exploreTarget: plain(pet.wanderTarget),
+        explorePauseUntil: pet.explorePauseUntil,
+        returnStartedAt: pet.returnStartedAt,
+        locatorVisible: pet.locator?.visible ?? false,
+        locatorUntil: pet.locatorUntil,
         steerOffset: pet.steerOffset,
       })),
       jump: {
@@ -1715,6 +1768,9 @@ export class WorldScene {
     if (this.viewMode === 'first') player.group.rotation.y = this.cameraYaw + Math.PI
     const pet = this.pets.get(this.localPetId)
     if (pet) {
+      pet.travelMode = 'companion'
+      pet.returnStartedAt = 0
+      pet.explorePauseUntil = 0
       pet.group.position.copy(this.viewMode === 'first'
         ? firstPersonCompanionPoint(target, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
         : new THREE.Vector3(target.x + 1.1, 0, target.z + 0.8))
@@ -1729,13 +1785,12 @@ export class WorldScene {
     const player = this.players.get(this.localPlayerId)
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
-    pet.group.position.copy(this.viewMode === 'first'
-      ? firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
-      : new THREE.Vector3(player.group.position.x + 1.1, 0, player.group.position.z + 0.8))
-    this.resolvePosition(pet.group.position, pet.collisionRadius)
-    pet.target.copy(pet.group.position)
-    pet.action = 'idle'
-    this.spawnHearts(pet.group.position, 2)
+    pet.travelMode = 'returning'
+    pet.returnStartedAt = Date.now()
+    pet.busyUntil = 0
+    pet.explorePauseUntil = 0
+    pet.target.copy(this.companionTargetFor(player, pet))
+    pet.action = pet.group.position.distanceTo(pet.target) > 1 ? 'run' : 'idle'
   }
 
   private nearestSeat(position: THREE.Vector3, maxDistance = 2.2) {
@@ -2275,6 +2330,82 @@ export class WorldScene {
     return new THREE.Vector3(owner.x + Math.cos(fallbackAngle) * 2.8, 0, owner.z + Math.sin(fallbackAngle) * 2.8)
   }
 
+  private companionTargetFor(player: PlayerEntity, pet: PetEntity) {
+    const facing = new THREE.Vector3(Math.sin(player.group.rotation.y), 0, Math.cos(player.group.rotation.y))
+    const side = new THREE.Vector3(Math.cos(player.group.rotation.y), 0, -Math.sin(player.group.rotation.y))
+    const preferred = this.viewMode === 'first'
+      ? firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
+      : player.group.position.clone()
+        .addScaledVector(facing, -pet.wellbeing.followDistance)
+        .addScaledVector(side, 0.7)
+    preferred.y = 0
+    return this.reachableCompanionTarget(player.group.position, preferred, pet.collisionRadius)
+  }
+
+  private chooseExploreTarget(pet: PetEntity, player: PlayerEntity) {
+    const range = 9 + pet.wellbeing.curiosity / 100 * 8 + pet.wellbeing.independence / 100 * 4
+    const margin = pet.collisionRadius + 1.5
+    let best: THREE.Vector3 | null = null
+    let bestScore = Number.NEGATIVE_INFINITY
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const angle = Math.random() * Math.PI * 2
+      const distance = range + Math.random() * 6
+      const candidate = new THREE.Vector3(
+        THREE.MathUtils.clamp(player.group.position.x + Math.cos(angle) * distance, -WORLD_BOUNDS + margin, WORLD_BOUNDS - margin),
+        0,
+        THREE.MathUtils.clamp(player.group.position.z + Math.sin(angle) * distance, -WORLD_BOUNDS + margin, WORLD_BOUNDS - margin),
+      )
+      this.resolvePosition(candidate, pet.collisionRadius)
+      const clearance = this.minStaticClearance(candidate, pet.collisionRadius) ?? Number.POSITIVE_INFINITY
+      if (clearance < 0.08 || !this.pathHasClearance(pet.group.position, candidate, pet.collisionRadius)) continue
+      const score = clearance * 0.2 + Math.random() * 0.35 - Math.abs(candidate.distanceTo(player.group.position) - 14) * 0.035
+      if (score > bestScore) {
+        bestScore = score
+        best = candidate
+      }
+    }
+    if (!best) {
+      const fallbackAngle = Math.random() * Math.PI * 2
+      const fallback = new THREE.Vector3(
+        pet.group.position.x + Math.cos(fallbackAngle) * 5.5,
+        0,
+        pet.group.position.z + Math.sin(fallbackAngle) * 5.5,
+      )
+      this.resolvePosition(fallback, pet.collisionRadius)
+      best = this.reachableCompanionTarget(pet.group.position, fallback, pet.collisionRadius)
+    }
+    pet.wanderTarget.copy(best)
+    pet.wanderAt = Date.now() + 9000 + Math.random() * 5000
+  }
+
+  private showPetLocator(pet: PetEntity) {
+    if (!pet.locator) {
+      const locator = createLabelSprite(`${pet.name} - right here`, 'rgba(173,108,38,.94)', '#fffaf0')
+      locator.position.set(0, 1.72, 0)
+      locator.scale.set(1.9, 0.48, 1)
+      locator.renderOrder = 30
+      pet.group.add(locator)
+      pet.locator = locator
+    }
+    pet.locator.visible = true
+    pet.locatorUntil = Date.now() + 9000
+    this.spawnSparkles(pet.group.position.clone().add(new THREE.Vector3(0, 0.5, 0)), '#f2c66d', 4)
+  }
+
+  private updatePetLocator(pet: PetEntity, nowMs: number) {
+    if (!pet.locator) return
+    if (nowMs >= pet.locatorUntil) {
+      pet.locator.visible = false
+      return
+    }
+    const pulse = 1 + Math.sin(this.clock.elapsedTime * 5.4) * 0.06
+    pet.locator.visible = true
+    pet.locator.position.y = 1.72 + Math.sin(this.clock.elapsedTime * 2.7) * 0.06
+    pet.locator.scale.set(1.9 * pulse, 0.48 * pulse, 1)
+    const material = pet.locator.material as THREE.SpriteMaterial
+    material.opacity = THREE.MathUtils.clamp((pet.locatorUntil - nowMs) / 700, 0, 1)
+  }
+
   private updateLocalPlayer(dt: number) {
     const player = this.players.get(this.localPlayerId)
     if (!player) return
@@ -2677,9 +2808,58 @@ export class WorldScene {
         const playerMoving = localPlayer.action === 'walk' || localPlayer.action === 'run'
         if (playerMoving) pet.busyUntil = 0
         const busy = pet.busyUntil > nowMs
+        const ownerDistance = distance2D(plain(pet.group.position), plain(localPlayer.group.position))
         if (localPlayer.seatedSeat) {
           desired.set(localPlayer.seatedSeat.position.x + 1.15, 0, localPlayer.seatedSeat.position.z + 0.65)
-          pet.action = pet.group.position.distanceTo(desired) < 0.2 ? 'idle' : 'walk'
+          if (pet.wellbeing.sleeping) pet.action = 'sleep'
+          else pet.action = pet.group.position.distanceTo(desired) < 0.2 ? 'idle' : 'walk'
+        } else if (pet.travelMode === 'exploring') {
+          if (busy) {
+            desired.copy(pet.group.position)
+          } else if (pet.wellbeing.sleeping) {
+            desired.copy(pet.group.position)
+            pet.action = 'sleep'
+          } else {
+            if (pet.explorePauseUntil > 0 && nowMs >= pet.explorePauseUntil) {
+              this.chooseExploreTarget(pet, localPlayer)
+              pet.explorePauseUntil = 0
+            }
+            const targetDistance = pet.group.position.distanceTo(pet.wanderTarget)
+            const tooFar = ownerDistance > 34
+            if (tooFar) {
+              const towardOwner = localPlayer.group.position.clone().sub(pet.group.position).setY(0).normalize()
+              pet.wanderTarget.copy(pet.group.position).addScaledVector(towardOwner, Math.min(10, ownerDistance - 8)).setY(0)
+              this.resolvePosition(pet.wanderTarget, pet.collisionRadius)
+              pet.wanderAt = nowMs + 6000
+              desired.copy(pet.wanderTarget)
+              pet.action = 'run'
+            } else if (targetDistance < 0.28) {
+              pet.explorePauseUntil = nowMs + 3000 + Math.random() * 3500
+              desired.copy(pet.group.position)
+              pet.action = 'idle'
+            } else if (nowMs > pet.wanderAt) {
+              this.chooseExploreTarget(pet, localPlayer)
+              desired.copy(pet.wanderTarget)
+              pet.action = pet.group.position.distanceTo(desired) > 4 ? 'run' : 'walk'
+            } else {
+              desired.copy(pet.wanderTarget)
+              pet.action = targetDistance > 4 ? 'run' : 'walk'
+            }
+          }
+        } else if (pet.travelMode === 'returning') {
+          desired.copy(this.companionTargetFor(localPlayer, pet))
+          if (pet.returnStartedAt > 0 && nowMs - pet.returnStartedAt > 12000 && ownerDistance > 7) {
+            pet.group.position.copy(desired)
+            this.resolvePosition(pet.group.position, pet.collisionRadius)
+            pet.target.copy(pet.group.position)
+            pet.travelMode = 'companion'
+            pet.returnStartedAt = 0
+            pet.teleportCount++
+            pet.action = 'idle'
+            this.spawnSparkles(pet.group.position.clone().add(new THREE.Vector3(0, 0.45, 0)), pet.custom.color, 3)
+          } else {
+            pet.action = ownerDistance > 2.6 ? 'run' : 'walk'
+          }
         } else if (firstPerson) {
           const orbit = Math.sin(this.clock.elapsedTime * 0.42 + hashId(pet.id) * 0.001) * 0.14
           const forward = pet.wellbeing.sleeping
@@ -2717,7 +2897,10 @@ export class WorldScene {
             else pet.action = 'walk'
           }
         }
-        desired.copy(this.reachableCompanionTarget(localPlayer.group.position, desired, pet.collisionRadius)).setY(0)
+        if (pet.travelMode !== 'exploring') {
+          desired.copy(this.reachableCompanionTarget(localPlayer.group.position, desired, pet.collisionRadius))
+        }
+        desired.setY(0)
       } else if (!pet.isRemote) {
         const owner = this.players.get(pet.ownerId)
         if (owner && pet.busyUntil < nowMs) {
@@ -2747,7 +2930,10 @@ export class WorldScene {
           pet.catchUpBoost = recoveryDistance > 4.4
             ? THREE.MathUtils.clamp(1.15 + (recoveryDistance - 4.4) * 0.24, 1.15, 3.2)
             : THREE.MathUtils.damp(pet.catchUpBoost, 1, 8, dt)
-          const speed = baseSpeed * pet.wellbeing.speedMultiplier * microSpeed * pet.catchUpBoost
+          const speed = Math.min(
+            pet.isLocal ? 9 : Number.POSITIVE_INFINITY,
+            baseSpeed * pet.wellbeing.speedMultiplier * microSpeed * pet.catchUpBoost,
+          )
           const travel = Math.min(distance, speed * dt)
           const substeps = Math.max(1, Math.ceil(travel / 0.12))
           for (let step = 0; step < substeps; step++) {
@@ -2768,6 +2954,13 @@ export class WorldScene {
       }
       pet.zoneId = zoneAt(plain(pet.group.position)).id
       const petDistance = localPlayer ? distance2D(plain(pet.group.position), plain(localPlayer.group.position)) : Number.POSITIVE_INFINITY
+      if (pet.isLocal && pet.travelMode === 'returning' && petDistance < (this.viewMode === 'first' ? 5.2 : 2.8)) {
+        pet.travelMode = 'companion'
+        pet.returnStartedAt = 0
+        pet.target.copy(pet.group.position)
+        pet.action = 'idle'
+        this.spawnHearts(pet.group.position, 2)
+      }
       const petGazeTarget = this.petGazeTarget(pet)
       const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
       tickWorldPetRig(
@@ -2808,6 +3001,7 @@ export class WorldScene {
         const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
         this.spawnSparkles(particlePosition, particleColor, 1)
       }
+      this.updatePetLocator(pet, nowMs)
       pet.model.position.y = 0.035
     }
   }
@@ -3226,6 +3420,7 @@ export class WorldScene {
       })
     }
     const localPosition = plain(local.group.position)
+    const localPetPosition = plain(localPet.group.position)
     const nearbyCount = entities.filter(entity => {
       if (entity.id === local.id || entity.id === localPet.id) return false
       return distance2D(localPosition, entity.position) < 10
@@ -3240,7 +3435,9 @@ export class WorldScene {
       petId: this.localPetId,
       player: localPosition,
       playerRotation: local.group.rotation.y,
-      pet: plain(localPet.group.position),
+      pet: localPetPosition,
+      petMode: localPet.travelMode,
+      petDistance: distance2D(localPosition, localPetPosition),
       zoneId: zone.id,
       entities,
       fps: this.fps,

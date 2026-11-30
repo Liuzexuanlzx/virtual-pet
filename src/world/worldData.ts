@@ -3,6 +3,7 @@ import { accessoryPositionFor, type Accessory, type PetCustom, type Species } fr
 export type Vec3 = { x: number; y: number; z: number }
 export type WeatherMode = 'day' | 'sunset' | 'rain' | 'night'
 export type PetMood = 'happy' | 'sleepy' | 'excited'
+export type PetTravelMode = 'companion' | 'exploring' | 'returning'
 
 export interface PetWellbeing {
   fullness: number
@@ -168,6 +169,8 @@ export interface WorldSnapshot {
   player: Vec3
   playerRotation: number
   pet: Vec3
+  petMode: PetTravelMode
+  petDistance: number
   zoneId: string
   entities: MapEntity[]
   fps: number
