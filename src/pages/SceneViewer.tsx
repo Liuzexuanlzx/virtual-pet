@@ -1,11 +1,13 @@
 import { ArrowLeft, ArrowUpRight, Box, Info } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
+import { useState } from 'react'
 import { sceneById, sceneUrl } from '../world/pitturaScenes'
 
 export default function SceneViewer() {
   const navigate = useNavigate()
   const { sceneId } = useParams()
   const scene = sceneById(sceneId)
+  const [frameLoaded, setFrameLoaded] = useState(false)
 
   if (!scene) {
     return (
@@ -52,13 +54,26 @@ export default function SceneViewer() {
           </a>
         </div>
       </header>
-      <iframe
-        src={url}
-        title={`${scene.title} visual prototype`}
-        className="min-h-0 w-full flex-1 border-0 bg-black"
-        data-testid="scene-frame"
-        allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope; xr-spatial-tracking"
-      />
+      <div className="relative min-h-0 flex-1">
+        <iframe
+          src={url}
+          title={`${scene.title} visual prototype`}
+          className="h-full min-h-0 w-full border-0 bg-black"
+          data-testid="scene-frame"
+          aria-busy={!frameLoaded}
+          onLoad={() => setFrameLoaded(true)}
+          allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope; xr-spatial-tracking"
+        />
+        {!frameLoaded && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center bg-[#132a24]" role="status">
+            <div className="text-center">
+              <span className="mx-auto block h-2.5 w-2.5 animate-pulse rounded-full bg-[#f0cb83]" />
+              <p className="font-display mt-4 text-[24px] italic text-[#f4dfb5]">Opening {scene.title}…</p>
+              <p className="mt-2 text-[9px] uppercase tracking-[0.18em] text-white/40">Preparing the local Three.js runtime</p>
+            </div>
+          </div>
+        )}
+      </div>
     </main>
   )
 }

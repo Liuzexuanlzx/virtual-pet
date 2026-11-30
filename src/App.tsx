@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
@@ -23,11 +23,44 @@ const NAV = [
   { to: '/memories', icon: BookOpen, label: 'Memories' },
 ]
 
+const ROUTE_META: Array<[string, string]> = [
+  ['/customize', 'Customize'],
+  ['/world', 'Sunny Meadow'],
+  ['/memories', 'Memories'],
+  ['/settings', 'Settings'],
+  ['/help', 'Help and guide'],
+  ['/scene-lab', 'Scene Lab'],
+  ['/model-lab', 'Model Lab'],
+  ['/park', 'Sunny Meadow'],
+]
+
+function routeMeta(pathname: string) {
+  if (pathname.startsWith('/scene-lab/')) return { label: 'Scene prototype', title: 'Scene prototype · Virtual Pet' }
+  const match = ROUTE_META.find(([path]) => pathname === path || pathname.startsWith(`${path}/`))
+  if (!match) return { label: 'My room', title: 'My room · Virtual Pet' }
+  return { label: match[1], title: `${match[1]} · Virtual Pet` }
+}
+
+function RouteAnnouncer() {
+  const location = useLocation()
+  const meta = routeMeta(location.pathname)
+
+  useEffect(() => {
+    document.title = meta.title
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
+  }, [location.pathname, meta.title])
+
+  return <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="route-announcer">{meta.label} page loaded</div>
+}
+
 function Shell() {
   const { state, update, setDesktop } = usePet()
   const { user } = useAuth()
   return (
     <div className="flex min-h-dvh bg-background">
+      <a href="#main-content" className="sr-only z-[100] rounded-full bg-primary px-4 py-3 text-[12px] font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+        Skip to main content
+      </a>
       {/* ——— slim monochrome rail ——— */}
       <aside className="fixed bottom-0 z-20 flex h-16 w-full flex-row items-center justify-around border-t border-border/70 bg-card/90 px-2 backdrop-blur md:sticky md:top-0 md:h-dvh md:w-[104px] md:flex-col md:justify-start md:border-r md:border-t-0 md:px-3 md:py-8">
         <NavLink to="/" className="group mb-0 hidden flex-col items-center gap-1.5 md:flex" aria-label="Virtual Pet home">
@@ -38,14 +71,14 @@ function Shell() {
         </NavLink>
         <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-14 md:flex-col md:gap-2" aria-label="Main navigation">
           {NAV.map(({ to, icon: Icon, label }) => (
-            <NavLink key={to} to={to} end={to === '/'}
+            <NavLink key={to} to={to} end={to === '/'} aria-label={label}
               className={({ isActive }) =>
-                `flex min-w-[52px] flex-col items-center gap-1 rounded-2xl px-3 py-2.5 text-[10px] tracking-wide transition-all duration-200 ${
+                `flex min-h-14 min-w-[52px] flex-col items-center justify-center gap-1 rounded-2xl px-2.5 py-1.5 text-[10px] tracking-wide transition-all duration-200 ${
                   isActive ? 'bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)]' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                 }`
               }>
               <Icon size={19} strokeWidth={1.7} />
-              <span className="hidden md:block">{label}</span>
+              <span className="block max-w-[72px] text-center text-[10px] leading-[1.05] md:max-w-none">{label}</span>
             </NavLink>
           ))}
         </nav>
@@ -61,14 +94,16 @@ function Shell() {
 
       <div className="min-w-0 flex-1 pb-16 md:pb-0">
         <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b border-border/60 bg-background/85 px-5 backdrop-blur-md md:px-10">
-          <p className="text-[12px] text-muted-foreground">
-            Your quiet corner <span className="mx-2 text-border">/</span> <span className="font-display text-[15px] italic text-foreground">{state.custom.name}</span>
+          <p className="min-w-0 truncate text-[12px] text-muted-foreground">
+            <span className="hidden sm:inline">Your quiet corner <span className="mx-2 text-border">/</span></span>
+            <span className="font-display text-[14px] italic text-foreground sm:hidden">{state.custom.name}{state.custom.name.endsWith('s') ? '’' : '’s'} corner</span>
+            <span className="hidden font-display text-[15px] italic text-foreground sm:inline">{state.custom.name}</span>
           </p>
           <div className="flex items-center gap-3">
             <span className="hidden items-center gap-2 text-[11px] tracking-wide text-muted-foreground sm:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-neutral-800" /> A little company, out in the world
             </span>
-            <button className={`icon-btn ${state.desktop ? 'border-clay text-clay' : ''}`} aria-pressed={state.desktop}
+            <button className={`icon-btn hidden sm:inline-grid ${state.desktop ? 'border-clay text-clay' : ''}`} aria-pressed={state.desktop}
               aria-label={state.desktop ? 'Hide desktop companion' : 'Keep on desktop'} title="Keep on desktop"
               onClick={() => setDesktop(!state.desktop)}>
               <Monitor size={16} strokeWidth={1.7} />
@@ -77,13 +112,16 @@ function Shell() {
               onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
               {state.quiet ? <VolumeX size={16} strokeWidth={1.7} /> : <Volume2 size={16} strokeWidth={1.7} />}
             </button>
+            <NavLink to="/help" aria-label="Help and guide" className="icon-btn md:hidden">
+              <CircleHelp size={16} strokeWidth={1.7} />
+            </NavLink>
             <NavLink to="/settings" aria-label="Account and preferences" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-neutral-200 font-display text-[16px] italic text-neutral-600 transition hover:ring-2 hover:ring-neutral-300">
               {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user ? user.displayName.slice(0, 1).toUpperCase() : 'v'}
             </NavLink>
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1280px] px-5 pb-10 pt-8 md:px-10">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-5 pb-10 pt-8 outline-none md:px-10">
           <Routes>
             <Route path="/" element={<Care />} />
             <Route path="/customize" element={<Customize />} />
@@ -108,6 +146,7 @@ export default function App() {
   return (
     <AuthProvider>
       <PetProvider>
+        <RouteAnnouncer />
         <Routes>
           <Route path="/world" element={<Suspense fallback={<WorldLoading />}><World /></Suspense>} />
           <Route path="/scene-lab/:sceneId" element={<Suspense fallback={<SceneLoading />}><SceneViewer /></Suspense>} />

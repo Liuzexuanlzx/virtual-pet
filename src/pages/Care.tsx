@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Apple, ArrowUpRight, Bone, Check, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
+import NudgeControls from '../components/NudgeControls'
 import RoomCanvas from '../components/RoomCanvas'
 import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
@@ -70,12 +71,20 @@ export default function Care() {
   const [selectedDecor, setSelectedDecor] = useState<string | null>(null)
   const [decorHistory, setDecorHistory] = useState<DecorItem[][]>([])
   const rememberRoom = () => setDecorHistory(history => [...history, structuredClone(state.room)])
-  const addRoomItem = (type: DecorType) => { rememberRoom(); addDecor(type) }
+  const addRoomItem = (type: DecorType) => {
+    rememberRoom()
+    setSelectedDecor(addDecor(type))
+  }
   const moveRoomItem = (id: string, x: number, y: number) => {
     const item = state.room.find(item => item.id === id)
     if (!item || (item.x === Math.max(2, Math.min(92, x)) && item.y === Math.max(2, Math.min(92, y)))) return
     rememberRoom()
     moveDecor(id, x, y)
+  }
+  const nudgeRoomItem = (id: string, dx: number, dy: number) => {
+    const item = state.room.find(candidate => candidate.id === id)
+    if (!item) return
+    moveRoomItem(id, item.x + dx * 2, item.y + dy * 2)
   }
   const undoDecor = () => {
     const previous = decorHistory.at(-1)
@@ -127,7 +136,7 @@ export default function Care() {
             </div>
             <span className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{onboardingDone}/4 complete</span>
           </div>
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4">
             {onboardingSteps.map((step, index) => {
               const content = (
                 <>
@@ -140,11 +149,11 @@ export default function Care() {
               )
               return step.key === 'fed' ? (
                 <button key={step.key} type="button" disabled={step.done || sleeping || !!eating} onClick={() => setFoodOpen(true)}
-                  className={`flex min-h-[54px] items-center gap-3 rounded-2xl border px-3 text-left transition ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400 disabled:opacity-60'}`}>
+                  className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400 disabled:opacity-60'}`}>
                   {content}
                 </button>
               ) : (
-                <Link key={step.key} to="/world" className={`flex min-h-[54px] items-center gap-3 rounded-2xl border px-3 text-left transition ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400'}`}>
+                <Link key={step.key} to="/world" className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400'}`}>
                   {content}
                 </Link>
               )
@@ -191,6 +200,16 @@ export default function Care() {
               </div>
             </div>
             {/* decor catalog */}
+            {decorating && selectedItem && (
+              <div className="absolute bottom-[62px] left-1/2 z-30 flex w-max max-w-[94%] -translate-x-1/2 flex-col items-center gap-2 rounded-2xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur sm:flex-row">
+                <span className="text-[10px] font-semibold text-foreground">Adjust {selectedName}</span>
+                <NudgeControls
+                  label={selectedName}
+                  onMove={(dx, dy) => nudgeRoomItem(selectedItem.id, dx, dy)}
+                  onReset={() => moveRoomItem(selectedItem.id, 50, 50)}
+                />
+              </div>
+            )}
             {decorating && (
               <div className="absolute bottom-3 left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur">
                 {selectedItem && (

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Download, Gauge, Keyboard, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import AccountPanel from '@/components/AccountPanel'
 
@@ -52,7 +52,7 @@ export default function SettingsPage() {
         <section className="card-soft p-7">
           <h2 className="font-display text-[24px] italic">Comfort comes first.</h2>
           {([
-            ['quiet', 'Quiet mode', 'Pause idle movement and keep the experience calm. This little world has no audio.'],
+            ['quiet', 'Quiet mode', 'Mute world ambience, footsteps and interaction sounds while softening idle motion.'],
             ['motion', 'Reduce motion', 'Turn off breathing, tail and activity animations. Your device preference is also respected.'],
           ] as const).map(([key, title, sub]) => (
             <div key={key} className="mt-5 flex items-center justify-between gap-4 border-b border-border/60 pb-5 last:border-0">
@@ -129,8 +129,10 @@ export default function SettingsPage() {
 
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
-          <DialogHeader><DialogTitle className="font-display text-[22px] italic">Start a fresh little chapter?</DialogTitle></DialogHeader>
-          <p className="text-[12.5px] text-muted-foreground">This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</p>
+          <DialogHeader>
+            <DialogTitle className="font-display text-[22px] italic">Start a fresh little chapter?</DialogTitle>
+            <DialogDescription className="text-[12.5px] leading-relaxed text-muted-foreground">This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</DialogDescription>
+          </DialogHeader>
           <div className="mt-5 flex justify-end gap-2.5">
             <button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my progress</button>
             <button className="btn-ink" onClick={() => { deleteSave(); setConfirm(false); toast('Local save deleted. Momo is ready for a fresh start.') }}>Delete this save</button>

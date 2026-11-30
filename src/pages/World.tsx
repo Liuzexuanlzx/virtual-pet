@@ -1539,6 +1539,10 @@ function ChatPanel({
   onBlock: (name: string) => void
   onClose: () => void
 }) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
   return (
     <section className="absolute bottom-5 left-4 z-40 flex h-[min(430px,calc(100dvh-150px))] w-[min(370px,calc(100%-32px))] flex-col overflow-hidden rounded-[24px] border border-white/55 bg-[#fbf7ed]/96 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:left-5 md:bottom-[175px]">
       <header className="border-b border-[#e2dbcd] px-4 pt-3">
@@ -1580,7 +1584,7 @@ function ChatPanel({
           ))}
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-[#d9d1c4] bg-white/75 p-1.5 pl-3">
-          <input value={value} maxLength={100} onChange={event => onValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') onSend() }} className="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-[#6d7a73]" placeholder={`Message the ${tab}`} aria-label="Chat message" />
+          <input ref={inputRef} value={value} maxLength={100} onChange={event => onValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') onSend() }} className="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-[#6d7a73]" placeholder={`Message the ${tab}`} aria-label="Chat message" />
           <button className="grid h-8 w-8 place-items-center rounded-full bg-[#214d43] text-white disabled:opacity-40" disabled={!value.trim()} onClick={onSend} aria-label="Send message"><Send size={13} /></button>
         </div>
       </div>
@@ -1601,7 +1605,7 @@ function NearbyPanel({
     <aside className="absolute bottom-[82px] left-1/2 z-40 w-[min(340px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/96 p-3 shadow-2xl backdrop-blur-xl md:bottom-[83px]">
       <div className="flex items-center justify-between px-1 pb-2">
         <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Within 12 metres</p><h3 className="font-display text-[20px] italic">Nearby souls</h3></div>
-        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
+        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose} aria-label="Close nearby list"><X size={14} /></button>
       </div>
       <div className="max-h-[260px] space-y-1.5 overflow-auto">
         {entities.length === 0 && <p className="py-6 text-center text-[11px] text-[#879089]">No one nearby. Follow the paths toward the landmarks.</p>}
@@ -1700,12 +1704,13 @@ function HelpPanel({
     <aside className="absolute right-4 top-[94px] z-50 w-[min(340px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/97 p-4 shadow-2xl backdrop-blur-xl">
       <div className="flex items-start justify-between">
         <div><p className="text-[9px] uppercase tracking-[0.2em] text-[#7c877f]">A soft introduction</p><h3 className="font-display mt-1 text-[24px] italic">How this world works</h3></div>
-        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
+        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose} aria-label="Close help"><X size={14} /></button>
       </div>
       <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
         <p><strong className="text-[#2d4a40]">Walk close.</strong> Click the 3D world to capture the mouse, then use WASD and the mouse to explore in first person. Press Space to jump, or use the mobile Jump button. Press V for third person. Petting and play unlock at 4.8 metres.</p>
         <p><strong className="text-[#2d4a40]">Let your companion roam.</strong> Press P or open the paw button to choose Explore freely. Find opens the map and marks their location; Stay close calls them back on foot.</p>
         <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
+        <p><strong className="text-[#2d4a40]">Stay in control.</strong> Select a nearby player or companion to hide or report them. The petting permission below can be changed at any time.</p>
         <p><strong className="text-[#2d4a40]">One world.</strong> Nearby players and their pets share the same scene through the WebSocket server; actions like waves, dancing and pet tricks replicate automatically.</p>
       </div>
       <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#e0d8ca] bg-white/60 px-3 py-2.5">
@@ -1743,7 +1748,7 @@ function DebugPanel({
     <aside className="absolute bottom-5 left-4 z-40 w-[min(330px,calc(100%-32px))] rounded-[22px] border border-[#43584f]/20 bg-[#173b34]/93 p-4 text-white shadow-2xl backdrop-blur-xl md:left-[190px] md:bottom-[78px]">
       <div className="flex items-center justify-between">
         <div><p className="text-[8px] uppercase tracking-[0.2em] text-white/45">Course demo tools</p><h3 className="font-display text-[19px] italic">World console</h3></div>
-        <button className="grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20" onClick={onClose}><X size={12} /></button>
+        <button className="grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20" onClick={onClose} aria-label="Close world console"><X size={12} /></button>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-1.5 text-[9px] text-white/65">
         <Metric label="FPS" value={Math.round(snapshot.fps)} />
