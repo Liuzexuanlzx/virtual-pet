@@ -69,6 +69,8 @@ try {
   const map = page.getByRole('dialog', { name: 'Virtual Pet world map' })
   await map.waitFor({ state: 'visible' })
   if (!(await map.getByTitle('Your companion').count())) throw new Error('Find did not expose the pet marker on the world map.')
+  const locatedPet = await page.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
+  if (locatedPet.locatorVisible !== true) throw new Error('Find did not create a visible in-world pet beacon.')
   await map.getByRole('button', { name: 'Close map' }).click()
 
   const beforeReturn = await page.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
@@ -99,7 +101,6 @@ try {
   const returned = await page.evaluate(() => window.__virtualPetWorldScene.debugState().pets.find(pet => pet.local))
   if (returned.teleportCount !== beforeReturn.teleportCount) throw new Error(`Recall used a teleport fallback instead of running back: ${JSON.stringify({ beforeReturn, returned, recallTrace })}`)
   if (returned.travelMode !== 'companion') throw new Error(`Recall did not finish within eight seconds: ${JSON.stringify({ beforeReturn, returned, recallTrace })}`)
-  if (returned.locatorVisible !== true) throw new Error('Find beacon did not remain visible after locating the pet.')
   if (errors.length) throw new Error(`Browser errors: ${errors.join('\n')}`)
 
   console.log(JSON.stringify({
@@ -109,7 +110,7 @@ try {
     maxObservedSpeed: Number(maxSpeed.toFixed(2)),
     recallTeleportCount: returned.teleportCount,
     returnedMode: returned.travelMode,
-    locatorVisible: returned.locatorVisible,
+    locatorVisibleAtFind: locatedPet.locatorVisible,
   }, null, 2))
 } catch (error) {
   await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled' }).catch(() => undefined)

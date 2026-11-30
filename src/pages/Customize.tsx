@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowDown, ArrowUpDown, Check, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { HexColorPicker } from 'react-colorful'
 import { toast } from 'sonner'
+import NudgeControls from '../components/NudgeControls'
 import PetCanvas from '../components/PetCanvas'
 import { usePet } from '../lib/store'
 import { darken, defaultPartColor, isValidHex, paletteFrom } from '../lib/color'
 import { ACCESSORY_DEFAULT_COLOR, accessoryPositionFor, PART_LABELS, PRESET_COLORS, SPECIES_DEFAULT_COLOR, SPECIES_PARTS, TRAITS, traitLabel, type Accessory, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SPECIES_LIST } from '../three/pet'
 
 const ACCESSORIES: Exclude<Accessory, 'None'>[] = ['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip']
@@ -18,6 +19,7 @@ export default function Customize() {
   const [draft, setDraft] = useState<PetCustom>(() => structuredClone(state.custom))
   const [previous, setPrevious] = useState<PetCustom | null>(null)
   const [nameError, setNameError] = useState('')
+  const nameInputRef = useRef<HTMLInputElement>(null)
   const [hexInput, setHexInput] = useState(state.custom.color)
   const [dyePart, setDyePart] = useState<PartId | null>(null)
   const [slot, setSlot] = useState<'c1' | 'c2'>('c1')
@@ -60,9 +62,26 @@ export default function Customize() {
     accessoryPos: a === 'None' ? d.accessoryPos : accessoryPositionFor(d.species, a),
   }))
 
+  const nudgeAccessory = (dx: number, dy: number) => setDraft(d => ({
+    ...d,
+    accessoryPos: {
+      x: Math.max(-1, Math.min(1, d.accessoryPos.x + dx * 0.06)),
+      y: Math.max(0, Math.min(1, d.accessoryPos.y + dy * 0.06)),
+    },
+  }))
+
+  const resetAccessoryPosition = () => {
+    if (draft.accessory === 'None') return
+    set('accessoryPos', accessoryPositionFor(draft.species, draft.accessory))
+  }
+
   const save = () => {
     const name = draft.name.trim()
-    if (!name) { setNameError('Give your companion a name before saving.'); return }
+    if (!name) {
+      setNameError('Give your companion a name before saving.')
+      nameInputRef.current?.focus()
+      return
+    }
     setNameError('')
     setPrevious(structuredClone(state.custom))
     saveCustom({ ...draft, name })
@@ -149,7 +168,7 @@ export default function Customize() {
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="flex flex-col gap-1.5 text-[12px] font-medium">
                 Companion name
-                <input value={draft.name} maxLength={20} autoComplete="off"
+                <input ref={nameInputRef} value={draft.name} maxLength={20} autoComplete="off" aria-invalid={!!nameError} aria-describedby={nameError ? 'companion-name-error' : undefined}
                   className="h-11 rounded-xl border border-input bg-card px-3.5 text-[13.5px] outline-none transition-colors focus:border-neutral-500 focus:ring-2 focus:ring-neutral-200"
                   onChange={e => set('name', e.target.value)} />
               </label>
@@ -162,7 +181,7 @@ export default function Customize() {
                 </select>
               </label>
             </div>
-            {nameError && <p className="mt-2 text-[12px] text-destructive" role="alert">{nameError}</p>}
+            {nameError && <p id="companion-name-error" className="mt-2 text-[12px] text-destructive" role="alert">{nameError}</p>}
           </div>
 
           {/* color & part dye */}
@@ -172,12 +191,12 @@ export default function Customize() {
 
             <div className="mb-4 flex flex-wrap gap-1.5">
               <button className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] transition-colors ${!dyePart ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}
-                onClick={() => setDyePart(null)}>
+                onClick={() => setDyePart(null)} aria-pressed={!dyePart}>
                 <span className="h-3 w-3 rounded-full border border-black/10" style={{ background: draft.color }} /> Whole
               </button>
               {SPECIES_PARTS[draft.species].map(p => (
                 <button key={p} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] transition-colors ${dyePart === p ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}
-                  onClick={() => setDyePart(p)}>
+                  onClick={() => setDyePart(p)} aria-pressed={dyePart === p}>
                   <span className="h-3 w-3 rounded-full border border-black/10" style={{ background: `linear-gradient(135deg, ${partColor(p).c1}, ${partColor(p).c2})` }} />
                   {PART_LABELS[p]}{draft.parts?.[p] ? ' ●' : ''}
                 </button>
@@ -207,6 +226,7 @@ export default function Customize() {
                     <div className="flex flex-wrap gap-2">
                       {([['solid', 'Solid', Check], ['vertical', 'Top → bottom', ArrowUpDown], ['horizontal', 'Left → right', ArrowDown]] as const).map(([m, label, Icon]) => (
                         <button key={m} onClick={() => setMode(m)}
+                          aria-pressed={partColor(dyePart).mode === m}
                           className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-[11.5px] transition-colors ${partColor(dyePart).mode === m ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}>
                           <Icon size={12} className={m === 'horizontal' ? '-rotate-90' : ''} /> {label}
                         </button>
@@ -218,6 +238,7 @@ export default function Customize() {
                         const label = partColor(dyePart).mode === 'vertical' ? (s === 'c1' ? 'Top' : 'Bottom') : partColor(dyePart).mode === 'horizontal' ? (s === 'c1' ? 'Left' : 'Right') : 'Color'
                         return (
                           <button key={s} onClick={() => setSlot(s)}
+                            aria-pressed={slot === s}
                             className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11.5px] transition-colors ${slot === s ? 'border-primary bg-secondary/70' : 'border-border hover:border-neutral-400'}`}>
                             <span className="h-6 w-6 rounded-full border border-black/10 shadow-inner" style={{ background: partColor(dyePart)[s] }} />
                             {label} <span className="font-mono text-[10px] uppercase text-muted-foreground">{partColor(dyePart)[s]}</span>
@@ -237,7 +258,7 @@ export default function Customize() {
                 )}
                 <div className="mt-4 flex items-center gap-3">
                   <span className="h-9 w-9 shrink-0 rounded-full border border-black/10 shadow-inner" style={{ background: isValidHex(hexInput) ? hexInput : editTarget }} />
-                  <input value={hexInput} spellCheck={false}
+                  <input value={hexInput} spellCheck={false} aria-label="Color hex value"
                     className="h-11 w-36 rounded-xl border border-input bg-card px-3.5 font-mono text-[13px] uppercase outline-none transition-colors focus:border-neutral-500"
                     onChange={e => {
                       const v = e.target.value.startsWith('#') ? e.target.value : '#' + e.target.value
@@ -270,7 +291,7 @@ export default function Customize() {
           {/* accessory */}
           <div className="mt-8 border-t border-border/70 pt-8">
             <h3 className="text-[14px] font-semibold">A little finishing touch</h3>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">Pick one, then drag it into place right on the preview.</p>
+            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">Pick one, then drag it into place or use the position controls below.</p>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               {ACCESSORIES.map(a => (
                 <button key={a} aria-pressed={draft.accessory === a}
@@ -288,18 +309,27 @@ export default function Customize() {
               ))}
             </div>
             {draft.accessory !== 'None' && (
-              <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                <span className="text-[11.5px] text-muted-foreground">Tint the {draft.accessory.toLowerCase()}:</span>
-                {PRESET_COLORS.map(c => (
-                  <button key={c.hex} title={c.name} aria-label={`Tint accessory ${c.name}`} aria-pressed={(draft.accessoryColor ?? ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>]) === c.hex}
-                    className={`h-6 w-6 rounded-full border shadow-inner transition-transform duration-150 hover:scale-110 ${(draft.accessoryColor ?? ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>]) === c.hex ? 'border-neutral-700 ring-2 ring-neutral-300' : 'border-black/10'}`}
-                    style={{ background: c.hex }}
-                    onClick={() => set('accessoryColor', c.hex)} />
-                ))}
-                <button className="text-[11px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                  onClick={() => set('accessoryColor', ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>])}>
-                  Reset tint
-                </button>
+              <div className="mt-4 rounded-2xl border border-border/70 bg-secondary/30 p-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="text-[11.5px] text-muted-foreground">Tint the {draft.accessory.toLowerCase()}:</span>
+                  {PRESET_COLORS.map(c => (
+                    <button key={c.hex} title={c.name} aria-label={`Tint accessory ${c.name}`} aria-pressed={(draft.accessoryColor ?? ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>]) === c.hex}
+                      className={`h-6 w-6 rounded-full border shadow-inner transition-transform duration-150 hover:scale-110 ${(draft.accessoryColor ?? ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>]) === c.hex ? 'border-neutral-700 ring-2 ring-neutral-300' : 'border-black/10'}`}
+                      style={{ background: c.hex }}
+                      onClick={() => set('accessoryColor', c.hex)} />
+                  ))}
+                  <button className="text-[11px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
+                    onClick={() => set('accessoryColor', ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>])}>
+                    Reset tint
+                  </button>
+                </div>
+                <div className="mt-3 flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-[11px] font-semibold text-foreground">Accessory position</p>
+                    <p className="text-[10px] text-muted-foreground">Drag on the preview or nudge with these controls.</p>
+                  </div>
+                  <NudgeControls label={draft.accessory} onMove={nudgeAccessory} onReset={resetAccessoryPosition} />
+                </div>
               </div>
             )}
             <button className="mt-3 text-[12px] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-pressed={draft.accessory === 'None'}
@@ -348,8 +378,10 @@ function CancelButton({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => v
       <button className="btn-ghost" onClick={() => (dirty ? setOpen(true) : onDiscard())}><RotateCcw size={14} /> Cancel</button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
-          <DialogHeader><DialogTitle className="font-display text-[22px] italic">Leave your preview?</DialogTitle></DialogHeader>
-          <p className="text-[12.5px] text-muted-foreground">Your saved companion stays unchanged. Discard these unsaved changes to continue.</p>
+          <DialogHeader>
+            <DialogTitle className="font-display text-[22px] italic">Leave your preview?</DialogTitle>
+            <DialogDescription className="text-[12.5px] leading-relaxed text-muted-foreground">Your saved companion stays unchanged. Discard these unsaved changes to continue.</DialogDescription>
+          </DialogHeader>
           <div className="mt-5 flex justify-end gap-2.5">
             <button className="btn-ghost" onClick={() => setOpen(false)}>Keep editing</button>
             <button className="btn-ink" onClick={onDiscard}>Discard preview</button>

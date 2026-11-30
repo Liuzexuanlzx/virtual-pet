@@ -191,6 +191,8 @@ npm run smoke:onboarding
 npm run smoke:trail
 npm run smoke:quality
 npm run smoke:mouths
+npm run smoke:ui-nav
+npm run smoke:home-controls
 npm run smoke:renderer
 npm run smoke:accessibility
 npm run smoke:ws-policy
@@ -223,6 +225,8 @@ npm run smoke:load
 - `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets, movement input and a complete jump/landing arc.
 - `smoke:scenes`: verifies the seven Scene Lab cards, every standalone scene URL, full-screen routing and the return path.
 - `smoke:mouths`: opens `/model-lab`, verifies all ten mouth selectors, keeps one WebGL viewport, switches to Bitsy and confirms the runtime GLB loads.
+- `smoke:ui-nav`: verifies skip navigation, route titles and announcements, mobile Help access, 56 px navigation targets and non-drag accessory/room positioning.
+- `smoke:home-controls`: exercises species, color, per-part gradient, accessory positioning, validation focus, save/undo, diary persistence and comfort preferences.
 - `smoke:room-theme`: verifies the local Desktop Studio Home theme, persisted wall/floor finishes, camera bounds, fallback visibility and fixed-camera visual regression.
 - `smoke:station`: verifies Jacaranda Station map travel, zone transition, colliders, POI count and two-client WebSocket presence.
 - `smoke:spring`: verifies Spring Art Studio travel, tower/easel/flower contracts, water detail, seating, collider count and WebSocket transport.
@@ -324,6 +328,8 @@ In short: host the Vite client as static files, run the Node service as a persis
 A deliberately critical quality review is kept in [docs/VISUAL_AUDIT.md](docs/VISUAL_AUDIT.md).
 
 A 64-item player-facing pain-point backlog with priorities and next acceptance checks is kept in [docs/PRODUCT-BACKLOG.md](docs/PRODUCT-BACKLOG.md).
+
+The latest cross-route functional audit and CHI/UIST/CSCW-informed UX decisions are recorded in [docs/HCI-PRODUCT-AUDIT-2026-11-30.md](docs/HCI-PRODUCT-AUDIT-2026-11-30.md).
 
 A stricter 50-gate release audit covering onboarding, gameplay, asset quality, surface grain, social safety, identity, and operations is kept in [docs/PM-CRITICAL-AUDIT-50.md](docs/PM-CRITICAL-AUDIT-50.md).
 

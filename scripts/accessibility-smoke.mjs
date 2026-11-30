@@ -30,14 +30,18 @@ try {
   const chatButton = page.getByTitle('Chat (C)')
   await chatButton.evaluate(button => { button.focus(); button.click() })
   await page.getByRole('textbox', { name: 'Chat message', exact: true }).waitFor({ state: 'visible', timeout: 10000 })
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Chat message', null, { timeout: 5000 })
   const chatAudit = await page.evaluate(() => {
     const log = document.querySelector('[role="log"][aria-label="Meadow chat messages"]')
     return {
       live: log?.getAttribute('aria-live'),
       input: document.querySelector('input[aria-label="Chat message"]') !== null,
+      focusedInput: document.activeElement?.getAttribute('aria-label'),
     }
   })
-  if (chatAudit.live !== 'polite' || !chatAudit.input) throw new Error(`Chat accessibility contract failed: ${JSON.stringify(chatAudit)}`)
+  if (chatAudit.live !== 'polite' || !chatAudit.input || chatAudit.focusedInput !== 'Chat message') {
+    throw new Error(`Chat accessibility contract failed: ${JSON.stringify(chatAudit)}`)
+  }
 
   console.log(JSON.stringify({ ok: true, mapFocus, restoredFocus, chatAudit }, null, 2))
 } finally {

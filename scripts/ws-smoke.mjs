@@ -55,6 +55,7 @@ for (const [page, label] of [[pageA, 'A'], [pageB, 'B']]) {
 
 await pageA.waitForFunction(() => window.__virtualPetWorldScene?.debugState().remoteSessions.length === 1, null, { timeout: 8000 })
 await pageB.waitForFunction(() => window.__virtualPetWorldScene?.debugState().remoteSessions.length === 1, null, { timeout: 8000 })
+await pageA.waitForFunction(() => document.body.innerText.includes('18 online'), null, { timeout: 8000 })
 
 const bodyA = await pageA.locator('body').innerText()
 if (!bodyA.includes('18 online')) throw new Error('WebSocket clients did not see the expected shared world population.')
@@ -93,7 +94,7 @@ await pageA.getByRole('button', { name: 'World', exact: true }).click()
 await pageA.getByRole('button', { name: 'Hello!' }).click()
 await pageB.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
 await pageB.getByRole('button', { name: 'World', exact: true }).click()
-await pageB.waitForTimeout(1000)
+await pageB.waitForFunction(() => document.body.innerText.includes('Mia') && document.body.innerText.includes('Hello!'), null, { timeout: 8000 })
 const chatB = await pageB.locator('body').innerText()
 if (!chatB.includes('Mia') || !chatB.includes('Hello!')) throw new Error('Chat did not cross two isolated browser contexts through the world server.')
 
