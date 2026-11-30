@@ -289,6 +289,75 @@ const initialDynamicOverlaps = [...firstView.players, ...firstView.pets].filter(
 if (initialDynamicOverlaps.length) {
   throw new Error(`Characters spawned inside other characters: ${JSON.stringify(initialDynamicOverlaps.map(entity => ({ name: entity.name, clearance: entity.dynamicClearance })))}`)
 }
+const collisionAudit = await pageA.evaluate(() => window.__virtualPetWorldScene.debugCollisionAudit())
+if (collisionAudit.staticPenetrations.length || collisionAudit.dynamicPenetrations.length || collisionAudit.waypointPenetrations.length || collisionAudit.boundsPenetrations.length) {
+  throw new Error(`Initial collision audit failed: ${JSON.stringify(collisionAudit)}`)
+}
+const collisionProbe = await pageA.evaluate(() => window.__virtualPetWorldScene.debugCollisionProbe())
+if (collisionProbe.penetrations.length) {
+  throw new Error(`Collision solver probe failed: ${JSON.stringify(collisionProbe)}`)
+}
+const residentMotionAudit = await pageA.evaluate(async () => {
+  const scene = window.__virtualPetWorldScene
+  const histories = new Map()
+  const collisionViolations = []
+  let pausedSlides = 0
+  let animatedWalkSamples = 0
+  let fallbackWalkSamples = 0
+  for (let sample = 0; sample < 16; sample++) {
+    await new Promise(resolve => setTimeout(resolve, 250))
+    const state = scene.debugState()
+    const audit = scene.debugCollisionAudit()
+    if (audit.staticPenetrations.length || audit.dynamicPenetrations.length || audit.waypointPenetrations.length || audit.boundsPenetrations.length) {
+      collisionViolations.push(audit)
+    }
+    for (const player of state.players.filter(candidate => candidate.botMotion)) {
+      let history = histories.get(player.id)
+      if (!history) {
+        history = { id: player.id, name: player.name, walkSamples: 0, pauseSamples: 0, phaseDelta: 0, maxPausedDrift: 0, previous: null }
+        histories.set(player.id, history)
+      }
+      const previous = history.previous
+      if (previous) {
+        const displacement = Math.hypot(player.position.x - previous.position.x, player.position.z - previous.position.z)
+        const phaseChange = Math.abs(player.walkPhase - previous.walkPhase)
+        if (previous.botMotion.paused && player.botMotion.paused) history.maxPausedDrift = Math.max(history.maxPausedDrift, displacement)
+        if (previous.botMotion.paused && player.botMotion.paused && displacement > 0.045 && (player.action === 'walk' || phaseChange > 0.02)) pausedSlides += 1
+        if (player.botMotion.speed > 0.12 && player.action === 'walk') history.phaseDelta += phaseChange
+      }
+      if (player.botMotion.speed > 0.12 && player.action === 'walk') {
+        history.walkSamples += 1
+        if (player.activeClip === 'Walk') animatedWalkSamples += 1
+        else if (player.fallbackVisible) fallbackWalkSamples += 1
+      }
+      if (player.botMotion.paused) history.pauseSamples += 1
+      history.previous = player
+    }
+  }
+  const residents = [...histories.values()].map(history => ({
+    id: history.id,
+    name: history.name,
+    walkSamples: history.walkSamples,
+    pauseSamples: history.pauseSamples,
+    phaseDelta: history.phaseDelta,
+    maxPausedDrift: history.maxPausedDrift,
+  }))
+  return { residents, collisionViolations, pausedSlides, animatedWalkSamples, fallbackWalkSamples }
+})
+if (residentMotionAudit.collisionViolations.length) {
+  throw new Error(`Collision audit failed during NPC patrol: ${JSON.stringify(residentMotionAudit.collisionViolations.slice(0, 2))}`)
+}
+if (residentMotionAudit.pausedSlides) {
+  throw new Error(`Residents slid while paused: ${residentMotionAudit.pausedSlides} samples`)
+}
+const movingResidents = residentMotionAudit.residents.filter(resident => resident.walkSamples >= 2)
+const gaitResidents = residentMotionAudit.residents.filter(resident => resident.walkSamples >= 2 && resident.phaseDelta > 0.12)
+if (movingResidents.length < 4 || gaitResidents.length < 4) {
+  throw new Error(`NPC locomotion coverage failed: ${JSON.stringify(residentMotionAudit.residents)}`)
+}
+if (residentMotionAudit.animatedWalkSamples + residentMotionAudit.fallbackWalkSamples === 0) {
+  throw new Error(`Resident walk animation did not advance: ${JSON.stringify(residentMotionAudit)}`)
+}
 await pageA.getByRole('button', { name: 'Open actions' }).click()
 for (const label of ['Wave', 'Cheer', 'Dance', 'Point', 'Throw', 'Pet trick']) {
   await pageA.getByRole('button', { name: new RegExp(label, 'i') }).first().waitFor({ state: 'visible' })
@@ -409,6 +478,8 @@ await capture(pageA, '03-map.png')
 await pageA.getByRole('button', { name: 'Set destination to Fetch field' }).click()
 await pageA.getByRole('button', { name: 'Demo travel' }).click()
 await pageA.waitForTimeout(testTimeout(900))
+await pageB.bringToFront()
+await pageB.waitForTimeout(testTimeout(300))
 await pageB.getByTitle('Open map (M)').click()
 await pageB.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible' })
 await pageB.getByRole('button', { name: 'Set destination to Fetch field' }).click()
@@ -456,7 +527,10 @@ try {
   const remotePets = state.pets
     .filter(pet => pet.remote)
     .map(pet => ({ name: pet.name, distance: Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) }))
-  throw new Error(`Remote pet did not approach within 4.8m: ${JSON.stringify(remotePets)}`)
+  const remotePlayers = state.players
+    .filter(player => player.remote)
+    .map(player => ({ name: player.name, distance: Math.hypot(player.position.x - local.position.x, player.position.z - local.position.z) }))
+  throw new Error(`Remote pet did not approach within 4.8m: ${JSON.stringify({ remotePets, remotePlayers, remoteSessions: state.remoteSessions })}`)
 }
 await capture(pageA, '04-play-garden.png')
 const interactionView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
@@ -464,10 +538,12 @@ if (interactionView.firstPersonOccluders !== 0) {
   throw new Error(`A remote player clips into the first-person camera: ${JSON.stringify({ occluders: interactionView.firstPersonOccluders, nearest: interactionView.minVisibleRemotePlayerDistance })}`)
 }
 
-await pageA.getByRole('button', { name: /Nearby/ }).first().click()
+await pageA.getByTestId('world-nearby-button').click()
 const nearbyPanel = pageA.locator('aside').filter({ hasText: 'Nearby souls' })
-const remotePet = nearbyPanel.getByRole('button').filter({ hasText: 'Momo' }).first()
-if (!(await remotePet.count())) throw new Error('The remote player pet did not appear in the nearby list.')
+await nearbyPanel.waitFor({ state: 'visible', timeout: testTimeout(5000) })
+const remotePet = nearbyPanel.getByRole('button').filter({ hasText: 'with Noah' }).first()
+await remotePet.waitFor({ state: 'visible', timeout: testTimeout(5000) }).catch(() => undefined)
+if (!(await remotePet.count())) throw new Error(`The remote player pet did not appear in the nearby list: ${(await nearbyPanel.innerText()).slice(0, 800)}`)
 await remotePet.click()
 const selectedCard = pageA.locator('aside').filter({ hasText: 'Nearby companion' })
 await selectedCard.waitFor({ state: 'visible', timeout: testTimeout(10000) })
@@ -597,6 +673,10 @@ if (motionStyles.length < 6 || petLinkAudit.some(result => !result.motionStyle |
 }
 const chubbyLink = petLinkAudit.find(result => result.species === 'Chubby')
 if (!chubbyLink?.hiddenHomeParts) throw new Error(`Home-only pillow leaked into World: ${JSON.stringify(chubbyLink)}`)
+const finalCollisionAudit = await pageA.evaluate(() => window.__virtualPetWorldScene.debugCollisionAudit())
+if (finalCollisionAudit.staticPenetrations.length || finalCollisionAudit.dynamicPenetrations.length || finalCollisionAudit.waypointPenetrations.length || finalCollisionAudit.boundsPenetrations.length) {
+  throw new Error(`Final collision audit failed after multiplayer movement: ${JSON.stringify(finalCollisionAudit)}`)
+}
 await pageB.close()
 await browserB.close()
 const capture4k = await pageA.evaluate(async () => {
@@ -623,6 +703,16 @@ console.log(JSON.stringify({
     petJoints: localPet.joints,
     collisionTravel,
     finalStaticClearance: followedPlayer.staticClearance,
+    collisionAudit,
+    collisionProbe,
+    finalCollisionAudit,
+    residentMotion: {
+      movingResidents: movingResidents.length,
+      gaitResidents: gaitResidents.length,
+      animatedWalkSamples: residentMotionAudit.animatedWalkSamples,
+      fallbackWalkSamples: residentMotionAudit.fallbackWalkSamples,
+      pausedSlides: residentMotionAudit.pausedSlides,
+    },
     rainFogFar: rainState.environment.fogFar,
     nightLampIntensity: nightState.environment.lampIntensity,
     nightPoiRings: nightState.environment.poiRings,

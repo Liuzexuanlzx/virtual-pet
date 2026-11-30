@@ -2973,7 +2973,7 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
     }
   }
 
-  for (const [x, z, scale, withLight] of [[60.5, -27.4, 0.85, false], [68.0, -27.2, 0.78, false]] as const) {
+  for (const [x, z, scale, withLight] of [[60.5, -28.25, 0.85, false], [68.0, -27.2, 0.78, false]] as const) {
     addCylinder(root, build.stoneMaterial, x, 0.16, z, 0.42, 0.48, 0.3, 8)
     addCylinder(root, build.stoneMaterial, x, 0.58, z, 0.16, 0.2, 0.5, 8)
     addCylinder(root, warm, x, 0.98, z, 0.26, 0.24, 0.32, 6)

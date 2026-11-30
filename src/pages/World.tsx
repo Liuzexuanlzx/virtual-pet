@@ -1065,7 +1065,7 @@ export default function World() {
           <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 md:block">
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/35 bg-[#fbf7ed]/84 p-1.5 shadow-lg backdrop-blur-xl">
               <button className={`world-bottom-button ${snapshot.petMode === 'exploring' ? 'bg-[#f1dfbd] text-[#805328]' : ''}`} onClick={openPetPanel} data-testid="world-bottom-pet"><PawPrint size={15} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</button>
-              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }}><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
+              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }} data-testid="world-nearby-button"><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }}><MessageCircle size={15} /> Chat</button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }}><MapIcon size={15} /> Map</button>
             </div>
