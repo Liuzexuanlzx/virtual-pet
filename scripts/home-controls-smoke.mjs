@@ -76,7 +76,16 @@ try {
   const diarySaved = await page.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').memories?.[0])
   if (!diarySaved?.diary || diarySaved.note !== 'A tiny shared afternoon.') throw new Error(`Diary note did not persist: ${JSON.stringify(diarySaved)}`)
 
+  await page.evaluate(() => localStorage.setItem('virtual-pet-blocked-players', JSON.stringify(['Noisy Guest', 'Second Guest'])))
   await page.goto(`${appUrl}/settings`, { waitUntil: 'networkidle' })
+  const blockedSettings = page.getByTestId('blocked-players-settings')
+  await blockedSettings.waitFor({ state: 'visible' })
+  if (!(await blockedSettings.getByText('Noisy Guest', { exact: true }).isVisible())) throw new Error('Blocked players were not shown in Settings.')
+  await blockedSettings.getByRole('button', { name: 'Unblock Noisy Guest' }).click()
+  await blockedSettings.getByText('Second Guest', { exact: true }).waitFor({ state: 'visible' })
+  const blockedAfterUnblock = await page.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-blocked-players') || '[]'))
+  if (blockedAfterUnblock.length !== 1 || blockedAfterUnblock[0] !== 'Second Guest') throw new Error(`Unblock did not persist: ${JSON.stringify(blockedAfterUnblock)}`)
+
   const quiet = page.getByRole('switch', { name: 'Quiet mode' })
   const motion = page.getByRole('switch', { name: 'Reduce motion' })
   await quiet.click()
@@ -88,7 +97,7 @@ try {
   if (!preferences.quiet || !preferences.motion) throw new Error(`Comfort preferences were not saved: ${JSON.stringify(preferences)}`)
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
-  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.head.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, preferences }, null, 2))
+  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.head.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, blockedPlayersManaged: true, preferences }, null, 2))
 } finally {
   await browser.close()
 }

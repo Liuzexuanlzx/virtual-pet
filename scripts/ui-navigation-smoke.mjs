@@ -63,6 +63,14 @@ try {
   await mobile.waitForTimeout(250)
   const mobileTitle = await mobile.title()
   if (mobileTitle !== 'My room · Virtual Pet') throw new Error(`Unexpected mobile route title: ${mobileTitle}`)
+  const mobileGuide = mobile.getByTestId('first-session-guide')
+  if (await mobileGuide.isVisible()) {
+    if (!(await mobileGuide.getByText('Next step', { exact: true }).isVisible())) throw new Error('Mobile onboarding did not show the current next step.')
+    const enterMeadowLinks = mobileGuide.getByRole('link', { name: /Enter the meadow/i })
+    if (await enterMeadowLinks.first().isVisible()) throw new Error('The full onboarding checklist was expanded by default.')
+    await mobileGuide.getByText('View all four steps', { exact: true }).click()
+    if (!(await enterMeadowLinks.first().isVisible())) throw new Error('The full onboarding checklist did not expand on demand.')
+  }
 
   const mobileAudit = await mobile.evaluate(() => ({
     viewportWidth: innerWidth,
@@ -81,9 +89,12 @@ try {
   await mobileHelp.click()
   await mobile.waitForURL('**/help')
   await mobile.waitForFunction(() => document.title === 'Help and guide · Virtual Pet', null, { timeout: timeoutScale * 5000 })
+  const shortcutGuide = mobile.getByTestId('shortcut-guide')
+  await shortcutGuide.waitFor({ state: 'visible', timeout: timeoutScale * 5000 })
+  if (!(await shortcutGuide.getByText('P', { exact: true }).isVisible())) throw new Error('The Help shortcut guide is missing pet adventure controls.')
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
-  console.log(JSON.stringify({ ok: true, skipLink: true, routeTitles: true, mobileNavigation: mobileAudit.nav, mobileHelp: true, nudgeControls: true }, null, 2))
+  console.log(JSON.stringify({ ok: true, skipLink: true, routeTitles: true, mobileNavigation: mobileAudit.nav, mobileHelp: true, progressiveOnboarding: true, shortcutGuide: true, nudgeControls: true }, null, 2))
 } finally {
   await browser.close()
 }

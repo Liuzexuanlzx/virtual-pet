@@ -112,6 +112,29 @@ export default function Care() {
     { key: 'social', label: 'Share one social moment', done: state.onboarding.social },
   ] as const
   const onboardingDone = onboardingSteps.filter(step => step.done).length
+  const nextOnboardingIndex = onboardingSteps.findIndex(step => !step.done)
+  const nextOnboardingStep = nextOnboardingIndex >= 0 ? onboardingSteps[nextOnboardingIndex] : null
+  const onboardingStepNode = (step: (typeof onboardingSteps)[number], index: number) => {
+    const content = (
+      <>
+        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${step.done ? 'bg-sage text-white' : 'bg-secondary text-muted-foreground'}`}>
+          {step.done ? <Check size={14} /> : index + 1}
+        </span>
+        <span className="min-w-0 flex-1 text-[11.5px] font-semibold">{step.label}</span>
+        {!step.done && <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" />}
+      </>
+    )
+    return step.key === 'fed' ? (
+      <button key={step.key} type="button" disabled={step.done || sleeping || !!eating} onClick={() => setFoodOpen(true)}
+        className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400 disabled:opacity-60'}`}>
+        {content}
+      </button>
+    ) : (
+      <Link key={step.key} to="/world" className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400'}`}>
+        {content}
+      </Link>
+    )
+  }
 
   return (
     <div className="space-y-8">
@@ -136,28 +159,18 @@ export default function Care() {
             </div>
             <span className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{onboardingDone}/4 complete</span>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4">
-            {onboardingSteps.map((step, index) => {
-              const content = (
-                <>
-                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${step.done ? 'bg-sage text-white' : 'bg-secondary text-muted-foreground'}`}>
-                    {step.done ? <Check size={14} /> : index + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 text-[11.5px] font-semibold">{step.label}</span>
-                  {!step.done && <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" />}
-                </>
-              )
-              return step.key === 'fed' ? (
-                <button key={step.key} type="button" disabled={step.done || sleeping || !!eating} onClick={() => setFoodOpen(true)}
-                  className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400 disabled:opacity-60'}`}>
-                  {content}
-                </button>
-              ) : (
-                <Link key={step.key} to="/world" className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400'}`}>
-                  {content}
-                </Link>
-              )
-            })}
+          <div className="mt-4 md:hidden">
+            <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Next step</p>
+            {nextOnboardingStep && onboardingStepNode(nextOnboardingStep, nextOnboardingIndex)}
+            <details className="mt-3 rounded-2xl border border-border/70 bg-secondary/25 px-3 py-2">
+              <summary className="cursor-pointer list-none text-[10.5px] font-semibold text-muted-foreground">View all four steps</summary>
+              <div className="mt-2 grid gap-2">
+                {onboardingSteps.map((step, index) => onboardingStepNode(step, index))}
+              </div>
+            </details>
+          </div>
+          <div className="mt-4 hidden gap-2.5 md:grid md:grid-cols-4">
+            {onboardingSteps.map((step, index) => onboardingStepNode(step, index))}
           </div>
         </section>
       )}
