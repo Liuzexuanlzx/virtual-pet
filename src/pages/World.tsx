@@ -67,6 +67,7 @@ import {
   type InteractionEvent,
   type MapEntity,
   type PeerPresence,
+  type PetTravelMode,
   type PetWellbeing,
   type SelectedEntity,
   type WeatherMode,
@@ -86,6 +87,8 @@ const EMPTY_SNAPSHOT: WorldSnapshot = {
   player: { x: 0, y: 0, z: 8.8 },
   playerRotation: Math.PI,
   pet: { x: 0.9, y: 0, z: 9.4 },
+  petMode: 'companion',
+  petDistance: 0,
   zoneId: 'plaza',
   entities: [],
   fps: 0,
@@ -104,6 +107,11 @@ const INITIAL_ACTIVITY: WorldActivity = {
 
 const WEATHER_ORDER: WeatherMode[] = ['day', 'sunset', 'rain', 'night']
 const WEATHER_ICONS = { day: Sun, sunset: Sparkles, rain: CloudRain, night: Moon } as const
+const PET_TRAVEL_LABELS: Record<PetTravelMode, string> = {
+  companion: 'Close by',
+  exploring: 'Exploring',
+  returning: 'Coming back',
+}
 const WATER_AUDIO_SOURCES = [
   { x: 0, z: 0, range: 9 },
   { x: 0, z: -13, range: 13 },
@@ -218,6 +226,7 @@ export default function World() {
   const [helpOpen, setHelpOpen] = useState(false)
   const [nearbyOpen, setNearbyOpen] = useState(false)
   const [photoMode, setPhotoMode] = useState(false)
+  const [petPanelOpen, setPetPanelOpen] = useState(false)
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
   const worldRef = useRef<WorldCanvasHandle>(null)
   const snapshotRef = useRef(snapshot)
@@ -516,6 +525,11 @@ export default function World() {
         setChatOpen(open => !open)
       }
       if (event.key.toLowerCase() === 'v') setViewMode(mode => mode === 'first' ? 'third' : 'first')
+      if (event.key.toLowerCase() === 'p') {
+        worldRef.current?.releasePointerLock()
+        setSelected(null)
+        setPetPanelOpen(open => !open)
+      }
       if (event.key.toLowerCase() === 'e') {
         audioRef.current?.playCue('seat')
         worldRef.current?.releasePointerLock()
@@ -539,6 +553,7 @@ export default function World() {
         setChatOpen(false)
         setPhotoMode(false)
         setEmoteOpen(false)
+        setPetPanelOpen(false)
         setSelected(null)
       }
     }
@@ -576,6 +591,39 @@ export default function World() {
   function cycleWeather() {
     const next = WEATHER_ORDER[(WEATHER_ORDER.indexOf(weather) + 1) % WEATHER_ORDER.length]
     changeWeather(next)
+  }
+
+  function openPetPanel() {
+    worldRef.current?.releasePointerLock()
+    setSelected(null)
+    setPetPanelOpen(true)
+  }
+
+  function explorePet() {
+    if (wellbeing.sleeping) {
+      toast(`${state.custom.name} is asleep. Let them rest before exploring.`)
+      return
+    }
+    worldRef.current?.setPetTravelMode('exploring')
+    setPetPanelOpen(false)
+    toast(`${state.custom.name} is off to explore. You can find or call them anytime.`)
+    setMessages(current => [...current.slice(-49), systemMessage(`${state.custom.name} set off to explore on their own.`)])
+  }
+
+  function callPet() {
+    worldRef.current?.recallPet()
+    setPetPanelOpen(false)
+    toast(`${state.custom.name} heard you and is running back.`)
+    setMessages(current => [...current.slice(-49), systemMessage(`You called ${state.custom.name} back to your side.`)])
+  }
+
+  function findPet() {
+    const location = worldRef.current?.locatePet()
+    if (!location) return
+    const zone = WORLD_ZONES.find(candidate => candidate.id === location.zoneId)?.name ?? 'Sunny Meadow'
+    setPetPanelOpen(false)
+    setMapOpen(true)
+    toast(`${state.custom.name} is ${Math.max(1, Math.round(location.distance))} m ${location.direction}, around ${zone}.`)
   }
 
   function chooseWaypoint(poi: WorldPoi | null) {
@@ -826,6 +874,7 @@ export default function World() {
         selectedId={selected?.id ?? null}
         onSnapshot={setSnapshot}
         onSelect={entity => {
+          if (entity) setPetPanelOpen(false)
           setSelected(entity)
           if (entity) worldRef.current?.releasePointerLock()
         }}
@@ -898,6 +947,9 @@ export default function World() {
                 <button className={`world-icon-button ${emoteOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
                   <Music2 size={17} />
                 </button>
+                <button className={`world-icon-button ${petPanelOpen || snapshot.petMode === 'exploring' ? '!bg-[#204d43] !text-white' : ''}`} onClick={openPetPanel} title="Pet adventure controls (P)" aria-label="Pet adventure controls" data-testid="world-pet-button">
+                  <PawPrint size={17} />
+                </button>
                 <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)">
                   <MapIcon size={17} />
                 </button>
@@ -932,6 +984,10 @@ export default function World() {
                   <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-[#e8e3d7] text-[#486156]" onClick={() => setMobileToolsOpen(false)} aria-label="Close world tools"><X size={15} /></button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#d8d0c2] bg-white/70 px-3 text-left text-[11px] font-semibold text-[#3f5a50] active:scale-[0.98]" data-testid="world-tool-pet" onClick={() => { openPetPanel(); setMobileToolsOpen(false) }}>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#f0e1c5] text-[#8c6132]"><PawPrint size={17} /></span>
+                    <span className="truncate">Pet · {PET_TRAVEL_LABELS[snapshot.petMode]}</span>
+                  </button>
                   {[
                     { key: 'weather', label: WEATHER_LABELS[weather], icon: <WeatherIcon size={17} />, action: cycleWeather },
                     { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: () => setViewMode(mode => mode === 'first' ? 'third' : 'first') },
@@ -968,6 +1024,8 @@ export default function World() {
               <span className="h-3 w-px bg-[#c9c2b5]" />
               <span>Energy <strong>{wellbeing.energy}%</strong></span>
               <span className="hidden h-3 w-px bg-[#c9c2b5] sm:block" />
+              <span className={`hidden items-center gap-1 sm:flex ${snapshot.petMode === 'exploring' ? 'font-semibold text-[#9a6635]' : ''}`} data-testid="world-pet-mode"><PawPrint size={12} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</span>
+              <span className="hidden h-3 w-px bg-[#c9c2b5] sm:block" />
               <span className="hidden items-center gap-1 sm:flex text-[#60766b]"><Compass size={12} /> {discovered.length}/{WORLD_ZONES.length} notes</span>
             </div>
           </div>
@@ -982,12 +1040,13 @@ export default function World() {
           <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden flex-col items-start gap-3 md:flex">
             <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => setMapOpen(true)} />
             <div className="rounded-2xl border border-white/35 bg-[#183e35]/80 px-3.5 py-2.5 text-[10px] text-white/80 shadow-lg backdrop-blur">
-              <span className="font-semibold text-white">WASD</span> walk · <span className="font-semibold text-white">Shift</span> run · <span className="font-semibold text-white">Space</span> jump · click to capture mouse · <span className="font-semibold text-white">V</span> view · <span className="font-semibold text-white">Esc</span> release
+              <span className="font-semibold text-white">WASD</span> walk · <span className="font-semibold text-white">Shift</span> run · <span className="font-semibold text-white">Space</span> jump · <span className="font-semibold text-white">P</span> pet adventure · <span className="font-semibold text-white">V</span> view · <span className="font-semibold text-white">Esc</span> release
             </div>
           </div>
 
           <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 md:block">
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/35 bg-[#fbf7ed]/84 p-1.5 shadow-lg backdrop-blur-xl">
+              <button className={`world-bottom-button ${snapshot.petMode === 'exploring' ? 'bg-[#f1dfbd] text-[#805328]' : ''}`} onClick={openPetPanel} data-testid="world-bottom-pet"><PawPrint size={15} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }}><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }}><MessageCircle size={15} /> Chat</button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }}><MapIcon size={15} /> Map</button>
@@ -1005,6 +1064,20 @@ export default function World() {
             ) : null}
           </div>
 
+          {petPanelOpen && (
+            <PetAdventurePanel
+              petName={state.custom.name}
+              mode={snapshot.petMode}
+              distance={snapshot.petDistance}
+              zoneName={WORLD_ZONES.find(zone => zone.id === localPetEntity?.zoneId)?.name ?? currentZone.name}
+              canExplore={!wellbeing.sleeping}
+              onExplore={explorePet}
+              onReturn={callPet}
+              onFind={findPet}
+              onClose={() => setPetPanelOpen(false)}
+            />
+          )}
+
           {selected && (
             <SelectionPanel
               key={`${selected.id}:${snapshot.zoneId === 'play' ? 'garden' : 'meadow'}`}
@@ -1020,7 +1093,7 @@ export default function World() {
               onClose={() => setSelected(null)}
               onAction={performInteraction}
               onViewMemories={() => nav('/memories')}
-              onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is back at your side.`) }}
+              onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is running back to your side.`) }}
               onBlock={() => blockPlayer(selected.ownerName ?? selected.name)}
               onReport={() => reportPlayer(selected.ownerName ?? selected.name)}
             />
@@ -1246,6 +1319,60 @@ function EntryStat({ value, label }: { value: string; label: string }) {
       <strong className="font-display block text-[24px] italic text-[#f0c57d]">{value}</strong>
       <span className="mt-0.5 block text-[9px] uppercase tracking-[0.15em] text-white/50">{label}</span>
     </div>
+  )
+}
+
+function PetAdventurePanel({
+  petName,
+  mode,
+  distance,
+  zoneName,
+  canExplore,
+  onExplore,
+  onReturn,
+  onFind,
+  onClose,
+}: {
+  petName: string
+  mode: PetTravelMode
+  distance: number
+  zoneName: string
+  canExplore: boolean
+  onExplore: () => void
+  onReturn: () => void
+  onFind: () => void
+  onClose: () => void
+}) {
+  const status = mode === 'exploring'
+    ? `${petName} is exploring ${Math.max(1, Math.round(distance))} m away around ${zoneName}.`
+    : mode === 'returning'
+      ? `${petName} heard your call and is running back to you.`
+      : `${petName} is staying close and ready for a walk.`
+  return (
+    <aside className="absolute right-4 top-[94px] z-50 w-[min(340px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/97 p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:right-6 md:top-[100px]" role="dialog" aria-label={`${petName} adventure controls`} data-testid="pet-adventure-panel">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f0e1c5] text-[#8c6132]"><PawPrint size={19} /></span>
+          <div>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">Companion adventure</p>
+            <h3 className="font-display text-[21px] italic leading-tight text-[#1c3b33]">{petName}&apos;s day out</h3>
+          </div>
+        </div>
+        <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e9e3d8]" onClick={onClose} aria-label="Close pet adventure controls"><X size={14} /></button>
+      </div>
+
+      <p className="mt-3 rounded-2xl border border-[#ded5c5] bg-white/62 px-3 py-2.5 text-[10.5px] leading-relaxed text-[#53675d]" role="status" aria-live="polite">{status}</p>
+
+      <div className="mt-3 grid grid-cols-2 gap-2" aria-label="Pet travel mode">
+        <button type="button" className={`selection-action ${mode === 'companion' ? 'border-[#315c4e] bg-[#315c4e] text-white' : ''}`} aria-pressed={mode === 'companion'} onClick={onReturn} data-testid="pet-mode-companion"><Footprints size={14} /> Stay close</button>
+        <button type="button" className={`selection-action ${mode === 'exploring' ? 'border-[#a56f36] bg-[#a56f36] text-white' : ''}`} aria-pressed={mode === 'exploring'} disabled={!canExplore} onClick={onExplore} data-testid="pet-mode-explore"><Compass size={14} /> Explore freely</button>
+      </div>
+
+      {!canExplore && <p className="mt-2 text-[9.5px] text-[#8a6c4e]">Your companion needs to wake up before exploring.</p>}
+
+      <button type="button" className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#c9bda9] bg-[#f3e8d4] px-3 py-2.5 text-[10.5px] font-semibold text-[#75512e] transition hover:bg-[#edddc0]" onClick={onFind} data-testid="pet-find"><Crosshair size={14} /> Find {petName} on the map</button>
+      <p className="mt-2 text-center text-[9px] text-[#7e8982]">Free exploration keeps your companion inside the shared world boundaries and away from solid objects.</p>
+    </aside>
   )
 }
 
@@ -1577,6 +1704,7 @@ function HelpPanel({
       </div>
       <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
         <p><strong className="text-[#2d4a40]">Walk close.</strong> Click the 3D world to capture the mouse, then use WASD and the mouse to explore in first person. Press Space to jump, or use the mobile Jump button. Press V for third person. Petting and play unlock at 4.8 metres.</p>
+        <p><strong className="text-[#2d4a40]">Let your companion roam.</strong> Press P or open the paw button to choose Explore freely. Find opens the map and marks their location; Stay close calls them back on foot.</p>
         <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
         <p><strong className="text-[#2d4a40]">One world.</strong> Nearby players and their pets share the same scene through the WebSocket server; actions like waves, dancing and pet tricks replicate automatically.</p>
       </div>

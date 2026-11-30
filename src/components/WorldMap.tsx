@@ -247,6 +247,11 @@ export default function WorldMap({
                 />
               </span>
               <span
+                className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 animate-ping rounded-full border border-[#c88638] bg-[#efc06d]/35"
+                style={{ left: `${worldToMap(snapshot.pet).x}%`, top: `${worldToMap(snapshot.pet).y}%` }}
+                aria-hidden="true"
+              />
+              <span
                 className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#e1a257]"
                 style={{ left: `${worldToMap(snapshot.pet).x}%`, top: `${worldToMap(snapshot.pet).y}%` }}
                 title="Your companion"

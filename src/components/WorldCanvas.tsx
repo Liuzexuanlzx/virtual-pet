@@ -5,6 +5,7 @@ import type {
   EmoteAction,
   InteractionEvent,
   PeerPresence,
+  PetTravelMode,
   PetWellbeing,
   SelectedEntity,
   WeatherMode,
@@ -17,6 +18,8 @@ export interface WorldCanvasHandle {
   setWaypoint: (poiId: string | null) => void
   selectEntity: (id: string | null) => void
   recallPet: () => void
+  setPetTravelMode: (mode: Extract<PetTravelMode, 'companion' | 'exploring'>) => void
+  locatePet: () => { distance: number; direction: string; zoneId: string } | null
   triggerInteraction: (interaction: InteractionEvent) => void
   triggerEmote: (action: EmoteAction) => void
   releasePointerLock: () => void
@@ -139,6 +142,8 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     setWaypoint: poiId => sceneRef.current?.setWaypoint(poiId),
     selectEntity: id => sceneRef.current?.setSelected(id),
     recallPet: () => sceneRef.current?.recallPet(),
+    setPetTravelMode: mode => sceneRef.current?.setPetTravelMode(mode),
+    locatePet: () => sceneRef.current?.locatePet() ?? null,
     triggerInteraction: interaction => sceneRef.current?.triggerInteraction(interaction),
     triggerEmote: action => sceneRef.current?.triggerEmote(action),
     releasePointerLock: () => sceneRef.current?.releasePointerLock(),

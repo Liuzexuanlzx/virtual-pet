@@ -21,6 +21,7 @@
     "validate:assets": "node scripts/validate-world-assets.mjs",
     "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs",
     "smoke:character": "node scripts/character-smoke.mjs",
+    "smoke:pet-adventure": "node scripts/pet-adventure-smoke.mjs",
     "smoke:resolution": "node scripts/resolution-smoke.mjs",
     "smoke:performance": "node scripts/performance-smoke.mjs",
     "smoke:save": "node scripts/save-smoke.mjs",
