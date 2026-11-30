@@ -53,7 +53,7 @@ It combines a source review, browser interaction checks, repository tests, and a
 | Settings | Quiet mode, reduced motion, quality modes, export, import, local delete, account panel, blocked-player visibility and unblock | `smoke:save`, `smoke:auth`, `smoke:account`, `smoke:quality`, `smoke:home-controls` |
 | Help and navigation | Desktop/mobile navigation, Help entry, route titles, route announcements, skip link, mobile labels, target size and shortcut reference | `smoke:ui-nav` |
 | World entry | Guest name, reserved staff-name rejection, account-required behavior, WebSocket readiness | `smoke:onboarding`, `smoke:account`, `smoke:accessibility` |
-| World play | Walk/run/jump, first/third person, map, travel, nearby, chat, block/report, pet/play/wave, emotes, weather, seats, 4K capture | `smoke:world`, `smoke:mobile`, `smoke:audio`, `smoke:accessibility`, scene smokes |
+| World play | Walk/run/jump, first/third person, map, travel, nearby, chat, block/report, pet/play/wave, emotes, weather, seats, 4K capture, progressive controls tour | `smoke:world`, `smoke:mobile`, `smoke:coach`, `smoke:audio`, `smoke:accessibility`, scene smokes |
 | Pet travel | Follow, free exploration, collision bounds, map locator, beacon, run-back without teleport | `smoke:pet-adventure` |
 | Shared multiplayer | Presence deltas, remote motion, chat, emotes, speed correction, tickets, reconnect policy | `smoke:ws`, `smoke:movement`, `smoke:ws-policy`, `smoke:auth` |
 | Scene Lab | Seven prototypes, local Three/GSAP, iframe loading state, full-screen return path | `smoke:scenes`, `check:runtime` |
@@ -77,9 +77,10 @@ It combines a source review, browser interaction checks, repository tests, and a
 - Corrected the inaccurate Settings copy claiming the world had no audio.
 - Added explicit safety guidance to the World help panel.
 - Extracted blocked-player storage into a shared local safety module and added blocked-player review/unblock controls in Settings.
-- Added a keyboard and touch control reference to Help.
+- Added a progressive in-world controls tour for movement, camera, map and social interaction.
+- Added controls-tour progress persistence, skip/resume and replay actions from Help.
 - Replaced brittle multiplayer waits with event-driven assertions.
-- Added `smoke:ui-nav` and `smoke:home-controls` to CI coverage.
+- Added `smoke:ui-nav`, `smoke:home-controls` and `smoke:coach` to CI coverage.
 
 ## Remaining Prioritized Work
 

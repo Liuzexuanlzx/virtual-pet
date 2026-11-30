@@ -243,6 +243,7 @@ Priority legend:
 | UI-14 | All controls have keyboard focus and screen-reader labels. | P1 | 🟡 | Many labels exist; full audit pending |
 | UI-15 | Localisation and text scaling are supported. | P2 | ⬜ | English-only prototype |
 | UI-16 | Persistent connection-error and reconnect screens exist. | P1 | ⬜ | No reconnect flow yet |
+| UI-17 | In-world onboarding teaches movement, camera, map and social interaction one step at a time. | P0 | ✅ | Progressive controls tour + `smoke:coach` |
 
 ## 11. Safety and moderation
 
