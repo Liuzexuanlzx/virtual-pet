@@ -223,6 +223,7 @@ const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
 const FIRST_PERSON_PET_HIDE_DISTANCE = 3.2
 const FIRST_PERSON_PET_FORWARD = 4.05
 const FIRST_PERSON_PET_RIGHT = 1.65
+const PET_LOCATOR_RETURN_GRACE_MS = 2500
 const DETAILED_PLAYER_BUDGET = 6
 const DETAILED_PET_BUDGET = 10
 const PLAYER_DETAIL_RADIUS = 24
@@ -1787,6 +1788,7 @@ export class WorldScene {
     const player = this.players.get(this.localPlayerId)
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
+    if (pet.travelMode === 'exploring') this.showPetLocator(pet)
     pet.travelMode = 'returning'
     pet.returnStartedAt = Date.now()
     pet.busyUntil = 0
@@ -2409,6 +2411,9 @@ export class WorldScene {
 
   private updatePetLocator(pet: PetEntity, nowMs: number) {
     if (!pet.locator) return
+    if (pet.travelMode === 'returning' && pet.locator.visible) {
+      pet.locatorUntil = Math.max(pet.locatorUntil, nowMs + PET_LOCATOR_RETURN_GRACE_MS)
+    }
     if (nowMs >= pet.locatorUntil) {
       pet.locator.visible = false
       return
@@ -2816,6 +2821,7 @@ export class WorldScene {
       }
       const motionProfile = petMotionFor(pet.custom.species)
       const desired = pet.target
+      this.updatePetLocator(pet, nowMs)
       if (pet.isLocal && localPlayer) {
         const facing = this.petFacing.set(Math.sin(localPlayer.group.rotation.y), 0, Math.cos(localPlayer.group.rotation.y))
         const side = this.petSide.set(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
@@ -3016,7 +3022,6 @@ export class WorldScene {
         const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
         this.spawnSparkles(particlePosition, particleColor, 1)
       }
-      this.updatePetLocator(pet, nowMs)
       pet.model.position.y = 0.035
     }
   }
