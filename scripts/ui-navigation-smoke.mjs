@@ -53,7 +53,10 @@ try {
   mobile.on('console', message => { if (message.type() === 'error') errors.push(`mobile console: ${message.text()}`) })
   mobile.on('pageerror', error => errors.push(`mobile page: ${error.message}`))
   await mobile.goto(`${appUrl}/`, { waitUntil: 'networkidle' })
-  await mobile.waitForFunction(() => document.title === 'My room · Virtual Pet', null, { timeout: timeoutScale * 5000 })
+  await mobile.waitForFunction(() => !!document.querySelector('h1'), null, { timeout: timeoutScale * 10000 })
+  await mobile.waitForTimeout(250)
+  const mobileTitle = await mobile.title()
+  if (mobileTitle !== 'My room · Virtual Pet') throw new Error(`Unexpected mobile route title: ${mobileTitle}`)
 
   const mobileAudit = await mobile.evaluate(() => ({
     viewportWidth: innerWidth,
