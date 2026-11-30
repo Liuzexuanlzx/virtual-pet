@@ -1643,6 +1643,7 @@ export class WorldScene {
       this.enqueueRemoteMotion(pet, new THREE.Vector3(peer.pet.position.x, peer.pet.position.y, peer.pet.position.z))
       pet.zoneId = peer.pet.zoneId
       pet.mood = peer.pet.mood
+      // Keep the paired animation active while ordinary presence packets arrive.
       if (pet.busyUntil <= Date.now()) pet.action = peer.pet.action
       pet.wellbeing = peer.pet.wellbeing
       pet.allowPetting = peer.pet.allowPetting
