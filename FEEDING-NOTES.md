@@ -18,7 +18,7 @@ Build: `node node_modules/typescript/bin/tsc -b && node node_modules/vite/bin/vi
 
 Preview: `node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 8782`
 
-Mouth gallery: `http://localhost:3000/mouth-gallery.html` through the Vite dev server. It is excluded from the production build.
+Mouth asset lab: open `/model-lab` from Scene Lab or Help. It previews all ten runtime mouth meshes in one WebGL viewport and is covered by `npm run smoke:mouths`.
 
 Regenerate runtime assets with `npm run assets:mouths`. Set `MOUTH_FULL_EXPORT=1` only when complete external-software exports are needed.
 

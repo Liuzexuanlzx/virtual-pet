@@ -13,6 +13,10 @@ Movement is data-driven in `src/three/petMotion.ts`: Fox trots, Rabbit and Bunny
 
 The runtime loader lives in `src/three/worldAssets.ts`.
 
+## Mouth assets
+
+The ten lightweight mouth meshes in `public/models/open-mouth/*.mouth.glb` are attached to the matching Home and World companion during feeding. They contain the cavity and tongue only; opening is a vertical mesh scale rather than a jaw-bone animation. Open `/model-lab` from Scene Lab or Help to inspect each isolated runtime asset in one WebGL viewport.
+
 ## Loading
 
 - `GLTFLoader` loads each asset once and caches the parsed glTF.
@@ -82,6 +86,7 @@ Run:
 
 ```bash
 npm run validate:assets
+npm run smoke:mouths
 npm run smoke:world
 ```
 
