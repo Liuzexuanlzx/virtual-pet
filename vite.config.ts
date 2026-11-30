@@ -20,6 +20,7 @@ const sceneArchiveFiles = new Map([
   ['summer-jacaranda-station.html', 'outputs/pittura/summer-jacaranda-station.html'],
   ['autumn-maple-island.html', 'outputs/pittura/autumn-maple-island.html'],
   ['desktop-pet-room.html', 'outputs/pittura/desktop-pet-room.html'],
+  ['fluffy-mochi-studio.html', 'outputs/pittura/fluffy-mochi-studio.html'],
   ['winter-hot-spring.html', 'outputs/snow-night-hot-spring.html'],
   ['sakura-waterside-room.html', 'outputs/two_pets_place_1_sakura.html'],
 ])

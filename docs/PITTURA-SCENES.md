@@ -1,6 +1,6 @@
 # Pittura Scene Archive
 
-The `pittura-3d` and `pittura-html` branches contained the same six standalone Three.js scene files. They remain visual prototypes rather than playable runtime modules, but `/scene-lab` now exposes them through an in-app preview gallery.
+The source archives now contain seven standalone Three.js scenes. Six came from the matching `pittura-3d` and `pittura-html` branches; the fluffy-mochi studio was promoted from the course-modeling folder after its unique imports were converted to the same local runtime policy. They remain visual prototypes rather than playable runtime modules, but `/scene-lab` exposes all seven through an in-app preview gallery.
 
 ## Archived Here
 
@@ -10,8 +10,9 @@ The `pittura-3d` and `pittura-html` branches contained the same six standalone T
 | `summer-jacaranda-station.html` | Summer jacaranda station |
 | `autumn-maple-island.html` | Autumn maple pavilion island |
 | `desktop-pet-room.html` | Desktop-pet custom room |
+| `fluffy-mochi-studio.html` | Fluffy mochi pet creation studio |
 
-Open `outputs/pittura/index.html` to browse the raw source archive, or use the application route `/scene-lab` for the integrated gallery and full-screen viewer. Production builds copy all six scenes into `dist/pittura` with local Three/GSAP vendor files.
+Open `outputs/pittura/index.html` to browse the raw source archive, or use the application route `/scene-lab` for the integrated gallery and full-screen viewer. Production builds copy all seven scenes into `dist/pittura` with local Three/GSAP vendor files.
 
 The staged promotion plan is documented in [PITTURA-INTEGRATION-PLAN.md](PITTURA-INTEGRATION-PLAN.md).
 

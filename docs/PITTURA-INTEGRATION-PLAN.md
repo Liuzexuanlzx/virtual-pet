@@ -8,10 +8,10 @@ Status: implemented in the Scene Lab preview slice.
 
 Deliverables:
 
-- `/scene-lab` gallery listing all six standalone prototypes;
+- `/scene-lab` gallery listing all seven standalone prototypes;
 - `/scene-lab/:sceneId` full-screen viewer with a safe route back;
 - development URLs served from `outputs/`;
-- production build copies all six prototypes into `dist/pittura/`;
+- production build copies all seven prototypes into `dist/pittura/`;
 - scene archive integrity check and browser smoke test;
 - Help entry explaining that these are previews, not shared-world state.
 
@@ -19,8 +19,8 @@ Acceptance:
 
 - `npm run verify` passes;
 - `npm run smoke:scenes` passes;
-- six scene URLs return standalone HTML;
-- `dist/pittura` contains all six outputs;
+- seven scene URLs return standalone HTML;
+- `dist/pittura` contains all seven outputs;
 - Scene Lab works without changing Home or World state.
 
 ## Step 2: Desktop Pet Room In Home
