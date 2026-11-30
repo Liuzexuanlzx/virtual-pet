@@ -1541,8 +1541,7 @@ function ChatPanel({
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    const timer = window.setTimeout(() => inputRef.current?.focus(), 80)
-    return () => window.clearTimeout(timer)
+    inputRef.current?.focus()
   }, [])
   return (
     <section className="absolute bottom-5 left-4 z-40 flex h-[min(430px,calc(100dvh-150px))] w-[min(370px,calc(100%-32px))] flex-col overflow-hidden rounded-[24px] border border-white/55 bg-[#fbf7ed]/96 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:left-5 md:bottom-[175px]">

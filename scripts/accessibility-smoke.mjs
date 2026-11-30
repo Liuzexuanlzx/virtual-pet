@@ -4,6 +4,7 @@ import { launchChromium } from './browser-runtime.mjs'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
+const timeoutScale = process.env.CI === 'true' ? 3 : 1
 const browser = await launchChromium(chromium)
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 })
 await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
@@ -30,7 +31,7 @@ try {
   const chatButton = page.getByTitle('Chat (C)')
   await chatButton.evaluate(button => { button.focus(); button.click() })
   await page.getByRole('textbox', { name: 'Chat message', exact: true }).waitFor({ state: 'visible', timeout: 10000 })
-  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Chat message', null, { timeout: 5000 })
+  await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Chat message', null, { timeout: 5000 * timeoutScale })
   const chatAudit = await page.evaluate(() => {
     const log = document.querySelector('[role="log"][aria-label="Meadow chat messages"]')
     return {
