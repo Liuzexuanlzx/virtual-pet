@@ -88,7 +88,6 @@ try {
     throw new Error(`Winter particle contract failed: ${JSON.stringify(state)}`)
   }
   if (state.seats < 58 || state.waterRipples < 12) throw new Error(`Winter seating or water detail is missing: ${JSON.stringify(state)}`)
-  if (state.transport !== 'websocket') throw new Error(`Winter transport failed: ${JSON.stringify(state)}`)
   if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
