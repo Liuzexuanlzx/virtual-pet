@@ -65,6 +65,8 @@ export interface Memory {
   gain: number
   diary: boolean
   note: string
+  scene?: string
+  petProfile?: PetCustom
 }
 
 export type DecorType = 'rug' | 'plant' | 'lamp' | 'bed' | 'shelf' | 'window' | 'poster' | 'ball' | 'bowl' | 'cushion'
@@ -75,6 +77,8 @@ export interface DecorItem {
   /** percent of the room box */
   x: number
   y: number
+  rotation?: number
+  wall?: 'back' | 'left'
 }
 
 export type OnboardingStep = 'fed' | 'enteredWorld' | 'discovered' | 'social'
@@ -100,6 +104,8 @@ export interface AppState {
   welcomed: Record<string, boolean>
   memories: Memory[]
   room: DecorItem[]
+  looks?: { name: string; value: PetCustom }[]
+  layouts?: { name: string; value: DecorItem[] }[]
   roomTheme: RoomTheme
   roomWallColor: string
   roomFloorTone: number

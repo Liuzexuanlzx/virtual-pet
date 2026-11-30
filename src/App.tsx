@@ -1,6 +1,7 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
+import { useCarePreferences } from './lib/care-preferences'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
+import { BookOpen, CircleHelp, Globe2, Home, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
 import { AuthProvider, useAuth } from './lib/auth'
@@ -10,11 +11,16 @@ import Customize from './pages/Customize'
 import Memories from './pages/Memories'
 import SettingsPage from './pages/Settings'
 import Help from './pages/Help'
+import FocusClock from './components/FocusClock'
+import FloatingCompanion from './components/FloatingCompanion'
+import { endTrial, trialMode } from './lib/profile-storage'
 
 const World = lazy(() => import('./pages/World'))
 const SceneLab = lazy(() => import('./pages/SceneLab'))
 const SceneViewer = lazy(() => import('./pages/SceneViewer'))
 const ModelLab = lazy(() => import('./pages/ModelLab'))
+const DoodlePark = lazy(() => import('./pages/DoodlePark'))
+const ParkDate = lazy(() => import('./pages/ParkDate'))
 
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
@@ -24,7 +30,10 @@ const NAV = [
 ]
 
 function Shell() {
-  const { state, update, setDesktop } = usePet()
+  const tr = useTranslation()
+  const { language } = useCarePreferences()
+  useEffect(() => { document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en' }, [language])
+  const { state, update } = usePet()
   const { user } = useAuth()
   return (
     <div className="flex min-h-dvh bg-background">
@@ -36,7 +45,7 @@ function Shell() {
           </span>
           <span className="font-display whitespace-nowrap text-[13px] italic tracking-tight">virtual pet.</span>
         </NavLink>
-        <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-14 md:flex-col md:gap-2" aria-label="Main navigation">
+        <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-14 md:flex-col md:gap-2" aria-label={tr("Main navigation")}>
           {NAV.map(({ to, icon: Icon, label }) => (
             <NavLink key={to} to={to} end={to === '/'}
               className={({ isActive }) =>
@@ -45,15 +54,15 @@ function Shell() {
                 }`
               }>
               <Icon size={19} strokeWidth={1.7} />
-              <span className="hidden md:block">{label}</span>
+              <span className="hidden md:block">{tr(label)}</span>
             </NavLink>
           ))}
         </nav>
         <div className="mt-auto hidden flex-col gap-2 md:flex">
-          <NavLink to="/help" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label="Guide">
+          <NavLink to="/help" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label={tr("Guide")}>
             <CircleHelp size={17} strokeWidth={1.7} />
           </NavLink>
-          <NavLink to="/settings" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label="Preferences">
+          <NavLink to="/settings" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label={tr("Preferences")}>
             <Settings size={17} strokeWidth={1.7} />
           </NavLink>
         </div>
@@ -62,17 +71,14 @@ function Shell() {
       <div className="min-w-0 flex-1 pb-16 md:pb-0">
         <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b border-border/60 bg-background/85 px-5 backdrop-blur-md md:px-10">
           <p className="text-[12px] text-muted-foreground">
-            Your quiet corner <span className="mx-2 text-border">/</span> <span className="font-display text-[15px] italic text-foreground">{state.custom.name}</span>
+            {trialMode ? tr("Guest trial") : tr("Your quiet corner")} <span className="mx-2 text-border">/</span> <span className="font-display text-[15px] italic text-foreground">{state.custom.name}</span>
           </p>
           <div className="flex items-center gap-3">
             <span className="hidden items-center gap-2 text-[11px] tracking-wide text-muted-foreground sm:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-neutral-800" /> A little company, out in the world
             </span>
-            <button className={`icon-btn ${state.desktop ? 'border-clay text-clay' : ''}`} aria-pressed={state.desktop}
-              aria-label={state.desktop ? 'Hide desktop companion' : 'Keep on desktop'} title="Keep on desktop"
-              onClick={() => setDesktop(!state.desktop)}>
-              <Monitor size={16} strokeWidth={1.7} />
-            </button>
+            <FloatingCompanion />
+            {trialMode && <button className="btn-ghost" onClick={endTrial}>{tr("End trial")}</button>}
             <button className="icon-btn" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}
               onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
               {state.quiet ? <VolumeX size={16} strokeWidth={1.7} /> : <Volume2 size={16} strokeWidth={1.7} />}
@@ -86,6 +92,8 @@ function Shell() {
         <main className="mx-auto max-w-[1280px] px-5 pb-10 pt-8 md:px-10">
           <Routes>
             <Route path="/" element={<Care />} />
+            <Route path="/doodle-park" element={<Suspense fallback={<p role="status">Loading Doodle Park…</p>}><DoodlePark /></Suspense>} />
+            <Route path="/park-date" element={<Suspense fallback={<p role="status">Loading park activities…</p>}><ParkDate /></Suspense>} />
             <Route path="/customize" element={<Customize />} />
             <Route path="/park" element={<Navigate to="/world" replace />} />
             <Route path="/memories" element={<Memories />} />
@@ -94,6 +102,7 @@ function Shell() {
             <Route path="/scene-lab" element={<Suspense fallback={<SceneLoading />}><SceneLab /></Suspense>} />
             <Route path="/model-lab" element={<Suspense fallback={<LabLoading />}><ModelLab /></Suspense>} />
           </Routes>
+          <FocusClock />
           <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
             <span>{user ? 'Cloud account connected' : 'Guest save on this device · No account needed'}</span>
             <span>Virtual Pet — care, play and a shared meadow</span>
@@ -169,3 +178,4 @@ function LabLoading() {
     </div>
   )
 }
+import { useTranslation } from './lib/i18n'

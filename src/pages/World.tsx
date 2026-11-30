@@ -184,7 +184,7 @@ function useSystemReducedMotion() {
 
 function readBlocked(): string[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(BLOCK_KEY) || '[]')
+    const saved = JSON.parse(profileStorage().getItem(BLOCK_KEY) || '[]')
     return Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : []
   } catch {
     return []
@@ -201,7 +201,7 @@ export default function World() {
   const { trail, advance: advanceTrail, restart: restartTrail } = useMeadowTrail()
   const [guestSessionId] = useState(() => createUuid())
   const sessionId = user ? `account-${user.id}` : guestSessionId
-  const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
+  const [playerName, setPlayerName] = useState(() => profileStorage().getItem(NAME_KEY) || 'Mia')
   const [draftName, setDraftName] = useState(playerName)
   const [entered, setEntered] = useState(false)
   const [snapshot, setSnapshot] = useState<WorldSnapshot>({ ...EMPTY_SNAPSHOT, playerId: sessionId, petId: `pet-${sessionId}` })
@@ -220,7 +220,7 @@ export default function World() {
   const [activity, setActivity] = useState<WorldActivity>(INITIAL_ACTIVITY)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const [blockedNames, setBlockedNames] = useState<string[]>(readBlocked)
-  const [allowPetting, setAllowPetting] = useState(() => localStorage.getItem(PETTING_KEY) !== 'false')
+  const [allowPetting, setAllowPetting] = useState(() => profileStorage().getItem(PETTING_KEY) !== 'false')
   const [waypointId, setWaypointId] = useState<string | null>(null)
   const [debugOpen, setDebugOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -397,17 +397,17 @@ export default function World() {
   }, [entered, localPlayerEntity?.action, snapshot.playerRotation, snapshot.zoneId, waterLevel, waterPan, weather])
 
   useEffect(() => {
-    localStorage.setItem(NAME_KEY, playerName)
+    profileStorage().setItem(NAME_KEY, playerName)
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [playerName])
 
   useEffect(() => {
-    localStorage.setItem(BLOCK_KEY, JSON.stringify(blockedNames))
+    profileStorage().setItem(BLOCK_KEY, JSON.stringify(blockedNames))
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [blockedNames])
 
   useEffect(() => {
-    localStorage.setItem(PETTING_KEY, String(allowPetting))
+    profileStorage().setItem(PETTING_KEY, String(allowPetting))
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [allowPetting])
 
@@ -718,6 +718,8 @@ export default function World() {
         id: createUuid(),
         when: new Date().toISOString(),
         activity: 'Shared play in Sunny Meadow',
+        scene: currentZone.name,
+        petProfile: structuredClone(state.custom),
         friend: selected.ownerName ?? 'A meadow friend',
         petName: state.custom.name,
         gain: 5,
@@ -1803,3 +1805,4 @@ function MobileControl({ label, code, accent = false, children }: { label: strin
     </button>
   )
 }
+import { profileStorage } from '../lib/profile-storage'

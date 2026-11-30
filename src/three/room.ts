@@ -71,16 +71,18 @@ const posterTexture = () => canvasTexture((g, s) => {
 })
 
 /** percent position → world position. floor: x→left/right, y→back/front; wall: x→left/right, y→height */
-function toWorld(type: DecorType, x: number, y: number): THREE.Vector3 {
+function toWorld(type: DecorType, x: number, y: number, wall?: DecorItem['wall']): THREE.Vector3 {
   const wx = (x / 100 - 0.5) * 3.4
   if (WALL_TYPES.includes(type)) {
+    if (wall === 'left') return V3(ROOM.leftX + 0.045, 0.55 + (1 - y / 100) * 1.75, ROOM.backZ + 0.35 + x / 100 * 2.5)
     return V3(wx, 0.55 + (1 - y / 100) * 1.75, ROOM.backZ + 0.045)
   }
   return V3(wx, 0, (y / 100 - 0.5) * 2.2 + 0.1)
 }
 
-function toPercent(type: DecorType, p: THREE.Vector3): { x: number; y: number } {
-  const x = Math.max(4, Math.min(90, (p.x / 3.4 + 0.5) * 100))
+function toPercent(type: DecorType, p: THREE.Vector3, wall?: DecorItem['wall']): { x: number; y: number } {
+  const horizontal = wall === 'left' ? (p.z - ROOM.backZ - 0.35) / 2.5 : p.x / 3.4 + 0.5
+  const x = Math.max(4, Math.min(90, horizontal * 100))
   if (WALL_TYPES.includes(type)) {
     const y = Math.max(8, Math.min(85, (1 - (p.y - 0.55) / 1.75) * 100))
     return { x, y }
@@ -277,6 +279,20 @@ export class RoomScene {
   onDecorSelect: ((id: string | null) => void) | null = null
 
   private canvas: HTMLCanvasElement
+  private ambientBrightness = 1
+  private leftWallPlane = new THREE.Plane(V3(1, 0, 0), -ROOM.leftX - 0.045)
+
+  setEnvironment(brightness: number, lightweight: boolean) {
+    this.ambientBrightness = brightness
+    this.lightsDirty = true
+    this.renderer.shadowMap.enabled = !lightweight
+    this.renderer.setPixelRatio(lightweight ? 1 : Math.min(window.devicePixelRatio, navigator.webdriver ? 1 : 2))
+  }
+
+  captureFrame(callback: (canvas: HTMLCanvasElement) => void) {
+    this.renderer.render(this.scene, this.camera)
+    callback(this.canvas)
+  }
 
   constructor(canvas: HTMLCanvasElement, options: RoomSceneOptions = {}) {
     this.canvas = canvas
@@ -411,7 +427,7 @@ export class RoomScene {
     this.camera.lookAt(0.1, 0.72, -0.35)
   }
 
-  setCustom(custom: PetCustom) {
+  setCustom(custom: PetCustom, onLoadError?: () => void) {
     const prevPos = this.rig?.root.userData.accessoryPos
     if (this.rig) {
       this.rig.root.removeFromParent()
@@ -420,6 +436,7 @@ export class RoomScene {
     disposeRig(this.restBase)
     this.restBase.clear()
     this.rig = buildPetRig(custom)
+    this.rig.root.userData.onLoadError = onLoadError
     prepareMouth(this.rig)
     this.rig.root.position.set(0, 0, 0)
     this.rig.root.rotation.y = (this.rig.defaultRotationY ?? 0.12) - 0.27
@@ -444,7 +461,10 @@ export class RoomScene {
       const g = buildFurniture(it.type, withLight)
       g.userData.decorId = it.id
       g.userData.decorType = it.type
-      g.position.copy(toWorld(it.type, it.x, it.y))
+      g.userData.wall = it.wall
+      g.position.copy(toWorld(it.type, it.x, it.y, it.wall))
+      g.rotation.y = it.wall === 'left' && WALL_TYPES.includes(it.type) ? Math.PI / 2 : 0
+      g.rotateOnAxis(V3(0, WALL_TYPES.includes(it.type) ? 0 : 1, WALL_TYPES.includes(it.type) ? 1 : 0), THREE.MathUtils.degToRad(it.rotation ?? 0))
       this.furniture.add(g)
     }
     this.updateHighlight()
@@ -467,8 +487,9 @@ export class RoomScene {
     this.highlight.visible = true
     this.highlight.position.copy(g.position)
     if (wall) {
-      this.highlight.rotation.set(0, 0, 0)
-      this.highlight.position.z = g.position.z + 0.03
+      this.highlight.rotation.copy(g.rotation)
+      if (g.userData.wall === 'left') this.highlight.position.x += 0.03
+      else this.highlight.position.z += 0.03
     } else {
       this.highlight.rotation.set(-Math.PI / 2, 0, 0)
       this.highlight.position.y = 0.02
@@ -480,15 +501,15 @@ export class RoomScene {
     return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
   }
 
-  private decorPositionFree(type: DecorType, x: number, y: number, exceptId: string | null) {
-    const next = toWorld(type, x, y)
+  private decorPositionFree(type: DecorType, x: number, y: number, exceptId: string | null, wall?: DecorItem['wall']) {
+    const next = toWorld(type, x, y, wall)
     const isWall = WALL_TYPES.includes(type)
     for (const child of this.furniture.children) {
       if (!child.userData.decorId || child.userData.decorId === exceptId) continue
       const otherType = child.userData.decorType as DecorType
       if (WALL_TYPES.includes(otherType) !== isWall) continue
       const distance = isWall
-        ? Math.hypot(child.position.x - next.x, child.position.y - next.y)
+        ? Math.hypot(child.position.x - next.x, child.position.y - next.y, child.position.z - next.z)
         : Math.hypot(child.position.x - next.x, child.position.z - next.z)
       if (distance < (isWall ? 0.34 : 0.38)) return false
     }
@@ -542,11 +563,12 @@ export class RoomScene {
         const type = g.userData.decorType as DecorType
         this.raycaster.setFromCamera(n, this.camera)
         const pt = new THREE.Vector3()
-        const plane = WALL_TYPES.includes(type) ? this.wallPlane : this.floorPlane
+        const wall = g.userData.wall as DecorItem['wall']
+        const plane = WALL_TYPES.includes(type) ? (wall === 'left' ? this.leftWallPlane : this.wallPlane) : this.floorPlane
         if (this.raycaster.ray.intersectPlane(plane, pt)) {
-          const { x, y } = toPercent(type, pt)
-          if (!this.decorPositionFree(type, x, y, g.userData.decorId as string)) return
-          g.position.copy(toWorld(type, x, y))
+          const { x, y } = toPercent(type, pt, wall)
+          if (!this.decorPositionFree(type, x, y, g.userData.decorId as string, wall)) return
+          g.position.copy(toWorld(type, x, y, wall))
           this.updateHighlight()
           this.pendingDecorMove = { id: g.userData.decorId, x, y }
         }
@@ -649,7 +671,7 @@ export class RoomScene {
     } else if (this.restProgress === this.lastLightRestProgress) {
       return
     }
-    const brightness = 1 - this.restProgress * .78
+    const brightness = this.ambientBrightness * (1 - this.restProgress * .78)
     for (const [light, intensity] of this.roomLights) light.intensity = intensity * brightness
     this.lastLightRestProgress = this.restProgress
   }

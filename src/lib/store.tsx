@@ -33,7 +33,7 @@ const hex = (value: unknown, fallback: string) => typeof value === 'string' && /
 
 const storedArray = (key: string): unknown[] => {
   try {
-    const value = JSON.parse(localStorage.getItem(key) || '[]')
+    const value = JSON.parse(profileStorage().getItem(key) || '[]')
     return Array.isArray(value) ? value : []
   } catch {
     return []
@@ -73,10 +73,10 @@ export interface CloudSyncState {
 
 function readCloudWorld(): CloudWorld {
   const rawName = (() => {
-    try { return localStorage.getItem(WORLD_PLAYER_NAME_KEY) || '' } catch { return '' }
+    try { return profileStorage().getItem(WORLD_PLAYER_NAME_KEY) || '' } catch { return '' }
   })()
   const rawPetting = (() => {
-    try { return localStorage.getItem(WORLD_ALLOW_PETTING_KEY) !== 'false' } catch { return true }
+    try { return profileStorage().getItem(WORLD_ALLOW_PETTING_KEY) !== 'false' } catch { return true }
   })()
   return {
     discovery: storedArray(WORLD_DISCOVERY_KEY).filter((value): value is string => typeof value === 'string').slice(0, 100),
@@ -90,11 +90,11 @@ function readCloudWorld(): CloudWorld {
 function writeCloudWorld(world: CloudWorld | null) {
   if (!world) return
   try {
-    localStorage.setItem(WORLD_DISCOVERY_KEY, JSON.stringify(world.discovery.slice(0, 100)))
-    localStorage.setItem(WORLD_BLOCKED_PLAYERS_KEY, JSON.stringify(world.blockedPlayers.slice(0, 100)))
-    if (world.playerName) localStorage.setItem(WORLD_PLAYER_NAME_KEY, world.playerName.slice(0, 18))
-    localStorage.setItem(WORLD_ALLOW_PETTING_KEY, String(world.allowPetting !== false))
-    if (world.meadowTrail) localStorage.setItem(WORLD_MEADOW_TRAIL_KEY, JSON.stringify(normalizeMeadowTrailState(world.meadowTrail)))
+    profileStorage().setItem(WORLD_DISCOVERY_KEY, JSON.stringify(world.discovery.slice(0, 100)))
+    profileStorage().setItem(WORLD_BLOCKED_PLAYERS_KEY, JSON.stringify(world.blockedPlayers.slice(0, 100)))
+    if (world.playerName) profileStorage().setItem(WORLD_PLAYER_NAME_KEY, world.playerName.slice(0, 18))
+    profileStorage().setItem(WORLD_ALLOW_PETTING_KEY, String(world.allowPetting !== false))
+    if (world.meadowTrail) profileStorage().setItem(WORLD_MEADOW_TRAIL_KEY, JSON.stringify(normalizeMeadowTrailState(world.meadowTrail)))
     window.dispatchEvent(new Event('virtual-pet:world-discovery'))
     window.dispatchEvent(new Event('virtual-pet:meadow-trail'))
     window.dispatchEvent(new Event(WORLD_SYNC_EVENT))
@@ -154,6 +154,8 @@ function normalizeState(raw: unknown): AppState {
     type: (item as DecorItem).type,
     x: clampPercent((item as DecorItem).x, 50),
     y: clampPercent((item as DecorItem).y, 50),
+    rotation: typeof (item as DecorItem).rotation === 'number' ? Math.max(-180, Math.min(180, (item as DecorItem).rotation!)) : undefined,
+    wall: (item as DecorItem).wall === 'left' ? 'left' as const : undefined,
   })) : structuredClone(base.room)
   const rawOnboarding = saved.onboarding && typeof saved.onboarding === 'object' ? saved.onboarding as Record<string, unknown> : {}
   return {
@@ -162,7 +164,7 @@ function normalizeState(raw: unknown): AppState {
     fullness: clampPercent(saved.fullness, base.fullness),
     energy: clampPercent(saved.energy, base.energy),
     sleeping: saved.sleeping === true,
-    lastFedAt: normalizeLastFedAt(saved.lastFedAt),
+    lastFedAt: normalizeLastFedAt(typeof saved.lastFedAt === 'string' ? Date.parse(saved.lastFedAt) : saved.lastFedAt),
     custom: {
       ...base.custom,
       name: typeof rawCustom.name === 'string' && rawCustom.name.trim() ? rawCustom.name.trim().slice(0, 24) : base.custom.name,
@@ -182,6 +184,8 @@ function normalizeState(raw: unknown): AppState {
     welcomed,
     memories,
     room,
+    looks: normalizePresets(saved.looks, value => normalizeState({ custom: value }).custom),
+    layouts: normalizePresets(saved.layouts, value => normalizeState({ room: value }).room),
     roomTheme: saved.roomTheme === 'studio' ? 'studio' : 'cozy',
     roomWallColor: typeof saved.roomWallColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.roomWallColor) ? saved.roomWallColor : base.roomWallColor,
     roomFloorTone: Number.isFinite(Number(saved.roomFloorTone)) ? Math.max(0, Math.min(4, Math.round(Number(saved.roomFloorTone)))) : base.roomFloorTone,
@@ -189,7 +193,8 @@ function normalizeState(raw: unknown): AppState {
     quiet: saved.quiet === true,
     motion: saved.motion === true,
     onboarding: {
-      fed: rawOnboarding.fed === true,
+      fed: rawOnboarding.fed === true || (saved.onboarding === undefined && saved.fullness !== base.fullness &&
+        (typeof saved.lastFedAt === 'number' || typeof saved.lastFedAt === 'string')),
       enteredWorld: rawOnboarding.enteredWorld === true,
       discovered: rawOnboarding.discovered === true,
       social: rawOnboarding.social === true,
@@ -199,6 +204,32 @@ function normalizeState(raw: unknown): AppState {
       ? saved.renderQuality as RenderQuality
       : 'auto',
   }
+}
+
+function normalizePresets<T>(raw: unknown, normalize: (value: unknown) => T) {
+  if (!Array.isArray(raw)) return undefined
+  const presets = new Map<string, T>()
+  for (const item of raw.slice(0, 12)) {
+    if (!item || typeof item.name !== 'string' || !item.name.trim() || !item.value || typeof item.value !== 'object') continue
+    presets.set(item.name.trim().slice(0, 40), normalize(item.value))
+  }
+  return [...presets].map(([name, value]) => ({ name, value }))
+}
+
+function parseImportedSave(text: string) {
+  const parsed: unknown = JSON.parse(text)
+  if (!parsed || typeof parsed !== 'object') throw new Error('Invalid save file.')
+  const data = parsed as Record<string, unknown>
+  if (data.format === EXPORT_FORMAT && data.version !== EXPORT_VERSION) throw new Error(`Unsupported save version: ${String(data.version)}`)
+  if (data.format !== undefined && data.format !== EXPORT_FORMAT && data.format !== 'momo-studio') throw new Error('Unrecognized save format.')
+  const raw = data.format === undefined ? data : data.state
+  if (!raw || typeof raw !== 'object') throw new Error('Invalid save file.')
+  const state = raw as Record<string, unknown>
+  if (state.version !== 4 || !state.custom || typeof state.custom !== 'object' || typeof (state.custom as Record<string, unknown>).name !== 'string' ||
+      !Array.isArray(state.room) || !Array.isArray(state.memories) || typeof state.fullness !== 'number' || typeof state.energy !== 'number') {
+    throw new Error('This file is missing required companion save data.')
+  }
+  return { state, world: data.format === EXPORT_FORMAT ? data.world : undefined }
 }
 
 const initial = (): AppState => ({
@@ -234,7 +265,7 @@ const initial = (): AppState => ({
 
 function load(): AppState {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || 'null')
+    const saved = JSON.parse(profileStorage().getItem(KEY) || profileStorage().getItem(LEGACY_KEY) || 'null')
     if (!saved) return initial()
     if (saved.version === 4) return normalizeState(saved)
     if (saved.version === 3) {
@@ -278,12 +309,15 @@ function load(): AppState {
 
 export interface Store {
   state: AppState
+  customDraft: PetCustom | null
+  setCustomDraft: (draft: PetCustom | null) => void
   update: (fn: (s: AppState) => AppState) => void
   feed: (gain: number) => void
   rest: () => void
   saveCustom: (c: PetCustom) => void
   reset: () => void
   exportSave: () => string
+  validateSave: (text: string) => void
   importSave: (text: string) => void
   deleteSave: () => void
   completeOnboardingStep: (step: OnboardingStep) => void
@@ -306,6 +340,7 @@ const Ctx = createContext<Store | null>(null)
 export function PetProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, user, csrfToken } = useAuth()
   const [state, setState] = useState<AppState>(load)
+  const [customDraft, setCustomDraft] = useState<PetCustom | null>(null)
   const [cloud, setCloud] = useState<CloudSyncState>({ status: 'guest', revision: 0, lastSyncedAt: null, error: '' })
   const stateRef = useRef(state)
   const cloudReadyRef = useRef(false)
@@ -315,12 +350,12 @@ export function PetProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     stateRef.current = state
-    try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
+    try { profileStorage().setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 
   useEffect(() => {
     const sync = (event: StorageEvent) => {
-      if (event.key !== KEY) return
+      if (event.key !== KEY || event.storageArea !== profileStorage()) return
       if (!event.newValue) {
         setState(initial())
         return
@@ -347,7 +382,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409) {
         try {
-          localStorage.setItem(`${KEY}-cloud-conflict-${Date.now()}`, JSON.stringify({ state: snapshot, world }))
+          profileStorage().setItem(`${KEY}-cloud-conflict-${Date.now()}`, JSON.stringify({ state: snapshot, world }))
         } catch { /* keep the UI usable if storage is full */ }
         setCloud(current => ({ ...current, status: 'conflict', error: caught.message }))
         toast.error('Cloud save changed on another device. A local conflict backup was kept.')
@@ -394,7 +429,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
       cloudRevisionRef.current = remote.revision
       lastCloudFingerprintRef.current = JSON.stringify({ state: next, world })
       cloudReadyRef.current = true
-      localStorage.setItem(KEY, JSON.stringify(next))
+      profileStorage().setItem(KEY, JSON.stringify(next))
       writeCloudWorld(world)
       setState(next)
       setCloud({ status: 'synced', revision: remote.revision, lastSyncedAt: remote.updatedAt, error: '' })
@@ -442,7 +477,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
         cloudReadyRef.current = true
         cloudRevisionRef.current = remote.revision
         lastCloudFingerprintRef.current = JSON.stringify({ state: next, world })
-        localStorage.setItem(KEY, JSON.stringify(next))
+        profileStorage().setItem(KEY, JSON.stringify(next))
         writeCloudWorld(world)
         setState(next)
         setCloud({ status: 'synced', revision: remote.revision, lastSyncedAt: remote.updatedAt, error: '' })
@@ -500,6 +535,8 @@ export function PetProvider({ children }: { children: ReactNode }) {
 
   const store = useMemo<Store>(() => ({
     state,
+    customDraft,
+    setCustomDraft,
     update,
     cloud,
     saveCloudNow,
@@ -511,11 +548,15 @@ export function PetProvider({ children }: { children: ReactNode }) {
       return finishOnboarding(s)
     }),
     rest: () => update(s => { s.energy = Math.min(100, s.energy + 20); return s }),
-    saveCustom: (c) => update(s => { s.custom = structuredClone(c); return s }),
+    saveCustom: (c) => {
+      setCustomDraft(null)
+      update(s => { s.custom = structuredClone(c); return s })
+    },
     reset: () => {
-      localStorage.removeItem(KEY)
-      localStorage.removeItem(LEGACY_KEY)
+      profileStorage().removeItem(KEY)
+      profileStorage().removeItem(LEGACY_KEY)
       setState(initial())
+      setCustomDraft(null)
     },
     exportSave: () => JSON.stringify({
       format: EXPORT_FORMAT,
@@ -524,15 +565,13 @@ export function PetProvider({ children }: { children: ReactNode }) {
       state,
       world: readCloudWorld(),
     }, null, 2),
+    validateSave: text => { parseImportedSave(text) },
     importSave: (text) => {
-      const parsed = JSON.parse(text) as unknown
-      const envelope = parsed && typeof parsed === 'object' && (parsed as Record<string, unknown>).format === EXPORT_FORMAT
-        ? parsed as { version?: unknown; state?: unknown; world?: unknown }
-        : null
-      if (envelope && envelope.version !== EXPORT_VERSION) throw new Error(`Unsupported save version: ${String(envelope.version)}`)
-      const next = normalizeState(envelope ? envelope.state : parsed)
-      if (envelope?.world && typeof envelope.world === 'object') {
-        const world = envelope.world as Record<string, unknown>
+      const imported = parseImportedSave(text)
+      const next = normalizeState(imported.state)
+      profileStorage().setItem(KEY, JSON.stringify(next))
+      if (imported.world && typeof imported.world === 'object') {
+        const world = imported.world as Record<string, unknown>
         writeCloudWorld({
           discovery: Array.isArray(world.discovery) ? world.discovery.filter(id => typeof id === 'string').slice(0, 100) : [],
           blockedPlayers: Array.isArray(world.blockedPlayers) ? world.blockedPlayers.filter(name => typeof name === 'string').slice(0, 100) : [],
@@ -543,13 +582,14 @@ export function PetProvider({ children }: { children: ReactNode }) {
             : null,
         })
       }
-      localStorage.setItem(KEY, JSON.stringify(next))
       setState(next)
+      setCustomDraft(null)
     },
     deleteSave: () => {
-      localStorage.removeItem(KEY)
-      localStorage.removeItem(LEGACY_KEY)
+      profileStorage().removeItem(KEY)
+      profileStorage().removeItem(LEGACY_KEY)
       setState(initial())
+      setCustomDraft(null)
     },
     completeOnboardingStep: (step) => update(s => {
       s.onboarding[step] = true
@@ -587,7 +627,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
     }),
     removeDecor: (id) => update(s => { s.room = s.room.filter(r => r.id !== id); return s }),
     setDesktop: (on) => update(s => { s.desktop = on; return s }),
-  }), [cloud, forceSaveCloud, restoreCloudSave, saveCloudNow, state, update])
+  }), [cloud, customDraft, forceSaveCloud, restoreCloudSave, saveCloudNow, state, update])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }
@@ -597,3 +637,4 @@ export function usePet(): Store {
   if (!s) throw new Error('usePet outside provider')
   return s
 }
+import { profileStorage } from './profile-storage'
