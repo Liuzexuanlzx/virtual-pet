@@ -277,8 +277,11 @@ export default function Customize() {
                   className={`relative rounded-2xl border p-2.5 pb-2 text-[11px] transition-all duration-150 ${draft.accessory === a ? 'border-primary bg-secondary/70 shadow-inner' : 'border-border bg-card hover:border-neutral-400'}`}
                   onClick={() => pickAccessory(a)}>
                   {draft.accessory === a && <Check size={12} className="absolute right-2 top-2" />}
-                  <div className="relative mx-auto h-[72px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#fafafa_0%,#e6e6e2_100%)]">
-                    <PetCanvas custom={{ ...draft, accessory: a, accessoryColor: draft.accessory === a ? draft.accessoryColor : ACCESSORY_DEFAULT_COLOR[a], accessoryPos: accessoryPositionFor(draft.species, a) }} mode="still" className="absolute inset-0" />
+                  <div className="relative mx-auto h-[72px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#fafafa_0%,#e6e6e2_100%)]" aria-hidden="true">
+                    <span className="absolute bottom-2 left-1/2 h-7 w-12 -translate-x-1/2 rounded-[45%] shadow-inner" style={{ background: draft.color }} />
+                    <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded-full border border-white/80 bg-white/80 px-2 py-1 text-[9px] font-semibold text-neutral-600 shadow-sm">{a}</span>
+                    <span className="absolute left-[28%] top-8 h-2 w-2 rounded-full bg-neutral-800" />
+                    <span className="absolute right-[28%] top-8 h-2 w-2 rounded-full bg-neutral-800" />
                   </div>
                   <span className="mt-1 block">{a}</span>
                 </button>

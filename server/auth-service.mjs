@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
 import { SaveConflictError } from './auth-store.mjs'
 
 const SESSION_COOKIE = 'vp_session'
@@ -194,6 +194,7 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
     saveWrites: 0,
     saveConflicts: 0,
     accountDeletes: 0,
+    reportsReceived: 0,
     wsTickets: 0,
     rejectedOrigins: 0,
   }
@@ -540,6 +541,27 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
         telemetry.accountDeletes += 1
         res.setHeader('set-cookie', expiredSessionCookie())
         sendJson(res, 200, { ok: true, deleted: true })
+        return true
+      }
+
+      if (pathname === '/api/reports' && req.method === 'POST') {
+        const { session, user } = await requireAccount(req)
+        requireCsrf(req, session)
+        const body = await readBody(req, MAX_AUTH_BODY_BYTES)
+        const targetName = String(body?.targetName || '').trim().slice(0, 80)
+        const zoneId = String(body?.zoneId || '').trim().slice(0, 64)
+        const reason = String(body?.reason || '').trim().slice(0, 240)
+        if (!targetName || !reason) throw new HttpError(400, 'invalid-report', 'A target and reason are required.')
+        const reportId = randomUUID()
+        await store.audit(user.id, 'player-report', {
+          reportId,
+          targetName,
+          zoneId,
+          reason,
+          receivedAt: Date.now(),
+        })
+        telemetry.reportsReceived += 1
+        sendJson(res, 201, { ok: true, reportId })
         return true
       }
 

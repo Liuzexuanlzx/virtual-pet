@@ -43,6 +43,8 @@ The browser keeps a local guest save. After sign-in:
 
 Cloud saves contain only the pet state and the world data needed by the product: field notes, Meadow Trail progress, blocked display names, guest nickname, and petting permission. Chat bodies, OAuth tokens, session tokens, and passwords are not stored in the save.
 
+Signed-in player reports are stored separately as bounded moderation audit evidence: reporter account ID, target display name, zone, reason, timestamp, and a generated report ID. Chat bodies are not copied into that evidence.
+
 ## Session And WebSocket Flow
 
 ```text

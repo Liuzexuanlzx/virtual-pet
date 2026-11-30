@@ -65,6 +65,13 @@ export async function downloadAccountExport(): Promise<{ blob: Blob; filename: s
   }
 }
 
+export async function submitPlayerReport(
+  report: { targetName: string; zoneId: string; reason: string },
+  csrfToken: string,
+): Promise<{ ok: boolean; reportId: string }> {
+  return apiJson('/api/reports', 'POST', report, csrfToken)
+}
+
 export function apiBaseUrl() {
   return apiBase
 }

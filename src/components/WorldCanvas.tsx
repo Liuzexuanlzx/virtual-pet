@@ -153,12 +153,12 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   }), [])
 
   return (
-    <div ref={boxRef} className="absolute inset-0">
+    <div ref={boxRef} className="absolute inset-0" data-webgl-viewport="world">
       <canvas
         ref={canvasRef}
         tabIndex={0}
         aria-label={`${playerName} exploring the shared Virtual Pet meadow with ${petCustom.name}`}
-        className="h-full w-full cursor-crosshair touch-none select-none outline-none"
+      className="h-full w-full cursor-crosshair touch-none select-none outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-5px] focus-visible:outline-[#f0c57d]"
         data-testid="world-canvas"
       />
       {unsupported && (

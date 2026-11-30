@@ -37,13 +37,13 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import PetCanvas from '../components/PetCanvas'
-import PlayBackdrop from '../components/PlayBackdrop'
 import WorldCanvas, { type WorldCanvasHandle } from '../components/WorldCanvas'
 import WorldMap, { WorldMiniMap } from '../components/WorldMap'
 import MeadowTrailCard from '../components/MeadowTrailCard'
 import { usePet } from '../lib/store'
 import { createUuid } from '../lib/uuid'
 import { useAuth } from '../lib/auth'
+import { submitPlayerReport } from '../lib/api'
 import type { Memory, PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
@@ -162,6 +162,18 @@ function systemMessage(text: string): ChatMessage {
   return createChatMessage('world', 'Sunny Meadow', text, 'system', 'meadow')
 }
 
+function useSystemReducedMotion() {
+  const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setReduced(preference.matches)
+    sync()
+    preference.addEventListener('change', sync)
+    return () => preference.removeEventListener('change', sync)
+  }, [])
+  return reduced
+}
+
 function readBlocked(): string[] {
   try {
     const saved = JSON.parse(localStorage.getItem(BLOCK_KEY) || '[]')
@@ -173,8 +185,9 @@ function readBlocked(): string[] {
 
 export default function World() {
   const nav = useNavigate()
+  const systemReducedMotion = useSystemReducedMotion()
   const { state, addMemory, update, completeOnboardingStep } = usePet()
-  const { user, getWsTicket, authRequiredForWorld } = useAuth()
+  const { user, csrfToken, getWsTicket, authRequiredForWorld } = useAuth()
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
   const { trail, advance: advanceTrail, restart: restartTrail } = useMeadowTrail()
@@ -483,8 +496,8 @@ export default function World() {
   }, [entered])
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-  }, [messages, chatOpen, chatTab])
+    chatEndRef.current?.scrollIntoView({ behavior: state.motion || state.quiet || systemReducedMotion ? 'auto' : 'smooth', block: 'nearest' })
+  }, [messages, chatOpen, chatTab, state.motion, state.quiet, systemReducedMotion])
 
   useEffect(() => {
     if (!entered) return
@@ -700,9 +713,21 @@ export default function World() {
     if (selected?.ownerName === name || selected?.name === name) setSelected(null)
   }
 
-  function reportPlayer(name: string) {
-    setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}. No external service is contacted in this prototype.`)])
-    toast('Report saved locally for the course demo.')
+  async function reportPlayer(name: string) {
+    if (!name || name === playerName) return
+    if (!user || !csrfToken) {
+      setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}. Sign in to submit an account-backed report for review.`)])
+      toast('Report saved locally. Sign in to submit it for review.')
+      return
+    }
+    try {
+      await submitPlayerReport({ targetName: name, zoneId: snapshot.zoneId, reason: 'Player report from in-world selection' }, csrfToken)
+      setMessages(current => [...current.slice(-49), systemMessage(`A report about ${name} was submitted for review.`)])
+      toast('Report submitted for review.')
+    } catch {
+      setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}; the server report could not be submitted.`)])
+      toast.error('Report saved locally, but the server report failed.')
+    }
   }
 
   function startFetchChallenge() {
@@ -792,7 +817,7 @@ export default function World() {
         playerColor={playerColor(playerName)}
         petCustom={state.custom}
         petWellbeing={wellbeing}
-        reduced={state.motion || state.quiet}
+        reduced={state.motion || state.quiet || systemReducedMotion}
         renderQuality={state.renderQuality}
         viewMode={viewMode}
         remotePeers={visiblePeers}
@@ -1130,7 +1155,11 @@ function EntryScreen({
 }) {
   return (
     <div className="relative min-h-dvh overflow-hidden bg-[#173d34] text-[#f8f2e6]">
-      <div className="absolute inset-0 opacity-80"><PlayBackdrop place="garden" /></div>
+      <div className="absolute inset-0 overflow-hidden bg-[radial-gradient(120%_85%_at_72%_18%,#f1dcae_0%,#aac6a6_38%,#4f7865_72%,#173d34_100%)]" aria-hidden="true">
+        <div className="absolute -right-[8%] top-[12%] h-[42vw] w-[42vw] rounded-full bg-[#fff0ba]/25 blur-3xl" />
+        <div className="absolute left-[8%] top-[18%] h-24 w-[42%] rounded-[50%] bg-white/20 blur-2xl" />
+        <div className="absolute bottom-0 left-0 right-0 h-[38%] bg-[linear-gradient(180deg,rgba(77,119,91,0),#315e50_78%)]" />
+      </div>
       <div className="absolute inset-0 bg-[linear-gradient(110deg,rgba(18,52,44,.97)_0%,rgba(18,52,44,.84)_46%,rgba(18,52,44,.24)_100%)]" />
       <div className="relative mx-auto grid min-h-dvh max-w-[1280px] items-center gap-10 px-6 py-12 lg:grid-cols-[1.05fr_.95fr] lg:px-12">
         <div className="max-w-[560px]">
@@ -1397,7 +1426,7 @@ function ChatPanel({
           <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e8e2d6]" onClick={onClose} aria-label="Close chat"><X size={14} /></button>
         </div>
       </header>
-      <div className="min-h-0 flex-1 space-y-2 overflow-auto px-3.5 py-3">
+      <div className="min-h-0 flex-1 space-y-2 overflow-auto px-3.5 py-3" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Meadow chat messages">
         {messages.length === 0 && <p className="mt-10 text-center text-[11px] text-[#8b938c]">No messages here yet. Say hello to the meadow.</p>}
         {messages.map(message => message.channel === 'system' ? (
           <div key={message.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-[#e9e8de] px-3 py-1.5 text-center text-[9.5px] leading-relaxed text-[#727e77]">{message.text}</div>
@@ -1405,10 +1434,10 @@ function ChatPanel({
           <article key={message.id} className="group rounded-2xl border border-[#e5ded1] bg-white/65 px-3 py-2">
             <div className="flex items-center justify-between gap-2">
               <strong className="text-[10.5px] text-[#2d4f43]">{message.fromName}</strong>
-              <span className="flex items-center gap-1 text-[8.5px] text-[#9aa19b]">
+              <span className="flex items-center gap-1 text-[8.5px] text-[#65746d]">
                 {new Date(message.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                 {message.fromName !== 'You' && (
-                  <button className="invisible rounded p-0.5 hover:bg-[#ece4d8] group-hover:visible" onClick={() => onBlock(message.fromName)} title={`Hide ${message.fromName}`}><Ban size={10} /></button>
+                  <button className="rounded p-0.5 text-[#5c6d65] opacity-80 hover:bg-[#ece4d8] focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" onClick={() => onBlock(message.fromName)} title={`Hide ${message.fromName}`} aria-label={`Hide ${message.fromName}`}><Ban size={10} /></button>
                 )}
               </span>
             </div>
@@ -1424,7 +1453,7 @@ function ChatPanel({
           ))}
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-[#d9d1c4] bg-white/75 p-1.5 pl-3">
-          <input value={value} maxLength={100} onChange={event => onValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') onSend() }} className="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-[#a5aca6]" placeholder={`Message the ${tab}`} aria-label="Chat message" />
+          <input value={value} maxLength={100} onChange={event => onValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') onSend() }} className="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-[#6d7a73]" placeholder={`Message the ${tab}`} aria-label="Chat message" />
           <button className="grid h-8 w-8 place-items-center rounded-full bg-[#214d43] text-white disabled:opacity-40" disabled={!value.trim()} onClick={onSend} aria-label="Send message"><Send size={13} /></button>
         </div>
       </div>

@@ -71,9 +71,9 @@ export default function RoomCanvas({ custom, room, mood = 'happy', reduced = fal
   useEffect(() => { if (!decorating) scene.current?.select(null) }, [decorating])
 
   return (
-    <div ref={box} className={className} role="img" aria-label={label ?? `${custom.name}'s little room`} data-testid="room-canvas" data-room-theme={theme}>
+    <div ref={box} className={className} role="img" aria-label={label ?? `${custom.name}'s little room`} data-testid="room-canvas" data-room-theme={theme} data-webgl-viewport="room">
       <div ref={fallbackRef} hidden className="absolute inset-0 grid place-items-center bg-[#e9e3d7] p-4 text-center text-[11px] text-[#52645c]">3D room unavailable on this browser.</div>
-      <canvas ref={ref} className={`h-full w-full outline-none  ${decorating ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`} />
+      <canvas ref={ref} className={`h-full w-full outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-5px] focus-visible:outline-neutral-800 ${decorating ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`} />
     </div>
   )
 }

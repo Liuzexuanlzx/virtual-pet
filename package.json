@@ -40,7 +40,9 @@
     "check:hygiene": "node scripts/check-repo-hygiene.mjs",
     "check:compression": "node scripts/optimize-models.mjs --check",
     "check:payload": "node scripts/check-payload-budget.mjs",
-    "verify": "npm run check:english && npm run lint && npm run check:data && npm run check:hunger && npm run check:hygiene && npm run check:compression && npm run build && npm run check:scenes && npm run validate:assets && npm run check:payload",
+    "check:runtime": "node scripts/check-playable-runtime.mjs",
+    "smoke:ws-policy": "node scripts/ws-policy-smoke.mjs",
+    "verify": "npm run check:english && npm run lint && npm run check:data && npm run check:hunger && npm run check:hygiene && npm run check:compression && npm run build && npm run check:scenes && npm run check:runtime && npm run smoke:ws-policy && npm run validate:assets && npm run check:payload",
     "check:data": "node scripts/check-world-data.mjs",
     "dev:world:lan": "node scripts/dev-all.mjs --lan",
     "smoke:mobile": "node scripts/mobile-smoke.mjs",
@@ -51,12 +53,15 @@
     "smoke:spring": "node scripts/spring-art-studio-smoke.mjs",
     "smoke:autumn": "node scripts/autumn-maple-smoke.mjs",
     "smoke:winter": "node scripts/winter-hot-spring-smoke.mjs",
-    "smoke:sakura": "node scripts/sakura-waterside-smoke.mjs"
+    "smoke:sakura": "node scripts/sakura-waterside-smoke.mjs",
+    "smoke:renderer": "node scripts/renderer-policy-smoke.mjs",
+    "smoke:accessibility": "node scripts/accessibility-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-switch": "^1.2.6",
     "clsx": "^2.1.1",
+    "gsap": "^3.12.5",
     "lucide-react": "^0.562.0",
     "pg": "^8.23.1",
     "react": "^19.2.0",
@@ -66,6 +71,7 @@
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.4.0",
     "three": "^0.187.0",
+    "three160": "npm:three@^0.160.0",
     "ws": "^8.23.0"
   },
   "devDependencies": {

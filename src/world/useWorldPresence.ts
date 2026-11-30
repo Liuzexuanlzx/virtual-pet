@@ -9,6 +9,7 @@ import type {
   WorldPacket,
   WorldTransport,
 } from './worldData'
+import { worldSocketCloseDisposition } from './wsPolicy'
 
 interface PresenceConnectionOptions {
   ticketProvider?: () => Promise<{ ticket: string; sessionId: string } | null>
@@ -102,6 +103,7 @@ export function useWorldPresence(
     if (!enabled) return
 
     let stopped = false
+    let terminalClose = false
     let reconnectTimer = 0
     let reconnectAttempt = 0
     const channel = typeof BroadcastChannel !== 'undefined'
@@ -199,6 +201,7 @@ export function useWorldPresence(
     }
 
     const post = (packet: WorldPacket) => {
+      if (terminalClose) return
       const socket = socketRef.current
       if (socket?.readyState === WebSocket.OPEN) {
         // Presence is replaceable state. Drop it instead of queueing stale
@@ -247,9 +250,16 @@ export function useWorldPresence(
           try { applyPacket(JSON.parse(String(event.data)) as WorldPacket) } catch { /* ignore malformed packet */ }
         }
         socket.onerror = () => socket.close()
-        socket.onclose = () => {
+        socket.onclose = event => {
           if (socketRef.current === socket) socketRef.current = null
           if (stopped) return
+          const disposition = worldSocketCloseDisposition(event.code)
+          if (disposition !== 'reconnect') {
+            terminalClose = true
+            setTransport(disposition)
+            channel?.close()
+            return
+          }
           const initial = presenceGetter.current()
           if (initial) post({ type: 'presence', presence: { ...initial, sentAt: Date.now() } })
           if (channel) setTransport('reconnecting')

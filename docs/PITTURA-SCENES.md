@@ -11,7 +11,7 @@ The `pittura-3d` and `pittura-html` branches contained the same six standalone T
 | `autumn-maple-island.html` | Autumn maple pavilion island |
 | `desktop-pet-room.html` | Desktop-pet custom room |
 
-Open `outputs/pittura/index.html` to browse the raw archive, or use the application route `/scene-lab` for the integrated gallery and full-screen viewer.
+Open `outputs/pittura/index.html` to browse the raw source archive, or use the application route `/scene-lab` for the integrated gallery and full-screen viewer. Production builds copy all six scenes into `dist/pittura` with local Three/GSAP vendor files.
 
 The staged promotion plan is documented in [PITTURA-INTEGRATION-PLAN.md](PITTURA-INTEGRATION-PLAN.md).
 
@@ -28,6 +28,7 @@ They were intentionally not copied again.
 
 ## Runtime Policy
 
-- These files are reference artifacts and are not part of `npm run build`.
-- `vite.config.ts` limits dependency pre-bundling to the application `index.html`, so archived standalone scenes do not trigger GSAP/CDN scan failures in normal development.
-- Promote a scene into the product only after translating its UI, replacing remote CDN dependencies with local packages, adding loading/performance budgets, and connecting it to a tested route.
+- The source HTML remains a reference artifact, but production builds transform its import map to local vendor paths.
+- `check:runtime` rejects CDN runtime URLs in production HTML and verifies the local vendor files.
+- The vendored runtime is pinned to Three r160 and GSAP 3.12.5; application gameplay remains on the main Three bundle.
+- Promote a scene into the playable world only after translating its UI, adding loading/performance budgets, and connecting it to a tested route.
