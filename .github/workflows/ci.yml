@@ -59,6 +59,7 @@ jobs:
           APP_URL=http://127.0.0.1:3015 npm run smoke:mouths
           APP_URL=http://127.0.0.1:3015 npm run smoke:ui-nav
           APP_URL=http://127.0.0.1:3015 npm run smoke:home-controls
+          APP_URL=http://127.0.0.1:3015 npm run smoke:safety
           APP_URL=http://127.0.0.1:3015 npm run smoke:room-theme
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:renderer
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:accessibility

@@ -47,11 +47,11 @@ It combines a source review, browser interaction checks, repository tests, and a
 
 | Area | Small functions checked | Evidence |
 |---|---|---|
-| Home and care | Feed three foods, rest/wake, energy and fullness, decorate, add/move/remove/undo, room theme, first-day guide, discovery summary | `smoke:save`, `smoke:onboarding`, `smoke:room-theme`, `smoke:home-controls`, `smoke:ui-nav` |
+| Home and care | Feed three foods, rest/wake, energy and fullness, decorate, add/move/remove/undo, room theme, progressive first-day guide, discovery summary | `smoke:save`, `smoke:onboarding`, `smoke:room-theme`, `smoke:home-controls`, `smoke:ui-nav` |
 | Customization | Species, whole-pet color, per-part dye, solid/gradient modes, hex entry, accessory tint and position, size, four personality axes, validation focus, save/cancel/undo | `smoke:home-controls`, `smoke:ui-nav` |
 | Memories | Empty state, memory cards, diary dialog, 500-character note, persistence | `smoke:home-controls`, `smoke:trail` |
-| Settings | Quiet mode, reduced motion, quality modes, export, import, local delete, account panel | `smoke:save`, `smoke:auth`, `smoke:account`, `smoke:quality`, `smoke:home-controls` |
-| Help and navigation | Desktop/mobile navigation, Help entry, route titles, route announcements, skip link, mobile labels and target size | `smoke:ui-nav` |
+| Settings | Quiet mode, reduced motion, quality modes, export, import, local delete, account panel, blocked-player visibility and unblock | `smoke:save`, `smoke:auth`, `smoke:account`, `smoke:quality`, `smoke:home-controls` |
+| Help and navigation | Desktop/mobile navigation, Help entry, route titles, route announcements, skip link, mobile labels, target size and shortcut reference | `smoke:ui-nav` |
 | World entry | Guest name, reserved staff-name rejection, account-required behavior, WebSocket readiness | `smoke:onboarding`, `smoke:account`, `smoke:accessibility` |
 | World play | Walk/run/jump, first/third person, map, travel, nearby, chat, block/report, pet/play/wave, emotes, weather, seats, 4K capture | `smoke:world`, `smoke:mobile`, `smoke:audio`, `smoke:accessibility`, scene smokes |
 | Pet travel | Follow, free exploration, collision bounds, map locator, beacon, run-back without teleport | `smoke:pet-adventure` |
@@ -66,6 +66,7 @@ It combines a source review, browser interaction checks, repository tests, and a
 - Added explicit accessible names and visible labels to mobile navigation.
 - Raised mobile navigation targets to 56 px and exposed Help in the mobile header.
 - Added a compact two-column first-day guide layout on phones.
+- Changed mobile onboarding to one current objective with the full checklist available through progressive disclosure.
 - Added direction and reset controls for accessory and room-item positioning.
 - Newly added room decor is selected immediately so its non-drag controls are discoverable.
 - Added accessible descriptions to every Radix dialog that lacked one.
@@ -75,6 +76,8 @@ It combines a source review, browser interaction checks, repository tests, and a
 - Scene Viewer now shows a themed loading state and reports `aria-busy`.
 - Corrected the inaccurate Settings copy claiming the world had no audio.
 - Added explicit safety guidance to the World help panel.
+- Extracted blocked-player storage into a shared local safety module and added blocked-player review/unblock controls in Settings.
+- Added a keyboard and touch control reference to Help.
 - Replaced brittle multiplayer waits with event-driven assertions.
 - Added `smoke:ui-nav` and `smoke:home-controls` to CI coverage.
 
@@ -90,12 +93,11 @@ It combines a source review, browser interaction checks, repository tests, and a
 
 ### P1 — highest product-value next steps
 
-1. Replace the static first-day checklist with one context-aware objective at a time while retaining the full overview on demand.
-2. Add optional audio-based companion identity previews to customization using the existing synthesized audio system.
-3. Expand the social safety panel with reporting status, mute, and local moderation history.
-4. Add a command palette or shortcut overlay for returning desktop users.
-5. Add cross-device continuity checks for customization, room editor state and memories.
-6. Add an accessibility pass with VoiceOver and NVDA on Home, World map, chat and customization.
+1. Add optional audio-based companion identity previews to customization using the existing synthesized audio system.
+2. Expand the social safety panel with mute, report status and local moderation history.
+3. Add a command palette for returning desktop users beyond the static shortcut reference.
+4. Add cross-device continuity checks for customization, room editor state and memories.
+5. Add an accessibility pass with VoiceOver and NVDA on Home, World map, chat and customization.
 
 ### P2 — later depth
 

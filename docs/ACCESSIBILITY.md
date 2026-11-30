@@ -13,6 +13,7 @@ The course build targets keyboard, reduced-motion and screen-reader-friendly int
 - The world map behaves as a modal dialog: focus enters the close control, Tab is trapped, Escape closes it, and focus returns to the opener.
 - Chat messages use a polite live region; opening chat focuses the composer, and hide controls remain keyboard-reachable and visible on focus.
 - Room decor and accessory placement provide directional/reset buttons as a non-drag alternative.
+- Blocked identities are visible and reversible in Settings; blocking affects the first world scene bootstrap as well as later updates.
 - Radix dialogs expose an accessible title and description; invalid companion names set `aria-invalid`, link the error text and recover focus.
 - `prefers-reduced-motion` is respected by CSS, Home/Customize pet scenes, and the world camera/animation layer.
 - Mobile movement controls meet the 44px touch-target requirement in the automated smoke.

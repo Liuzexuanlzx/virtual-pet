@@ -51,7 +51,8 @@ import { useMeadowTrail, type MeadowTrailState } from '../world/meadowTrail'
 import { cleanGuestName, isReservedGuestName } from '../world/guestIdentity'
 import { WorldAudio } from '../world/worldAudio'
 import { useWorldPresence } from '../world/useWorldPresence'
-import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { addBlockedPlayer, readBlockedPlayers, subscribeBlockedPlayers } from '../world/blockedPlayers'
+import { WORLD_ALLOW_PETTING_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
 import {
   BOT_PLAYERS,
   WEATHER_LABELS,
@@ -78,7 +79,6 @@ import {
 } from '../world/worldData'
 
 const NAME_KEY = WORLD_PLAYER_NAME_KEY
-const BLOCK_KEY = WORLD_BLOCKED_PLAYERS_KEY
 const PETTING_KEY = WORLD_ALLOW_PETTING_KEY
 
 const EMPTY_SNAPSHOT: WorldSnapshot = {
@@ -182,15 +182,6 @@ function useSystemReducedMotion() {
   return reduced
 }
 
-function readBlocked(): string[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(BLOCK_KEY) || '[]')
-    return Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : []
-  } catch {
-    return []
-  }
-}
-
 export default function World() {
   const nav = useNavigate()
   const systemReducedMotion = useSystemReducedMotion()
@@ -219,7 +210,7 @@ export default function World() {
   const [messageText, setMessageText] = useState('')
   const [activity, setActivity] = useState<WorldActivity>(INITIAL_ACTIVITY)
   const [nowTick, setNowTick] = useState(() => Date.now())
-  const [blockedNames, setBlockedNames] = useState<string[]>(readBlocked)
+  const [blockedNames, setBlockedNames] = useState<string[]>(readBlockedPlayers)
   const [allowPetting, setAllowPetting] = useState(() => localStorage.getItem(PETTING_KEY) !== 'false')
   const [waypointId, setWaypointId] = useState<string | null>(null)
   const [debugOpen, setDebugOpen] = useState(false)
@@ -401,10 +392,9 @@ export default function World() {
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [playerName])
 
-  useEffect(() => {
-    localStorage.setItem(BLOCK_KEY, JSON.stringify(blockedNames))
-    window.dispatchEvent(new Event('virtual-pet:world-sync'))
-  }, [blockedNames])
+  useEffect(() => subscribeBlockedPlayers(names => {
+    setBlockedNames(current => current.length === names.length && current.every((name, index) => name === names[index]) ? current : names)
+  }), [])
 
   useEffect(() => {
     localStorage.setItem(PETTING_KEY, String(allowPetting))
@@ -756,7 +746,7 @@ export default function World() {
 
   function blockPlayer(name: string) {
     if (!name || name === playerName) return
-    setBlockedNames(current => current.includes(name) ? current : [...current, name])
+    setBlockedNames(addBlockedPlayer(name))
     setMessages(current => [...current.slice(-49), systemMessage(`${name} is now hidden on this device.`)])
     if (selected?.ownerName === name || selected?.name === name) setSelected(null)
   }
