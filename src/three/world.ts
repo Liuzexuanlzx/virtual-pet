@@ -428,6 +428,7 @@ export class WorldScene {
   private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
   private ballFlight: BallFlight | null = null
+  private companionBalls: (BallFlight & { ball: THREE.Object3D })[] = []
   private selectedId: string | null = null
   private lastZoneId = ''
   private keys = new Set<string>()
@@ -1642,7 +1643,7 @@ export class WorldScene {
       this.enqueueRemoteMotion(pet, new THREE.Vector3(peer.pet.position.x, peer.pet.position.y, peer.pet.position.z))
       pet.zoneId = peer.pet.zoneId
       pet.mood = peer.pet.mood
-      pet.action = peer.pet.action
+      if (pet.busyUntil <= Date.now()) pet.action = peer.pet.action
       pet.wellbeing = peer.pet.wellbeing
       pet.allowPetting = peer.pet.allowPetting
       pet.group.userData.allowPetting = peer.pet.allowPetting
@@ -1875,15 +1876,28 @@ export class WorldScene {
     target.group.rotation.y = face + Math.PI
     const now = Date.now()
     if (interaction.action === 'play') {
+      const action = interaction.activity === 'Sing together' ? 'dance' : 'play'
       if (this.isPet(source)) {
-        source.action = 'play'
+        source.action = action
         source.busyUntil = now + interaction.duration
         source.mood = 'excited'
       }
       if (this.isPet(target)) {
-        target.action = 'play'
+        target.action = action
         target.busyUntil = now + interaction.duration
         target.mood = 'excited'
+      }
+      if (interaction.activity === 'Play ball' && this.companionBalls.length < 6) {
+        const ball = this.environment.ball.clone()
+        ball.position.copy(sourcePosition)
+        ball.position.y = 0.24
+        this.scene.add(ball)
+        const duration = THREE.MathUtils.clamp(Number(interaction.duration) || 2100, 500, 5000)
+        this.companionBalls.push({ ball, start: sourcePosition.clone(), end: targetPosition.clone(), startedAt: performance.now(), duration })
+      }
+      if (interaction.activity === 'Sing together') {
+        this.speak(source.id, '♪', interaction.duration)
+        this.speak(target.id, '♫', interaction.duration)
       }
       this.spawnHearts(targetPosition, 4)
       this.spawnSparkles(targetPosition, '#f0b96b', 9)
@@ -3007,8 +3021,18 @@ export class WorldScene {
   }
 
   private updateBall() {
-    if (!this.ballFlight) return
     const now = performance.now()
+    this.companionBalls = this.companionBalls.filter(({ ball, start, end, startedAt, duration }) => {
+      const progress = (now - startedAt) / duration
+      if (progress >= 1) {
+        this.scene.remove(ball)
+        return false
+      }
+      ball.position.lerpVectors(start, end, 1 - Math.abs(2 * progress - 1))
+      ball.position.y = 0.24 + Math.abs(Math.sin(2 * Math.PI * progress)) * 0.35
+      return true
+    })
+    if (!this.ballFlight) return
     const progress = THREE.MathUtils.clamp((now - this.ballFlight.startedAt) / this.ballFlight.duration, 0, 1)
     const position = this.ballFlight.start.clone().lerp(this.ballFlight.end, progress)
     position.y = 0.24 + Math.sin(progress * Math.PI) * 2.2
