@@ -187,6 +187,7 @@ export function useWorldPresence(
       } else if (packet.type === 'world-meta') {
         setWorldMeta(packet.meta)
       } else if (packet.type === 'interaction-rejected') {
+        // Match the rejection to its visit even if the selected target has changed.
         handlerRef.current.onInteractionRejected?.(packet.reason, packet.targetId, packet.interactionId)
       } else if (packet.type === 'movement-correction') {
         handlerRef.current.onMovementCorrection?.(packet.player, packet.pet, packet.zoneId)
