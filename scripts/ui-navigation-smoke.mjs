@@ -48,12 +48,18 @@ try {
   const roomNudge = desktop.getByRole('group', { name: 'Adjust Rug position' })
   await roomNudge.waitFor({ state: 'visible', timeout: timeoutScale * 5000 })
   await roomNudge.getByRole('button', { name: 'Move Rug up' }).click()
+  await desktop.close()
 
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } })
   mobile.on('console', message => { if (message.type() === 'error') errors.push(`mobile console: ${message.text()}`) })
   mobile.on('pageerror', error => errors.push(`mobile page: ${error.message}`))
   await mobile.goto(`${appUrl}/`, { waitUntil: 'networkidle' })
-  await mobile.waitForFunction(() => !!document.querySelector('h1'), null, { timeout: timeoutScale * 10000 })
+  try {
+    await mobile.waitForFunction(() => !!document.querySelector('h1'), null, { timeout: timeoutScale * 10000 })
+  } catch {
+    const diagnostics = await mobile.evaluate(() => ({ title: document.title, body: document.body.innerText.slice(0, 500) })).catch(() => null)
+    throw new Error(`Mobile page did not render a heading: ${JSON.stringify({ diagnostics, errors })}`)
+  }
   await mobile.waitForTimeout(250)
   const mobileTitle = await mobile.title()
   if (mobileTitle !== 'My room · Virtual Pet') throw new Error(`Unexpected mobile route title: ${mobileTitle}`)
