@@ -54,6 +54,7 @@ import { useWorldPresence } from '../world/useWorldPresence'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
 import {
   BOT_PLAYERS,
+  COMPANION_ACTIVITIES,
   WEATHER_LABELS,
   WORLD_POIS,
   WORLD_ZONES,
@@ -62,6 +63,7 @@ import {
   playerColor,
   type ChatChannel,
   type ChatMessage,
+  type CompanionActivity,
   type EmoteAction,
   type InteractionAction,
   type InteractionEvent,
@@ -194,7 +196,7 @@ function readBlocked(): string[] {
 export default function World() {
   const nav = useNavigate()
   const systemReducedMotion = useSystemReducedMotion()
-  const { state, addMemory, update, completeOnboardingStep } = usePet()
+  const { state, addMemory, saveDiary, update, completeOnboardingStep } = usePet()
   const { user, csrfToken, getWsTicket, authRequiredForWorld } = useAuth()
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
@@ -206,6 +208,7 @@ export default function World() {
   const [entered, setEntered] = useState(false)
   const [snapshot, setSnapshot] = useState<WorldSnapshot>({ ...EMPTY_SNAPSHOT, playerId: sessionId, petId: `pet-${sessionId}` })
   const [selected, setSelected] = useState<SelectedEntity | null>(null)
+  const [rejectedInteraction, setRejectedInteraction] = useState<string | null>(null)
   const [weather, setWeather] = useState<WeatherMode>('day')
   const [viewMode, setViewMode] = useState<WorldViewMode>('first')
   const [emoteOpen, setEmoteOpen] = useState(false)
@@ -234,7 +237,7 @@ export default function World() {
   const selectedPetId = `pet-${sessionId}`
   const lastChatSent = useRef(0)
   const lastMovementCorrection = useRef(0)
-  const locks = useRef(new Map<string, number>())
+  const [locks, setLocks] = useState(() => new Map<string, number>())
   const activityRef = useRef(activity)
   const chatEndRef = useRef<HTMLDivElement>(null)
   const lastRecordedZone = useRef('')
@@ -307,7 +310,7 @@ export default function World() {
       },
       onInteraction: interaction => {
         if (blockedRef.current.includes(interaction.fromName)) return
-        locks.current.set(interaction.targetId, interaction.ts + interaction.duration)
+        lockCompanion(interaction.targetId, interaction.ts + interaction.duration)
         worldRef.current?.triggerInteraction(interaction)
         if (interaction.targetId === selectedPetId) {
           toast(`${interaction.fromName} is showering ${state.custom.name} with attention.`)
@@ -321,8 +324,13 @@ export default function World() {
         setActivity(nextActivity)
         if (nextActivity.active) toast(`${nextActivity.startedBy} started a shared fetch challenge.`)
       },
-      onInteractionRejected: (reason, targetId) => {
-        locks.current.delete(targetId)
+      onInteractionRejected: (reason, targetId, interactionId) => {
+        setLocks(current => {
+          const next = new Map(current)
+          next.delete(targetId)
+          return next
+        })
+        setRejectedInteraction(interactionId)
         toast(reason || 'The world server rejected that interaction.')
       },
       onMovementCorrection: (player, pet, zoneId) => {
@@ -371,8 +379,11 @@ export default function World() {
   const weatherIcon = WEATHER_ICONS[weather]
   const WeatherIcon = weatherIcon
   const selectedIsOwnPet = selected?.id === selectedPetId
+  const selectedFriend = selected?.ownerName || selected?.name || 'A meadow friend'
   const selectedIsOwnPlayer = selected?.id === sessionId
-  const selectedBusy = selected?.type === 'pet' && (selected.action === 'pet' || selected.action === 'play')
+  const selectedBusy = selected?.type === 'pet' && (
+    selected.action === 'pet' || selected.action === 'play' || (locks.get(selected.id) ?? 0) > nowTick
+  )
   const canReach = !!selected && selected.distance <= 6
   const canTouchPet = !!selected && selected.type === 'pet' && (selectedIsOwnPet || selected.allowPetting !== false)
 
@@ -669,7 +680,16 @@ export default function World() {
     setMessageText('')
   }
 
-  function performInteraction(action: InteractionAction) {
+  function lockCompanion(targetId: string, until: number) {
+    const now = Date.now()
+    setLocks(current => {
+      const next = new Map([...current].filter(([, expiry]) => expiry > now))
+      next.set(targetId, until)
+      return next
+    })
+  }
+
+  function performInteraction(action: InteractionAction, activity?: CompanionActivity) {
     if (!selected) return null
     if (!canReach) {
       toast('Move closer before interacting.')
@@ -683,7 +703,7 @@ export default function World() {
       toast(`${selected.ownerName ?? 'This owner'} has set this companion to “ask for space”.`)
       return null
     }
-    if (selectedBusy || (locks.current.get(selected.id) ?? 0) > Date.now()) {
+    if (selectedBusy) {
       toast('That companion is already sharing a moment with someone else.')
       return null
     }
@@ -695,25 +715,26 @@ export default function World() {
       targetId: selected.id,
       targetName: selected.name,
       action,
+      ...(activity ? { activity } : {}),
       duration,
       ts: Date.now(),
     }
-    locks.current.set(selected.id, event.ts + duration)
+    lockCompanion(selected.id, event.ts + duration + 250)
     completeOnboardingStep('social')
-    audioRef.current?.playCue(action, state.custom.species)
+    audioRef.current?.playCue(activity === 'Sing together' ? 'dance' : action, state.custom.species)
     worldRef.current?.triggerInteraction(event)
     sendInteraction(event)
     if (action === 'pet' && wellbeing.sleeping) {
       update(current => { current.sleeping = false; return current })
       toast(`${state.custom.name} wakes up slowly and leans into the touch.`)
     }
-    if (action === 'play') {
+    if (action === 'play' && !activity) {
       update(current => {
         current.energy = Math.max(0, current.energy - 4)
         return current
       })
     }
-    if (action === 'play' && selected.type === 'pet') {
+    if (action === 'play' && !activity && selected.type === 'pet') {
       const memory: Memory = {
         id: createUuid(),
         when: new Date().toISOString(),
@@ -726,10 +747,46 @@ export default function World() {
       }
       addMemory(memory)
     }
-    const phrase = action === 'pet' ? `You gently pet ${selected.name}.` : action === 'play' ? `${state.custom.name} and ${selected.name} play together.` : `You wave to ${selected.name}.`
+    const phrase = action === 'pet'
+      ? `You gently pet ${selected.name}.`
+      : action === 'wave'
+        ? `You wave to ${selected.name}.`
+        : activity === 'Sing together'
+          ? `${state.custom.name} and ${selected.name} start singing together.`
+          : `${state.custom.name} and ${selected.name} play together.`
     setMessages(current => [...current.slice(-49), systemMessage(phrase)])
     toast(phrase)
     return event
+  }
+
+  function offerCompanionTreat() {
+    update(current => {
+      if (current.welcomed[selectedFriend]) return current
+      current.welcomed[selectedFriend] = true
+      current.bonds[selectedFriend] = Math.min(100, (current.bonds[selectedFriend] ?? 0) + 5)
+      return current
+    })
+  }
+
+  function finishCompanionVisit(event: InteractionEvent, activity: CompanionActivity) {
+    update(current => {
+      if (current.memories.some(memory => memory.id === event.id)) return current
+      const before = current.bonds[selectedFriend] ?? 0
+      const after = Math.min(100, before + 10)
+      current.bonds[selectedFriend] = after
+      current.energy = Math.max(0, current.energy - 4)
+      current.memories.push({
+        id: event.id,
+        when: new Date().toISOString(),
+        activity,
+        friend: selectedFriend,
+        petName: current.custom.name,
+        gain: after - before,
+        diary: false,
+        note: '',
+      })
+      return current
+    })
   }
 
   function performEmote(action: EmoteAction) {
@@ -1089,9 +1146,15 @@ export default function World() {
               busy={selectedBusy}
               canPlay={wellbeing.canPlay}
               inPlayGarden={snapshot.zoneId === 'play'}
+              welcomed={state.welcomed[selectedFriend] ?? false}
+              friendship={state.bonds[selectedFriend] ?? 0}
+              rejectedInteraction={rejectedInteraction}
               wellbeing={wellbeing}
               onClose={() => setSelected(null)}
               onAction={performInteraction}
+              onOfferTreat={offerCompanionTreat}
+              onFinishVisit={finishCompanionVisit}
+              onSaveDiary={saveDiary}
               onViewMemories={() => nav('/memories')}
               onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is running back to your side.`) }}
               onBlock={() => blockPlayer(selected.ownerName ?? selected.name)}
@@ -1376,7 +1439,10 @@ function PetAdventurePanel({
   )
 }
 
-type CompanionVisit = { step: 'invitation' | 'space' | 'played' } | { step: 'playing'; endsAt: number }
+type CompanionVisit =
+  | { step: 'invitation' | 'space' | 'treat' | 'cancelled' }
+  | { step: 'playing' | 'ready'; event: InteractionEvent; activity: CompanionActivity }
+  | { step: 'played' | 'diary' | 'saved'; memoryId: string }
 
 function SelectionPanel({
   selected,
@@ -1387,9 +1453,15 @@ function SelectionPanel({
   busy,
   canPlay,
   inPlayGarden,
+  welcomed,
+  friendship,
+  rejectedInteraction,
   wellbeing,
   onClose,
   onAction,
+  onOfferTreat,
+  onFinishVisit,
+  onSaveDiary,
   onViewMemories,
   onRecall,
   onBlock,
@@ -1403,9 +1475,15 @@ function SelectionPanel({
   busy: boolean
   canPlay: boolean
   inPlayGarden: boolean
+  welcomed: boolean
+  friendship: number
+  rejectedInteraction: string | null
   wellbeing: PetWellbeing
   onClose: () => void
-  onAction: (action: InteractionAction) => InteractionEvent | null
+  onAction: (action: InteractionAction, activity?: CompanionActivity) => InteractionEvent | null
+  onOfferTreat: () => void
+  onFinishVisit: (event: InteractionEvent, activity: CompanionActivity) => void
+  onSaveDiary: (memoryId: string, note: string) => void
   onViewMemories: () => void
   onRecall: () => void
   onBlock: () => void
@@ -1413,13 +1491,17 @@ function SelectionPanel({
 }) {
   const pet = selected.type === 'pet'
   const [visit, setVisit] = useState<CompanionVisit | null>(null)
+  const [diaryNote, setDiaryNote] = useState('')
   const canOfferVisit = canReach && !busy && canTouchPet
   const showVisit = inPlayGarden && pet && !ownPet
   const playing = visit?.step === 'playing'
+  const activeVisit = visit?.step === 'playing' || visit?.step === 'ready' ? visit : null
+  const rejected = activeVisit !== null && activeVisit.event.id === rejectedInteraction
 
   useEffect(() => {
     if (visit?.step !== 'playing') return
-    const timer = window.setTimeout(() => setVisit({ step: 'played' }), Math.max(0, visit.endsAt - Date.now()))
+    const { event, activity } = visit
+    const timer = window.setTimeout(() => setVisit({ step: 'ready', event, activity }), Math.max(0, event.ts + event.duration - Date.now()))
     return () => window.clearTimeout(timer)
   }, [visit])
 
@@ -1446,37 +1528,102 @@ function SelectionPanel({
 
       {showVisit && (
         <section className="mt-3 rounded-2xl border border-[#e2dbcd] bg-white/70 p-3" aria-label="Companion visit">
+          <p className="mb-2 text-[10px] font-medium text-[#53675d]">Friendship · {friendship}/100</p>
           {!visit && (
             <button className="selection-action w-full" disabled={!canOfferVisit} onClick={() => setVisit({ step: 'invitation' })}>
               <MessageCircle size={14} /> Invite {selected.name}
             </button>
           )}
-          {visit?.step === 'invitation' && (
+          {visit?.step === 'invitation' && !welcomed && (
             <>
-              <h4 className="text-[13px] font-semibold text-[#1c3b33]">Visit with {selected.name}</h4>
-              <p className="mt-1 text-[11px] text-[#53675d]">Share a playful moment in the garden, or let the companions carry on at their own pace.</p>
+              <h4 className="text-[13px] font-semibold text-[#1c3b33]">Maybe in a moment</h4>
+              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} is a little shy on this first visit.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button className="selection-action border-[#214d43] bg-[#214d43] text-white hover:border-[#163a31] hover:bg-[#163a31]" disabled={!canOfferVisit || !canPlay} onClick={() => {
-                  const event = onAction('play')
-                  if (event) setVisit({ step: 'playing', endsAt: event.ts + event.duration })
-                }}><Play size={14} /> Play together</button>
+                <button className="selection-action" disabled={!canOfferVisit} onClick={() => {
+                  onOfferTreat()
+                  setVisit({ step: 'treat' })
+                }}>Offer a treat</button>
                 <button className="selection-action" onClick={() => setVisit({ step: 'space' })}>Give some space</button>
               </div>
             </>
           )}
-          {playing && (
-            <p className="text-[12px] font-medium text-[#1c3b33]" role="status">The companions are playing together…</p>
+          {visit?.step === 'treat' && (
+            <>
+              <p className="text-[12px] font-medium text-[#1c3b33]" role="status">{selected.name} takes the treat and feels at ease.</p>
+              <button className="selection-action mt-2" disabled={!canOfferVisit} onClick={() => setVisit({ step: 'invitation' })}>Invite again</button>
+            </>
+          )}
+          {visit?.step === 'invitation' && welcomed && (
+            <>
+              <h4 className="text-[13px] font-semibold text-[#1c3b33]">Choose an activity</h4>
+              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} is ready to spend a moment together.</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {COMPANION_ACTIVITIES.map(activity => (
+                  <button key={activity} className="selection-action" disabled={!canOfferVisit || !canPlay} onClick={() => {
+                    const event = onAction('play', activity)
+                    if (event) setVisit({ step: 'playing', event, activity })
+                  }}>{activity}</button>
+                ))}
+              </div>
+              <button className="selection-action mt-2 w-full" onClick={() => setVisit({ step: 'space' })}>Give some space</button>
+            </>
+          )}
+          {activeVisit && !rejected && (
+            <>
+              <h4 className="text-[13px] font-semibold text-[#1c3b33]">{activeVisit.activity}</h4>
+              <p className="mt-1 text-[11px] text-[#53675d]" role="status">{playing ? 'The companions are sharing a moment…' : 'The activity is ready to finish.'}</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button className="selection-action" disabled={playing} onClick={() => {
+                  onFinishVisit(activeVisit.event, activeVisit.activity)
+                  setVisit({ step: 'played', memoryId: activeVisit.event.id })
+                }}>Finish activity</button>
+                <button className="selection-action" onClick={() => setVisit({ step: 'cancelled' })}>Cancel activity</button>
+              </div>
+            </>
           )}
           {visit?.step === 'played' && (
             <>
               <div role="status">
                 <h4 className="text-[13px] font-semibold text-[#1c3b33]">A moment to remember</h4>
-                <p className="mt-1 text-[11px] text-[#53675d]">You can find this visit in Memories.</p>
+                <p className="mt-1 text-[11px] text-[#53675d]">The activity and friendship are saved.</p>
               </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button className="selection-action" onClick={() => {
+                  setDiaryNote('')
+                  setVisit({ step: 'diary', memoryId: visit.memoryId })
+                }}>Write in diary</button>
+                <button className="selection-action" onClick={() => setVisit({ step: 'saved', memoryId: visit.memoryId })}>Skip diary</button>
+              </div>
+            </>
+          )}
+          {visit?.step === 'diary' && (
+            <>
+              <label className="block text-[12px] font-semibold text-[#1c3b33]">
+                Your diary note
+                <textarea className="mt-1 w-full rounded-xl border border-[#ddd5c7] bg-white p-2 text-[12px]" rows={3} maxLength={500} value={diaryNote} onChange={event => setDiaryNote(event.target.value)} />
+              </label>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button className="selection-action" disabled={!diaryNote.trim()} onClick={() => {
+                  onSaveDiary(visit.memoryId, diaryNote.trim())
+                  setVisit({ step: 'saved', memoryId: visit.memoryId })
+                }}>Save diary entry</button>
+                <button className="selection-action" onClick={() => setVisit({ step: 'saved', memoryId: visit.memoryId })}>Keep for later</button>
+              </div>
+            </>
+          )}
+          {visit?.step === 'saved' && (
+            <>
+              <p className="text-[11px] text-[#53675d]" role="status">Your visit is in Memories.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button className="selection-action" onClick={onViewMemories}>View memories</button>
                 <button className="selection-action" onClick={() => setVisit(null)}>Back to the garden</button>
               </div>
+            </>
+          )}
+          {(visit?.step === 'cancelled' || rejected) && (
+            <>
+              <p className="text-[11px] text-[#53675d]" role="status">This activity was not saved. You can start another visit when ready.</p>
+              <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the garden</button>
             </>
           )}
           {visit?.step === 'space' && (
