@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import {
   ArrowLeft,
@@ -53,6 +53,7 @@ import { WorldAudio } from '../world/worldAudio'
 import { useWorldPresence } from '../world/useWorldPresence'
 import { addBlockedPlayer, readBlockedPlayers, subscribeBlockedPlayers } from '../world/blockedPlayers'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { WORLD_COACH_STEPS, useWorldCoach, type WorldCoachStep } from '../world/worldCoach'
 import {
   BOT_PLAYERS,
   WEATHER_LABELS,
@@ -190,6 +191,7 @@ export default function World() {
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
   const { trail, advance: advanceTrail, restart: restartTrail } = useMeadowTrail()
+  const coach = useWorldCoach()
   const [guestSessionId] = useState(() => createUuid())
   const sessionId = user ? `account-${user.id}` : guestSessionId
   const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
@@ -230,6 +232,7 @@ export default function World() {
   const chatEndRef = useRef<HTMLDivElement>(null)
   const lastRecordedZone = useRef('')
   const audioRef = useRef<WorldAudio | null>(null)
+  const completeCoachStep = coach.complete
 
   const localPlayerEntity = snapshot.entities.find(entity => entity.id === sessionId)
   const localPetEntity = snapshot.entities.find(entity => entity.id === selectedPetId)
@@ -243,6 +246,11 @@ export default function World() {
     return WORLD_POIS.find(poi => poi.id === MEADOW_TRAIL_TARGETS[step]) ?? null
   }, [trail.step])
   const presenceRef = useRef<PeerPresence | null>(null)
+
+  const toggleView = useCallback(() => {
+    setViewMode(mode => mode === 'first' ? 'third' : 'first')
+    completeCoachStep('camera')
+  }, [completeCoachStep])
 
   useEffect(() => {
     snapshotRef.current = snapshot
@@ -504,6 +512,14 @@ export default function World() {
   }, [blockedNames, entered])
 
   useEffect(() => {
+    if (entered && selected) completeCoachStep('interact')
+  }, [completeCoachStep, entered, selected])
+
+  useEffect(() => {
+    if (entered && mapOpen) completeCoachStep('map')
+  }, [completeCoachStep, entered, mapOpen])
+
+  useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       if (event.key.toLowerCase() === 'm') {
@@ -514,7 +530,10 @@ export default function World() {
         worldRef.current?.releasePointerLock()
         setChatOpen(open => !open)
       }
-      if (event.key.toLowerCase() === 'v') setViewMode(mode => mode === 'first' ? 'third' : 'first')
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) {
+        completeCoachStep('move')
+      }
+      if (event.key.toLowerCase() === 'v') toggleView()
       if (event.key.toLowerCase() === 'p') {
         worldRef.current?.releasePointerLock()
         setSelected(null)
@@ -549,7 +568,7 @@ export default function World() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [completeOnboardingStep])
+  }, [completeCoachStep, completeOnboardingStep, toggleView])
 
   function enterWorld() {
     const cleanName = cleanGuestName(draftName)
@@ -928,7 +947,7 @@ export default function World() {
                 <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
                   <WeatherIcon size={17} />
                 </button>
-                <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setViewMode(mode => mode === 'first' ? 'third' : 'first')} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
+                <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={toggleView} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
                   <Eye size={17} />
                 </button>
                 <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
@@ -962,6 +981,15 @@ export default function World() {
             </div>
           </header>
 
+          {coach.activeStep && !coach.skipped && (
+            <WorldCoach
+              step={coach.activeStep}
+              completedCount={coach.completed.length}
+              onDismiss={() => coach.complete(coach.activeStep!.id)}
+              onSkip={coach.skip}
+            />
+          )}
+
           {mobileToolsOpen && (
             <>
               <button type="button" aria-label="Close world tools" className="absolute inset-0 z-30 bg-[#102e27]/35 backdrop-blur-[2px] md:hidden" onClick={() => setMobileToolsOpen(false)} />
@@ -980,7 +1008,7 @@ export default function World() {
                   </button>
                   {[
                     { key: 'weather', label: WEATHER_LABELS[weather], icon: <WeatherIcon size={17} />, action: cycleWeather },
-                    { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: () => setViewMode(mode => mode === 'first' ? 'third' : 'first') },
+                    { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: toggleView },
                     { key: 'sound', label: state.quiet ? 'Sound on' : 'Sound off', icon: state.quiet ? <Volume2 size={17} /> : <VolumeX size={17} />, action: () => update(current => { current.quiet = !current.quiet; return current }) },
                     { key: 'actions', label: 'Actions', icon: <Music2 size={17} />, action: () => setEmoteOpen(true) },
                     { key: 'photo', label: 'Photo mode', icon: <Camera size={17} />, action: () => setPhotoMode(true) },
@@ -1146,6 +1174,9 @@ export default function World() {
             <HelpPanel
               allowPetting={allowPetting}
               onAllowPetting={setAllowPetting}
+              coachComplete={coach.completed.length === WORLD_COACH_STEPS.length}
+              coachSkipped={coach.skipped}
+              onRestartCoach={() => { coach.restart(); setHelpOpen(false) }}
               onHome={() => nav('/')}
               onOpenSecondWindow={() => window.open(window.location.href, '_blank', 'noopener,noreferrer')}
               onClose={() => setHelpOpen(false)}
@@ -1677,15 +1708,69 @@ function ActivityPill({ activity, countdown, onThrow }: { activity: WorldActivit
   )
 }
 
+function WorldCoach({
+  step,
+  completedCount,
+  onDismiss,
+  onSkip,
+}: {
+  step: WorldCoachStep
+  completedCount: number
+  onDismiss: () => void
+  onSkip: () => void
+}) {
+  const Icon = step.id === 'move' ? Footprints : step.id === 'camera' ? Eye : step.id === 'map' ? MapIcon : Hand
+  return (
+    <aside
+      className="absolute bottom-[182px] left-1/2 z-20 w-[min(390px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/94 p-3.5 text-[#24483f] shadow-[0_20px_55px_-20px_rgba(12,42,34,.7)] backdrop-blur-xl md:bottom-[84px]"
+      aria-label="World controls tour"
+      aria-live="polite"
+      data-testid="world-coach"
+      data-step={step.id}
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[#e5eadc] text-[#315c4e]"><Icon size={17} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#7a887f]">Controls tour · {completedCount + 1}/{WORLD_COACH_STEPS.length}</p>
+              <h2 className="font-display mt-0.5 text-[18px] italic leading-tight">{step.title}</h2>
+            </div>
+            <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#718078] transition hover:bg-[#e8e3d7] hover:text-[#315c4e]" onClick={onSkip} aria-label="Skip controls tour" title="Skip controls tour"><X size={13} /></button>
+          </div>
+          <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#607168]">{step.body}</p>
+          <div className="mt-2.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {WORLD_COACH_STEPS.map((candidate, index) => (
+                <span key={candidate.id} className={`h-1.5 rounded-full transition-all ${index === completedCount ? 'w-4 bg-[#3e6d5c]' : index < completedCount ? 'w-1.5 bg-[#91aa98]' : 'w-1.5 bg-[#d6d8ce]'}`} />
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="px-1 text-[9.5px] font-semibold text-[#7c887f] hover:text-[#405f53]" onClick={onSkip}>Skip tour</button>
+              <button type="button" className="rounded-full bg-[#214d43] px-3.5 py-2 text-[10px] font-semibold text-white transition hover:bg-[#173b34] active:scale-[.98]" onClick={onDismiss}>{step.action}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  )
+}
+
 function HelpPanel({
   allowPetting,
   onAllowPetting,
+  coachComplete,
+  coachSkipped,
+  onRestartCoach,
   onHome,
   onOpenSecondWindow,
   onClose,
 }: {
   allowPetting: boolean
   onAllowPetting: (value: boolean) => void
+  coachComplete: boolean
+  coachSkipped: boolean
+  onRestartCoach: () => void
   onHome: () => void
   onOpenSecondWindow: () => void
   onClose: () => void
@@ -1707,6 +1792,9 @@ function HelpPanel({
         <span><strong className="block text-[10.5px] text-[#334e44]">Allow other players to pet your companion</strong><span className="text-[9px] text-[#7e8982]">You can change this at any time.</span></span>
         <input type="checkbox" checked={allowPetting} onChange={event => onAllowPetting(event.target.checked)} className="h-4 w-4 accent-[#28594d]" />
       </label>
+      <button type="button" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2.5 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onRestartCoach} data-testid="world-coach-restart">
+        <Footprints size={13} /> {coachComplete ? 'Replay controls tour' : coachSkipped ? 'Resume controls tour' : 'Restart controls tour'}
+      </button>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button className="rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onOpenSecondWindow}><Globe2 size={12} className="mr-1 inline" /> Second window</button>
         <button className="rounded-xl bg-[#214d43] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#173b34]" onClick={onHome}><ArrowLeft size={12} className="mr-1 inline" /> Back Home</button>

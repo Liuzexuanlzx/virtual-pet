@@ -60,6 +60,7 @@
     "smoke:winter": "node scripts/winter-hot-spring-smoke.mjs",
     "smoke:sakura": "node scripts/sakura-waterside-smoke.mjs",
     "smoke:renderer": "node scripts/renderer-policy-smoke.mjs",
+    "smoke:coach": "node scripts/world-coach-smoke.mjs",
     "smoke:accessibility": "node scripts/accessibility-smoke.mjs"
   },
   "dependencies": {
