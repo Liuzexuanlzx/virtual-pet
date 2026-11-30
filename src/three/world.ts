@@ -79,6 +79,17 @@ interface ExternalHeroTreeLod {
   fallback: THREE.Object3D
 }
 
+interface BotMotionState {
+  targetWaypoint: number
+  pauseUntil: number
+  pauseAfterTarget: boolean
+  pauseAction: WorldAction
+  speed: number
+  strideLength: number
+  blockedFor: number
+  lastDistance: number
+}
+
 interface PlayerEntity {
   id: string
   name: string
@@ -107,6 +118,7 @@ interface PlayerEntity {
   lastPresenceAt: number
   collisionRadius: number
   seatedSeat: SeatInfo | null
+  botMotion?: BotMotionState
 }
 
 interface PetEntity {
@@ -282,6 +294,9 @@ function hashId(value: string) {
   for (let i = 0; i < value.length; i++) hash = (hash * 31 + value.charCodeAt(i)) >>> 0
   return hash
 }
+
+const BOT_PAUSE_ACTIONS: WorldAction[] = ['idle', 'idle', 'wave', 'point']
+const STATIC_COLLISION_SKIN = 0.012
 
 function petKey(custom: PetCustom) {
   return JSON.stringify([custom.name, custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts])
@@ -856,6 +871,7 @@ export class WorldScene {
 
   private createBots() {
     for (const bot of BOT_PLAYERS) {
+      const hash = hashId(bot.id)
       const player = this.addPlayer({
         id: bot.id,
         name: bot.name,
@@ -865,7 +881,19 @@ export class WorldScene {
         isRemote: false,
         rotation: Math.random() * Math.PI * 2,
       })
-      player.action = 'walk'
+      const firstTarget = Math.min(1, bot.waypoints.length - 1)
+      player.action = 'idle'
+      player.botMotion = {
+        targetWaypoint: firstTarget,
+        pauseUntil: Date.now() + 700 + hash % 1100,
+        pauseAfterTarget: false,
+        pauseAction: 'idle',
+        speed: 0,
+        strideLength: 0.64 + (hash % 7) * 0.018,
+        blockedFor: 0,
+        lastDistance: 0,
+      }
+      player.target.set(bot.waypoints[firstTarget].x, 0, bot.waypoints[firstTarget].z)
       const petPosition = new THREE.Vector3(bot.start.x + 1.2, 0, bot.start.z + 0.8)
       const petEntity = this.addPet({
         id: `pet-${bot.id}`,
@@ -1204,7 +1232,7 @@ export class WorldScene {
       const pet = this.pets.get(this.localPetId)
       if (player && pet && pet.travelMode === 'companion') {
         pet.group.position.copy(firstPersonCompanionPoint(player.group.position, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT))
-        this.resolvePosition(pet.group.position, pet.collisionRadius)
+        this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
         pet.target.copy(pet.group.position)
       }
     }
@@ -1286,6 +1314,16 @@ export class WorldScene {
         activeClip: player.animated?.activeClip ?? '',
         avatarVisible: player.animated?.root.visible ?? player.avatar.group.visible,
         fallbackVisible: player.avatar.group.visible,
+        walkPhase: player.walkPhase,
+        botMotion: player.botMotion ? {
+          targetWaypoint: player.botMotion.targetWaypoint,
+          paused: Date.now() < player.botMotion.pauseUntil,
+          pauseAction: player.botMotion.pauseAction,
+          speed: player.botMotion.speed,
+          strideLength: player.botMotion.strideLength,
+          blockedFor: player.botMotion.blockedFor,
+          lastDistance: player.botMotion.lastDistance,
+        } : null,
         steerOffset: player.steerOffset,
         groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
         lowestFootHeight: player.animated?.lowestFootHeight ?? null,
@@ -1517,8 +1555,7 @@ export class WorldScene {
     pet.group.position.copy(player.group.position)
       .addScaledVector(behind, distance)
       .addScaledVector(side, 0.7)
-    this.resolvePosition(pet.group.position, pet.collisionRadius)
-    this.resolveDynamicOverlap(pet.id, pet.group.position, pet.collisionRadius)
+    this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
     pet.target.copy(pet.group.position)
     pet.steerOffset = 0
     return true
@@ -1755,7 +1792,7 @@ export class WorldScene {
     if (POI_CAMERA_YAW[poi.id] !== undefined) this.cameraYaw = POI_CAMERA_YAW[poi.id]
     if (POI_CAMERA_DISTANCE[poi.id] !== undefined) this.cameraDistance = Math.max(this.cameraDistance, POI_CAMERA_DISTANCE[poi.id])
     if (POI_CAMERA_PITCH[poi.id] !== undefined) this.cameraPitch = POI_CAMERA_PITCH[poi.id]
-    this.resolvePosition(target, 0.4)
+    this.resolveActorPosition(this.localPlayerId, target, 0.4)
     player.group.position.copy(target)
     player.target.copy(target)
     this.localVelocity.set(0, 0, 0)
@@ -1774,7 +1811,7 @@ export class WorldScene {
       pet.group.position.copy(this.viewMode === 'first'
         ? firstPersonCompanionPoint(target, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
         : new THREE.Vector3(target.x + 1.1, 0, target.z + 0.8))
-      this.resolvePosition(pet.group.position, pet.collisionRadius)
+      this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
       pet.target.copy(pet.group.position)
       pet.action = 'idle'
       pet.busyUntil = 0
@@ -1851,7 +1888,7 @@ export class WorldScene {
     if (!player || !pet) return
     player.seatedSeat = null
     player.group.position.copy(vec(playerPosition))
-    this.resolvePosition(player.group.position, player.collisionRadius)
+    this.resolveActorPosition(player.id, player.group.position, player.collisionRadius)
     player.target.copy(player.group.position)
     player.zoneId = zoneId
     this.localVelocity.set(0, 0, 0)
@@ -1859,7 +1896,7 @@ export class WorldScene {
     this.grounded = true
     this.jumpRequested = false
     pet.group.position.copy(vec(petPosition))
-    this.resolvePosition(pet.group.position, pet.collisionRadius)
+    this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
     pet.target.copy(pet.group.position)
     pet.zoneId = zoneId
   }
@@ -2082,20 +2119,48 @@ export class WorldScene {
       const dx = position.x - centerX
       const dz = position.z - centerZ
       const distance = Math.hypot(dx, dz)
-      const minDistance = obstacleRadius + radius
+      const minDistance = obstacleRadius + radius + STATIC_COLLISION_SKIN
       if (distance < minDistance) {
         const scale = distance < 0.001 ? 1 : minDistance / distance
         position.x = centerX + (distance < 0.001 ? minDistance : dx * scale)
         position.z = centerZ + (distance < 0.001 ? minDistance : dz * scale)
       }
     }
-    for (const collider of this.collisionGrid.near(position.x, position.z)) {
-      if (collider.kind === 'water') {
-        pushOut(collider.x, collider.z, collider.radius)
-        continue
+    for (let pass = 0; pass < 48; pass++) {
+      let pushX = 0
+      let pushZ = 0
+      let collisions = 0
+      let deepestDepth = 0
+      let deepestX = 0
+      let deepestZ = 0
+      let deepestRadius = 0
+      let deepestNormalX = 1
+      let deepestNormalZ = 0
+      for (const collider of this.collisionGrid.near(position.x, position.z, radius + 0.6)) {
+        if (collider.kind !== 'water' && position.y > (collider.height ?? 1.4) + 0.06) continue
+        const dx = position.x - collider.x
+        const dz = position.z - collider.z
+        const distance = Math.hypot(dx, dz)
+        const depth = collider.radius + radius + STATIC_COLLISION_SKIN - distance
+        if (depth <= 0) continue
+        const nx = distance < 0.001 ? 1 : dx / distance
+        const nz = distance < 0.001 ? 0 : dz / distance
+        pushX += nx * depth
+        pushZ += nz * depth
+        collisions++
+        if (depth > deepestDepth) {
+          deepestDepth = depth
+          deepestX = collider.x
+          deepestZ = collider.z
+          deepestRadius = collider.radius
+          deepestNormalX = nx
+          deepestNormalZ = nz
+        }
       }
-      if (position.y > (collider.height ?? 1.4) + 0.06) continue
-      pushOut(collider.x, collider.z, collider.radius)
+      if (!collisions) break
+      position.x += pushX / Math.max(1, collisions) * 1.2 + deepestNormalX * deepestDepth * 0.22
+      position.z += pushZ / Math.max(1, collisions) * 1.2 + deepestNormalZ * deepestDepth * 0.22
+      pushOut(deepestX, deepestZ, deepestRadius)
     }
     return position
   }
@@ -2120,6 +2185,15 @@ export class WorldScene {
       if (pet.id === id || !pet.group.visible || position.y > 0.72) continue
       pushOut(pet.group.position.x, pet.group.position.z, pet.collisionRadius)
     }
+    return position
+  }
+
+  private resolveActorPosition(id: string, position: THREE.Vector3, radius: number) {
+    for (let pass = 0; pass < 3; pass++) {
+      this.resolvePosition(position, radius)
+      this.resolveDynamicOverlap(id, position, radius)
+    }
+    this.resolvePosition(position, radius)
     return position
   }
 
@@ -2177,11 +2251,123 @@ export class WorldScene {
 
   private minStaticClearance(position: THREE.Vector3, radius: number) {
     let clearance = Number.POSITIVE_INFINITY
-    for (const collider of this.collisionGrid.near(position.x, position.z)) {
+    for (const collider of this.collisionGrid.near(position.x, position.z, radius + 0.6)) {
+      if (collider.kind !== 'water' && position.y > (collider.height ?? 1.4) + 0.06) continue
       const distance = Math.hypot(position.x - collider.x, position.z - collider.z)
       clearance = Math.min(clearance, distance - collider.radius - radius)
     }
     return Number.isFinite(clearance) ? clearance : null
+  }
+
+  debugCollisionAudit() {
+    const agents = [
+      ...[...this.players.values()]
+        .filter(player => player.group.visible)
+        .map(player => ({
+          id: player.id,
+          name: player.name,
+          type: 'player' as const,
+          position: player.group.position,
+          radius: player.collisionRadius,
+        })),
+      ...[...this.pets.values()]
+        .filter(pet => pet.group.visible)
+        .map(pet => ({
+          id: pet.id,
+          name: pet.name,
+          type: 'pet' as const,
+          position: pet.group.position,
+          radius: pet.collisionRadius,
+        })),
+    ]
+    const staticPenetrations = agents.flatMap(agent => {
+      const clearance = this.minStaticClearance(agent.position, agent.radius)
+      return clearance !== null && clearance < -0.015
+        ? [{ id: agent.id, name: agent.name, type: agent.type, clearance }]
+        : []
+    })
+    const dynamicPenetrations: Array<{ left: string; right: string; clearance: number }> = []
+    for (let leftIndex = 0; leftIndex < agents.length; leftIndex++) {
+      for (let rightIndex = leftIndex + 1; rightIndex < agents.length; rightIndex++) {
+        const left = agents[leftIndex]
+        const right = agents[rightIndex]
+        if (Math.abs(left.position.y - right.position.y) > 1.1) continue
+        const clearance = distance2D(plain(left.position), plain(right.position)) - left.radius - right.radius
+        if (clearance < -0.02) dynamicPenetrations.push({ left: left.name, right: right.name, clearance })
+      }
+    }
+    const waypointPenetrations = BOT_PLAYERS.flatMap(bot => bot.waypoints.flatMap((waypoint, index) => {
+      let nearestCollider: { kind: string; x: number; z: number; radius: number } | null = null
+      let clearance = Number.POSITIVE_INFINITY
+      for (const collider of this.collisionGrid.near(waypoint.x, waypoint.z, 0.92)) {
+        const candidate = Math.hypot(waypoint.x - collider.x, waypoint.z - collider.z) - collider.radius - 0.32
+        if (candidate < clearance) {
+          clearance = candidate
+          nearestCollider = { kind: collider.kind, x: collider.x, z: collider.z, radius: collider.radius }
+        }
+      }
+      return Number.isFinite(clearance) && clearance < -0.01
+        ? [{ bot: bot.name, waypoint: index, x: waypoint.x, z: waypoint.z, clearance, collider: nearestCollider }]
+        : []
+    }))
+    const boundsPenetrations = agents.filter(agent => (
+      Math.abs(agent.position.x) > WORLD_BOUNDS - agent.radius + 0.001 ||
+      Math.abs(agent.position.z) > WORLD_BOUNDS - agent.radius + 0.001
+    )).map(agent => ({ id: agent.id, name: agent.name }))
+    const collidersByKind = this.environment.colliders.reduce<Record<string, number>>((counts, collider) => {
+      counts[collider.kind] = (counts[collider.kind] ?? 0) + 1
+      return counts
+    }, {})
+    return {
+      colliders: this.environment.colliders.length,
+      collidersByKind,
+      agents: agents.length,
+      staticPenetrations,
+      dynamicPenetrations,
+      waypointPenetrations,
+      boundsPenetrations,
+    }
+  }
+
+  debugCollisionProbe(radius = 0.34) {
+    const penetrations: Array<{
+      kind: string
+      x: number
+      z: number
+      clearance: number
+      nearby: Array<{ kind: string; x: number; z: number; radius: number }>
+    }> = []
+    let worstClearance = Number.POSITIVE_INFINITY
+    for (const [index, collider] of this.environment.colliders.entries()) {
+      const angle = ((hashId(`${collider.kind}:${index}:${collider.x}:${collider.z}`) % 6283) / 1000)
+      const position = new THREE.Vector3(
+        collider.x + Math.cos(angle) * (collider.radius + radius + 1.15),
+        0,
+        collider.z + Math.sin(angle) * (collider.radius + radius + 1.15),
+      )
+      const direction = new THREE.Vector3(collider.x - position.x, 0, collider.z - position.z).normalize()
+      this.resolvePosition(position, radius)
+      for (let step = 0; step < 48; step++) {
+        position.addScaledVector(direction, 0.055)
+        this.resolvePosition(position, radius)
+        const clearance = this.minStaticClearance(position, radius)
+        if (clearance !== null) {
+          worstClearance = Math.min(worstClearance, clearance)
+          if (clearance < -0.02 && penetrations.length < 12 && !penetrations.some(item => item.kind === collider.kind && item.x === collider.x && item.z === collider.z)) {
+            const nearby = this.environment.colliders
+              .filter(item => Math.hypot(item.x - position.x, item.z - position.z) < item.radius + radius + 0.25)
+              .map(item => ({ kind: item.kind, x: item.x, z: item.z, radius: item.radius }))
+            penetrations.push({ kind: collider.kind, x: collider.x, z: collider.z, clearance, nearby })
+          }
+        }
+      }
+    }
+    return {
+      probes: this.environment.colliders.length,
+      radius,
+      worstClearance: Number.isFinite(worstClearance) ? worstClearance : null,
+      penetrations,
+    }
   }
 
   private minDynamicClearance(id: string, radius: number) {
@@ -2482,8 +2668,7 @@ export class WorldScene {
       const startZ = player.group.position.z
       for (let step = 0; step < substeps; step++) {
         player.group.position.addScaledVector(this.localVelocity, dt / substeps)
-        this.resolvePosition(player.group.position, player.collisionRadius)
-        this.resolveDynamicOverlap(this.localPlayerId, player.group.position, player.collisionRadius)
+        this.resolveActorPosition(this.localPlayerId, player.group.position, player.collisionRadius)
       }
       const travelled = Math.hypot(player.group.position.x - startX, player.group.position.z - startZ)
       if (travelled < distance * 0.18) this.localVelocity.multiplyScalar(0.25)
@@ -2503,54 +2688,104 @@ export class WorldScene {
   private updateRemotePlayer(entity: PlayerEntity, dt: number) {
     if (entity.isLocal) return
     if (entity.isRemote) {
-      this.interpolateRemoteMotion(entity, dt)
+      if (this.interpolateRemoteMotion(entity, dt)) {
+        this.resolveActorPosition(entity.id, entity.group.position, entity.collisionRadius)
+      }
       return
     }
-    const distance = entity.group.position.distanceTo(entity.target)
-    if (distance > 0.03) {
-      const steering = this.steerDirection(entity.group.position, entity.target, 0.32, entity.steerOffset)
-      entity.steerOffset = steering.offset
-      const direction = steering.direction
-      const step = Math.min(distance, 1.8 * dt)
-      entity.group.position.addScaledVector(direction, step)
-      entity.group.rotation.y = angleLerp(entity.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(12, dt))
-      entity.walkPhase += dt * 7
-    } else {
-      entity.steerOffset = THREE.MathUtils.damp(entity.steerOffset, 0, 7, dt)
-    }
-    this.resolvePosition(entity.group.position, 0.32)
-    this.updateBotPlayer(entity)
+    this.updateBotPlayer(entity, dt)
   }
 
-  private updateBotPlayer(entity: PlayerEntity) {
+  private updateBotPlayer(entity: PlayerEntity, dt: number) {
     const bot = BOT_PLAYERS.find(item => item.id === entity.id)
-    if (!bot) return
-    // Residents follow a clock-based patrol so every browser tab sees the same
-    // world state instead of each tab inventing its own random walk.
-    let hash = 0
-    for (let i = 0; i < bot.id.length; i++) hash = (hash * 31 + bot.id.charCodeAt(i)) >>> 0
-    const travelSeconds = 9
-    const pauseSeconds = 2.8
-    const legDuration = travelSeconds + pauseSeconds
-    const cycle = bot.waypoints.length * legDuration
-    const elapsed = (Date.now() / 1000 + (hash % 97)) % cycle
-    const leg = Math.floor(elapsed / legDuration)
-    const legTime = elapsed % legDuration
-    const from = bot.waypoints[leg % bot.waypoints.length]
-    const to = bot.waypoints[(leg + 1) % bot.waypoints.length]
-    if (legTime < pauseSeconds) {
-      entity.target.set(to.x, 0, to.z)
-      entity.action = 'idle'
+    const motion = entity.botMotion
+    if (!bot || !motion || !bot.waypoints.length) return
+    const now = Date.now()
+    const hash = hashId(bot.id)
+    const position = entity.group.position
+
+    if (now < motion.pauseUntil) {
+      motion.speed = THREE.MathUtils.damp(motion.speed, 0, 10, dt)
+      motion.lastDistance = 0
+      entity.target.copy(position)
+      entity.action = motion.pauseAction
+      entity.actionUntil = motion.pauseUntil
+      const waypoint = bot.waypoints[motion.targetWaypoint]
+      entity.group.rotation.y = angleLerp(
+        entity.group.rotation.y,
+        Math.atan2(waypoint.x - position.x, waypoint.z - position.z),
+        frameRateAlpha(1.8, dt),
+      )
       return
     }
-    const progress = (legTime - pauseSeconds) / travelSeconds
-    const eased = progress * progress * (3 - 2 * progress)
-    entity.target.set(
-      from.x + (to.x - from.x) * eased,
-      0,
-      from.z + (to.z - from.z) * eased,
-    )
-    entity.action = 'walk'
+
+    if (motion.pauseUntil > 0) {
+      motion.pauseUntil = 0
+      if (motion.pauseAfterTarget) {
+        motion.targetWaypoint = (motion.targetWaypoint + 1) % bot.waypoints.length
+        motion.pauseAfterTarget = false
+      }
+      motion.pauseAction = 'idle'
+      entity.action = 'walk'
+      entity.actionUntil = 0
+    }
+
+    const waypoint = bot.waypoints[motion.targetWaypoint]
+    entity.target.set(waypoint.x, 0, waypoint.z)
+    const dx = waypoint.x - position.x
+    const dz = waypoint.z - position.z
+    const distance = Math.hypot(dx, dz)
+    if (distance < 0.14) {
+      position.x = waypoint.x
+      position.z = waypoint.z
+      this.resolveActorPosition(entity.id, position, entity.collisionRadius)
+      motion.speed = 0
+      motion.lastDistance = 0
+      motion.blockedFor = 0
+      motion.pauseAfterTarget = true
+      motion.pauseUntil = now + (1650 + ((hash + motion.targetWaypoint) % 7) * 220)
+      motion.pauseAction = BOT_PAUSE_ACTIONS[(hash + motion.targetWaypoint) % BOT_PAUSE_ACTIONS.length]
+      entity.action = motion.pauseAction
+      entity.actionUntil = motion.pauseUntil
+      return
+    }
+
+    const steering = this.steerDirection(position, entity.target, entity.collisionRadius, entity.steerOffset)
+    entity.steerOffset = steering.offset
+    const direction = steering.direction
+    const desiredYaw = Math.atan2(direction.x, direction.z)
+    const alignment = (Math.cos(Math.atan2(Math.sin(desiredYaw - entity.group.rotation.y), Math.cos(desiredYaw - entity.group.rotation.y))) + 1) * 0.5
+    const approach = THREE.MathUtils.clamp(distance / 0.85, 0.25, 1)
+    const baseSpeed = 1.12 + (hash % 9) * 0.045
+    const targetSpeed = baseSpeed * (0.25 + alignment * 0.75) * approach
+    motion.speed = THREE.MathUtils.damp(motion.speed, targetSpeed, 7.5, dt)
+    entity.group.rotation.y = angleLerp(entity.group.rotation.y, desiredYaw, frameRateAlpha(8.5, dt))
+
+    const startX = position.x
+    const startZ = position.z
+    const requested = Math.min(distance, motion.speed * dt)
+    if (requested > 0.0005) {
+      const substeps = Math.max(1, Math.ceil(requested / 0.08))
+      for (let step = 0; step < substeps; step++) {
+        position.addScaledVector(direction, requested / substeps)
+        this.resolveActorPosition(entity.id, position, entity.collisionRadius)
+      }
+    }
+    const travelled = Math.hypot(position.x - startX, position.z - startZ)
+    motion.lastDistance = travelled
+    if (requested > 0.002 && travelled < requested * 0.18) motion.blockedFor += dt
+    else motion.blockedFor = Math.max(0, motion.blockedFor - dt * 2.5)
+    if (motion.blockedFor > 1.25) {
+      motion.targetWaypoint = (motion.targetWaypoint + 1) % bot.waypoints.length
+      motion.blockedFor = 0
+      motion.speed = 0
+      entity.steerOffset = 0
+      entity.target.set(bot.waypoints[motion.targetWaypoint].x, 0, bot.waypoints[motion.targetWaypoint].z)
+    }
+    entity.walkPhase += travelled * (Math.PI * 2 / Math.max(0.5, motion.strideLength * 2))
+    entity.action = travelled > 0.002 && motion.speed > 0.1 ? 'walk' : 'idle'
+    entity.actionUntil = 0
+    entity.zoneId = zoneAt(plain(position)).id
   }
 
   private refreshDetailBudgets() {
@@ -2598,9 +2833,11 @@ export class WorldScene {
       return
     }
     const speed = entity.group.position.distanceTo(entity.target)
-    const moving = entity.action === 'walk' || entity.action === 'run' || entity.action === 'jump'
+    const moving = entity.botMotion
+      ? entity.botMotion.speed > 0.1 && entity.action === 'walk'
+      : entity.action === 'walk' || entity.action === 'run' || entity.action === 'jump'
     const multiplier = entity.action === 'run' ? 13 : 8
-    if (moving || speed > 0.08) entity.walkPhase += dt * multiplier
+    if (!entity.botMotion && (moving || speed > 0.08)) entity.walkPhase += dt * multiplier
     const stride = moving ? Math.sin(entity.walkPhase) * 0.48 : 0
     const bob = moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : Math.sin(this.clock.elapsedTime * 1.4 + entity.lookPhase) * 0.006
     const movingParticleSpeed = entity.action === 'run' ? 170 : 280
@@ -2795,7 +3032,7 @@ export class WorldScene {
       const detailed = pet.isLocal || this.detailedPetIds.has(pet.id)
       if (!detailed) {
         if (pet.isRemote) this.interpolateRemoteMotion(pet, dt)
-        this.resolvePosition(pet.group.position, pet.collisionRadius)
+        this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
         pet.zoneId = zoneAt(plain(pet.group.position)).id
         continue
       }
@@ -2850,7 +3087,7 @@ export class WorldScene {
           desired.copy(this.companionTargetFor(localPlayer, pet))
           if (pet.returnStartedAt > 0 && nowMs - pet.returnStartedAt > 12000 && ownerDistance > 7) {
             pet.group.position.copy(desired)
-            this.resolvePosition(pet.group.position, pet.collisionRadius)
+            this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
             pet.target.copy(pet.group.position)
             pet.travelMode = 'companion'
             pet.returnStartedAt = 0
@@ -2917,6 +3154,7 @@ export class WorldScene {
       this.updatePetMicroAction(pet, nowMs)
       if (pet.isRemote) {
         this.interpolateRemoteMotion(pet, dt)
+        this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
       } else {
         const distance = pet.group.position.distanceTo(pet.target)
         if (distance > 0.15) {
@@ -2938,8 +3176,7 @@ export class WorldScene {
           const substeps = Math.max(1, Math.ceil(travel / 0.12))
           for (let step = 0; step < substeps; step++) {
             pet.group.position.addScaledVector(direction, travel / substeps)
-            this.resolvePosition(pet.group.position, pet.collisionRadius)
-            this.resolveDynamicOverlap(pet.id, pet.group.position, pet.collisionRadius)
+            this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
           }
           pet.group.rotation.y = angleLerp(pet.group.rotation.y, Math.atan2(direction.x, direction.z), frameRateAlpha(motionProfile.turnRate, dt))
         } else {
