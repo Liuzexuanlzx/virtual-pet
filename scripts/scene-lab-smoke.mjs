@@ -36,6 +36,7 @@ try {
   await frame.waitFor({ state: 'visible', timeout: testTimeout(20000) })
   const frameSrc = await frame.getAttribute('src')
   if (!frameSrc?.includes('spring-art-studio.html')) throw new Error(`Unexpected scene frame source: ${frameSrc}`)
+  await page.frameLocator('[data-testid="scene-frame"]').locator('canvas').waitFor({ state: 'visible', timeout: testTimeout(20000) })
 
   await page.getByRole('button', { name: 'Back to Scene Lab' }).click()
   await page.waitForURL('**/scene-lab', { timeout: testTimeout(10000) })

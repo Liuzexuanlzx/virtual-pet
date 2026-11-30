@@ -47,6 +47,10 @@
     background: hsl(0 0% 9.5%);
     color: hsl(0 0% 98%);
   }
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 3px;
+  }
 }
 
 @layer components {

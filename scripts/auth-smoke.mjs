@@ -181,6 +181,14 @@ try {
   const exported = await jsonBody(exportResponse)
   if (!exportResponse.ok || exported.account.user.email !== 'smoke@example.com' || exported.account.save.revision !== 3) throw new Error('Account export failed.')
 
+  const reportResponse = await request('/api/reports', {
+    method: 'POST',
+    headers: { 'x-csrf-token': csrf },
+    body: JSON.stringify({ targetName: 'Reported Resident', zoneId: 'plaza', reason: 'automated acceptance report' }),
+  }, sessionCookie)
+  const report = await jsonBody(reportResponse)
+  if (reportResponse.status !== 201 || !report.ok || !report.reportId) throw new Error(`Server report evidence failed: ${JSON.stringify(report)}`)
+
   const logoutResponse = await request('/api/auth/logout', { method: 'POST', headers: { 'x-csrf-token': csrf } }, sessionCookie)
   if (!logoutResponse.ok) throw new Error(`Logout failed with ${logoutResponse.status}`)
   await Promise.race([socketClosedPromise, new Promise((_, reject) => setTimeout(() => reject(new Error('Revoked account WebSocket stayed open.')), 3000))])
@@ -216,6 +224,7 @@ try {
     conflictStatus: conflictResponse.status,
     conflictResolvedRevision: resolved.revision,
     exportUser: exported.account.user.email,
+    serverReportAccepted: true,
     logoutClearedSession: true,
     logoutClosedWebSocket: true,
     meadowTrailRevision: persisted.world.meadowTrail.step,

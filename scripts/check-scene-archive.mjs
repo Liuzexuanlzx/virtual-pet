@@ -14,11 +14,18 @@ const scenes = [
 for (const [source, output] of scenes) {
   const sourceInfo = await stat(path.join(root, source))
   const outputInfo = await stat(path.join(root, output))
-  if (sourceInfo.size < 1024 || outputInfo.size !== sourceInfo.size) {
+  if (sourceInfo.size < 1024 || outputInfo.size < 1024) {
     throw new Error(`Scene archive mismatch: ${source} -> ${output}`)
   }
-  const head = (await readFile(path.join(root, output), 'utf8')).slice(0, 80).trimStart().toLowerCase()
+  const outputHtml = await readFile(path.join(root, output), 'utf8')
+  const head = outputHtml.slice(0, 80).trimStart().toLowerCase()
   if (!head.startsWith('<!doctype html>')) throw new Error(`Scene archive output is not standalone HTML: ${output}`)
+  if (!outputHtml.includes('./vendor/three/build/three.module.js') || !outputHtml.includes('./vendor/gsap/')) {
+    throw new Error(`Scene archive output is not localized to vendor assets: ${output}`)
+  }
+  if (/https:\/\/cdn\.jsdelivr\.net|https:\/\/fonts\.(?:googleapis|gstatic)\.com/i.test(outputHtml)) {
+    throw new Error(`Scene archive output still has an external runtime dependency: ${output}`)
+  }
 }
 const index = await readFile(path.join(root, 'dist/pittura/index.html'), 'utf8')
 for (const file of ['spring-art-studio.html', 'summer-jacaranda-station.html', 'autumn-maple-island.html', 'desktop-pet-room.html']) {

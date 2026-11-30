@@ -177,6 +177,7 @@ npm run check:english
 npm run lint
 npm run check:data
 npm run build
+npm run check:runtime
 npm run validate:assets
 npm run check:payload
 npm run smoke:world
@@ -189,6 +190,9 @@ npm run smoke:account
 npm run smoke:onboarding
 npm run smoke:trail
 npm run smoke:quality
+npm run smoke:renderer
+npm run smoke:accessibility
+npm run smoke:ws-policy
 npm run smoke:audio
 npm run smoke:ws
 npm run smoke:movement
@@ -198,19 +202,23 @@ npm run smoke:load
 
 - `check:english`: rejects CJK text in tracked source, documentation, UI strings, and repository-facing configuration.
 - `check:data`: validates zone, POI, resident, route, map, weather, and chat contracts.
+- `check:runtime`: rejects external runtime CDN URLs and verifies local Scene Lab vendor assets.
 - `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K/2K textures, Meshopt compression, triangle limits and per-role file-size budgets for external props.
 - `check:payload`: enforces public/model, public and production dist size budgets so asset growth cannot silently increase user download cost.
-- `npm run verify`: runs the English-only check, lint, production build, and asset validation in one command.
+- `npm run verify`: runs the English-only check, lint, production build, local-runtime check, asset validation and WebSocket policy test in one command.
 - `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, jump/landing, speech, dual-browser chat, weather, shared activity, and true 4K capture.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
-- `smoke:performance`: checks measured software-rendering FPS, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
+- `smoke:performance`: checks production-preview frame percentiles, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
 - `smoke:save`: tests versioned save export, strict import, corrupt-version rejection and permanent local deletion.
 - `smoke:auth`: starts a temporary authenticated world server and checks magic links, CSRF, account sessions, cloud-save revisions, conflict rejection, export, logout, and authenticated WebSocket tickets.
 - `smoke:account`: drives the real Settings UI through sign-in, cloud sync, sign-out, restore, and account deletion.
 - `smoke:onboarding`: completes the persisted feed, enter-world, discovery and social first-session path.
 - `smoke:trail`: completes the three-stop Meadow Trail through the live World UI, checks the reward memory, reload persistence, memory page, and replay reset path.
 - `smoke:quality`: verifies Auto, Detail and Performance budgets for DPR, shadows and post-processing.
+- `smoke:renderer`: verifies Home, Customize and World entry never mount more than one visible WebGL viewport.
+- `smoke:accessibility`: verifies map focus trapping/restoration and the chat live region.
+- `smoke:ws-policy`: verifies terminal socket close codes do not enter an infinite reconnect loop.
 - `smoke:mobile`: verifies a 390x844 phone viewport, safe bottom controls, touch targets, the compact tools menu, mobile rendering budgets, movement input and a complete jump/landing arc.
 - `smoke:scenes`: verifies the six Scene Lab cards, every standalone scene URL, full-screen routing and the return path.
 - `smoke:room-theme`: verifies the local Desktop Studio Home theme, persisted wall/floor finishes, camera bounds, fallback visibility and fixed-camera visual regression.
@@ -292,6 +300,8 @@ Current snapshot:
 - **29** still design/future work
 
 The remaining work is concentrated in full server-authoritative movement, production moderation and abuse response, managed database operations, real-device performance evidence, production assets, navigation, mobile usability, long-running stability, and commercial content tools. The account foundation is implemented but still needs operator verification for email, OAuth, TLS, and the target database.
+
+See the [Step 5 product audit](docs/PRODUCT-AUDIT-STEP5.md), [accessibility notes](docs/ACCESSIBILITY.md), and [rollback runbook](docs/ROLLBACK-RUNBOOK.md) for the current release boundary and operator checklist.
 
 ## Open-Source Research
 

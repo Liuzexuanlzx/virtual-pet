@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Navigate, NavLink, Route, Routes } from 'react-router'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
@@ -119,10 +119,14 @@ export default function App() {
 
 function ShellWithDesktop() {
   const { state } = usePet()
+  const location = useLocation()
+  const pageHasPrimaryViewport = location.pathname === '/'
+    || location.pathname === '/customize'
+    || location.pathname.startsWith('/scene-lab')
   return (
     <>
       <Shell />
-      {state.desktop && <DesktopPet />}
+      {state.desktop && !pageHasPrimaryViewport && <DesktopPet />}
     </>
   )
 }

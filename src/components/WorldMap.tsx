@@ -16,6 +16,7 @@ import {
   Waves,
   X,
 } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import {
   WEATHER_LABELS,
   WORLD_BOUNDS,
@@ -122,9 +123,47 @@ export default function WorldMap({
   ))
   const discovered = new Set(discoveredZoneIds)
   const nextZone = WORLD_ZONES.find(zone => !discovered.has(zone.id)) ?? null
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    closeButtonRef.current?.focus()
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab' || !dialogRef.current) return
+      const focusable = [...dialogRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )].filter(element => element.offsetParent !== null)
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      previousFocus?.focus()
+    }
+  }, [])
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17352f]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
+    <div ref={dialogRef} className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17352f]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
       <section className="flex h-full max-h-[860px] w-full max-w-[1180px] flex-col overflow-hidden rounded-[30px] border border-white/45 bg-[#f7f2e8] shadow-[0_30px_100px_-20px_rgba(10,40,33,.6)]">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d8d1c2] bg-[#fbf8f1]/95 px-5 py-4 md:px-7">
           <div>
@@ -136,7 +175,7 @@ export default function WorldMap({
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{discovered.size}/{WORLD_ZONES.length} explored</span>
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{WEATHER_LABELS[weather]}</span>
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">Current: {zoneName(snapshot.zoneId)}</span>
-            <button className="grid h-9 w-9 place-items-center rounded-full border border-[#d5ccbb] bg-white text-[#40534c] transition hover:bg-[#ece5d8]" onClick={onClose} aria-label="Close map">
+            <button ref={closeButtonRef} className="grid h-9 w-9 place-items-center rounded-full border border-[#d5ccbb] bg-white text-[#40534c] transition hover:bg-[#ece5d8]" onClick={onClose} aria-label="Close map">
               <X size={16} />
             </button>
           </div>

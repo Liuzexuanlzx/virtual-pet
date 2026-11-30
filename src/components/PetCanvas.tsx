@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PetScene, type Mood } from '../three/pet'
 import type { AccessoryPos, PetCustom } from '../types/pet'
 
@@ -23,6 +23,7 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   const scene = useRef<PetScene | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const fallbackRef = useRef<HTMLDivElement>(null)
+  const [systemReduced, setSystemReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const interactive = mode !== 'still'
 
   // The scene owns its initial interactive mode; later mode changes are handled below.
@@ -56,7 +57,14 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   useEffect(() => { scene.current?.setCustom(custom) }, [custom])
   useEffect(() => { scene.current?.setAccessoryPosition(custom.accessoryPos) }, [custom.accessoryPos])
   useEffect(() => { scene.current?.setMood(mood) }, [mood])
-  useEffect(() => { scene.current?.setReduced(reduced) }, [reduced])
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const sync = () => setSystemReduced(preference.matches)
+    sync()
+    preference.addEventListener('change', sync)
+    return () => preference.removeEventListener('change', sync)
+  }, [])
+  useEffect(() => { scene.current?.setReduced(reduced || systemReduced) }, [reduced, systemReduced])
   useEffect(() => { if (scene.current) scene.current.mode = mode }, [mode])
   useEffect(() => { if (scene.current) scene.current.onPet = onPet ?? null }, [onPet])
   useEffect(() => { if (scene.current) scene.current.onAccessoryMove = onAccessoryMove ?? null }, [onAccessoryMove])
@@ -69,11 +77,11 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   } : undefined
 
   return (
-    <div ref={box} className={className} role={mode === 'pet' ? 'button' : 'img'} aria-label={label ?? `${custom.name}, a ${custom.species.toLowerCase()} companion`} tabIndex={mode === 'pet' ? 0 : -1}
+    <div ref={box} className={className} role={mode === 'pet' ? 'button' : 'img'} aria-label={label ?? `${custom.name}, a ${custom.species.toLowerCase()} companion`} tabIndex={mode === 'pet' ? 0 : -1} data-webgl-viewport="pet"
       onWheel={zoomWheel}
       onKeyDown={mode === 'pet' ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); scene.current?.pet() } } : undefined}>
       <div ref={fallbackRef} hidden className="absolute inset-0 grid place-items-center bg-[#e9e3d7] p-4 text-center text-[11px] text-[#52645c]">3D preview unavailable on this browser.</div>
-      <canvas ref={ref} className={`h-full w-full outline-none `} />
+      <canvas ref={ref} className={`h-full w-full outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-5px] focus-visible:outline-neutral-800`} />
     </div>
   )
 }
