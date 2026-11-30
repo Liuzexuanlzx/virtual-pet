@@ -3,6 +3,7 @@ import { Apple, GripHorizontal, Heart, X } from 'lucide-react'
 import { toast } from 'sonner'
 import PetCanvas from './PetCanvas'
 import { usePet } from '../lib/store'
+import type { PetGesture } from '../three/pet'
 
 const PLACEMENT_KEY = 'virtual-pet-desktop-placement'
 const DEFAULT_WIDTH = 268
@@ -41,6 +42,7 @@ export default function DesktopPet() {
   const panel = useRef<HTMLDivElement>(null)
   const drag = useRef<{ pointerId: number; px: number; py: number; x: number; y: number } | null>(null)
   const [hearts, setHearts] = useState<number[]>([])
+  const [playPreview, setPlayPreview] = useState(0)
 
   const maxWidth = Math.max(1, Math.min(MAX_WIDTH, viewport.width - EDGE * 2))
   const minWidth = Math.min(MIN_WIDTH, maxWidth)
@@ -87,9 +89,19 @@ export default function DesktopPet() {
   }
 
   const play = () => {
+    setPlayPreview(count => count + 1)
     setHearts(h => [...h, Date.now()])
     setTimeout(() => setHearts(h => h.slice(1)), 1200)
     toast(`${state.custom.name} is having a little play.`)
+  }
+  const reactToPet = (gesture: PetGesture) => {
+    const reaction = {
+      head: 'tilts their head',
+      body: 'hops in place',
+      tail: 'wags their tail',
+      hold: 'settles into the gentle petting',
+    }[gesture]
+    toast(`${state.custom.name} ${reaction}.`)
   }
   const giveFood = () => {
     if (state.fullness >= 80) { toast('Already comfortably full. Try play instead.'); return }
@@ -108,7 +120,7 @@ export default function DesktopPet() {
         </button>
       </div>
       <div className="relative bg-[radial-gradient(100%_90%_at_50%_25%,#ffffff_0%,#efefec_75%,#e5e5e1_100%)]" style={{ aspectRatio: '268 / 190' }}>
-        <PetCanvas custom={state.custom} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet} mode="pet" onPet={play}
+        <PetCanvas custom={state.custom} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet} mode="pet" onPet={play} onPetGesture={reactToPet} playPreview={playPreview}
           className="absolute inset-0 cursor-pointer" label={`Pet ${state.custom.name}`} />
         {hearts.map(id => (
           <span key={id} className="pointer-events-none absolute left-1/2 top-[14%] z-10 -translate-x-1/2 animate-[heartup_1.2s_ease-out_both] text-clay">
@@ -121,6 +133,12 @@ export default function DesktopPet() {
         <input type="range" className="min-w-0 flex-1 accent-clay" min={minWidth} max={maxWidth} value={Math.round(width)}
           aria-label="Desktop companion size" onChange={event => resizePanel(Number(event.target.value))} />
       </label>
+      <div className="px-3.5 pb-2">
+        <button type="button" className="text-[11px] text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => {
+          setPlayPreview(count => count + 1)
+          toast(`Play preview: ${state.custom.name} takes a little hop.`)
+        }}>Preview play</button>
+      </div>
       <div className="flex items-center gap-2 border-t border-border/60 px-3 py-2.5">
         <span className="mr-auto min-w-0 truncate font-display text-[14px] italic">{state.custom.name}</span>
         <button className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[11px] font-medium text-primary-foreground transition-all hover:bg-neutral-700 active:scale-95 disabled:opacity-40"
