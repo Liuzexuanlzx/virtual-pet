@@ -142,7 +142,7 @@ try {
   if (!metrics.buttonSizes.length || metrics.buttonSizes.some(box => box.width < 44 || box.height < 44)) {
     throw new Error(`Movement controls are below the 44px touch target: ${JSON.stringify(metrics.buttonSizes)}`)
   }
-  if (metrics.toolCount !== 6) throw new Error(`Expected six mobile world tools, got ${metrics.toolCount}`)
+  if (metrics.toolCount !== 7) throw new Error(`Expected seven mobile world tools, got ${metrics.toolCount}`)
   if (metrics.transport !== 'websocket') throw new Error(`Mobile client did not reach the WebSocket world server: ${metrics.transport}`)
   if (!metrics.tools || metrics.tools.left < 0 || metrics.tools.right > metrics.viewport[0] + 1) {
     throw new Error(`Mobile tool panel is outside the viewport: ${JSON.stringify(metrics.tools)}`)
@@ -150,6 +150,17 @@ try {
   if (metrics.quality.renderPixelRatio > 1.25 || metrics.quality.shadowMapSize > 512 || metrics.quality.bloom || metrics.quality.sharpen) {
     throw new Error(`Mobile rendering budget was not applied: ${JSON.stringify(metrics.quality)}`)
   }
+  await page.getByTestId('world-tool-pet').click()
+  const petPanel = page.getByTestId('pet-adventure-panel')
+  await petPanel.waitFor({ state: 'visible', timeout: testTimeout(3000) })
+  const petPanelBounds = await petPanel.evaluate(element => {
+    const box = element.getBoundingClientRect()
+    return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, viewport: [innerWidth, innerHeight] }
+  })
+  if (petPanelBounds.left < 0 || petPanelBounds.right > petPanelBounds.viewport[0] + 1 || petPanelBounds.top < 0 || petPanelBounds.bottom > petPanelBounds.viewport[1] + 1) {
+    throw new Error(`Mobile pet adventure panel is outside the viewport: ${JSON.stringify(petPanelBounds)}`)
+  }
+  await petPanel.getByRole('button', { name: 'Close pet adventure controls' }).click()
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
   console.log(JSON.stringify({
