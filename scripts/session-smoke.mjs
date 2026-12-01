@@ -17,7 +17,12 @@ const page = await context.newPage()
 await page.bringToFront()
 const errors = []
 page.on('pageerror', error => errors.push(error.message))
-page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+page.on('console', message => {
+  if (message.type() !== 'error') return
+  const text = message.text()
+  if (text.includes('ERR_INTERNET_DISCONNECTED') || text.includes('WebSocket connection to')) return
+  errors.push(text)
+})
 
 try {
   await page.goto(worldUrl, { waitUntil: 'domcontentloaded' })
