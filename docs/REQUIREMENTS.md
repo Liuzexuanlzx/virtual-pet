@@ -67,8 +67,8 @@ Priority legend:
 | SC-11 | Build a Whisper Grove with trees, lamps and a looping path. | P1 | ✅ | Grove geometry |
 | SC-12 | Provide readable 3D signs for major zones. | P0 | ✅ | `makeSign()` |
 | SC-13 | Ensure main paths connect the plaza and all functional zones. | P0 | ✅ | Path geometry |
-| SC-14 | Collision blocks the world boundary, fountain and deep pond. | P0 | ✅ | 408 colliders, multi-pass cluster resolution + per-collider sweep |
-| SC-15 | Collision covers trees, benches, fences and stage edges. | P1 | ✅ | Static/dynamic soak audit + safe resident patrol waypoints |
+| SC-14 | Collision blocks the world boundary, fountain and deep pond. | P0 | ✅ | 549 compound segments, multi-pass cluster resolution + per-segment sweep |
+| SC-15 | Collision covers trees, benches, fences and stage edges. | P1 | ✅ | Rotated linear capsules for long furniture/logs + static/dynamic soak audit |
 | SC-16 | A navigation mesh or equivalent path graph covers all walkable areas. | P1 | 🟡 | Steering-only pet movement |
 | SC-17 | Lighting supports a clear daytime baseline. | P0 | ✅ | Hemisphere + directional lighting |
 | SC-18 | Weather supports clear, sunset, rain and lantern night. | P1 | ✅ | `setWeather()` + rain particles + fireflies |

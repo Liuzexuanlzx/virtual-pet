@@ -63,6 +63,35 @@ function registerCollider(
   activeBuild?.colliders.push({ x, z, radius, kind, cameraRadius, height })
 }
 
+function registerLinearCollider(
+  x: number,
+  z: number,
+  length: number,
+  width: number,
+  rotationY: number,
+  kind: WorldCollider['kind'],
+  height: number,
+) {
+  const radius = Math.max(0.16, width * 0.5)
+  const halfSpan = Math.max(0, length * 0.5 - radius)
+  const spacing = Math.max(0.08, radius * 1.6)
+  const segments = Math.max(2, Math.ceil((halfSpan * 2) / spacing) + 1)
+  const axisX = Math.cos(rotationY)
+  const axisZ = -Math.sin(rotationY)
+  for (let index = 0; index < segments; index++) {
+    const progress = segments === 1 ? 0.5 : index / (segments - 1)
+    const offset = THREE.MathUtils.lerp(-halfSpan, halfSpan, progress)
+    registerCollider(
+      x + axisX * offset,
+      z + axisZ * offset,
+      radius,
+      kind,
+      radius + 0.12,
+      height,
+    )
+  }
+}
+
 function placementClear(x: number, z: number, radius: number, kind: WorldCollider['kind']) {
   const build = activeBuild
   if (!build) return true
@@ -1277,7 +1306,7 @@ function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0, hero 
   // Replacement benches stay together for the asynchronous asset swap.
   if (hero) mergeStaticChildren(group)
   root.add(group)
-  registerCollider(x, z, 1.0, 'bench', 1.08, 1.1)
+  registerLinearCollider(x, z, 1.72, 0.72, rotationY, 'bench', 1.1)
   activeBuild?.seats.push({
     id: `bench-seat-${activeBuild.seats.length}`,
     label: hero ? 'Painted bench' : 'Garden bench',
@@ -3993,7 +4022,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     const log = addCylinder(root, cedarBark, x, 0.25, z, 0.22, 0.28, length, 10)
     log.rotation.z = Math.PI / 2
     log.rotation.y = yaw
-    registerCollider(x, z, length * 0.36, 'structure', length * 0.42, 0.62)
+    registerLinearCollider(x, z, length, 0.56, yaw, 'structure', 0.62)
   }
   for (const [x, z] of [[73.4, -59.3], [66.7, -69.1], [75.9, -66.2]] as const) {
     addBox(root, stone, x, 0.32, z, 0.7, 0.64, 0.7)
