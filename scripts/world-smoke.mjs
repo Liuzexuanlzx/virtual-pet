@@ -14,7 +14,11 @@ await mkdir(outputDir, { recursive: true })
 
 const browser = await launchChromium(chromium)
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
-await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
+await context.addInitScript(() => {
+  Object.defineProperty(navigator, 'webdriver', { get: () => false })
+  Object.defineProperty(document, 'visibilityState', { get: () => 'visible' })
+  Object.defineProperty(document, 'hidden', { get: () => false })
+})
 const errors = []
 
 async function capture(page, filename, fullPage = false) {
@@ -462,7 +466,11 @@ if (boostedPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not
 
 const browserB = await launchChromium(chromium)
 const contextB = await browserB.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
-await contextB.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
+await contextB.addInitScript(() => {
+  Object.defineProperty(navigator, 'webdriver', { get: () => false })
+  Object.defineProperty(document, 'visibilityState', { get: () => 'visible' })
+  Object.defineProperty(document, 'hidden', { get: () => false })
+})
 const pageB = await contextB.newPage()
 watch(pageB, 'B')
 await enter(pageB, 'Noah')
@@ -592,9 +600,9 @@ if (currentWeatherIndex < 0) throw new Error(`Could not read current weather fro
 const expectedWeather = weatherLabels[(currentWeatherIndex + 1) % weatherLabels.length]
 const expectedWeatherMode = weatherModes[(currentWeatherIndex + 1) % weatherModes.length]
 await weatherButton.click()
-await pageA.waitForTimeout(testTimeout(900))
-const weatherTextA = await pageA.locator('body').innerText()
-if (!weatherTextA.includes(expectedWeather)) throw new Error(`Weather change ${expectedWeather} did not synchronize to the other world tab.`)
+await pageB.getByText(expectedWeather, { exact: false }).first().waitFor({ state: 'visible', timeout: testTimeout(8000) }).catch(() => undefined)
+const weatherTextB = await pageB.locator('body').innerText()
+if (!weatherTextB.includes(expectedWeather)) throw new Error(`Weather change ${expectedWeather} did not synchronize to the other world tab: ${weatherTextB.slice(0, 500)}`)
 
 await pageA.evaluate(() => window.__virtualPetWorldScene.setWeather('rain'))
 const rainState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
@@ -621,11 +629,11 @@ await pageA.evaluate(mode => window.__virtualPetWorldScene.setWeather(mode), exp
 
 // Shared fetch activity visible in both tabs.
 await pageA.getByRole('button', { name: /Start fetch challenge/i }).click()
-await pageB.waitForTimeout(testTimeout(900))
+await pageB.getByText('Fetch with friends').waitFor({ state: 'visible', timeout: testTimeout(8000) }).catch(() => undefined)
 const activityTextB = await pageB.locator('body').innerText()
 if (!activityTextB.includes('Fetch with friends')) throw new Error('Shared fetch challenge did not synchronize to tab B.')
 await pageA.getByRole('button', { name: /Throw the shared ball/i }).click()
-await pageA.waitForTimeout(testTimeout(450))
+await pageB.getByText(/score 1/i).first().waitFor({ state: 'visible', timeout: testTimeout(8000) }).catch(() => undefined)
 const activityTextA = await pageA.locator('body').innerText()
 if (!activityTextA.includes('score 1')) throw new Error('Fetch challenge score did not update after throwing the ball.')
 await capture(pageA, '08-activity.png')

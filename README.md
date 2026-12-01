@@ -210,7 +210,7 @@ npm run smoke:load
 - `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K/2K textures, Meshopt compression, triangle limits and per-role file-size budgets for external props.
 - `check:payload`: enforces public/model, public and production dist size budgets so asset growth cannot silently increase user download cost.
 - `npm run verify`: runs the English-only check, lint, production build, local-runtime check, asset validation and WebSocket policy test in one command.
-- `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, jump/landing, speech, dual-browser chat, weather, shared activity, true 4K capture, 408-collider sweeps, sustained static/dynamic clearance, NPC waypoint safety and gait synchronization.
+- `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, jump/landing, speech, dual-browser chat, weather, shared activity, true 4K capture, 549-segment compound-collider sweeps, sustained static/dynamic clearance, NPC waypoint safety and gait synchronization.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:performance`: checks production-preview frame percentiles, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
