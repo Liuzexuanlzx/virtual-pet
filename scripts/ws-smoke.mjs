@@ -35,8 +35,9 @@ async function enter(context, name, label) {
     throw error
   }
   await nameInput.fill(name)
-  await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
-  await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible' })
+  await page.getByRole('button', { name: /Enter the meadow/i }).evaluate(button => button.click())
+  await page.waitForURL('**/world', { timeout: testTimeout(30_000) })
+  await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible', timeout: testTimeout(30_000) })
   await page.waitForFunction(() => document.querySelector('.world-shell')?.getAttribute('data-transport') === 'websocket', null, { timeout: testTimeout(30_000) })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(30_000) })
   await page.waitForTimeout(1000)
