@@ -2350,6 +2350,19 @@ export class WorldScene {
     return Number.isFinite(clearance) ? clearance : null
   }
 
+  debugAdvanceNetwork(steps = 1, dt = 1 / 60) {
+    const count = Math.max(1, Math.min(120, Math.floor(Number(steps) || 1)))
+    const step = THREE.MathUtils.clamp(Number(dt) || 1 / 60, 0.001, 0.05)
+    for (let index = 0; index < count; index++) {
+      for (const player of this.players.values()) this.updateRemotePlayer(player, step)
+      for (const pet of this.pets.values()) {
+        if (pet.isRemote) this.interpolateRemoteMotion(pet, step)
+      }
+      this.resolveAllDynamicOverlaps()
+    }
+    return this.debugState()
+  }
+
   debugEmitSnapshot() {
     this.snapshotAt = 0
     this.emitSnapshot(performance.now())

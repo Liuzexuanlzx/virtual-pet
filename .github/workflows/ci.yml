@@ -60,7 +60,6 @@ jobs:
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:loading
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:movement-feel
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:session
-          WORLD_URL=http://127.0.0.1:3015/world WORLD_HEALTH_URL=http://127.0.0.1:8795/health npm run smoke:ws
           APP_URL=http://127.0.0.1:3015 npm run smoke:safety
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:coach
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:renderer

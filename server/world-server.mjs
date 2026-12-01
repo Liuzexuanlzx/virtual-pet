@@ -827,11 +827,6 @@ wss.on('connection', (socket, request) => {
       client.messagesThisSecond = 0
     }
     client.messagesThisSecond += 1
-    if (client.messagesThisSecond > MAX_MESSAGES_PER_SECOND) {
-      telemetry.rateLimited += 1
-      socket.close(1008, 'Rate limit exceeded')
-      return
-    }
 
     let packet
     try { packet = JSON.parse(raw.toString()) } catch {
@@ -841,6 +836,16 @@ wss.on('connection', (socket, request) => {
     if (!packet || typeof packet !== 'object' || typeof packet.type !== 'string') {
       telemetry.invalidMessages += 1
       return
+    }
+    if (client.messagesThisSecond > MAX_MESSAGES_PER_SECOND) {
+      // Presence is replaceable state and is already bounded by payload and
+      // socket-buffer limits. Never disconnect a player merely because a
+      // reconnect or visibility change produced a short presence burst.
+      if (packet.type !== 'presence') {
+        telemetry.rateLimited += 1
+        socket.close(1008, 'Rate limit exceeded')
+        return
+      }
     }
 
     if (packet.type === 'presence') {
