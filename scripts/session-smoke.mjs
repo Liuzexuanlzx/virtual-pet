@@ -114,7 +114,8 @@ try {
   if (after.entryVisible) throw new Error('Refresh returned to the entry screen instead of restoring the session.')
   if (after.zoneId !== before.zoneId || after.viewMode !== before.viewMode || after.seatedId !== seatSetup.seatId) throw new Error(`Session state changed after refresh: ${JSON.stringify({ before, after })}`)
   if (restoredDistance > 3) throw new Error(`Restored position drifted too far: ${restoredDistance}`)
-  if (!after.activityVisible) throw new Error(`Active shared challenge was not restored after refresh: ${JSON.stringify({ before, after })}`)
+  const activityExpired = Boolean(before.session.activity?.active && Date.now() >= before.session.activity.endsAt)
+  if (!after.activityVisible && !activityExpired) throw new Error(`Active shared challenge was not restored after refresh: ${JSON.stringify({ before, after, activityExpired })}`)
 
   await context.setOffline(true)
   await page.waitForTimeout(2200)
@@ -133,6 +134,7 @@ try {
     restoredViewMode: after.viewMode,
     restoredDistance: Number(restoredDistance.toFixed(2)),
     activityRestored: after.activityVisible,
+    activityExpired,
     seatedRestored: after.seatedId === seatSetup.seatId,
     reconnectRecovered: recovered.transport,
   }, null, 2))
