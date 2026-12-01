@@ -39,11 +39,11 @@ The browser keeps a local guest save. After sign-in:
 5. A stale revision receives HTTP `409` instead of overwriting another device.
 6. The browser keeps a local conflict backup and shows a visible conflict state.
 7. Settings lets the user reload the cloud version or explicitly keep this device by first reading the latest revision, then overwriting it.
-7. Account export and account deletion are available from Settings.
+8. Account export and account deletion are available from Settings.
 
 Cloud saves contain only the pet state and the world data needed by the product: field notes, Meadow Trail progress, blocked display names, guest nickname, and petting permission. Chat bodies, OAuth tokens, session tokens, and passwords are not stored in the save.
 
-Signed-in player reports are stored separately from cloud saves as bounded moderation evidence: reporter account ID, target display name, zone, reason, timestamp, a generated report ID and action history. Chat bodies are not copied into that evidence. Guests keep a local report history and can see it in Settings.
+Signed-in player reports are stored separately from cloud saves as bounded moderation evidence: reporter account ID, target display name, optional target session ID, zone, reason, timestamp, a generated report ID and action history. Immediate kick/ban prefers the recorded session ID, reducing same-name mistakes. Persistent mute/ban sanctions still match the current meadow display name, so account-backed persistent identity remains an operator/product gap. Chat bodies are not copied into that evidence. Guests keep a local report history and can see it in Settings.
 
 ## Moderation Operations
 

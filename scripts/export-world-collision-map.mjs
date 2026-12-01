@@ -66,6 +66,9 @@ try {
   if (!Array.isArray(manifest.zones) || manifest.zones.length < 20) {
     throw new Error(`Collision map has too few zones: ${JSON.stringify(manifest?.zones?.length)}`)
   }
+  if (!Array.isArray(manifest.surfaces) || manifest.surfaces.length < 6) {
+    throw new Error(`Collision map is missing walkable surfaces: ${JSON.stringify(manifest?.surfaces?.length)}`)
+  }
   const stable = {
     ...manifest,
     generatedAt: new Date().toISOString(),
@@ -77,6 +80,7 @@ try {
     outputPath,
     colliders: stable.colliders.length,
     zones: stable.zones.length,
+    surfaces: stable.surfaces.length,
     bounds: stable.bounds,
   }, null, 2))
 } finally {

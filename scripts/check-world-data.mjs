@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 
 const bundle = await build({
@@ -27,6 +28,21 @@ assert.equal(WORLD_ZONES.length, 27)
 assert.equal(WORLD_POIS.length, 27)
 assert.equal(BOT_PLAYERS.length, 16)
 assert.deepEqual(Object.keys(WEATHER_LABELS).sort(), ['day', 'night', 'rain', 'sunset'])
+
+const collisionManifest = JSON.parse(readFileSync(new URL('../server/world-collision-map.json', import.meta.url), 'utf8'))
+assert.equal(collisionManifest.version, 1)
+assert.equal(collisionManifest.bounds, WORLD_BOUNDS)
+assert.deepEqual(collisionManifest.zones.map(zone => zone.id).sort(), WORLD_ZONES.map(zone => zone.id).sort())
+assert.ok(collisionManifest.colliders.length >= 500, 'server collision manifest is unexpectedly sparse')
+assert.ok(collisionManifest.surfaces.length >= 6, 'server collision manifest is missing walkable surfaces')
+for (const collider of collisionManifest.colliders) {
+  assert.ok(Number.isFinite(collider.x) && Number.isFinite(collider.z) && collider.radius > 0, 'collision entry is invalid')
+  assert.ok(Math.abs(collider.x) <= WORLD_BOUNDS && Math.abs(collider.z) <= WORLD_BOUNDS, 'collision entry is out of bounds')
+}
+for (const surface of collisionManifest.surfaces) {
+  assert.ok(Number.isFinite(surface.x) && Number.isFinite(surface.z), 'walkable surface is invalid')
+  assert.ok(surface.width > 0 && surface.depth > 0 && surface.height >= 0, 'walkable surface dimensions are invalid')
+}
 
 const unique = (items, label) => {
   const values = items.map(item => item.id)
@@ -72,4 +88,4 @@ assert.equal(message.text.length, 100)
 assert.equal(message.channel, 'world')
 assert.equal(message.zoneId, 'plaza')
 
-console.log('World data checks passed: 27 zones, 27 POIs, 16 residents, unique IDs, in-bounds routes, map contracts, and chat limits.')
+console.log('World data checks passed: 27 zones, 27 POIs, 16 residents, collision/surface manifest, map contracts, and chat limits.')

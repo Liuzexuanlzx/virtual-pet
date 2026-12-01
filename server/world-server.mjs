@@ -85,6 +85,7 @@ const telemetry = {
   authenticatedConnections: 0,
   mutedMessagesBlocked: 0,
   moderationEnforcements: 0,
+  sessionTakeovers: 0,
 }
 
 class PresenceSpatialIndex {
@@ -544,9 +545,12 @@ async function applyModerationAction({ action, report, sanction }) {
   if (sanction && action === 'revoke-sanction') activeModerationSanctions.delete(sanction.id)
   if (action !== 'kick' && action !== 'ban') return
   const targetKey = normalizePlayerName(report?.targetName)
-  if (!targetKey) return
+  const targetSessionId = typeof report?.evidence?.targetSessionId === 'string' ? report.evidence.targetSessionId : ''
+  if (!targetKey && !targetSessionId) return
   for (const client of clients.values()) {
-    if (clientTargetKey(client) !== targetKey) continue
+    const sessionMatch = Boolean(targetSessionId && client.sessionId === targetSessionId)
+    const nameMatch = Boolean(targetKey && clientTargetKey(client) === targetKey)
+    if (!sessionMatch && !nameMatch) continue
     telemetry.moderationEnforcements += 1
     safeSend(client.socket, {
       type: 'moderation-enforced',
@@ -556,6 +560,18 @@ async function applyModerationAction({ action, report, sanction }) {
     })
     client.socket.close(1008, action === 'ban' ? 'Meadow access is banned' : 'Removed by a moderator')
   }
+}
+
+function removeOwnedSession(client, exceptSocket = null) {
+  if (!client?.sessionId) return false
+  const owner = sessionClients.get(client.sessionId)
+  if (owner && owner.id !== client.id) {
+    client.sessionId = null
+    return false
+  }
+  removeSession(client.sessionId, exceptSocket)
+  client.sessionId = null
+  return true
 }
 
 function removeSession(sessionId, exceptSocket = null) {
@@ -786,13 +802,16 @@ wss.on('connection', (socket, request) => {
       }
       const existingClient = sessionClients.get(incomingPresence.sessionId)
       if (existingClient && existingClient.socket !== socket) {
-        telemetry.invalidMessages += 1
-        safeSend(socket, { type: 'session-rejected', message: 'That session is already connected.' })
-        socket.close(1008, 'Session already connected')
-        return
+        telemetry.sessionTakeovers += 1
+        safeSend(existingClient.socket, {
+          type: 'session-rejected',
+          message: 'This meadow session resumed in another connection.',
+        })
+        existingClient.socket.close(1008, 'Session resumed in another connection')
+        removeSession(incomingPresence.sessionId, existingClient.socket)
       }
       if (client.sessionId && client.sessionId !== incomingPresence.sessionId) {
-        removeSession(client.sessionId, socket)
+        removeOwnedSession(client, socket)
         client.observedSessions.clear()
       }
       client.sessionId = incomingPresence.sessionId
@@ -817,7 +836,7 @@ wss.on('connection', (socket, request) => {
     }
 
     if (packet.type === 'leave') {
-      if (packet.sessionId === client.sessionId) removeSession(client.sessionId, socket)
+      if (packet.sessionId === client.sessionId) removeOwnedSession(client, socket)
       return
     }
 
@@ -924,7 +943,7 @@ wss.on('connection', (socket, request) => {
 
   socket.on('close', () => {
     clients.delete(client.id)
-    if (client.sessionId) removeSession(client.sessionId, socket)
+    removeOwnedSession(client, socket)
     broadcastWorldMeta()
   })
 
@@ -956,8 +975,7 @@ const maintenanceTimer = setInterval(() => {
   }
   for (const client of clients.values()) {
     if (client.sessionId && client.lastPresenceAt && now - client.lastPresenceAt > PRESENCE_STALE_MS) {
-      removeSession(client.sessionId, client.socket)
-      client.sessionId = null
+      removeOwnedSession(client, client.socket)
       client.socket.close(1001, 'Presence timed out')
       continue
     }

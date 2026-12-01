@@ -27,7 +27,7 @@ await page.goto(worldUrl, { waitUntil: 'domcontentloaded' })
 await page.getByLabel('Your meadow name').fill('Soak QA')
 await page.getByRole('button', { name: /Enter the meadow/i }).click()
 await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: 45_000 })
-await page.waitForTimeout(1500)
+await page.waitForTimeout(4000)
 
 const startedAt = Date.now()
 const samples = []
@@ -78,7 +78,7 @@ const last = samples[samples.length - 1]
 const heapGrowth = baseline.memory && last.memory ? last.memory.used - baseline.memory.used : null
 const heapGrowthRatio = baseline.memory && last.memory && baseline.memory.used > 0 ? heapGrowth / baseline.memory.used : null
 const fpsFloor = Math.min(...samples.slice(1).map(item => item.fps))
-const fpsDropRatio = baseline.fps > 0 ? 1 - fpsFloor / baseline.fps : 0
+const fpsDropRatio = baseline.fps > 0 ? Math.max(0, 1 - fpsFloor / baseline.fps) : 0
 const report = {
   ok: errors.length === 0 && transportRecovered && fpsDropRatio <= 0.6 && (heapGrowth === null || heapGrowth < 160 * 1024 * 1024),
   requestedMinutes: minutes,

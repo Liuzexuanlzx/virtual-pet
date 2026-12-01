@@ -237,6 +237,10 @@ export default function World() {
   const worldRef = useRef<WorldCanvasHandle>(null)
   const snapshotRef = useRef(snapshot)
   const blockedRef = useRef(blockedNames)
+  const selectedIdRef = useRef<string | null>(null)
+  const weatherRef = useRef<WeatherMode>(weather)
+  const viewModeRef = useRef<WorldViewMode>(viewMode)
+  const waypointIdRef = useRef<string | null>(waypointId)
   const selectedPetId = `pet-${sessionId}`
   const lastChatSent = useRef(0)
   const lastMovementCorrection = useRef(0)
@@ -274,24 +278,43 @@ export default function World() {
   }, [blockedNames])
 
   useEffect(() => {
+    selectedIdRef.current = selected?.id ?? null
+  }, [selected?.id])
+
+  useEffect(() => {
+    weatherRef.current = weather
+  }, [weather])
+
+  useEffect(() => {
+    viewModeRef.current = viewMode
+  }, [viewMode])
+
+  useEffect(() => {
+    waypointIdRef.current = waypointId
+  }, [waypointId])
+
+  useEffect(() => {
     if (!entered) return
-    const timer = window.setTimeout(() => {
+    const persist = () => {
+      const current = snapshotRef.current
       writeWorldSession({
         guestSessionId,
         playerName,
-        player: snapshot.player,
-        pet: snapshot.pet,
-        playerRotation: snapshot.playerRotation,
-        zoneId: snapshot.zoneId,
-        viewMode,
-        weather,
-        waypointId,
-        selectedId: selected?.id ?? null,
-        activity: activity.active ? activity : null,
+        player: current.player,
+        pet: current.pet,
+        playerRotation: current.playerRotation,
+        zoneId: current.zoneId,
+        viewMode: viewModeRef.current,
+        weather: weatherRef.current,
+        waypointId: waypointIdRef.current,
+        selectedId: selectedIdRef.current,
+        activity: activityRef.current.active ? activityRef.current : null,
       })
-    }, 220)
-    return () => window.clearTimeout(timer)
-  }, [activity, entered, guestSessionId, playerName, selected?.id, snapshot.pet, snapshot.player, snapshot.playerRotation, snapshot.zoneId, viewMode, waypointId, weather])
+    }
+    persist()
+    const timer = window.setInterval(persist, 500)
+    return () => window.clearInterval(timer)
+  }, [entered, guestSessionId, playerName])
 
   useEffect(() => {
     const restoredId = restoredSession?.selectedId
@@ -357,7 +380,11 @@ export default function World() {
         setMessages(current => [...current.slice(-49), systemMessage(`The world shifted to ${WEATHER_LABELS[nextWeather].toLowerCase()}.`)])
       },
       onActivity: nextActivity => {
-        setActivity(nextActivity)
+        setActivity(current => (
+          nextActivity.active || !current.active || nextActivity.endsAt >= current.endsAt
+            ? nextActivity
+            : current
+        ))
         if (nextActivity.active) toast(`${nextActivity.startedBy} started a shared fetch challenge.`)
       },
       onInteractionRejected: (reason, targetId) => {
@@ -389,6 +416,11 @@ export default function World() {
       requiresAccount: authRequiredForWorld,
     },
   )
+
+  useEffect(() => {
+    if (!entered || !activityRef.current.active) return
+    sendActivity(activityRef.current)
+  }, [entered, sendActivity])
 
   const remotePeers = Object.values(peers)
   const visiblePeers = remotePeers.filter(peer => !blockedNames.includes(peer.player.name))
@@ -822,7 +854,7 @@ export default function World() {
     if (selected?.ownerName === name || selected?.name === name) setSelected(null)
   }
 
-  async function reportPlayer(name: string) {
+  async function reportPlayer(name: string, targetSessionId?: string) {
     if (!name || name === playerName) return
     const localReport = addSafetyHistory({
       id: createUuid(),
@@ -838,7 +870,7 @@ export default function World() {
       return
     }
     try {
-      const result = await submitPlayerReport({ targetName: name, zoneId: snapshot.zoneId, reason: localReport.reason }, csrfToken)
+      const result = await submitPlayerReport({ targetName: name, targetSessionId, zoneId: snapshot.zoneId, reason: localReport.reason }, csrfToken)
       updateSafetyHistory(localReport.id, { serverReportId: result.reportId, status: 'submitted' })
       setMessages(current => [...current.slice(-49), systemMessage(`A report about ${name} was submitted for review. Track its status in Settings.`)])
       toast('Report submitted for review.')
@@ -1178,7 +1210,7 @@ export default function World() {
               onViewMemories={() => nav('/memories')}
               onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is running back to your side.`) }}
               onBlock={() => blockPlayer(selected.ownerName ?? selected.name)}
-              onReport={() => reportPlayer(selected.ownerName ?? selected.name)}
+              onReport={() => reportPlayer(selected.ownerName ?? selected.name, selected.type === 'pet' ? selected.ownerId : selected.id)}
             />
           )}
 

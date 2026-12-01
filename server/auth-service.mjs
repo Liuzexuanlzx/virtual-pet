@@ -565,6 +565,7 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
         const body = await readBody(req, MAX_AUTH_BODY_BYTES)
         const targetName = String(body?.targetName || '').normalize('NFKC').trim().slice(0, 80)
         const zoneId = String(body?.zoneId || '').trim().slice(0, 64)
+        const targetSessionId = String(body?.targetSessionId || '').trim().slice(0, 64)
         const reason = String(body?.reason || '').trim().slice(0, 240)
         if (!targetName || !reason) throw new HttpError(400, 'invalid-report', 'A target and reason are required.')
         const report = await store.createReport({
@@ -575,6 +576,7 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
           reason,
           evidence: {
             source: 'in-world-selection',
+            targetSessionId: targetSessionId || null,
             receivedAt: Date.now(),
             userAgentHash: hashToken('report-agent', String(req.headers['user-agent'] || '')).slice(0, 32),
           },

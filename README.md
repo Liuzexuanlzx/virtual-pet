@@ -174,12 +174,14 @@ Local mode returns the development sign-in link directly in the browser. Product
 
 ## Verification
 
+Browser smokes require the local app and world server (`npm run dev:world`) unless they explicitly start their own temporary server.
+
 ```bash
 npm run smoke:moderation
 npm run smoke:session
 npm run smoke:movement-feel
 npm run acceptance:devices
-npm run soak
+SOAK_MINUTES=0.25 npm run soak   # harness check; release gate is the 30-minute default
 
 npm run check:english
 npm run lint
@@ -219,6 +221,12 @@ npm run smoke:load
 - `check:payload`: enforces public/model, public and production dist size budgets so asset growth cannot silently increase user download cost.
 - `npm run verify`: runs the English-only check, lint, production build, local-runtime check, asset validation and WebSocket policy test in one command.
 - `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, jump/landing, speech, dual-browser chat, weather, shared activity, true 4K capture, 549-segment compound-collider sweeps, sustained static/dynamic clearance, NPC waypoint safety and gait synchronization.
+- `smoke:movement`: verifies speed clamping, static-collision correction, reserved-name protection, interaction/chat cooldowns and legal zone travel.
+- `smoke:movement-feel`: verifies variable jump height, input buffering, raised-surface contact and Coyote Time.
+- `smoke:moderation`: starts its own temporary server and verifies moderator-only queue access, mute, appeal, ban, revoke and resolution.
+- `smoke:session`: verifies safe-position/view/zone/challenge restoration after refresh and reconnect after network loss.
+- `acceptance:devices`: verifies iPhone/Android emulation and can validate an operator real-device evidence file without treating emulation as a device pass.
+- `soak`: samples FPS, frame time, heap, transport and forced reconnects for 30 minutes by default.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
 - `smoke:resolution`: verifies the high-DPI ceiling and low-FPS adaptive-resolution path.
 - `smoke:performance`: checks production-preview frame percentiles, pixel ratio, shadow budget, foliage density, transparency count and actor detail budgets.
@@ -299,6 +307,8 @@ scripts/
   moderation-smoke.mjs         Queue, appeal, mute, ban and revoke test
   movement-feel-smoke.mjs      Coyote time, jump buffer, variable jump and surface test
   session-smoke.mjs            Refresh restoration and reconnect test
+  export-world-collision-map.mjs  Generates the server authority collision/surface manifest
+  db-backup.mjs / db-restore-drill.mjs  Checksummed database backup and restore evidence
   device-acceptance.mjs        Mobile emulation and operator evidence verifier
   soak.mjs                     Long-run FPS, memory and reconnect sampler
   monitor-smoke.mjs             Health and Prometheus metrics test

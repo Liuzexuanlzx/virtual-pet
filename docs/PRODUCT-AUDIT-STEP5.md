@@ -48,7 +48,7 @@ Remaining launch blockers are operator and live-service systems: managed databas
 
 Signed-in reports now enter a bounded moderation queue. Moderators listed in `MODERATOR_EMAILS` can resolve, dismiss, reopen, mute, kick, or ban a reported identity; appeals and every action remain attached to the evidence record. The world server refreshes active sanctions and enforces them on presence/chat without trusting client state. `smoke:moderation` covers the complete path.
 
-The remaining gap is operational: who staffs the queue, response-time commitments, appeal policy, jurisdiction-specific retention, and incident escalation.
+The remaining gaps are account-backed persistent sanction identity (the current long-lived sanction matches the meadow display name), staffing, response-time commitments, appeal policy, jurisdiction-specific retention, and incident escalation.
 
 ### Partial — Managed operational recovery
 
