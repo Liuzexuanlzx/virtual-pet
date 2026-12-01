@@ -265,6 +265,7 @@ export class RoomScene {
 
   private draggingDecor: string | null = null
   private pendingDecorMove: { id: string; x: number; y: number } | null = null
+  private decorBlocked = false
   private orbiting = false
   private moved = 0
   private lastX = 0
@@ -275,6 +276,7 @@ export class RoomScene {
   onPet: (() => void) | null = null
   onDecorMove: ((id: string, x: number, y: number) => void) | null = null
   onDecorSelect: ((id: string | null) => void) | null = null
+  onDecorBlocked: (() => void) | null = null
 
   private canvas: HTMLCanvasElement
 
@@ -520,6 +522,7 @@ export class RoomScene {
         if (hit) {
           this.draggingDecor = hit.id
           this.pendingDecorMove = null
+          this.decorBlocked = false
           this.select(hit.id)
           this.onDecorSelect?.(hit.id)
           return
@@ -545,7 +548,9 @@ export class RoomScene {
         const plane = WALL_TYPES.includes(type) ? this.wallPlane : this.floorPlane
         if (this.raycaster.ray.intersectPlane(plane, pt)) {
           const { x, y } = toPercent(type, pt)
-          if (!this.decorPositionFree(type, x, y, g.userData.decorId as string)) return
+          this.decorBlocked = !this.decorPositionFree(type, x, y, g.userData.decorId as string)
+          el.toggleAttribute('data-decor-blocked', this.decorBlocked)
+          if (this.decorBlocked) return
           g.position.copy(toWorld(type, x, y))
           this.updateHighlight()
           this.pendingDecorMove = { id: g.userData.decorId, x, y }
@@ -568,6 +573,9 @@ export class RoomScene {
         this.onDecorMove?.(id, x, y)
       }
       if (!this.decorating && this.orbiting && this.moved < 6) { this.hop(); this.onPet?.() }
+      if (this.decorBlocked) this.onDecorBlocked?.()
+      this.decorBlocked = false
+      el.removeAttribute('data-decor-blocked')
       this.orbiting = false
       this.draggingDecor = null
     }
