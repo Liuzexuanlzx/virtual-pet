@@ -4,7 +4,7 @@ A 3D virtual-pet course project built around a **private Home care loop → shar
 
 The goal is not to imitate a commercial MMO. It is to complete the product chain that course prototypes often omit: pet appearance and care state carry into the world, multiple players and pets coexist, interactions are validated by a server, exploration creates persistent feedback, and 3D rendering has explicit budgets.
 
-> Positioning: **production-inspired course vertical slice with an invite-only account foundation**. The project includes email/GitHub identity, versioned cloud saves, short-lived WebSocket tickets, bucketed interest management, server-side interaction locks, and 24/48/64-client protocol tests plus a 192-client isolated stress run. It still lacks full server-authoritative movement, production moderation, transparent sharding, and production-grade content, so it must not be described as a commercial MMO.
+> Positioning: **production-inspired course vertical slice with an invite-only account foundation**. The project includes email/GitHub identity, versioned cloud saves, short-lived WebSocket tickets, bucketed interest management, server-side speed/static-collision resolution, an operator moderation queue, refresh/reconnect continuity, and 24/48/64-client protocol tests plus a 192-client isolated stress run. It still lacks full dynamic-body server physics, transparent sharding, managed-database failover evidence and real-device thermal proof, so it must not be described as a commercial MMO.
 
 ![Virtual Pet Home](docs/screenshots/home-v5.png)
 
@@ -64,8 +64,8 @@ Local mode returns the development sign-in link directly in the browser. Product
 - The action bar exposes `Wave / Cheer / Dance / Point / Throw / Pet trick` with shortcuts `1–6`; remote actions synchronize through presence.
 - Third-person camera collision shortens the boom when trees, benches, lamps, or large props would block the view.
 - Local movement uses acceleration/deceleration, bounded collision substeps, and frame-rate-independent turning.
-- `Space` and the mobile Jump button trigger a gravity-driven jump with a grounded landing state, replicated height/action, ground shadows and low-obstacle clearance.
-- Resident and pet steering probes nearby static colliders and chooses a low-cost angled path around obstacles.
+- `Space` and the mobile Jump button use Coyote Time, a 150 ms input buffer, variable hold height, raised bridge/dock/platform contact, replicated height/action, shadow feedback and low-obstacle clearance.
+- A navigation grid supplies long-distance A* routes, dynamic separation and collision-aware replanning for residents and exploring pets.
 
 ### 3. One persistent shared world
 
@@ -131,6 +131,8 @@ Local mode returns the development sign-in link directly in the browser. Product
 - Settings exports a schema-versioned save, validates imports, synchronizes open tabs and permanently deletes local data.
 - World data is included in the save: field notes, Meadow Trail progress, blocked players, guest nickname and petting permission.
 - Protected staff/admin nicknames are rejected and normalized again on the server.
+- Signed-in reports enter a moderator-only queue with evidence, appeals, mute/kick/ban actions, sanction history and revocation; the world server enforces mutes and bans.
+- Refresh restores the same identity, safe position, zone, view, waypoint, selection and active challenge; normal network loss reconnects without losing the session.
 - Users can choose Auto, Detail or Performance quality; the choice persists and controls DPR, shadows, Bloom and Sharpening.
 - `/health` serves JSON readiness/configuration and `/metrics` serves Prometheus text metrics.
 
@@ -173,6 +175,12 @@ Local mode returns the development sign-in link directly in the browser. Product
 ## Verification
 
 ```bash
+npm run smoke:moderation
+npm run smoke:session
+npm run smoke:movement-feel
+npm run acceptance:devices
+npm run soak
+
 npm run check:english
 npm run lint
 npm run check:data
@@ -287,7 +295,12 @@ scripts/
   meadow-trail-smoke.mjs        Authored World objective and reward persistence test
   quality-mode-smoke.mjs        Auto/detail/performance budget test
   ws-smoke.mjs                  Two-context WebSocket test
-  ws-movement-smoke.mjs         Server movement envelope and identity guard test
+  ws-movement-smoke.mjs         Server speed, static collision and identity guard test
+  moderation-smoke.mjs         Queue, appeal, mute, ban and revoke test
+  movement-feel-smoke.mjs      Coyote time, jump buffer, variable jump and surface test
+  session-smoke.mjs            Refresh restoration and reconnect test
+  device-acceptance.mjs        Mobile emulation and operator evidence verifier
+  soak.mjs                     Long-run FPS, memory and reconnect sampler
   monitor-smoke.mjs             Health and Prometheus metrics test
   auth-smoke.mjs                Account, cloud-save and authenticated WebSocket test
   account-ui-smoke.mjs          Browser sign-in, sync, restore and deletion test
@@ -307,7 +320,7 @@ Current snapshot:
 - **34** partially implemented
 - **29** still design/future work
 
-The remaining work is concentrated in full server-authoritative movement, production moderation and abuse response, managed database operations, real-device performance evidence, production assets, navigation, mobile usability, long-running stability, and commercial content tools. The account foundation is implemented but still needs operator verification for email, OAuth, TLS, and the target database.
+The remaining work is concentrated in full dynamic-body server physics, moderation staffing and appeal policy, managed database failover evidence, real-device thermal/memory proof, production assets, terrain-aware navigation, long-running operator evidence, and commercial content tools. The account foundation is implemented but still needs operator verification for email, OAuth, TLS, and the target database.
 
 See the [Step 5 product audit](docs/PRODUCT-AUDIT-STEP5.md), [accessibility notes](docs/ACCESSIBILITY.md), and [rollback runbook](docs/ROLLBACK-RUNBOOK.md) for the current release boundary and operator checklist.
 
@@ -381,14 +394,14 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 
 ## Known Boundaries
 
-- Accounts and cloud saves are implemented locally and can switch to Postgres, but email/OAuth delivery, managed database operations, TLS, backups, privacy review, and real staging verification remain operator work.
-- The WebSocket server validates ranges, interaction distance, rate limits, target locks, and account tickets, but movement remains client-authoritative.
+- Accounts and cloud saves are implemented locally and can switch to Postgres, but email/OAuth delivery, managed database failover, TLS, privacy review, and real staging verification remain operator work.
+- The WebSocket server validates speed, zones and static collisions against a generated manifest, but dynamic bodies and replayable movement commands remain client-simulated.
 - Interest management uses zone and radius bucket indexes backed by exact distance checks; capacity remains 64 clients with no transparent sharding.
 - The world is course-scale content, not a seamless MMO.
 - Player and pet assets use generated low-poly meshes and lack hand-sculpted detail, production UVs, facial shape keys, cloth, and advanced secondary motion.
 - Home-world identity now matches all 10 species. The remaining animation gap is that the shared Home models use a procedural world-action layer instead of per-species production skeletal clips.
-- Pet movement uses steering and collision push-out, not NavMesh or IK.
-- Chat has length/rate/server limits but no production moderation, reporting queue, or back-office workflow.
+- Pet movement uses an A* navigation grid, separation and collision push-out; it is not a polygon NavMesh and does not yet provide full slope/foot IK.
+- Chat has length/rate/server limits plus a moderation queue, appeals and mute/kick/ban controls; operator staffing and jurisdiction-specific policy remain open.
 - Most architecture remains open procedural scenery. Curated CC0 props improve focal areas, but the full world does not yet meet commercial close-up asset standards.
 
 ## Asset Credits

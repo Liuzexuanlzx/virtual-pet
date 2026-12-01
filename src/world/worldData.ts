@@ -151,7 +151,9 @@ export type WorldPacket =
   | { type: 'world-meta'; meta: WorldMeta }
   | { type: 'server-full'; message?: string }
   | { type: 'interaction-rejected'; interactionId: string; targetId: string; reason: string }
-  | { type: 'movement-correction'; player: Vec3; pet: Vec3; zoneId: string }
+  | { type: 'movement-correction'; player: Vec3; pet: Vec3; zoneId: string; reason?: string }
+  | { type: 'moderation-state'; sanctionType: 'mute' | 'ban'; reason: string; expiresAt: number | null }
+  | { type: 'moderation-enforced'; action: 'kick' | 'ban'; reason: string; expiresAt: number | null }
 
 export interface MapEntity {
   id: string

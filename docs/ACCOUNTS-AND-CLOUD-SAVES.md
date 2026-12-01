@@ -43,7 +43,35 @@ The browser keeps a local guest save. After sign-in:
 
 Cloud saves contain only the pet state and the world data needed by the product: field notes, Meadow Trail progress, blocked display names, guest nickname, and petting permission. Chat bodies, OAuth tokens, session tokens, and passwords are not stored in the save.
 
-Signed-in player reports are stored separately as bounded moderation audit evidence: reporter account ID, target display name, zone, reason, timestamp, and a generated report ID. Chat bodies are not copied into that evidence.
+Signed-in player reports are stored separately from cloud saves as bounded moderation evidence: reporter account ID, target display name, zone, reason, timestamp, a generated report ID and action history. Chat bodies are not copied into that evidence. Guests keep a local report history and can see it in Settings.
+
+## Moderation Operations
+
+Set a comma-separated operator allowlist outside source control:
+
+```bash
+MODERATOR_EMAILS=trust@example.com,ops@example.com
+```
+
+Those accounts see a **Moderation console** in Settings. The console contains the open/resolved/closed report queue, appeal text, evidence metadata, action history, active and expired sanctions, and revoke controls. Supported actions are resolve, dismiss, reopen, mute, kick and ban. Mute and ban durations can be one hour, 24 hours, seven days or until revoked.
+
+The world server refreshes sanctions every 30 seconds and also receives immediate action notifications. Muted identities cannot send chat; banned identities are closed with policy code `1008`; kicked identities are removed without reconnecting.
+
+Reports and sanctions are retained for up to 180 days after resolution or revocation by the built-in cleanup job. Operators must still publish their actual jurisdiction-specific retention and appeal policy.
+
+### Moderation API
+
+```text
+POST /api/reports
+GET  /api/reports/mine
+POST /api/reports/:id/appeal
+GET  /api/moderation/queue
+GET  /api/moderation/sanctions
+POST /api/moderation/reports/:id/actions
+POST /api/moderation/sanctions/:id/revoke
+```
+
+All mutating operator requests require an authenticated moderator session and CSRF token.
 
 ## Session And WebSocket Flow
 
@@ -96,7 +124,8 @@ Set these values in the platform secret manager, not in Git:
 - Run the Postgres migration against the target database.
 - Confirm cookie behavior and WSS through the real TLS domain.
 - Review privacy copy, retention, and account deletion with the target jurisdiction.
-- Add alerting for login failures, database errors, and WebSocket authentication failures.
+- Add alerting for login failures, database errors, WebSocket authentication failures and moderation-queue age.
+- Configure `MODERATOR_EMAILS`, staff the queue and document response times.
 - Run the browser account smoke test against staging, not only localhost.
 
 ## Automated Evidence
@@ -106,4 +135,4 @@ npm run smoke:auth
 APP_URL=http://127.0.0.1:3011 npm run smoke:account
 ```
 
-`smoke:auth` checks magic-link creation, one-time verification, CSRF, account sessions, cloud-save revisions, conflict rejection, export, logout, anonymous WebSocket rejection, and authenticated WebSocket access. `smoke:account` drives the real Settings UI through sign-in, cloud sync, sign-out, restore, and account deletion.
+`smoke:auth` checks magic-link creation, one-time verification, CSRF, account sessions, cloud-save revisions, conflict rejection, export, logout, anonymous WebSocket rejection, and authenticated WebSocket access. `smoke:account` drives the real Settings UI through sign-in, cloud sync, sign-out, restore, and account deletion. `smoke:moderation` verifies moderator-only access, report queueing, chat mute enforcement, appeal submission, ban disconnection, sanction revocation, reconnection and report resolution.

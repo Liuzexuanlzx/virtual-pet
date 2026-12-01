@@ -1,5 +1,6 @@
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { SaveConflictError } from './auth-store.mjs'
+import { normalizePlayerName, publicModerationReport } from './moderation.mjs'
 
 const SESSION_COOKIE = 'vp_session'
 const OAUTH_COOKIE = 'vp_oauth_state'
@@ -154,13 +155,14 @@ function validateSaveWorld(raw) {
   }
 }
 
-function publicAccount(user, providers = ['email']) {
+function publicAccount(user, providers = ['email'], moderator = false) {
   return {
     id: user.id,
     email: user.email,
     displayName: user.displayName,
     avatarUrl: user.avatarUrl || '',
     providers,
+    moderator,
   }
 }
 
@@ -168,7 +170,7 @@ function emailIsValid(value) {
   return typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 }
 
-export async function createAuthService({ store, env = process.env, onSessionsRevoked = async () => undefined }) {
+export async function createAuthService({ store, env = process.env, onSessionsRevoked = async () => undefined, onModerationAction = async () => undefined }) {
   const protectedMode = env.NODE_ENV === 'production'
   const devMode = env.AUTH_DEV_MODE === 'true' || (!protectedMode && env.AUTH_DEV_MODE !== 'false')
   const configuredSecret = env.AUTH_SECRET || env.SESSION_SECRET
@@ -181,6 +183,7 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
   const githubRedirectUri = env.GITHUB_REDIRECT_URI || ''
   const publicOrigin = env.AUTH_PUBLIC_ORIGIN || env.PUBLIC_ORIGIN || ''
   const authRequiredForWorld = env.AUTH_REQUIRED_FOR_WORLD === 'true'
+  const moderatorEmails = new Set(String(env.MODERATOR_EMAILS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean))
   const allowedOrigins = new Set(String(env.AUTH_ALLOWED_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean))
   const magicLinkRate = new Map()
   const telemetry = {
@@ -195,6 +198,8 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
     saveConflicts: 0,
     accountDeletes: 0,
     reportsReceived: 0,
+    moderationActions: 0,
+    moderationAppeals: 0,
     wsTickets: 0,
     rejectedOrigins: 0,
   }
@@ -224,6 +229,16 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
   function hashIp(req) {
     return hashToken('ip', getClientIp(req)).slice(0, 32)
   }
+  function isModerator(user) {
+    return Boolean(user?.email && moderatorEmails.has(String(user.email).toLowerCase()))
+  }
+
+  async function requireModerator(req) {
+    const context = await requireAccount(req)
+    if (!isModerator(context.user)) throw new HttpError(403, 'moderator-required', 'Moderator access is required.')
+    return context
+  }
+
 
   function rateLimit(key, limit, windowMs) {
     const now = Date.now()
@@ -299,7 +314,7 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
     }
     return {
       authenticated: true,
-      user: publicAccount(context.user, await store.providersForUser(context.user.id)),
+      user: publicAccount(context.user, await store.providersForUser(context.user.id), isModerator(context.user)),
       csrfToken: context.session.csrfToken,
       providers: { email: devMode || Boolean(resendApiKey), github: Boolean(githubClientId && githubClientSecret) },
       authRequiredForWorld,
@@ -548,20 +563,132 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
         const { session, user } = await requireAccount(req)
         requireCsrf(req, session)
         const body = await readBody(req, MAX_AUTH_BODY_BYTES)
-        const targetName = String(body?.targetName || '').trim().slice(0, 80)
+        const targetName = String(body?.targetName || '').normalize('NFKC').trim().slice(0, 80)
         const zoneId = String(body?.zoneId || '').trim().slice(0, 64)
         const reason = String(body?.reason || '').trim().slice(0, 240)
         if (!targetName || !reason) throw new HttpError(400, 'invalid-report', 'A target and reason are required.')
-        const reportId = randomUUID()
-        await store.audit(user.id, 'player-report', {
-          reportId,
+        const report = await store.createReport({
+          reporterUserId: user.id,
+          reporterName: user.displayName,
           targetName,
           zoneId,
           reason,
-          receivedAt: Date.now(),
+          evidence: {
+            source: 'in-world-selection',
+            receivedAt: Date.now(),
+            userAgentHash: hashToken('report-agent', String(req.headers['user-agent'] || '')).slice(0, 32),
+          },
         })
+        await store.audit(user.id, 'player-report', { reportId: report.id, targetName, zoneId, reason })
         telemetry.reportsReceived += 1
-        sendJson(res, 201, { ok: true, reportId })
+        sendJson(res, 201, { ok: true, reportId: report.id, status: report.status })
+        return true
+      }
+
+      if (pathname === '/api/reports/mine' && req.method === 'GET') {
+        const { user } = await requireAccount(req)
+        const reports = await store.listReports({ reporterUserId: user.id, limit: 100 })
+        const targetKey = normalizePlayerName(user.displayName)
+        const appeals = targetKey ? await store.listReports({ targetKey, limit: 100 }) : []
+        const merged = [...reports, ...appeals].filter((report, index, all) => all.findIndex(item => item.id === report.id) === index)
+          .sort((left, right) => right.createdAt - left.createdAt)
+          .map(publicModerationReport)
+        sendJson(res, 200, { ok: true, reports: merged })
+        return true
+      }
+
+      const appealMatch = pathname.match(/^\/api\/reports\/([0-9a-f-]{36})\/appeal$/)
+      if (appealMatch && req.method === 'POST') {
+        const { session, user } = await requireAccount(req)
+        requireCsrf(req, session)
+        const report = await store.getReport(appealMatch[1])
+        if (!report) throw new HttpError(404, 'report-not-found', 'That report does not exist.')
+        if (report.targetKey !== normalizePlayerName(user.displayName)) {
+          throw new HttpError(403, 'appeal-not-allowed', 'Only the reported player can appeal this report.')
+        }
+        if (report.appeal) throw new HttpError(409, 'appeal-already-submitted', 'An appeal has already been submitted.')
+        const body = await readBody(req, MAX_AUTH_BODY_BYTES)
+        const message = String(body?.message || '').trim().slice(0, 1000)
+        if (message.length < 10) throw new HttpError(400, 'invalid-appeal', 'Appeal message must contain at least 10 characters.')
+        const updated = await store.updateReport(report.id, {
+          appeal: { message, submittedBy: user.id, submittedAt: Date.now(), status: 'pending' },
+        })
+        await store.audit(user.id, 'moderation-appeal', { reportId: report.id })
+        telemetry.moderationAppeals += 1
+        sendJson(res, 200, { ok: true, report: publicModerationReport(updated) })
+        return true
+      }
+
+      if (pathname === '/api/moderation/queue' && req.method === 'GET') {
+        await requireModerator(req)
+        const status = url.searchParams.get('status') || 'open'
+        const reports = await store.listReports({ status: status === 'all' ? null : status, limit: 200 })
+        sendJson(res, 200, { ok: true, reports: reports.map(publicModerationReport) })
+        return true
+      }
+
+      if (pathname === '/api/moderation/sanctions' && req.method === 'GET') {
+        await requireModerator(req)
+        const sanctions = await store.listSanctions({ limit: 300 })
+        sendJson(res, 200, { ok: true, sanctions })
+        return true
+      }
+
+      const moderationActionMatch = pathname.match(/^\/api\/moderation\/reports\/([0-9a-f-]{36})\/actions$/)
+      if (moderationActionMatch && req.method === 'POST') {
+        const { session, user } = await requireModerator(req)
+        requireCsrf(req, session)
+        const body = await readBody(req, MAX_AUTH_BODY_BYTES)
+        const report = await store.getReport(moderationActionMatch[1])
+        if (!report) throw new HttpError(404, 'report-not-found', 'That report does not exist.')
+        const action = String(body?.action || '')
+        const note = String(body?.note || '').trim().slice(0, 500)
+        const durationMinutes = Math.max(0, Math.min(525_600, Number(body?.durationMinutes) || 0))
+        const allowed = new Set(['resolve', 'dismiss', 'reopen', 'mute', 'kick', 'ban'])
+        if (!allowed.has(action)) throw new HttpError(400, 'invalid-moderation-action', 'Choose a valid moderation action.')
+        let sanction = null
+        if (action === 'mute' || action === 'ban') {
+          sanction = await store.createSanction({
+            targetName: report.targetName,
+            type: action,
+            reason: note || report.reason,
+            reportId: report.id,
+            createdBy: user.id,
+            expiresAt: durationMinutes > 0 ? Date.now() + durationMinutes * 60_000 : null,
+          })
+        }
+        const nextStatus = action === 'resolve' || action === 'dismiss'
+          ? action === 'resolve' ? 'resolved' : 'dismissed'
+          : action === 'reopen' ? 'open' : report.status
+        const actionRecord = {
+          type: action,
+          note,
+          moderatorName: user.displayName,
+          sanctionId: sanction?.id || null,
+          expiresAt: sanction?.expiresAt || null,
+          at: Date.now(),
+        }
+        const updated = await store.updateReport(report.id, {
+          status: nextStatus,
+          actions: [...report.actions, actionRecord],
+        })
+        await store.audit(user.id, 'moderation-action', { reportId: report.id, action, sanctionId: sanction?.id || null })
+        telemetry.moderationActions += 1
+        await onModerationAction({ action, report: updated, sanction })
+        sendJson(res, 200, { ok: true, report: publicModerationReport(updated), sanction })
+        return true
+      }
+
+      const revokeSanctionMatch = pathname.match(/^\/api\/moderation\/sanctions\/([0-9a-f-]{36})\/revoke$/)
+      if (revokeSanctionMatch && req.method === 'POST') {
+        const { session, user } = await requireModerator(req)
+        requireCsrf(req, session)
+        const body = await readBody(req, MAX_AUTH_BODY_BYTES)
+        const sanction = await store.revokeSanction(revokeSanctionMatch[1], user.id, String(body?.note || ''))
+        if (!sanction) throw new HttpError(404, 'sanction-not-found', 'That sanction does not exist or was already revoked.')
+        await store.audit(user.id, 'moderation-sanction-revoke', { sanctionId: sanction.id })
+        await onModerationAction({ action: 'revoke-sanction', sanction })
+        sendJson(res, 200, { ok: true, sanction })
         return true
       }
 
@@ -632,6 +759,7 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
       authRequiredForWorld,
       emailEnabled: devMode || Boolean(resendApiKey),
       githubEnabled: Boolean(githubClientId && githubClientSecret),
+      moderationConfigured: moderatorEmails.size > 0,
       devMode,
       telemetry,
     }
@@ -643,6 +771,7 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
     verifyWsTicket,
     status,
     authRequiredForWorld,
+    getActiveSanctions: () => store.listSanctions({ activeOnly: true, limit: 500 }),
     close: () => store.close(),
     cleanup: () => store.cleanup(),
   }

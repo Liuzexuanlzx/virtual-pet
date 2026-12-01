@@ -7,6 +7,7 @@ export interface AuthUser {
   displayName: string
   avatarUrl: string
   providers: string[]
+  moderator: boolean
 }
 
 export interface AuthProviders {

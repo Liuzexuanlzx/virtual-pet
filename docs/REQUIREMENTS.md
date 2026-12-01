@@ -119,7 +119,7 @@ Priority legend:
 | PET-05 | Pet can be recalled to the owner. | P0 | ✅ | `recallPet()` |
 | PET-06 | Pet performs autonomous idle, wander and stop behaviour. | P0 | ✅ | Wander target timer |
 | PET-07 | Pet avoids the fountain and deep water. | P0 | 🟡 | Position push-out only |
-| PET-08 | Pet pathfinding handles trees, benches, fences and stairs. | P1 | ⬜ | No navmesh path graph yet |
+| PET-08 | Pet pathfinding handles trees, benches, fences and stairs. | P1 | 🟡 | A* grid, collision-aware replanning and separation are implemented; stair/slope polygons remain |
 | PET-09 | A stuck pet automatically recovers or teleports to its owner. | P0 | ✅ | Distance-based recovery |
 | PET-10 | Pet express mood through movement and body animation. | P1 | ✅ | `tickRig` + excited/happy/sleepy |
 | PET-11 | Pet can receive sit, stay and trick commands. | P1 | 🟡 | Recall only |
@@ -255,7 +255,7 @@ Priority legend:
 | SAFE-04 | A local report action exists for the course demo. | P1 | ✅ | Report message |
 | SAFE-05 | Chat has a profanity/link filter. | P1 | ⬜ | Rate/length only |
 | SAFE-06 | Reserved spawn protection prevents trapping new players. | P1 | ⬜ | Distributed spawns help, but no timed protection |
-| SAFE-07 | An admin can mute, kick or ban a persistent public-world user. | P2 | ⬜ | No server moderation tools |
+| SAFE-07 | An admin can mute, kick or ban a persistent public-world user. | P2 | ✅ | Moderator queue, sanction history, mute/kick/ban and revoke; `smoke:moderation` |
 | SAFE-08 | Player names and pet names are filtered before display. | P2 | ⬜ | Local names only |
 | SAFE-09 | No external personal data is collected by the prototype. | P0 | ✅ | Browser-local storage only |
 | SAFE-10 | Third-party 3D assets retain license/credit records. | P0 | ✅ | Existing model credits retained |
@@ -354,4 +354,4 @@ The course demo is intentionally **not** a production MMO. It demonstrates:
 8. weather and activity state;
 9. a reusable visual smoke test.
 
-The biggest missing production systems are authoritative movement, a spatial index, transparent sharding, full moderation, persistent identity and social services, true navigation meshes, hand-authored hero assets and long-duration load testing.
+The biggest missing production systems are full dynamic-body server authority, transparent sharding, staffed moderation operations, managed database failover evidence, real-device thermal/memory proof, hand-authored hero assets and retained long-duration load testing. Static movement authority, spatial interest indexing, persistent identity, reports and navigation-grid routing are implemented.

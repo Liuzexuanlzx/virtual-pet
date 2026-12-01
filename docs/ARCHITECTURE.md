@@ -42,29 +42,42 @@ React pages
             ├─ full presence / compact presence delta / recovery request
             └─ chat / interaction / weather / activity / meta
 server/
-  └─ world-server.mjs
+  ├─ world-server.mjs
        ├─ presence normalization
+       ├─ generated static-collision manifest + server resolution
+       ├─ moderation sanction enforcement
        ├─ zone set + 42 m radius-bucket interest index
        ├─ distance checks and interaction target locks
        ├─ chat and packet limits
        ├─ heartbeat and stale-session cleanup
        ├─ slow-client backpressure protection
        └─ /health and /metrics
+  ├─ auth-service.mjs
+       ├─ account sessions and cloud saves
+       ├─ report queue / appeals / moderation actions
+       └─ WebSocket tickets
+  ├─ auth-store.mjs
+       ├─ file/Postgres persistence
+       └─ moderation reports, sanctions and audit retention
+  └─ world-collision-map.json
+       ├─ 549 static colliders
+       ├─ 27 zones
+       └─ bridge / dock / platform walking surfaces
 ```
 
 ## Main Data Flow
 
-1. `World.tsx` creates a session ID for the current page.
+1. `World.tsx` restores a stable guest session ID from `virtual-pet-world-session-v1` or binds the presence to the signed-in account ID.
 2. `derivePetWellbeing()` converts Home fullness, energy, sleep state, and personality traits into world capabilities.
 3. `WorldScene` creates the local player and animated pet. First-person view, world body, and pet follow state share the same runtime entity.
 4. `WorldScene` emits a `WorldSnapshot` about every 220 ms for HUD, map, and Nearby updates.
-5. The page constructs `PeerPresence`; `useWorldPresence` reports it every 260 ms when visible and every 1 s when hidden.
+5. The page constructs `PeerPresence`; `useWorldPresence` reports it every 300 ms when visible and every 1 s when hidden. Refresh continuity restores safe position, zone, view, waypoint, selection and active challenge before the next report.
 6. WebSocket is used when available; otherwise the page falls back to same-origin `BroadcastChannel`.
 7. The server filters presence by same zone or a 42 m radius.
 8. `syncRemotePeers()` creates or updates remote players and pets from accepted presence.
 9. Remote player and pet targets are interpolated between accepted presence snapshots instead of jumping to each packet.
 10. Chat, interactions, weather, and activity use separate packets. Population and active-zone counts use `world-meta`.
-11. Player actions travel through presence so nearby clients can play matching player and pet clips.
+11. Player actions travel through presence so nearby clients can play matching player and pet clips. The server resolves incoming player/pet positions against the generated static-collision manifest and returns a reasoned correction when speed, zone or overlap is invalid.
 12. The Meadow Trail state machine consumes zone, seat, and landmark snapshots, then writes progress to `virtual-pet-meadow-trail-v1` and the existing cloud-save `world` payload.
 
 The server binds `player.id` and `pet.id` to the presenting session and rejects a second live socket that claims an already-connected session. These are integrity checks, not authenticated accounts; OAuth/passkey tickets remain required before public launch.
@@ -151,13 +164,16 @@ This reduces steady-state bandwidth without weakening late-join or reconnect cor
 - Zone and radius-bucket candidate indexes avoid unconditional full-population scans; same-zone fan-out remains linear because every peer in that zone is interested.
 - One Node process and one logical world.
 - No transparent sharding, cross-process handoff, or database.
-- Movement remains client-simulated; the server validates ranges and interaction distance only.
-- No speed validation, anti-cheat, or wall-crossing prevention for reported positions.
+- Movement prediction is client-side; the server resolves speed, known-zone travel and static collisions against a generated manifest, then returns corrections.
+- Dynamic player/pet collision remains client-simulated; there is no full server physics or replay validation.
 
 ## Server Responsibilities
 
 The server currently handles:
 
+- speed envelopes, legal teleports, known zones and static-collision resolution;
+- moderation sanction refresh, chat mute, kick and ban enforcement;
+- report queue, appeal metadata and moderator action audit;
 - packet size and frequency limits;
 - session, name, color, position, and action normalization;
 - interaction proximity checks;
@@ -170,10 +186,9 @@ The server currently handles:
 
 The server does not yet handle:
 
-- authoritative pathfinding or movement;
-- authoritative hit/animation validation;
-- replay tokens;
-- persistent reports, bans, or account permissions;
+- full dynamic-body physics or remote-player animation validation;
+- replay tokens or authoritative hit validation;
+- cross-process sanction delivery;
 - transactional inventory or activity rewards.
 
 ## World Data Contract
@@ -233,8 +248,8 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 ## Rendering Budgets
 
 - Local movement accelerates and decelerates smoothly while retaining bounded collision substeps.
-- Jumping uses a bounded vertical velocity/gravity arc, grounded landing state, replicated action/height, and height-aware collision clearance for low props.
-- Resident and pet steering probes nearby static colliders and chooses a low-cost angled path instead of walking straight into obstacles.
+- Jumping uses Coyote Time, a 150 ms input buffer, variable hold height, a bounded gravity arc, grounded landing state, replicated action/height, and raised platform surfaces.
+- A 1.5 m navigation grid supplies A* routes; residents and exploring pets use path following plus dynamic separation and collision-aware replanning.
 - Remote players and pets interpolate between accepted snapshots instead of jumping to packet positions.
 - Soft particle and heart textures are cached; short-lived sprite materials remain independently disposable.
 - The shadow camera follows the local player and covers the near field only.
@@ -251,6 +266,12 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 - `check:data` validates world IDs, bounds, POIs, resident routes, map projections, weather labels, and chat payload limits.
 - `validate:assets` reads each GLB binary chunk and verifies skin accessors, weight sums, joint indices, clips, materials, and triangle budgets.
 - `smoke:world` covers Home-to-World state propagation and the core social loop.
+- `smoke:movement` validates speed clamping, static collision correction, reserved-name protection and legal zone travel.
+- `smoke:movement-feel` validates Coyote Time, input buffering, variable jump height and raised-surface contact.
+- `smoke:session` validates refresh restoration and offline/online reconnect continuity.
+- `smoke:moderation` validates report queueing, mute, appeal, ban, revoke and report resolution.
+- `acceptance:devices` checks iPhone/Android emulation and verified operator evidence.
+- `soak` samples FPS, memory and reconnect recovery for 30 minutes by default.
 - `smoke:trail` completes the authored Meadow Trail through the live UI and verifies persistence, reward memory, reload, and replay.
 - `smoke:character` checks isolated player and pet silhouettes across representative poses.
 - `smoke:resolution` validates adaptive-resolution behavior.
@@ -259,10 +280,10 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 
 ## Future Architecture Work
 
-- authoritative movement with client prediction and reconciliation;
+- full server dynamic-body physics and replayable movement commands;
 - cross-process or sharded interest management;
 - binary or quantized delta encoding and priority scheduling;
 - transparent sharding and cross-process handoff;
-- persistent identity, saves, moderation, and operational tooling;
-- NavMesh/flow-field navigation and foot IK;
+- managed identity, database, moderation staffing and operational tooling;
+- terrain-aware NavMesh polygons, slope IK and full foot contact;
 - production LOD imprints or impostors for distant characters and foliage.

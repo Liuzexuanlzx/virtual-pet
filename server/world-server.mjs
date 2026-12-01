@@ -3,6 +3,10 @@ import { createServer } from 'node:http'
 import { WebSocketServer, WebSocket } from 'ws'
 import { createAuthService } from './auth-service.mjs'
 import { createAuthStore } from './auth-store.mjs'
+import { loadWorldCollisionAuthority } from './world-collision.mjs'
+import { normalizePlayerName, sanctionIsActive } from './moderation.mjs'
+
+const collisionAuthority = loadWorldCollisionAuthority()
 
 const authStore = await createAuthStore({
   dataDir: process.env.AUTH_DATA_DIR || 'server-data',
@@ -18,6 +22,9 @@ const authService = await createAuthService({
       if (authSessionHash && client.authSessionHash !== authSessionHash) continue
       client.socket.close(4001, 'Account session ended')
     }
+  },
+  onModerationAction: async payload => {
+    await applyModerationAction(payload)
   },
 })
 
@@ -67,6 +74,8 @@ const telemetry = {
   interestCandidates: 0,
   interestLimited: 0,
   movementClamped: 0,
+  collisionCorrections: 0,
+  unknownZonesRejected: 0,
   teleportsAccepted: 0,
   teleportsRejected: 0,
   chatRateLimited: 0,
@@ -74,6 +83,8 @@ const telemetry = {
   nearbyQueries: 0,
   nearbyCandidates: 0,
   authenticatedConnections: 0,
+  mutedMessagesBlocked: 0,
+  moderationEnforcements: 0,
 }
 
 class PresenceSpatialIndex {
@@ -160,6 +171,7 @@ const targetSessionById = new Map()
 const spatialIndex = new PresenceSpatialIndex(SPATIAL_CELL_SIZE, targetSessionById)
 const interactionLocks = new Map()
 const movementBySession = new Map()
+const activeModerationSanctions = new Map()
 let worldWeather = 'day'
 let worldActivity = null
 
@@ -188,6 +200,7 @@ function healthSnapshot() {
     clients: clients.size,
     players: presenceBySession.size,
     activeZones: worldMeta().activeZones,
+    activeSanctions: activeModerationSanctions.size,
     weather: worldWeather,
     activity: expireActivity(),
     uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
@@ -201,6 +214,7 @@ function healthSnapshot() {
       maxPetSpeed: MAX_PET_SPEED,
       teleportDistance: MAX_TELEPORT_DISTANCE,
       teleportCooldownMs: TELEPORT_COOLDOWN_MS,
+      authoritativeCollision: collisionAuthority.status(),
     },
     telemetry,
     auth: authService.status(),
@@ -397,46 +411,87 @@ function clampTravel(from, to, maxDistance) {
   return { ...to, x: from.x + dx * scale, z: from.z + dz * scale }
 }
 
+function applyAuthoritativeCollision(next) {
+  const playerResult = collisionAuthority.resolve(next.player.position, 0.34)
+  const petRadius = 0.2 + Math.max(0.7, Math.min(1.4, Number(next.pet.custom?.size) || 0.86)) * 0.08
+  const petResult = collisionAuthority.resolve(next.pet.position, petRadius)
+  const collisionCorrected = playerResult.corrected || petResult.corrected
+  if (collisionCorrected) telemetry.collisionCorrections += 1
+  return {
+    collisionCorrected,
+    presence: {
+      ...next,
+      player: { ...next.player, position: playerResult.position },
+      pet: { ...next.pet, position: petResult.position },
+    },
+  }
+}
+
+function zoneTeleportAllowed(previous, next) {
+  if (!previous || previous.player.zoneId === next.player.zoneId) return true
+  if (!collisionAuthority.isKnownZone(next.player.zoneId)) return false
+  const zone = collisionAuthority.zones.find(candidate => candidate.id === next.player.zoneId)
+  if (!zone) return true
+  return Math.hypot(next.player.position.x - zone.center.x, next.player.position.z - zone.center.z) <= zone.radius + 18
+}
+
 function applyMovementEnvelope(previous, next, now) {
+  const collision = applyAuthoritativeCollision(next)
+  const resolvedNext = collision.presence
   if (!previous) {
-    movementBySession.set(next.sessionId, { at: now, lastTeleportAt: 0 })
-    return { presence: next, corrected: false }
+    const zoneId = collisionAuthority.isKnownZone(resolvedNext.player.zoneId)
+      ? resolvedNext.player.zoneId
+      : collisionAuthority.zoneAt(resolvedNext.player.position.x, resolvedNext.player.position.z) || 'plaza'
+    movementBySession.set(resolvedNext.sessionId, { at: now, lastTeleportAt: 0 })
+    return {
+      presence: {
+        ...resolvedNext,
+        player: { ...resolvedNext.player, zoneId },
+        pet: { ...resolvedNext.pet, zoneId },
+      },
+      corrected: collision.collisionCorrected || zoneId !== next.player.zoneId,
+      reason: collision.collisionCorrected ? 'collision' : zoneId !== next.player.zoneId ? 'zone' : null,
+    }
   }
   const movement = movementBySession.get(next.sessionId) || { at: now, lastTeleportAt: 0 }
   const elapsed = Math.max(0.05, Math.min(3, (now - movement.at) / 1000))
-  const playerDistance = pointDistance(previous.player.position, next.player.position)
-  const petDistance = pointDistance(previous.pet.position, next.pet.position)
+  const playerDistance = pointDistance(previous.player.position, resolvedNext.player.position)
+  const petDistance = pointDistance(previous.pet.position, resolvedNext.pet.position)
   const playerLimit = MAX_PLAYER_SPEED * elapsed + MOVEMENT_GRACE
   const petLimit = MAX_PET_SPEED * elapsed + MOVEMENT_GRACE * 1.5
   if (playerDistance <= playerLimit && petDistance <= petLimit) {
     movement.at = now
     movementBySession.set(next.sessionId, movement)
-    return { presence: next, corrected: false }
+    return { presence: resolvedNext, corrected: collision.collisionCorrected, reason: collision.collisionCorrected ? 'collision' : null }
   }
-  const zoneChanged = previous.player.zoneId !== next.player.zoneId
-  if (zoneChanged && playerDistance <= MAX_TELEPORT_DISTANCE && now - movement.lastTeleportAt >= TELEPORT_COOLDOWN_MS) {
+  const zoneChanged = previous.player.zoneId !== resolvedNext.player.zoneId
+  if (zoneChanged && playerDistance <= MAX_TELEPORT_DISTANCE && now - movement.lastTeleportAt >= TELEPORT_COOLDOWN_MS && zoneTeleportAllowed(previous, resolvedNext)) {
     movement.at = now
     movement.lastTeleportAt = now
     movementBySession.set(next.sessionId, movement)
     telemetry.teleportsAccepted += 1
-    return { presence: next, corrected: false }
+    return { presence: resolvedNext, corrected: collision.collisionCorrected, reason: collision.collisionCorrected ? 'collision' : null }
   }
   telemetry.movementClamped += 1
-  if (zoneChanged) telemetry.teleportsRejected += 1
+  if (zoneChanged) {
+    telemetry.teleportsRejected += 1
+    if (!collisionAuthority.isKnownZone(resolvedNext.player.zoneId) || !zoneTeleportAllowed(previous, resolvedNext)) telemetry.unknownZonesRejected += 1
+  }
   movement.at = now
   movementBySession.set(next.sessionId, movement)
   return {
     corrected: true,
+    reason: zoneChanged ? 'teleport' : 'speed',
     presence: {
-      ...next,
+      ...resolvedNext,
       player: {
-        ...next.player,
-        position: clampTravel(previous.player.position, next.player.position, playerLimit),
+        ...resolvedNext.player,
+        position: clampTravel(previous.player.position, resolvedNext.player.position, playerLimit),
         zoneId: previous.player.zoneId,
       },
       pet: {
-        ...next.pet,
-        position: clampTravel(previous.pet.position, next.pet.position, petLimit),
+        ...resolvedNext.pet,
+        position: clampTravel(previous.pet.position, resolvedNext.pet.position, petLimit),
         zoneId: previous.pet.zoneId,
       },
     },
@@ -445,6 +500,62 @@ function applyMovementEnvelope(previous, next, now) {
 
 function withinInterest(a, b) {
   return pointDistance(a.player.position, b.player.position) <= INTEREST_RADIUS
+}
+
+function clientTargetKey(client) {
+  const presence = client.sessionId ? presenceBySession.get(client.sessionId) : null
+  return normalizePlayerName(presence?.player.name || '')
+}
+
+function sanctionsForClient(client, type = null, now = Date.now()) {
+  const targetKey = clientTargetKey(client)
+  if (!targetKey) return []
+  return [...activeModerationSanctions.values()].filter(sanction => (
+    sanction.targetKey === targetKey &&
+    (!type || sanction.type === type) &&
+    sanctionIsActive(sanction, now)
+  ))
+}
+
+function sendModerationState(client, sanction) {
+  if (!client?.socket || !sanction) return
+  safeSend(client.socket, {
+    type: 'moderation-state',
+    sanctionType: sanction.type,
+    reason: sanction.reason,
+    expiresAt: sanction.expiresAt,
+  })
+}
+
+async function refreshModerationSanctions() {
+  try {
+    const sanctions = await authService.getActiveSanctions()
+    activeModerationSanctions.clear()
+    for (const sanction of sanctions) {
+      if (sanctionIsActive(sanction)) activeModerationSanctions.set(sanction.id, sanction)
+    }
+  } catch (error) {
+    console.error('[moderation] sanction refresh failed:', error?.message || error)
+  }
+}
+
+async function applyModerationAction({ action, report, sanction }) {
+  if (sanction && action !== 'revoke-sanction') activeModerationSanctions.set(sanction.id, sanction)
+  if (sanction && action === 'revoke-sanction') activeModerationSanctions.delete(sanction.id)
+  if (action !== 'kick' && action !== 'ban') return
+  const targetKey = normalizePlayerName(report?.targetName)
+  if (!targetKey) return
+  for (const client of clients.values()) {
+    if (clientTargetKey(client) !== targetKey) continue
+    telemetry.moderationEnforcements += 1
+    safeSend(client.socket, {
+      type: 'moderation-enforced',
+      action,
+      reason: report?.reason || '',
+      expiresAt: sanction?.expiresAt || null,
+    })
+    client.socket.close(1008, action === 'ban' ? 'Meadow access is banned' : 'Removed by a moderator')
+  }
 }
 
 function removeSession(sessionId, exceptSocket = null) {
@@ -652,6 +763,21 @@ wss.on('connection', (socket, request) => {
         telemetry.invalidMessages += 1
         return
       }
+      const incomingKey = normalizePlayerName(incomingPresence.player.name)
+      const banned = [...activeModerationSanctions.values()].find(sanction => (
+        sanction.type === 'ban' && sanction.targetKey === incomingKey && sanctionIsActive(sanction)
+      ))
+      if (banned) {
+        telemetry.moderationEnforcements += 1
+        safeSend(socket, {
+          type: 'moderation-enforced',
+          action: 'ban',
+          reason: banned.reason,
+          expiresAt: banned.expiresAt,
+        })
+        socket.close(1008, 'Meadow access is banned')
+        return
+      }
       if (client.expectedSessionId && incomingPresence.sessionId !== client.expectedSessionId) {
         telemetry.invalidMessages += 1
         safeSend(socket, { type: 'session-rejected', message: 'This authenticated session is bound to another account.' })
@@ -683,6 +809,7 @@ wss.on('connection', (socket, request) => {
           player: presence.player.position,
           pet: presence.pet.position,
           zoneId: presence.player.zoneId,
+          reason: movementResult.reason || 'speed',
         })
       }
       syncInterest(presence.sessionId, previousPresence)
@@ -707,6 +834,12 @@ wss.on('connection', (socket, request) => {
     }
 
     if (packet.type === 'chat') {
+      const mute = sanctionsForClient(client, 'mute')[0]
+      if (mute) {
+        telemetry.mutedMessagesBlocked += 1
+        sendModerationState(client, mute)
+        return
+      }
       const message = packet.message
       if (!message?.id || typeof message.text !== 'string' || message.text.length > 100) {
         telemetry.invalidMessages += 1
@@ -800,6 +933,10 @@ wss.on('connection', (socket, request) => {
   })
 })
 
+void refreshModerationSanctions()
+const moderationRefreshTimer = setInterval(() => { void refreshModerationSanctions() }, 30_000)
+moderationRefreshTimer.unref()
+
 const metaTimer = setInterval(broadcastWorldMeta, 1000)
 metaTimer.unref()
 
@@ -854,6 +991,7 @@ httpServer.listen(PORT, '0.0.0.0', () => {
 
 function shutdown() {
   clearInterval(metaTimer)
+  clearInterval(moderationRefreshTimer)
   clearInterval(activityTimer)
   clearInterval(maintenanceTimer)
   clearInterval(authCleanupTimer)

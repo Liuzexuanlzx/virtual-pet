@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
+import { REPORT_STATUSES, createModerationReport, createModerationSanction, moderationReportIsOpen, publicModerationReport, sanctionIsActive } from './moderation.mjs'
 
 const { Pool } = pg
 const schemaPath = fileURLToPath(new URL('./schema.sql', import.meta.url))
@@ -26,6 +27,8 @@ function emptyData() {
     oauthAccounts: {},
     saves: {},
     audits: [],
+    reports: {},
+    sanctions: {},
   }
 }
 
@@ -42,6 +45,8 @@ function normalizeData(raw) {
     oauthAccounts: raw.oauthAccounts && typeof raw.oauthAccounts === 'object' ? raw.oauthAccounts : {},
     saves: raw.saves && typeof raw.saves === 'object' ? raw.saves : {},
     audits: Array.isArray(raw.audits) ? raw.audits.slice(-2000) : [],
+    reports: raw.reports && typeof raw.reports === 'object' ? raw.reports : {},
+    sanctions: raw.sanctions && typeof raw.sanctions === 'object' ? raw.sanctions : {},
   }
 }
 
@@ -243,6 +248,13 @@ export class FileAuthStore {
     delete this.data.usersByEmail[user.email]
     delete this.data.users[userId]
     this.data.audits = this.data.audits.filter(item => item.userId !== userId)
+    for (const report of Object.values(this.data.reports)) {
+      if (report.reporterUserId === userId) {
+        report.reporterUserId = null
+        report.reporterName = 'Deleted account'
+        report.updatedAt = Date.now()
+      }
+    }
     await this.persist()
   }
 
@@ -253,6 +265,7 @@ export class FileAuthStore {
       user: publicUser(user),
       providers: await this.providersForUser(userId),
       save: this.data.saves[userId] ? structuredClone(this.data.saves[userId]) : null,
+      reports: (await this.listReports({ reporterUserId: userId, limit: 500 })).map(publicModerationReport),
     }
   }
 
@@ -262,8 +275,84 @@ export class FileAuthStore {
     await this.persist()
   }
 
+  async createReport(input) {
+    const report = createModerationReport(input)
+    this.data.reports[report.id] = report
+    await this.persist()
+    return structuredClone(report)
+  }
+
+  async listReports({ status = null, reporterUserId = null, targetKey = null, limit = 100 } = {}) {
+    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100))
+    return Object.values(this.data.reports)
+      .filter(report => !status || report.status === status)
+      .filter(report => !reporterUserId || report.reporterUserId === reporterUserId)
+      .filter(report => !targetKey || report.targetKey === targetKey)
+      .sort((left, right) => right.createdAt - left.createdAt)
+      .slice(0, safeLimit)
+      .map(report => structuredClone(report))
+  }
+
+  async getReport(reportId) {
+    const report = this.data.reports[reportId]
+    return report ? structuredClone(report) : null
+  }
+
+  async updateReport(reportId, patch = {}) {
+    const report = this.data.reports[reportId]
+    if (!report) return null
+    if (REPORT_STATUSES.has(patch.status)) report.status = patch.status
+    if (Array.isArray(patch.actions)) report.actions = patch.actions.slice(-100)
+    if (patch.appeal && typeof patch.appeal === 'object') report.appeal = structuredClone(patch.appeal)
+    if (typeof patch.note === 'string' && patch.note.trim()) {
+      report.actions = [...report.actions.slice(-99), { type: 'note', note: patch.note.trim().slice(0, 500), at: Date.now() }]
+    }
+    report.updatedAt = Date.now()
+    await this.persist()
+    return structuredClone(report)
+  }
+
+  async createSanction(input) {
+    const sanction = createModerationSanction(input)
+    this.data.sanctions[sanction.id] = sanction
+    await this.persist()
+    return structuredClone(sanction)
+  }
+
+  async listSanctions({ activeOnly = false, limit = 200 } = {}) {
+    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200))
+    return Object.values(this.data.sanctions)
+      .filter(sanction => !activeOnly || sanctionIsActive(sanction))
+      .sort((left, right) => right.createdAt - left.createdAt)
+      .slice(0, safeLimit)
+      .map(sanction => structuredClone(sanction))
+  }
+
+  async revokeSanction(sanctionId, revokedBy, note = '') {
+    const sanction = this.data.sanctions[sanctionId]
+    if (!sanction) return null
+    sanction.revokedAt = Date.now()
+    sanction.revokedBy = revokedBy || null
+    sanction.revokeNote = String(note || '').trim().slice(0, 500)
+    await this.persist()
+    return structuredClone(sanction)
+  }
+
+  async activeSanctionsForTarget(targetKey) {
+    return Object.values(this.data.sanctions)
+      .filter(sanction => sanction.targetKey === targetKey && sanctionIsActive(sanction))
+      .map(sanction => structuredClone(sanction))
+  }
+
   async cleanup() {
     const now = Date.now()
+    const retentionCutoff = now - 180 * 24 * 60 * 60 * 1000
+    for (const [reportId, report] of Object.entries(this.data.reports)) {
+      if (!moderationReportIsOpen(report) && report.updatedAt < retentionCutoff) delete this.data.reports[reportId]
+    }
+    for (const [sanctionId, sanction] of Object.entries(this.data.sanctions)) {
+      if (sanction.createdAt < retentionCutoff && !sanctionIsActive(sanction, now)) delete this.data.sanctions[sanctionId]
+    }
     let changed = false
     for (const [tokenHash, token] of Object.entries(this.data.tokens)) {
       if (token.expiresAt < now - 24 * 60 * 60 * 1000) {
@@ -285,6 +374,8 @@ export class FileAuthStore {
       storage: 'file',
       users: Object.keys(this.data.users).length,
       sessions: Object.values(this.data.sessions).filter(session => !session.revokedAt && session.expiresAt > Date.now()).length,
+      reports: Object.values(this.data.reports).filter(report => report.status === 'open').length,
+      sanctions: Object.values(this.data.sanctions).filter(sanction => sanctionIsActive(sanction)).length,
     }
   }
 
@@ -313,6 +404,43 @@ function fromDbSave(row) {
     updatedAt: new Date(row.updated_at).getTime(),
   }
 }
+function fromDbReport(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    reporterUserId: row.reporter_user_id,
+    reporterName: row.reporter_name,
+    targetName: row.target_name,
+    targetKey: row.target_key,
+    zoneId: row.zone_id,
+    reason: row.reason,
+    status: row.status,
+    evidence: row.evidence || {},
+    actions: Array.isArray(row.actions) ? row.actions : [],
+    appeal: row.appeal || null,
+    createdAt: new Date(row.created_at).getTime(),
+    updatedAt: new Date(row.updated_at).getTime(),
+  }
+}
+
+function fromDbSanction(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    targetName: row.target_name,
+    targetKey: row.target_key,
+    type: row.type,
+    reason: row.reason,
+    reportId: row.report_id,
+    createdBy: row.created_by,
+    createdAt: new Date(row.created_at).getTime(),
+    expiresAt: row.expires_at ? new Date(row.expires_at).getTime() : null,
+    revokedAt: row.revoked_at ? new Date(row.revoked_at).getTime() : null,
+    revokedBy: row.revoked_by,
+    revokeNote: row.revoke_note || '',
+  }
+}
+
 
 export class PostgresAuthStore {
   constructor({ connectionString, autoMigrate = true, poolMax = 10 }) {
@@ -493,6 +621,7 @@ export class PostgresAuthStore {
       user,
       providers: await this.providersForUser(userId),
       save: await this.getSave(userId),
+      reports: (await this.listReports({ reporterUserId: userId, limit: 500 })).map(publicModerationReport),
     }
   }
 
@@ -500,9 +629,108 @@ export class PostgresAuthStore {
     await this.pool.query('INSERT INTO audit_log (user_id, action, metadata) VALUES ($1, $2, $3)', [userId, action, metadata])
   }
 
+  async createReport(input) {
+    const report = createModerationReport(input)
+    const result = await this.pool.query(
+      `INSERT INTO moderation_reports
+       (id, reporter_user_id, reporter_name, target_name, target_key, zone_id, reason, status, evidence, actions, appeal, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       RETURNING *`,
+      [report.id, report.reporterUserId, report.reporterName, report.targetName, report.targetKey, report.zoneId, report.reason,
+        report.status, report.evidence, report.actions, report.appeal, new Date(report.createdAt), new Date(report.updatedAt)],
+    )
+    return fromDbReport(result.rows[0])
+  }
+
+  async listReports({ status = null, reporterUserId = null, targetKey = null, limit = 100 } = {}) {
+    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 100))
+    const conditions = []
+    const values = []
+    if (status) { values.push(status); conditions.push(`status = $${values.length}`) }
+    if (reporterUserId) { values.push(reporterUserId); conditions.push(`reporter_user_id = $${values.length}`) }
+    if (targetKey) { values.push(targetKey); conditions.push(`target_key = $${values.length}`) }
+    values.push(safeLimit)
+    const result = await this.pool.query(
+      `SELECT * FROM moderation_reports
+       ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
+       ORDER BY created_at DESC LIMIT $${values.length}`,
+      values,
+    )
+    return result.rows.map(fromDbReport)
+  }
+
+  async getReport(reportId) {
+    const result = await this.pool.query('SELECT * FROM moderation_reports WHERE id = $1', [reportId])
+    return fromDbReport(result.rows[0])
+  }
+
+  async updateReport(reportId, patch = {}) {
+    const current = await this.getReport(reportId)
+    if (!current) return null
+    const status = REPORT_STATUSES.has(patch.status) ? patch.status : current.status
+    let actions = Array.isArray(patch.actions) ? patch.actions.slice(-100) : current.actions
+    if (typeof patch.note === 'string' && patch.note.trim()) {
+      actions = [...actions.slice(-99), { type: 'note', note: patch.note.trim().slice(0, 500), at: Date.now() }]
+    }
+    const appeal = patch.appeal && typeof patch.appeal === 'object' ? patch.appeal : current.appeal
+    const result = await this.pool.query(
+      `UPDATE moderation_reports SET status = $2, actions = $3, appeal = $4, updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [reportId, status, actions, appeal],
+    )
+    return fromDbReport(result.rows[0])
+  }
+
+  async createSanction(input) {
+    const sanction = createModerationSanction(input)
+    const result = await this.pool.query(
+      `INSERT INTO moderation_sanctions
+       (id, target_name, target_key, type, reason, report_id, created_by, expires_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING *`,
+      [sanction.id, sanction.targetName, sanction.targetKey, sanction.type, sanction.reason, sanction.reportId,
+        sanction.createdBy, sanction.expiresAt ? new Date(sanction.expiresAt) : null, new Date(sanction.createdAt)],
+    )
+    return fromDbSanction(result.rows[0])
+  }
+
+  async listSanctions({ activeOnly = false, limit = 200 } = {}) {
+    const safeLimit = Math.max(1, Math.min(500, Number(limit) || 200))
+    const result = await this.pool.query(
+      `SELECT * FROM moderation_sanctions
+       ${activeOnly ? 'WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())' : ''}
+       ORDER BY created_at DESC LIMIT $1`,
+      [safeLimit],
+    )
+    return result.rows.map(fromDbSanction)
+  }
+
+  async revokeSanction(sanctionId, revokedBy, note = '') {
+    const result = await this.pool.query(
+      `UPDATE moderation_sanctions
+       SET revoked_at = NOW(), revoked_by = $2, revoke_note = $3
+       WHERE id = $1 AND revoked_at IS NULL
+       RETURNING *`,
+      [sanctionId, revokedBy || null, String(note || '').trim().slice(0, 500)],
+    )
+    return fromDbSanction(result.rows[0])
+  }
+
+  async activeSanctionsForTarget(targetKey) {
+    const result = await this.pool.query(
+      `SELECT * FROM moderation_sanctions
+       WHERE target_key = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > NOW())
+       ORDER BY created_at DESC`,
+      [targetKey],
+    )
+    return result.rows.map(fromDbSanction)
+  }
+
   async cleanup() {
     await this.pool.query("DELETE FROM auth_tokens WHERE expires_at < NOW() - INTERVAL '1 day'")
     await this.pool.query("DELETE FROM auth_sessions WHERE expires_at < NOW() - INTERVAL '7 days'")
+    await this.pool.query("DELETE FROM moderation_reports WHERE status <> 'open' AND updated_at < NOW() - INTERVAL '180 days'")
+    await this.pool.query("DELETE FROM moderation_sanctions WHERE created_at < NOW() - INTERVAL '180 days' AND revoked_at IS NOT NULL")
   }
 
   status() {

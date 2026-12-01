@@ -42,6 +42,9 @@ interface Props {
   reduced: boolean
   renderQuality: RenderQuality
   viewMode: WorldViewMode
+  initialPlayerPosition?: PeerPresence['player']['position']
+  initialPetPosition?: PeerPresence['pet']['position']
+  initialZoneId?: string
   remotePeers: PeerPresence[]
   blockedNames: string[]
   weather: WeatherMode
@@ -60,6 +63,9 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   reduced,
   renderQuality,
   viewMode,
+  initialPlayerPosition,
+  initialPetPosition,
+  initialZoneId,
   remotePeers,
   blockedNames,
   weather,
@@ -99,6 +105,9 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
           reduced,
           renderQuality,
           viewMode,
+          initialPlayerPosition,
+          initialPetPosition,
+          initialZoneId,
           onSnapshot: snapshot => snapshotRef.current(snapshot),
           onSelect: entity => selectRef.current(entity),
           onZoneChange: zoneId => zoneRef.current(zoneId),

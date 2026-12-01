@@ -39,6 +39,7 @@ import {
   makeSoftShadow,
   standardMaterial,
   type PlayerAvatarParts,
+  type WalkableSurface,
   type WorldEnvironment,
 } from './worldBuilders'
 import type { PetCustom, RenderQuality } from '../types/pet'
@@ -47,6 +48,7 @@ import { wellbeingForCustom } from '../world/petWellbeing'
 import { FirstPersonView } from './firstPersonView'
 import { auditSurfaceMaterials } from './surfaceDetail'
 import { CollisionGrid } from './collision'
+import { NavigationGrid } from './navigation'
 import { petMotionFor, PET_ACTION_LIBRARY } from './petMotion'
 import {
   createHeroTreeImpostor,
@@ -67,6 +69,9 @@ interface WorldSceneOptions {
   reduced: boolean
   renderQuality: RenderQuality
   viewMode: WorldViewMode
+  initialPlayerPosition?: Vec3
+  initialPetPosition?: Vec3
+  initialZoneId?: string
   onSnapshot?: (snapshot: WorldSnapshot) => void
   onSelect?: (entity: SelectedEntity | null) => void
   onZoneChange?: (zoneId: string) => void
@@ -79,6 +84,13 @@ interface ExternalHeroTreeLod {
   fallback: THREE.Object3D
 }
 
+interface NavState {
+  path: THREE.Vector3[]
+  goal: THREE.Vector3 | null
+  replanAt: number
+  stuckFor: number
+}
+
 interface BotMotionState {
   targetWaypoint: number
   pauseUntil: number
@@ -88,6 +100,7 @@ interface BotMotionState {
   strideLength: number
   blockedFor: number
   lastDistance: number
+  navigation: NavState
 }
 
 interface PlayerEntity {
@@ -171,6 +184,7 @@ interface PetEntity {
   remoteDuration: number
   lastPresenceAt: number
   collisionRadius: number
+  navigation: NavState
 }
 
 interface SpriteEffect {
@@ -426,6 +440,7 @@ export class WorldScene {
   private disposed = false
   private environment: WorldEnvironment
   private collisionGrid: CollisionGrid
+  private navigationGrid: NavigationGrid
   private canvas: HTMLCanvasElement
   private options: WorldSceneOptions
   private players = new Map<string, PlayerEntity>()
@@ -449,9 +464,16 @@ export class WorldScene {
   private localVelocity = new THREE.Vector3()
   private verticalVelocity = 0
   private grounded = true
-  private jumpRequested = false
+  private jumpBufferUntil = 0
+  private coyoteUntil = 0
+  private jumpHeld = false
+  private jumpCutApplied = false
   private jumpCount = 0
   private jumpPeak = 0
+  private correctionTargetPlayer: THREE.Vector3 | null = null
+  private correctionTargetPet: THREE.Vector3 | null = null
+  private correctionStartedAt = 0
+  private correctionUntil = 0
   private inputStartedAt = 0
   private lastInputLatencyMs = 0
   private cameraYaw = Math.PI
@@ -560,6 +582,7 @@ export class WorldScene {
     })
     if (this.qualityMode === 'performance' || this.mobileDevice) this.environment.sun.shadow.mapSize.set(512, 512)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
+    this.navigationGrid = new NavigationGrid(this.environment.colliders, this.environment.surfaces)
     this.loadExternalProps()
 
     this.composer = new EffectComposer(this.renderer)
@@ -604,7 +627,7 @@ export class WorldScene {
   }
 
   private createLocalPlayer() {
-    const position = spawnPointFor(this.localPlayerId)
+    const position = this.options.initialPlayerPosition ? vec(this.options.initialPlayerPosition) : spawnPointFor(this.localPlayerId)
     const entity = this.addPlayer({
       id: this.localPlayerId,
       name: this.options.playerName,
@@ -614,7 +637,8 @@ export class WorldScene {
       isRemote: false,
       rotation: 0,
     })
-    entity.zoneId = 'plaza'
+    this.resolveActorPosition(entity.id, entity.group.position, entity.collisionRadius)
+    entity.zoneId = this.options.initialZoneId || zoneAt(plain(entity.group.position)).id
     entity.action = 'idle'
   }
 
@@ -661,7 +685,9 @@ export class WorldScene {
   }
 
   private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
-    const position = firstPersonCompanionPoint(spawnPointFor(this.localPlayerId), this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
+    const position = this.options.initialPetPosition
+      ? vec(this.options.initialPetPosition)
+      : firstPersonCompanionPoint(spawnPointFor(this.localPlayerId), this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
     this.resolvePosition(position, 0.2)
     this.addPet({
       id: this.localPetId,
@@ -692,6 +718,7 @@ export class WorldScene {
     avatar.shadow.visible = false
     const group = new THREE.Group()
     group.position.copy(config.position)
+    group.position.y = this.groundHeightAt(config.position.x, config.position.z)
     group.rotation.y = config.rotation
     group.userData.entityId = config.id
     group.userData.entityType = 'player'
@@ -753,6 +780,7 @@ export class WorldScene {
   }) {
     const group = new THREE.Group()
     group.position.copy(config.position)
+    group.position.y = this.groundHeightAt(config.position.x, config.position.z)
     group.userData.entityId = config.id
     group.userData.entityType = 'pet'
     group.userData.ownerId = config.ownerId
@@ -829,6 +857,7 @@ export class WorldScene {
       remoteDuration: 0.18,
       lastPresenceAt: 0,
       collisionRadius: 0.2 + config.custom.size * 0.08,
+      navigation: { path: [], goal: null, replanAt: 0, stuckFor: 0 },
     }
     this.pets.set(config.id, entity)
     return entity
@@ -892,6 +921,7 @@ export class WorldScene {
         strideLength: 0.64 + (hash % 7) * 0.018,
         blockedFor: 0,
         lastDistance: 0,
+        navigation: { path: [], goal: null, replanAt: 0, stuckFor: 0 },
       }
       player.target.set(bot.waypoints[firstTarget].x, 0, bot.waypoints[firstTarget].z)
       const petPosition = new THREE.Vector3(bot.start.x + 1.2, 0, bot.start.z + 0.8)
@@ -948,6 +978,13 @@ export class WorldScene {
 
   private onKeyUp = (event: KeyboardEvent) => {
     this.keys.delete(event.code)
+    if (event.code === 'Space') {
+      this.jumpHeld = false
+      if (!this.grounded && this.verticalVelocity > 0 && !this.jumpCutApplied) {
+        this.verticalVelocity *= 0.86
+        this.jumpCutApplied = true
+      }
+    }
   }
 
   private onPointerDown = (event: PointerEvent) => {
@@ -1244,8 +1281,9 @@ export class WorldScene {
 
   requestJump() {
     const player = this.players.get(this.localPlayerId)
-    if (!player || player.seatedSeat || !this.grounded || this.verticalVelocity > 0) return false
-    this.jumpRequested = true
+    if (!player || player.seatedSeat) return false
+    this.jumpBufferUntil = performance.now() + 150
+    this.jumpHeld = true
     return true
   }
 
@@ -1306,6 +1344,8 @@ export class WorldScene {
         action: player.action,
         actionUntil: player.actionUntil,
         zoneId: player.zoneId,
+        groundHeight: this.groundHeightAt(player.group.position.x, player.group.position.z),
+        navPathLength: player.botMotion?.navigation.path.length ?? 0,
         airborne: player.isLocal ? !this.grounded : player.group.position.y > 0.04,
         animated: !!player.animated,
         clips: player.animated?.clipNames ?? [],
@@ -1344,6 +1384,8 @@ export class WorldScene {
         position: plain(pet.group.position),
         travelMode: pet.travelMode,
         action: pet.action,
+        groundHeight: this.groundHeightAt(pet.group.position.x, pet.group.position.z),
+        navPathLength: pet.navigation.path.length,
         allowPetting: pet.allowPetting,
         accessory: pet.custom.accessory !== 'None',
         wellbeing: pet.wellbeing,
@@ -1378,6 +1420,10 @@ export class WorldScene {
         grounded: this.grounded,
         count: this.jumpCount,
         peak: this.jumpPeak,
+        bufferMs: Math.max(0, Math.round(this.jumpBufferUntil - performance.now())),
+        coyoteMs: Math.max(0, Math.round(this.coyoteUntil - performance.now())),
+        held: this.jumpHeld,
+        cutApplied: this.jumpCutApplied,
       },
       fps: this.fps,
       frameTimeMs: this.frameTimeMs,
@@ -1798,7 +1844,6 @@ export class WorldScene {
     this.localVelocity.set(0, 0, 0)
     this.verticalVelocity = 0
     this.grounded = true
-    this.jumpRequested = false
     player.group.position.y = 0
     player.action = 'idle'
     player.actionUntil = 0
@@ -1850,8 +1895,7 @@ export class WorldScene {
       player.group.position.y = 0
       this.verticalVelocity = 0
       this.grounded = true
-      this.jumpRequested = false
-      player.action = 'idle'
+        player.action = 'idle'
       player.actionUntil = 0
       this.resolvePosition(player.group.position, player.collisionRadius)
       player.target.copy(player.group.position)
@@ -1863,7 +1907,6 @@ export class WorldScene {
     player.group.position.set(seat.position.x, seat.position.y, seat.position.z)
     this.verticalVelocity = 0
     this.grounded = true
-    this.jumpRequested = false
     player.group.rotation.y = seat.rotation
     player.target.copy(player.group.position)
     player.action = 'sit'
@@ -1887,17 +1930,28 @@ export class WorldScene {
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
     player.seatedSeat = null
-    player.group.position.copy(vec(playerPosition))
-    this.resolveActorPosition(player.id, player.group.position, player.collisionRadius)
-    player.target.copy(player.group.position)
+    const targetPlayer = vec(playerPosition)
+    const targetPet = vec(petPosition)
+    this.resolveActorPosition(player.id, targetPlayer, player.collisionRadius)
+    this.resolveActorPosition(pet.id, targetPet, pet.collisionRadius)
+    const snapDistance = player.group.position.distanceTo(targetPlayer)
+    if (snapDistance > 4.5) {
+      player.group.position.copy(targetPlayer)
+      pet.group.position.copy(targetPet)
+      this.localVelocity.set(0, 0, 0)
+      this.verticalVelocity = 0
+      this.grounded = true
+        this.correctionTargetPlayer = null
+      this.correctionTargetPet = null
+    } else {
+      this.correctionTargetPlayer = targetPlayer
+      this.correctionTargetPet = targetPet
+      this.correctionStartedAt = performance.now()
+      this.correctionUntil = this.correctionStartedAt + 180
+    }
+    player.target.copy(targetPlayer)
     player.zoneId = zoneId
-    this.localVelocity.set(0, 0, 0)
-    this.verticalVelocity = 0
-    this.grounded = true
-    this.jumpRequested = false
-    pet.group.position.copy(vec(petPosition))
-    this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
-    pet.target.copy(pet.group.position)
+    pet.target.copy(targetPet)
     pet.zoneId = zoneId
   }
 
@@ -2112,6 +2166,32 @@ export class WorldScene {
     return this.spawnWindGust(20)
   }
 
+  private walkableSurfaceAt(x: number, z: number): WalkableSurface | null {
+    let selected: WalkableSurface | null = null
+    for (const surface of this.environment.surfaces) {
+      const dx = x - surface.x
+      const dz = z - surface.z
+      const cos = Math.cos(surface.rotation)
+      const sin = Math.sin(surface.rotation)
+      const localX = dx * cos - dz * sin
+      const localZ = dx * sin + dz * cos
+      if (Math.abs(localX) > surface.width * 0.5 || Math.abs(localZ) > surface.depth * 0.5) continue
+      if (!selected || surface.height > selected.height) selected = surface
+    }
+    return selected
+  }
+
+  private groundHeightAt(x: number, z: number) {
+    return this.walkableSurfaceAt(x, z)?.height ?? 0
+  }
+
+  private snapEntityToGround(entity: { group: THREE.Group }, airborne = false) {
+    if (airborne) return
+    const ground = this.groundHeightAt(entity.group.position.x, entity.group.position.z)
+    const delta = ground - entity.group.position.y
+    if (Math.abs(delta) <= 0.42) entity.group.position.y = ground
+  }
+
   private resolvePosition(position: THREE.Vector3, radius = 0.28) {
     position.x = THREE.MathUtils.clamp(position.x, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
     position.z = THREE.MathUtils.clamp(position.z, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
@@ -2137,6 +2217,7 @@ export class WorldScene {
       let deepestNormalX = 1
       let deepestNormalZ = 0
       for (const collider of this.collisionGrid.near(position.x, position.z, radius + 0.6)) {
+        if (collider.kind === 'water' && this.groundHeightAt(position.x, position.z) > 0.1) continue
         if (collider.kind !== 'water' && position.y > (collider.height ?? 1.4) + 0.06) continue
         const dx = position.x - collider.x
         const dz = position.z - collider.z
@@ -2252,11 +2333,51 @@ export class WorldScene {
   private minStaticClearance(position: THREE.Vector3, radius: number) {
     let clearance = Number.POSITIVE_INFINITY
     for (const collider of this.collisionGrid.near(position.x, position.z, radius + 0.6)) {
+      if (collider.kind === 'water' && this.groundHeightAt(position.x, position.z) > 0.1) continue
       if (collider.kind !== 'water' && position.y > (collider.height ?? 1.4) + 0.06) continue
       const distance = Math.hypot(position.x - collider.x, position.z - collider.z)
       clearance = Math.min(clearance, distance - collider.radius - radius)
     }
     return Number.isFinite(clearance) ? clearance : null
+  }
+
+  debugPlaceLocal(x: number, z: number) {
+    const player = this.players.get(this.localPlayerId)
+    if (!player) return null
+    player.seatedSeat = null
+    player.group.position.set(x, this.groundHeightAt(x, z), z)
+    this.resolveActorPosition(player.id, player.group.position, player.collisionRadius)
+    player.group.position.y = this.groundHeightAt(player.group.position.x, player.group.position.z)
+    player.target.copy(player.group.position)
+    player.zoneId = zoneAt(plain(player.group.position)).id
+    this.localVelocity.set(0, 0, 0)
+    this.verticalVelocity = 0
+    this.grounded = true
+    this.coyoteUntil = performance.now() + 110
+    return plain(player.group.position)
+  }
+
+  debugCollisionMap() {
+    return {
+      version: 1,
+      generatedAt: new Date().toISOString(),
+      bounds: WORLD_BOUNDS,
+      zones: WORLD_ZONES.map(zone => ({
+        id: zone.id,
+        name: zone.name,
+        center: zone.center,
+        radius: zone.radius,
+      })),
+      surfaces: this.environment.surfaces.map(surface => ({ ...surface })),
+      colliders: this.environment.colliders.map(collider => ({
+        x: collider.x,
+        z: collider.z,
+        radius: collider.radius,
+        cameraRadius: collider.cameraRadius ?? collider.radius,
+        height: collider.height ?? 1.4,
+        kind: collider.kind,
+      })),
+    }
   }
 
   debugCollisionAudit() {
@@ -2592,6 +2713,46 @@ export class WorldScene {
     material.opacity = THREE.MathUtils.clamp((pet.locatorUntil - nowMs) / 700, 0, 1)
   }
 
+  private navigationTarget(position: THREE.Vector3, goal: THREE.Vector3, radius: number, state: NavState, now: number, force = false) {
+    const goalChanged = !state.goal || state.goal.distanceTo(goal) > 0.85
+    if (force || goalChanged || now >= state.replanAt || state.path.length === 0) {
+      state.path = this.navigationGrid.findPath(position, goal, radius)
+      state.goal = goal.clone()
+      state.replanAt = now + 2600 + (hashId(`${position.x}:${position.z}`) % 900)
+    }
+    while (state.path.length > 0 && position.distanceTo(state.path[0]) < 0.32) state.path.shift()
+    return state.path[0] ?? goal
+  }
+
+  private separationDirection(id: string, position: THREE.Vector3, radius: number) {
+    const push = new THREE.Vector3()
+    for (const player of this.players.values()) {
+      if (player.id === id || !player.group.visible) continue
+      if (Math.abs(player.group.position.y - position.y) > 1.1) continue
+      const dx = position.x - player.group.position.x
+      const dz = position.z - player.group.position.z
+      const distance = Math.hypot(dx, dz)
+      const safe = radius + player.collisionRadius + 0.7
+      if (distance <= 0.001 || distance >= safe) continue
+      const weight = (safe - distance) / safe
+      push.x += dx / distance * weight
+      push.z += dz / distance * weight
+    }
+    for (const pet of this.pets.values()) {
+      if (pet.id === id || !pet.group.visible) continue
+      if (Math.abs(pet.group.position.y - position.y) > 0.9) continue
+      const dx = position.x - pet.group.position.x
+      const dz = position.z - pet.group.position.z
+      const distance = Math.hypot(dx, dz)
+      const safe = radius + pet.collisionRadius + 0.55
+      if (distance <= 0.001 || distance >= safe) continue
+      const weight = (safe - distance) / safe
+      push.x += dx / distance * weight
+      push.z += dz / distance * weight
+    }
+    return push
+  }
+
   private updateLocalPlayer(dt: number) {
     const player = this.players.get(this.localPlayerId)
     if (!player) return
@@ -2613,39 +2774,49 @@ export class WorldScene {
     if (player.seatedSeat) {
       this.grounded = true
       this.verticalVelocity = 0
-      this.jumpRequested = false
-      player.action = 'sit'
+        player.action = 'sit'
       player.actionUntil = Number.POSITIVE_INFINITY
       player.zoneId = zoneAt(plain(player.group.position)).id
       player.target.copy(player.group.position)
       return
     }
-    if (this.jumpRequested) {
-      this.jumpRequested = false
-      if (this.grounded) {
+    const nowMs = performance.now()
+    const groundY = this.groundHeightAt(player.group.position.x, player.group.position.z)
+    if (this.grounded) this.coyoteUntil = nowMs + 110
+    if (this.jumpBufferUntil > nowMs) {
+      if (this.grounded || nowMs <= this.coyoteUntil) {
+            this.jumpBufferUntil = 0
+        this.coyoteUntil = 0
         this.grounded = false
         this.verticalVelocity = PLAYER_JUMP_SPEED
         this.jumpPeak = 0
         this.jumpCount += 1
+        this.jumpCutApplied = false
         player.action = 'jump'
         player.actionUntil = Date.now() + 1400
       }
     }
+    if (!this.jumpHeld && this.verticalVelocity > 0 && !this.jumpCutApplied) {
+      this.verticalVelocity *= 0.86
+      this.jumpCutApplied = true
+    }
     if (!this.grounded) {
       this.verticalVelocity -= PLAYER_GRAVITY * dt
-      player.group.position.y = Math.max(0, player.group.position.y + this.verticalVelocity * dt)
-      this.jumpPeak = Math.max(this.jumpPeak, player.group.position.y)
-      if (player.group.position.y <= 0 && this.verticalVelocity < 0) {
+      player.group.position.y = Math.max(groundY, player.group.position.y + this.verticalVelocity * dt)
+      this.jumpPeak = Math.max(this.jumpPeak, player.group.position.y - groundY)
+      if (player.group.position.y <= groundY && this.verticalVelocity < 0) {
         const impact = Math.abs(this.verticalVelocity)
-        player.group.position.y = 0
+        player.group.position.y = groundY
         this.verticalVelocity = 0
         this.grounded = true
+        this.coyoteUntil = performance.now() + 110
+        this.jumpCutApplied = false
         if (impact > 1.5) this.spawnDust(player.group.position.clone(), '#d9cbb4', 3)
         player.action = hasInput ? (wantsRun ? 'run' : 'walk') : 'idle'
         player.actionUntil = 0
       }
     } else {
-      player.group.position.y = 0
+      player.group.position.y = groundY
     }
     if (hasInput) direction.normalize()
     const targetVelocity = hasInput ? direction.clone().multiplyScalar(wantsRun ? 6.6 : 3.9) : new THREE.Vector3()
@@ -2672,6 +2843,12 @@ export class WorldScene {
       }
       const travelled = Math.hypot(player.group.position.x - startX, player.group.position.z - startZ)
       if (travelled < distance * 0.18) this.localVelocity.multiplyScalar(0.25)
+      const movedGroundY = this.groundHeightAt(player.group.position.x, player.group.position.z)
+      if (player.group.position.y < movedGroundY - 0.1) {
+        player.group.position.x = startX
+        player.group.position.z = startZ
+        this.localVelocity.multiplyScalar(0.15)
+      }
       const bodyYaw = this.viewMode === 'first' ? this.cameraYaw + Math.PI : Math.atan2(this.localVelocity.x, this.localVelocity.z)
       player.group.rotation.y = angleLerp(player.group.rotation.y, bodyYaw, frameRateAlpha(this.viewMode === 'first' ? 20 : 12, dt))
       if (this.grounded) player.action = this.localRunning ? 'run' : 'walk'
@@ -2680,6 +2857,30 @@ export class WorldScene {
         player.group.rotation.y = angleLerp(player.group.rotation.y, this.cameraYaw + Math.PI, frameRateAlpha(12, dt))
       }
       if (this.grounded && Date.now() > player.actionUntil) player.action = 'idle'
+    }
+    const restingGroundY = this.groundHeightAt(player.group.position.x, player.group.position.z)
+    if (this.grounded) {
+      if (player.group.position.y - restingGroundY > 0.46) {
+        this.grounded = false
+        this.coyoteUntil = performance.now() + 110
+        this.verticalVelocity = -0.08
+        this.jumpCutApplied = false
+        player.action = 'jump'
+      } else {
+        player.group.position.y = restingGroundY
+      }
+    }
+    if (this.correctionTargetPlayer && this.correctionTargetPet && performance.now() < this.correctionUntil) {
+      const alpha = THREE.MathUtils.clamp((performance.now() - this.correctionStartedAt) / 180, 0, 1)
+      player.group.position.lerp(this.correctionTargetPlayer, alpha)
+      const pet = this.pets.get(this.localPetId)
+      pet?.group.position.lerp(this.correctionTargetPet, alpha)
+    } else if (this.correctionTargetPlayer && this.correctionTargetPet) {
+      player.group.position.copy(this.correctionTargetPlayer)
+      const pet = this.pets.get(this.localPetId)
+      pet?.group.position.copy(this.correctionTargetPet)
+      this.correctionTargetPlayer = null
+      this.correctionTargetPet = null
     }
     player.target.copy(player.group.position)
     player.zoneId = zoneAt(plain(player.group.position)).id
@@ -2732,9 +2933,11 @@ export class WorldScene {
 
     const waypoint = bot.waypoints[motion.targetWaypoint]
     entity.target.set(waypoint.x, 0, waypoint.z)
+    const navTarget = this.navigationTarget(position, entity.target, entity.collisionRadius, motion.navigation, now)
     const dx = waypoint.x - position.x
     const dz = waypoint.z - position.z
     const distance = Math.hypot(dx, dz)
+    const navDistance = position.distanceTo(navTarget)
     if (distance < 0.14) {
       position.x = waypoint.x
       position.z = waypoint.z
@@ -2750,12 +2953,12 @@ export class WorldScene {
       return
     }
 
-    const steering = this.steerDirection(position, entity.target, entity.collisionRadius, entity.steerOffset)
+    const steering = this.steerDirection(position, navTarget, entity.collisionRadius, entity.steerOffset)
     entity.steerOffset = steering.offset
-    const direction = steering.direction
+    const direction = steering.direction.add(this.separationDirection(entity.id, position, entity.collisionRadius).multiplyScalar(0.55)).normalize()
     const desiredYaw = Math.atan2(direction.x, direction.z)
     const alignment = (Math.cos(Math.atan2(Math.sin(desiredYaw - entity.group.rotation.y), Math.cos(desiredYaw - entity.group.rotation.y))) + 1) * 0.5
-    const approach = THREE.MathUtils.clamp(distance / 0.85, 0.25, 1)
+    const approach = THREE.MathUtils.clamp(navDistance / 0.85, 0.25, 1)
     const baseSpeed = 1.12 + (hash % 9) * 0.045
     const targetSpeed = baseSpeed * (0.25 + alignment * 0.75) * approach
     motion.speed = THREE.MathUtils.damp(motion.speed, targetSpeed, 7.5, dt)
@@ -2763,7 +2966,7 @@ export class WorldScene {
 
     const startX = position.x
     const startZ = position.z
-    const requested = Math.min(distance, motion.speed * dt)
+    const requested = Math.min(navDistance, motion.speed * dt)
     if (requested > 0.0005) {
       const substeps = Math.max(1, Math.ceil(requested / 0.08))
       for (let step = 0; step < substeps; step++) {
@@ -2776,11 +2979,14 @@ export class WorldScene {
     if (requested > 0.002 && travelled < requested * 0.18) motion.blockedFor += dt
     else motion.blockedFor = Math.max(0, motion.blockedFor - dt * 2.5)
     if (motion.blockedFor > 1.25) {
-      motion.targetWaypoint = (motion.targetWaypoint + 1) % bot.waypoints.length
+      const replanned = this.navigationTarget(position, entity.target, entity.collisionRadius, motion.navigation, now, true)
+      if (!replanned || position.distanceTo(replanned) < 0.25) {
+        motion.targetWaypoint = (motion.targetWaypoint + 1) % bot.waypoints.length
+        motion.navigation.goal = null
+      }
       motion.blockedFor = 0
       motion.speed = 0
       entity.steerOffset = 0
-      entity.target.set(bot.waypoints[motion.targetWaypoint].x, 0, bot.waypoints[motion.targetWaypoint].z)
     }
     entity.walkPhase += travelled * (Math.PI * 2 / Math.max(0.5, motion.strideLength * 2))
     entity.action = travelled > 0.002 && motion.speed > 0.1 ? 'walk' : 'idle'
@@ -3033,6 +3239,7 @@ export class WorldScene {
       if (!detailed) {
         if (pet.isRemote) this.interpolateRemoteMotion(pet, dt)
         this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
+        this.snapEntityToGround(pet, pet.isRemote && pet.group.position.y > 0.5)
         pet.zoneId = zoneAt(plain(pet.group.position)).id
         continue
       }
@@ -3152,15 +3359,17 @@ export class WorldScene {
       }
 
       this.updatePetMicroAction(pet, nowMs)
+      const navTarget = pet.isRemote ? pet.target : this.navigationTarget(pet.group.position, pet.target, pet.collisionRadius, pet.navigation, nowMs)
       if (pet.isRemote) {
         this.interpolateRemoteMotion(pet, dt)
         this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
+        this.snapEntityToGround(pet, pet.group.position.y > 0.5)
       } else {
-        const distance = pet.group.position.distanceTo(pet.target)
+        const distance = pet.group.position.distanceTo(navTarget)
         if (distance > 0.15) {
-          const steering = this.steerDirection(pet.group.position, pet.target, pet.collisionRadius, pet.steerOffset)
+          const steering = this.steerDirection(pet.group.position, navTarget, pet.collisionRadius, pet.steerOffset)
           pet.steerOffset = steering.offset
-          const direction = steering.direction
+          const direction = steering.direction.add(this.separationDirection(pet.id, pet.group.position, pet.collisionRadius).multiplyScalar(0.65)).normalize()
           const baseSpeed = (pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4) * motionProfile.speedMultiplier
           const microSpeed = pet.microAction === 'sniff' ? 0.56 : pet.microAction === 'shake' ? 0.72 : pet.microAction === 'head-tilt' ? 0.88 : 1
           const ownerDistance = localPlayer && pet.isLocal ? distance2D(plain(pet.group.position), plain(localPlayer.group.position)) : distance
@@ -3183,6 +3392,7 @@ export class WorldScene {
           pet.steerOffset = THREE.MathUtils.damp(pet.steerOffset, 0, 7, dt)
           pet.catchUpBoost = THREE.MathUtils.damp(pet.catchUpBoost, 1, 8, dt)
         }
+        this.snapEntityToGround(pet)
       }
       if (pet.busyUntil > 0 && nowMs > pet.busyUntil) {
         pet.busyUntil = 0

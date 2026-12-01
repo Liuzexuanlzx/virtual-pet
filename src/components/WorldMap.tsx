@@ -16,7 +16,7 @@ import {
   Waves,
   X,
 } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   WEATHER_LABELS,
   WORLD_BOUNDS,
@@ -25,6 +25,7 @@ import {
   worldToMap,
   type WorldPoi,
   type WorldSnapshot,
+  type WorldActivity,
   type WeatherMode,
 } from '../world/worldData'
 
@@ -96,6 +97,7 @@ interface WorldMapProps {
   snapshot: WorldSnapshot
   weather: WeatherMode
   onlineCount: number
+  activity?: WorldActivity
   waypointId: string | null
   blockedNames: string[]
   discoveredZoneIds: string[]
@@ -108,6 +110,7 @@ export default function WorldMap({
   snapshot,
   weather,
   onlineCount,
+  activity,
   waypointId,
   blockedNames,
   discoveredZoneIds,
@@ -126,6 +129,11 @@ export default function WorldMap({
   const dialogRef = useRef<HTMLDivElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const onCloseRef = useRef(onClose)
+  const mapStageRef = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const [drag, setDrag] = useState<{ pointerId: number; x: number; y: number } | null>(null)
+  const [filters, setFilters] = useState({ players: true, pets: true, landmarks: true })
 
   useEffect(() => {
     onCloseRef.current = onClose
@@ -162,6 +170,31 @@ export default function WorldMap({
     }
   }, [])
 
+  const setZoomClamped = (next: number) => {
+    const clamped = Math.max(1, Math.min(2.6, next))
+    setZoom(clamped)
+    if (clamped === 1) setPan({ x: 0, y: 0 })
+  }
+
+  const beginDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (zoom <= 1 || (event.target as HTMLElement).closest('button, input, select, label')) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    setDrag({ pointerId: event.pointerId, x: event.clientX, y: event.clientY })
+  }
+
+  const moveDrag = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!drag || drag.pointerId !== event.pointerId) return
+    const dx = event.clientX - drag.x
+    const dy = event.clientY - drag.y
+    setPan(current => ({
+      x: Math.max(-260 * zoom, Math.min(260 * zoom, current.x + dx)),
+      y: Math.max(-220 * zoom, Math.min(220 * zoom, current.y + dy)),
+    }))
+    setDrag({ ...drag, x: event.clientX, y: event.clientY })
+  }
+
+  const endDrag = () => setDrag(null)
+
   return (
     <div ref={dialogRef} className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17352f]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
       <section className="flex h-full max-h-[860px] w-full max-w-[1180px] flex-col overflow-hidden rounded-[30px] border border-white/45 bg-[#f7f2e8] shadow-[0_30px_100px_-20px_rgba(10,40,33,.6)]">
@@ -175,6 +208,11 @@ export default function WorldMap({
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{discovered.size}/{WORLD_ZONES.length} explored</span>
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{WEATHER_LABELS[weather]}</span>
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">Current: {zoneName(snapshot.zoneId)}</span>
+            <div className="flex items-center gap-1 rounded-full border border-[#d5ccbb] bg-white/70 p-1" role="group" aria-label="Map zoom controls">
+              <button type="button" className="grid h-7 w-7 place-items-center rounded-full hover:bg-[#ece5d8]" onClick={() => setZoomClamped(zoom - 0.25)} aria-label="Zoom out" disabled={zoom <= 1}>−</button>
+              <button type="button" className="min-w-10 px-1 text-[9px] font-semibold" onClick={() => { setZoom(1); setPan({ x: 0, y: 0 }) }} aria-label="Reset map zoom">{Math.round(zoom * 100)}%</button>
+              <button type="button" className="grid h-7 w-7 place-items-center rounded-full hover:bg-[#ece5d8]" onClick={() => setZoomClamped(zoom + 0.25)} aria-label="Zoom in" disabled={zoom >= 2.6}>+</button>
+            </div>
             <button ref={closeButtonRef} className="grid h-9 w-9 place-items-center rounded-full border border-[#d5ccbb] bg-white text-[#40534c] transition hover:bg-[#ece5d8]" onClick={onClose} aria-label="Close map">
               <X size={16} />
             </button>
@@ -182,7 +220,23 @@ export default function WorldMap({
         </header>
 
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px]">
-          <div className="relative min-h-[420px] overflow-hidden bg-[#dce6d8]">
+          <div
+            className="relative min-h-[420px] touch-none overflow-hidden bg-[#dce6d8]"
+            onWheel={event => {
+              event.preventDefault()
+              setZoomClamped(zoom + (event.deltaY < 0 ? 0.15 : -0.15))
+            }}
+            onPointerDown={beginDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            data-testid="world-map-viewport"
+          >
+            <div
+              ref={mapStageRef}
+              className={`absolute inset-0 origin-center ${drag ? 'cursor-grabbing' : zoom > 1 ? 'cursor-grab' : ''}`}
+              style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
+            >
             <MapArtwork discoveredZoneIds={discoveredZoneIds} />
             <div className="absolute inset-0">
               {WORLD_ZONES.map(zone => {
@@ -192,7 +246,7 @@ export default function WorldMap({
                   <span
                     key={zone.id}
                     title={zone.name}
-                    className={`pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[7px] font-semibold uppercase tracking-[0.08em] shadow-sm backdrop-blur-[1px] ${
+                    className={`pointer-events-none absolute hidden -translate-x-1/2 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[7px] font-semibold uppercase tracking-[0.08em] shadow-sm backdrop-blur-[1px] sm:block ${
                       discovered.has(zone.id)
                         ? 'border-white/55 bg-white/82 text-[#31534a]/90'
                         : 'border-[#aab8aa]/40 bg-[#edf0e8]/72 text-[#758177]/70'
@@ -205,7 +259,7 @@ export default function WorldMap({
                 )
               })}
 
-              {WORLD_POIS.map(poi => {
+              {filters.landmarks && WORLD_POIS.map(poi => {
                 const Icon = POI_ICONS[poi.icon as keyof typeof POI_ICONS] ?? MapPin
                 const point = worldToMap(poi.position)
                 return (
@@ -226,16 +280,34 @@ export default function WorldMap({
                 )
               })}
 
-              {visibleEntities.filter(entity => entity.type === 'player').map(entity => {
+              {filters.players && visibleEntities.filter(entity => entity.type === 'player').map(entity => {
                 if (entity.id === snapshot.playerId) return null
                 const point = worldToMap(entity.position)
-                return <span key={entity.id} className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#c26858] shadow" style={{ left: `${point.x}%`, top: `${point.y}%` }} title={entity.name} />
+                return <span key={entity.id} className="map-player-marker absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#c26858] shadow" style={{ left: `${point.x}%`, top: `${point.y}%` }} title={entity.name} />
               })}
-              {visibleEntities.filter(entity => entity.type === 'pet').map(entity => {
+              {filters.pets && visibleEntities.filter(entity => entity.type === 'pet').map(entity => {
                 const point = worldToMap(entity.position)
-                return <span key={entity.id} className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/80 bg-[#e5a468] shadow-sm" style={{ left: `${point.x}%`, top: `${point.y}%` }} title={`${entity.name} · ${entity.ownerName ?? ''}`} />
+                return <span key={entity.id} className="map-pet-marker absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/80 bg-[#e5a468] shadow-sm" style={{ left: `${point.x}%`, top: `${point.y}%` }} title={`${entity.name} · ${entity.ownerName ?? ''}`} />
               })}
 
+              {activity?.active && (
+                <span
+                  className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#a36a2e] bg-[#f3cb72] px-2 py-1 text-[8px] font-bold uppercase tracking-[0.12em] text-[#543919] shadow-lg"
+                  style={{ left: `${worldToMap(WORLD_ZONES.find(zone => zone.id === 'play')?.center ?? { x: -11, y: 0, z: -2 }).x}%`, top: `${worldToMap(WORLD_ZONES.find(zone => zone.id === 'play')?.center ?? { x: -11, y: 0, z: -2 }).y}%` }}
+                  title={`Shared fetch challenge: ${activity.score} successful throws`}
+                >
+                  Fetch live
+                </span>
+              )}
+              <div className="sr-only">
+                <h3>Map positions</h3>
+                <p>You are in {zoneName(snapshot.zoneId)}. Your companion is at {snapshot.pet.x.toFixed(1)}, {snapshot.pet.z.toFixed(1)}.</p>
+                <ul>
+                  {visibleEntities.map(entity => (
+                    <li key={`sr-${entity.id}`}>{entity.type === 'player' ? 'Player' : 'Companion'} {entity.name} in {zoneName(entity.zoneId)} at {entity.position.x.toFixed(1)}, {entity.position.z.toFixed(1)}</li>
+                  ))}
+                </ul>
+              </div>
               <span
                 className="absolute grid h-8 w-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-[3px] border-white bg-[#194d43] text-white shadow-lg"
                 style={{ left: `${playerPoint.x}%`, top: `${playerPoint.y}%` }}
@@ -252,12 +324,31 @@ export default function WorldMap({
                 aria-hidden="true"
               />
               <span
-                className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#e1a257]"
+                className="map-pet-marker absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#e1a257]"
                 style={{ left: `${worldToMap(snapshot.pet).x}%`, top: `${worldToMap(snapshot.pet).y}%` }}
                 title="Your companion"
               />
 
               {waypoint && <WaypointLine from={playerPoint} to={worldToMap(waypoint.position)} />}
+            </div>
+            </div>
+
+            <div className="absolute left-4 top-4 flex flex-wrap gap-1.5 rounded-2xl border border-white/70 bg-[#fffaf0]/92 p-1.5 shadow-sm backdrop-blur" role="group" aria-label="Map layer filters">
+              {([
+                ['players', 'Players'],
+                ['pets', 'Pets'],
+                ['landmarks', 'Landmarks'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`rounded-full px-2.5 py-1 text-[9px] font-semibold transition ${filters[key] ? 'bg-[#355d53] text-white' : 'bg-white/75 text-[#6d7a72]'}`}
+                  aria-pressed={filters[key]}
+                  onClick={() => setFilters(current => ({ ...current, [key]: !current[key] }))}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
 
             <div className="absolute bottom-4 left-4 rounded-2xl border border-white/70 bg-[#fffaf0]/90 px-3.5 py-2.5 text-[10px] leading-relaxed text-[#415950] shadow-sm backdrop-blur">

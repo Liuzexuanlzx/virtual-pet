@@ -7,6 +7,7 @@ This runbook applies to the single-world staging topology. It is intentionally c
 Record before every deployment:
 
 - Git commit SHA and `WORLD_RELEASE` value;
+- generated `server/world-collision-map.json` checksum;
 - frontend image digest;
 - world image digest;
 - database mode (`file` or `postgres`);
@@ -15,12 +16,25 @@ Record before every deployment:
 
 ## Pre-Release Backup
 
+Create a checksummed backup first:
+
+```bash
+npm run db:backup
+```
+
+Set `BACKUP_DIR` to the protected backup volume. The command writes `manifest.json` with file hashes and record counts for file mode, or a custom `pg_dump` plus SHA-256 for Postgres mode.
+
 ### File mode
 
 1. Stop write traffic or put the world behind a maintenance page.
 2. Copy the entire `server-data/` volume to a timestamped location outside the container.
 3. Verify the copy contains `auth-store.json` and can be read.
 4. Start the new release.
+5. Run a restore drill against the recorded backup:
+
+```bash
+BACKUP_PATH=backups/<timestamp> npm run db:restore-drill
+```
 
 ### Postgres mode
 
@@ -28,6 +42,15 @@ Record before every deployment:
 2. Record the snapshot ID and restore location.
 3. Run `npm run db:migrate` against staging and verify it completes without destructive changes.
 4. Keep the previous image and migration artifact available.
+5. Verify the dump without touching production, then restore it into a scratch database:
+
+```bash
+BACKUP_PATH=backups/<timestamp> \
+RESTORE_DATABASE_URL=postgres://scratch.example/virtual_pet_drill \
+npm run db:restore-drill
+```
+
+The drill refuses to run if `RESTORE_DATABASE_URL` equals `DATABASE_URL`.
 
 ## Deploy
 
@@ -59,6 +82,7 @@ Then verify in a browser:
 2. Start the previous known-good world image with the same database mode and secret references.
 3. Confirm `/health`, `/metrics` and a WebSocket presence handshake.
 4. Existing clients should reconnect through the normal backoff path; clients closed with terminal policy/auth codes must reload or sign in again.
+5. Confirm the server loaded the same collision-manifest checksum recorded for the release.
 5. If the failure involved account writes, stop accepting writes before restoring from the snapshot.
 
 ## Database Restore
@@ -72,6 +96,20 @@ DATABASE_URL=<restored-db> npm run db:migrate
 ```
 
 Run `smoke:auth` and `smoke:account` against the restored staging database before routing traffic back.
+
+### Migration rollback
+
+The schema is additive and idempotent. Prefer rollback by restoring the pre-migration snapshot into a new database and switching the connection string. Do not manually drop moderation tables while evidence is needed.
+
+```bash
+npm run db:backup
+npm run db:migrate
+# rehearse the release
+# if rollback is required, restore the pre-release snapshot:
+BACKUP_PATH=backups/<pre-release-timestamp> \
+RESTORE_DATABASE_URL=postgres://scratch.example/virtual_pet_rollback \
+npm run db:restore-drill
+```
 
 ## Incident Communication
 

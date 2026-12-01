@@ -15,6 +15,7 @@ const World = lazy(() => import('./pages/World'))
 const SceneLab = lazy(() => import('./pages/SceneLab'))
 const SceneViewer = lazy(() => import('./pages/SceneViewer'))
 const ModelLab = lazy(() => import('./pages/ModelLab'))
+const Moderation = lazy(() => import('./pages/Moderation'))
 
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
@@ -31,6 +32,7 @@ const ROUTE_META: Array<[string, string]> = [
   ['/help', 'Help and guide'],
   ['/scene-lab', 'Scene Lab'],
   ['/model-lab', 'Model Lab'],
+  ['/moderation', 'Moderation'],
   ['/park', 'Sunny Meadow'],
 ]
 
@@ -57,7 +59,7 @@ function Shell() {
   const { state, update, setDesktop } = usePet()
   const { user } = useAuth()
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="flex min-h-dvh bg-background" data-color-safe={state.colorSafe ? 'true' : undefined}>
       <a href="#main-content" className="sr-only z-[100] rounded-full bg-primary px-4 py-3 text-[12px] font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to main content
       </a>
@@ -131,6 +133,7 @@ function Shell() {
             <Route path="/help" element={<Help />} />
             <Route path="/scene-lab" element={<Suspense fallback={<SceneLoading />}><SceneLab /></Suspense>} />
             <Route path="/model-lab" element={<Suspense fallback={<LabLoading />}><ModelLab /></Suspense>} />
+            <Route path="/moderation" element={<Suspense fallback={<LabLoading />}><Moderation /></Suspense>} />
           </Routes>
           <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
             <span>{user ? 'Cloud account connected' : 'Guest save on this device · No account needed'}</span>

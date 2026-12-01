@@ -22,7 +22,9 @@ interface PresenceHandlers {
   onWeather?: (weather: WeatherMode, sessionId: string) => void
   onActivity?: (activity: WorldActivity, sessionId: string) => void
   onInteractionRejected?: (reason: string, targetId: string) => void
-  onMovementCorrection?: (player: PeerPresence['player']['position'], pet: PeerPresence['pet']['position'], zoneId: string) => void
+  onMovementCorrection?: (player: PeerPresence['player']['position'], pet: PeerPresence['pet']['position'], zoneId: string, reason?: string) => void
+  onModerationState?: (sanctionType: 'mute' | 'ban', reason: string, expiresAt: number | null) => void
+  onModerationEnforced?: (action: 'kick' | 'ban', reason: string, expiresAt: number | null) => void
 }
 
 const MAX_CLIENT_PEERS = 20
@@ -189,7 +191,11 @@ export function useWorldPresence(
       } else if (packet.type === 'interaction-rejected') {
         handlerRef.current.onInteractionRejected?.(packet.reason, packet.targetId)
       } else if (packet.type === 'movement-correction') {
-        handlerRef.current.onMovementCorrection?.(packet.player, packet.pet, packet.zoneId)
+        handlerRef.current.onMovementCorrection?.(packet.player, packet.pet, packet.zoneId, packet.reason)
+      } else if (packet.type === 'moderation-state') {
+        handlerRef.current.onModerationState?.(packet.sanctionType, packet.reason, packet.expiresAt)
+      } else if (packet.type === 'moderation-enforced') {
+        handlerRef.current.onModerationEnforced?.(packet.action, packet.reason, packet.expiresAt)
       }
     }
 

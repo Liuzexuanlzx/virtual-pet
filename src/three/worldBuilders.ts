@@ -16,6 +16,17 @@ export interface WorldCollider {
   kind: 'tree' | 'bench' | 'lamp' | 'sign' | 'rock' | 'water' | 'structure'
 }
 
+export interface WalkableSurface {
+  id: string
+  kind: 'platform' | 'bridge' | 'dock'
+  x: number
+  z: number
+  width: number
+  depth: number
+  rotation: number
+  height: number
+}
+
 export interface TreeAudit {
   x: number
   z: number
@@ -34,6 +45,7 @@ interface WindUniforms {
 interface WorldBuildContext {
   textures: WorldTextures
   colliders: WorldCollider[]
+  surfaces: WalkableSurface[]
   treeAudits: TreeAudit[]
   seats: SeatInfo[]
   leafBuckets: THREE.Matrix4[][]
@@ -61,6 +73,19 @@ function registerCollider(
   height = kind === 'tree' ? 4.6 : kind === 'bench' ? 1.05 : kind === 'lamp' ? 2.55 : kind === 'rock' ? 1.2 : 1.4,
 ) {
   activeBuild?.colliders.push({ x, z, radius, kind, cameraRadius, height })
+}
+
+function registerWalkableSurface(
+  id: string,
+  kind: WalkableSurface['kind'],
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  rotation: number,
+  height: number,
+) {
+  activeBuild?.surfaces.push({ id, kind, x, z, width, depth, rotation, height })
 }
 
 function registerLinearCollider(
@@ -1564,6 +1589,7 @@ export interface WorldEnvironment {
   sakuraWater: THREE.MeshStandardMaterial
   sakuraPetals: THREE.Points
   colliders: WorldCollider[]
+  surfaces: WalkableSurface[]
   seats: SeatInfo[]
   treeAudits: TreeAudit[]
   foliage: {
@@ -3214,6 +3240,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const build: WorldBuildContext = {
     textures,
     colliders: [],
+    surfaces: [],
     treeAudits: [],
     seats: [],
     leafBuckets: [[], [], []],
@@ -3573,6 +3600,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addPathRibbon(root, creekMat, [[-31, -11], [-28, -14], [-25, -15.5], [-21, -18], [-17, -20.5], [-13, -22], [-10, -23]], 2.5, 0.042)
   const bridge = new THREE.Group()
   bridge.position.set(-21, 0, -18)
+  registerWalkableSurface('willow-bridge', 'bridge', -21, -18, 2.12, 4.55, 0.42, 0.23)
   bridge.rotation.y = 0.42
   root.add(bridge)
   for (let i = 0; i < 11; i++) {
@@ -3609,6 +3637,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const stationGlass = new THREE.MeshStandardMaterial({ color: '#d9e7e2', roughness: 0.28, metalness: 0.05, emissive: '#8eb9ba', emissiveIntensity: 0.06 })
   const platformZ = 36
   addBox(root, stone, 64, 0.14, platformZ, 10.2, 0.28, 3.8)
+  registerWalkableSurface('jacaranda-platform', 'platform', 64, platformZ, 10.2, 3.8, 0, 0.29)
   addBox(root, stationCream, 64, 0.31, platformZ - 1.72, 10.2, 0.08, 0.18)
   addBox(root, stationPurple, 64, 0.31, platformZ + 1.72, 10.2, 0.08, 0.18)
   for (const x of [59.4, 63.4, 67.4, 70.2]) {
@@ -3690,6 +3719,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   }
   makeRock(root, -11.7, -43, 0.62, 0.48, 0.68, 0.5, 851, true)
   makeRock(root, 11.7, -43, 0.58, 0.44, 0.64, -0.4, 852, true)
+  registerWalkableSurface('moon-lake-dock', 'dock', 0, -36.8, 2.75, 4.65, 0, 0.22)
   for (let i = 0; i < 12; i++) {
     const x = -1.1 + (i % 4) * 0.72
     const z = -34.7 - Math.floor(i / 4) * 2.1
@@ -3732,6 +3762,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addBox(root, path, 39, 0.07, 35, 16, 0.04, 7.8)
   for (const x of [34.5, 39, 43.5]) {
     addBox(root, wood, x, 0.78, 38, 4.2, 0.12, 2.8)
+    registerWalkableSurface(`market-pavilion-${x}`, 'platform', x, 38, 4.2, 2.8, 0, 0.84)
     for (const px of [-1.7, 1.7]) for (const pz of [-1.1, 1.1]) addBox(root, wood, x + px, 1.15, 38 + pz, 0.12, 2.3, 0.12)
     const canopy = addMesh(root, new THREE.ConeGeometry(2.75, 1.35, 4), new THREE.MeshStandardMaterial({ color: x === 39 ? '#d6a59c' : '#d3bc98', roughness: 0.95, side: THREE.DoubleSide }), V3(x, 2.55, 38), undefined, new THREE.Euler(0, Math.PI / 4, 0))
     canopy.rotation.y = Math.PI / 4
@@ -4321,6 +4352,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     sakuraWater: sakuraWaterside.water,
     sakuraPetals: sakuraWaterside.petals,
     colliders: build.colliders,
+    surfaces: build.surfaces,
     treeAudits: build.treeAudits,
     seats: build.seats,
     foliage,

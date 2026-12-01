@@ -188,6 +188,7 @@ function normalizeState(raw: unknown): AppState {
     desktop: saved.desktop === true,
     quiet: saved.quiet === true,
     motion: saved.motion === true,
+    colorSafe: saved.colorSafe === true,
     onboarding: {
       fed: rawOnboarding.fed === true,
       enteredWorld: rawOnboarding.enteredWorld === true,
@@ -228,6 +229,7 @@ const initial = (): AppState => ({
   desktop: false,
   quiet: false,
   motion: false,
+  colorSafe: false,
   onboarding: emptyOnboarding(),
   renderQuality: 'auto',
 })

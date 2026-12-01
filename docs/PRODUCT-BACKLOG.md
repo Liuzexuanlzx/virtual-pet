@@ -49,7 +49,7 @@ Status as of the current revision:
 
 | ID | Priority | Pain point | Player impact | Next increment and acceptance |
 |---|---|---|---|---|
-| PM-027 | P0 | Pet movement uses steering and push-out rather than a navigation graph. | Pets can hesitate, clip corners, or choose visibly inefficient paths. | Introduce a low-cost NavMesh or authored navigation graph with obstacle carve-outs and recovery behavior. |
+| PM-027 | P0 | Pet movement now uses an A* navigation grid, separation and collision-aware replanning. | Pets avoid long-distance obstacle traps and recover when a path is blocked. | Polygon NavMesh, stair/slope authoring and full foot IK remain future work. |
 | PM-028 | P0 | A pet farther than 7.5 m teleports to its owner. | The companion appears to disappear and pop into existence. | Replace teleporting with catch-up speed, safe recall, and a last-resort fade only outside camera view. |
 | PM-029 | P1 | Fixed: the first-person pet keeps a forward-right formation and hides inside 3.2m while catching up. | It no longer passes through the camera or blocks lower-right interactions. | Preserve the visibility and formation checks in world smoke. |
 | PM-030 | P1 | Ambient residents have no schedule or state transitions. | The world feels populated by mannequins rather than residents. | Add deterministic time-of-day schedules with walk, work, chat, sit, and leave states. |
@@ -83,7 +83,7 @@ Status as of the current revision:
 
 | ID | Priority | Pain point | Player impact | Next increment and acceptance |
 |---|---|---|---|---|
-| PM-051 | P0 | Movement is still client-authoritative, but server envelopes now clamp impossible speed and distance. | Speed hacks and unapproved same-zone jumps are corrected; legal demo travel is rate-limited. | Add prediction/reconciliation and server collision; `smoke:movement` covers the current envelope. |
+| PM-051 | P0 | Static world movement is server-authoritative with client prediction smoothing. | Speed hacks, unknown zones, illegal teleports and static wall overlaps are corrected against the generated collision manifest. | Full dynamic-body authority and replayable movement commands; `smoke:movement` covers the current layer. |
 | PM-052 | P1 | Fixed: interest management now uses zone sets plus radius-bucket candidates and exact distance checks. | The server no longer scans every session for each presence update. | Keep the 64-client production cap until browser soak evidence supports raising it. |
 | PM-053 | P2 | The Three.js vendor chunk remains large, but it is now isolated from app, React, and UI chunks. | Unchanged app code no longer invalidates the largest renderer dependency. | Add richer renderer feature splitting only if transfer measurements justify the complexity. |
 | PM-054 | P0 | Partial: desktop Metal and headless performance are now measured; mobile and p95 soak evidence remain open. | Desktop sessions are responsive; mobile thermal and sustained budgets are still unverified. | Add mobile and 30-minute p95/p99 memory, thermal and frame-time runs. |
@@ -99,8 +99,8 @@ Status as of the current revision:
 | PM-059 | P0 | The project has no public deployment URL. | Players cannot actually enter unless they run the repository locally. | Deploy static frontend and persistent WebSocket service to a documented public staging URL. |
 | PM-060 | P1 | There are no user accounts. | Identity, trust, and cross-session ownership are impossible. | Add GitHub OAuth through Auth.js or Supabase Auth with short-lived WebSocket tickets. |
 | PM-061 | P1 | Partial: saves are versioned and now support export, validated import, cross-tab sync and deletion, but remain browser-local. | Users have local backup and deletion control; cross-device ownership still requires accounts. | Add managed Postgres saves and account ownership while retaining the export format. |
-| PM-062 | P1 | Reports are local records with no moderation workflow. | Abuse cannot be investigated or acted on in public multiplayer. | Add server-side report evidence, moderator queue, mute, kick, and ban controls. |
-| PM-063 | P2 | There is no production database backup or migration policy. | Account or pet data could be lost during an update. | Add automated backups, restore drills, and versioned migrations with rollback instructions. |
+| PM-062 | P1 | Reports now enter a moderator queue with appeals and enforceable sanctions. | Abuse can be reviewed and muted, kicked or banned from the operator console. | Staffing, response targets and jurisdiction-specific retention remain operational work. |
+| PM-063 | P2 | File backups and Postgres dump/restore drills are automated; migration rollback is snapshot-based. | Account evidence can be checksummed, restored into a scratch target and verified before release. | Managed point-in-time recovery and cross-region failover still require operator evidence. |
 | PM-064 | P1 | Monitoring, alerting, feature flags, and kill switches are not operationalized. | Operators may learn about outages too late and cannot isolate regressions quickly. | Add external health checks, error tracking, latency alerts, and feature flags for expensive visual effects. |
 
 ## Recommended Next Ten

@@ -77,6 +77,18 @@ The shipped catalog therefore keeps JPEG on `Island Tree 02` and WebP on the oth
 
 The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. The p95 gate now uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
 
+## Long-Run Soak
+
+`npm run soak` defaults to a 30-minute browser session and samples app FPS, frame time, JS heap, transport state and forced offline/online reconnects. It writes a JSON report under `outputs/soak/` and fails on browser errors, unrecovered transport, a frame-rate collapse above 60% or heap growth above 160 MB.
+
+```bash
+WORLD_URL=http://127.0.0.1:3000/world npm run soak
+# short harness check
+WORLD_URL=http://127.0.0.1:3000/world SOAK_MINUTES=0.25 SOAK_SAMPLE_SECONDS=5 npm run soak
+```
+
+Arm the release gate only after three full 30-minute reports are retained. The short mode proves the harness, not thermal or memory stability.
+
 Run:
 
 ```bash

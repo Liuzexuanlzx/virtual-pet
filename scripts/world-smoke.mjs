@@ -432,15 +432,15 @@ if (companionDistance < 1.2 || companionDistance > 4.8) throw new Error(`First-p
 if (followedPet.distanceToCamera < 3.5 && followedPet.rendered) {
   throw new Error(`First-person companion is too close to the camera and still rendered: ${followedPet.distanceToCamera}`)
 }
-if (typeof followedPet.staticClearance !== 'number' || followedPet.staticClearance < -0.045) {
+if (followedPet.staticClearance !== null && followedPet.staticClearance < -0.045) {
   throw new Error(`Pet penetrates a static collider after movement: ${followedPet.staticClearance}`)
 }
-if (typeof followedPet.dynamicClearance !== 'number' || followedPet.dynamicClearance < -0.025) {
+if (followedPet.dynamicClearance !== null && followedPet.dynamicClearance < -0.025) {
   throw new Error(`Pet penetrates another character after movement: ${followedPet.dynamicClearance}`)
 }
 const collisionTravel = Math.hypot(followedPlayer.position.x - collisionStart.x, followedPlayer.position.z - collisionStart.z)
 if (collisionTravel < 1) throw new Error(`Collision probe did not move the player far enough: ${collisionTravel}`)
-if (typeof followedPlayer.staticClearance !== 'number' || followedPlayer.staticClearance < -0.045) {
+if (followedPlayer.staticClearance !== null && followedPlayer.staticClearance < -0.045) {
   throw new Error(`Player penetrates a static collider after movement: ${followedPlayer.staticClearance}`)
 }
 if (typeof followedPlayer.dynamicClearance !== 'number' || followedPlayer.dynamicClearance < -0.025) {

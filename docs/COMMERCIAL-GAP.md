@@ -59,11 +59,11 @@ That is stronger than a typical course prototype. It is still not a maintainable
 
 ### Severity A: cannot launch safely
 
-1. No public deployment, operational ownership, rollback evidence, or production TLS setup.
-2. Account and cloud-save code exists locally, but public email/OAuth/TLS and managed database operations are not yet verified.
-3. Movement and most physics are still client-authoritative.
-4. Reports are not delivered to an accountable moderation service.
-5. No real-device performance, memory, thermal, or 30-minute browser soak evidence.
+1. No public deployment, operational ownership, or production TLS setup.
+2. Account and cloud-save code exists locally, but public email/OAuth/TLS and managed database failover are not yet verified.
+3. Server authority now covers speed, zones and static collision, but dynamic bodies and replayable movement commands remain client-simulated.
+4. The moderation queue and sanctions are implemented, but staffing, published response times, appeals policy and legal retention remain operational work.
+5. Device-emulation and 30-minute soak harnesses exist, but real-device thermal/memory and three retained soak reports are still required.
 6. Account deletion and export exist; privacy review, parental controls and support process remain open.
 
 ### Severity B: visibly below paid quality
@@ -80,8 +80,8 @@ That is stronger than a typical course prototype. It is still not a maintainable
 
 1. No analytics funnel, retention instrumentation, experiments, or customer segmentation.
 2. No content pipeline for artists and designers outside code.
-3. No customer support, moderation staffing, incident response, legal review, or regional policy.
-4. No sharding, multi-region operation, database failover, or disaster recovery evidence.
+3. No customer-support staffing, moderation coverage, incident response, legal review, or regional policy.
+4. No sharding, multi-region operation, managed database failover, or externally witnessed disaster-recovery evidence.
 
 ## Open-Source Leverage Plan
 
