@@ -177,6 +177,7 @@ export default function Care() {
           <div className="relative h-[440px] bg-[#f4f1ea] md:h-[500px]">
             <RoomCanvas custom={state.custom} room={state.room} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
               sleeping={sleeping} feeding={eating?.type} decorating={decorating} theme={state.roomTheme} wallColor={state.roomWallColor} floorTone={state.roomFloorTone} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor}
+              onDecorBlocked={() => toast('That spot overlaps another item. Try a little more space.')}
               className="absolute inset-0" label={`${state.custom.name}'s little room`} />
             <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-[#25334d]/20 transition-opacity duration-700 motion-reduce:transition-none ${sleeping ? 'opacity-100' : 'opacity-0'}`} />
             {hungry && !sleeping && !eating && <div role="status" className="absolute left-1/2 top-[38%] z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-2xl border border-clay/30 bg-card/95 px-4 py-2.5 text-[12px] text-foreground shadow-lg"><span aria-hidden="true" className="text-lg">🍽</span><span>{state.custom.name}: I’m hungry… Could you feed me?</span><button className="rounded-full bg-clay px-3 py-1 text-white" onClick={() => setFoodOpen(true)}>Feed</button></div>}
