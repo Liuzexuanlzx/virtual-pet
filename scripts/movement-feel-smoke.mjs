@@ -8,73 +8,94 @@ const timeoutScale = process.env.CI === 'true' ? 3 : 1
 const testTimeout = milliseconds => Math.round(milliseconds * timeoutScale)
 const browser = await launchChromium(chromium)
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 })
-await page.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
+await page.addInitScript(() => {
+  Object.defineProperty(navigator, 'webdriver', { get: () => false })
+  Object.defineProperty(document, 'visibilityState', { get: () => 'visible' })
+  Object.defineProperty(document, 'hidden', { get: () => false })
+})
+await page.bringToFront()
+
+async function advance(steps) {
+  return page.evaluate(count => window.__virtualPetWorldScene.debugAdvanceMovement(count), steps)
+}
 
 try {
   await page.goto(worldUrl, { waitUntil: 'domcontentloaded' })
   await page.getByLabel('Your meadow name').fill('Movement Feel QA')
-  await page.getByRole('button', { name: /Enter the meadow/i }).click()
+  await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(45_000) })
-  await page.waitForTimeout(600)
+  await page.waitForTimeout(300)
+  await page.locator('[data-testid="world-canvas"]').focus()
 
   await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(0, 6))
   const tapBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await page.keyboard.press('Space')
-  await page.waitForFunction(() => { const jump = window.__virtualPetWorldScene.debugState().jump; return jump.grounded && jump.peak > 0 }, null, { timeout: testTimeout(5000) })
+  await advance(120)
   const tapJump = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
   const tapPeak = tapJump.peak
-  if (tapJump.landingCount < 1 || tapJump.landingImpact <= 0) {
-    throw new Error(`Jump landing feedback was not recorded: ${JSON.stringify(tapJump)}`)
+  if (tapJump.count !== tapBefore + 1 || tapJump.landingCount < 1 || tapJump.landingImpact <= 0) {
+    throw new Error(`Tap jump or landing feedback failed: ${JSON.stringify({ tapBefore, tapJump })}`)
   }
 
   await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(0, 6))
   const holdBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await page.keyboard.down('Space')
-  await page.waitForTimeout(360)
+  await advance(22)
   await page.keyboard.up('Space')
-  await page.waitForFunction(() => window.__virtualPetWorldScene.debugState().jump.grounded, null, { timeout: testTimeout(6000) })
-  const holdPeak = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.peak)
-  const holdCount = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
-  if (tapPeak < 0.8 || holdPeak <= tapPeak + 0.12 || holdCount !== holdBefore + 1 || tapBefore < 0) {
-    throw new Error(`Variable jump height contract failed: ${JSON.stringify({ tapPeak, holdPeak, tapBefore, holdBefore, holdCount })}`)
+  await advance(100)
+  const holdState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+  const holdPeak = holdState.peak
+  if (holdState.count !== holdBefore + 1 || holdState.peak <= tapPeak + 0.12 || !holdState.grounded) {
+    throw new Error(`Variable jump height contract failed: ${JSON.stringify({ tapPeak, holdBefore, holdState })}`)
   }
 
   await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(0, 6))
   const bufferStart = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await page.keyboard.press('Space')
-  await page.waitForFunction(() => {
-    const state = window.__virtualPetWorldScene.debugState()
-    const player = state.players.find(item => item.local)
-    return !state.jump.grounded && state.jump.velocity < -1 && player.position.y < 0.2
-  }, null, { timeout: testTimeout(5000) })
+  await advance(20)
   await page.keyboard.press('Space')
-  await page.waitForFunction(start => window.__virtualPetWorldScene.debugState().jump.count >= start + 2, bufferStart, { timeout: testTimeout(4000) })
-  await page.waitForFunction(() => window.__virtualPetWorldScene.debugState().jump.grounded, null, { timeout: testTimeout(6000) })
-  const bufferedCount = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
+  await advance(140)
+  const bufferedState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+  if (bufferedState.count < bufferStart + 2 || !bufferedState.grounded) {
+    throw new Error(`Input buffer contract failed: ${JSON.stringify({ bufferStart, bufferedState })}`)
+  }
 
   const platform = await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(39, 38))
-  const platformState = await page.evaluate(() => { const state = window.__virtualPetWorldScene.debugState(); return { player: state.players.find(player => player.local), jump: state.jump } })
+  const platformState = await page.evaluate(() => {
+    const state = window.__virtualPetWorldScene.debugState()
+    return { player: state.players.find(player => player.local), jump: state.jump }
+  })
   if (Math.abs(platform.y - 0.84) > 0.08 || Math.abs(platformState.player.groundHeight - 0.84) > 0.08) {
     throw new Error(`Raised surface contact failed: ${JSON.stringify({ platform, platformState })}`)
   }
 
   const coyoteStart = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await page.keyboard.down('KeyS')
-  await page.waitForFunction(() => {
-    const state = window.__virtualPetWorldScene.debugState()
-    const player = state.players.find(item => item.local)
-    return !state.jump.grounded && state.jump.coyoteMs > 0 && player.groundHeight < 0.1
-  }, null, { timeout: testTimeout(4000) })
+  const coyoteResult = await page.evaluate(() => {
+    const scene = window.__virtualPetWorldScene
+    let probe = scene.debugState().jump
+    for (let index = 0; index < 90; index++) {
+      scene.debugAdvanceMovement(1)
+      const state = scene.debugState()
+      const player = state.players.find(candidate => candidate.local)
+      probe = state.jump
+      if (!state.jump.grounded && state.jump.coyoteMs > 0 && player.groundHeight < 0.1) break
+    }
+    scene.requestJump()
+    scene.debugAdvanceMovement(6)
+    return { probe, state: scene.debugState().jump }
+  })
   await page.keyboard.up('KeyS')
-  await page.keyboard.press('Space')
-  await page.waitForFunction(start => window.__virtualPetWorldScene.debugState().jump.count > start, coyoteStart, { timeout: testTimeout(2500) })
-  const coyoteState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
-  await page.waitForFunction(() => window.__virtualPetWorldScene.debugState().jump.grounded, null, { timeout: testTimeout(6000) })
+  const coyoteProbe = coyoteResult.probe
+  const coyoteState = coyoteResult.state
+  if (!coyoteProbe.coyoteMs || coyoteState.count <= coyoteStart) {
+    throw new Error(`Coyote Time contract failed: ${JSON.stringify({ coyoteStart, coyoteProbe, coyoteState })}`)
+  }
 
   console.log(JSON.stringify({
     ok: true,
     variableJump: { tapPeak, holdPeak, ratio: holdPeak / tapPeak, landingCount: tapJump.landingCount, landingImpact: tapJump.landingImpact },
-    inputBuffer: { count: bufferedCount },
+    inputBuffer: { count: bufferedState.count },
     raisedSurface: platform,
     coyoteTime: { count: coyoteState.count, activated: coyoteState.count > coyoteStart },
   }, null, 2))

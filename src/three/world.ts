@@ -2350,6 +2350,13 @@ export class WorldScene {
     return Number.isFinite(clearance) ? clearance : null
   }
 
+  debugAdvanceMovement(steps = 60, dt = 1 / 60) {
+    const count = Math.max(1, Math.min(600, Math.floor(Number(steps) || 1)))
+    const step = THREE.MathUtils.clamp(Number(dt) || 1 / 60, 0.001, 0.05)
+    for (let index = 0; index < count; index++) this.updateLocalPlayer(step)
+    return this.debugState()
+  }
+
   debugPlaceLocal(x: number, z: number) {
     const player = this.players.get(this.localPlayerId)
     if (!player) return null
