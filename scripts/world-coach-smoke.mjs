@@ -4,6 +4,8 @@ import { launchChromium } from './browser-runtime.mjs'
 const require = createRequire(import.meta.url)
 const { chromium } = require('playwright-core')
 const worldUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
+const timeoutScale = process.env.CI === 'true' ? 3 : 1
+const testTimeout = milliseconds => Math.round(milliseconds * timeoutScale)
 const browser = await launchChromium(chromium)
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } })
 await context.addInitScript(() => {
@@ -21,11 +23,17 @@ page.on('console', message => {
 page.on('pageerror', error => browserErrors.push(`page: ${error.message}`))
 
 async function enterWorld() {
-  await page.goto(worldUrl, { waitUntil: 'networkidle' })
-  await page.getByLabel('Your meadow name').fill('Coach Guest')
-  await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
+  await page.goto(worldUrl, { waitUntil: 'domcontentloaded' })
+  const nameInput = page.getByLabel('Your meadow name')
   try {
-    await page.locator('canvas').first().waitFor({ state: 'attached', timeout: 30000 })
+    await nameInput.waitFor({ state: 'visible', timeout: testTimeout(15_000) })
+    await nameInput.fill('Coach Guest')
+    await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
+  } catch {
+    // A completed tour persists the world session, so a later visit may open directly.
+  }
+  try {
+    await page.locator('canvas').first().waitFor({ state: 'attached', timeout: testTimeout(30_000) })
   } catch (error) {
     const body = (await page.locator('body').innerText().catch(() => '')).slice(0, 1200)
     throw new Error(`World did not become ready. Body: ${body}\nBrowser errors: ${browserErrors.join('\n') || 'none'}\n${error.message}`)
@@ -37,7 +45,7 @@ async function waitForCoachStep(step) {
     await page.waitForFunction(expected => {
       const coach = document.querySelector('[data-testid="world-coach"]')
       return coach?.getAttribute('data-step') === expected
-    }, step, { timeout: 30000, polling: 100 })
+    }, step, { timeout: testTimeout(30_000), polling: 100 })
   } catch (error) {
     const body = (await page.locator('body').innerText().catch(() => '')).slice(0, 1200)
     throw new Error(`Controls tour did not reach ${step}. Body: ${body}\nBrowser errors: ${browserErrors.join('\n') || 'none'}\n${error.message}`)

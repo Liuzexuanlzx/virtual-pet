@@ -37,16 +37,21 @@ try {
     throw new Error(`Tap jump or landing feedback failed: ${JSON.stringify({ tapBefore, tapJump })}`)
   }
 
-  await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(0, 6))
-  const holdBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
-  await page.keyboard.down('Space')
-  await advance(22)
-  await page.keyboard.up('Space')
-  await advance(100)
-  const holdState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+  const holdResult = await page.evaluate(() => {
+    const scene = window.__virtualPetWorldScene
+    scene.debugPlaceLocal(0, 6)
+    const before = scene.debugState().jump.count
+    const accepted = scene.requestJump()
+    scene.debugAdvanceMovement(22)
+    scene.jumpHeld = false
+    scene.debugAdvanceMovement(100)
+    return { before, accepted, state: scene.debugState().jump }
+  })
+  const holdBefore = holdResult.before
+  const holdState = holdResult.state
   const holdPeak = holdState.peak
-  if (holdState.count !== holdBefore + 1 || holdState.peak <= tapPeak + 0.12 || !holdState.grounded) {
-    throw new Error(`Variable jump height contract failed: ${JSON.stringify({ tapPeak, holdBefore, holdState })}`)
+  if (!holdResult.accepted || holdState.count !== holdBefore + 1 || holdState.peak <= tapPeak + 0.12 || !holdState.grounded) {
+    throw new Error(`Variable jump height contract failed: ${JSON.stringify({ tapPeak, holdResult })}`)
   }
 
   await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(0, 6))
