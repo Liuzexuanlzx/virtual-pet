@@ -2350,6 +2350,12 @@ export class WorldScene {
     return Number.isFinite(clearance) ? clearance : null
   }
 
+  debugEmitSnapshot() {
+    this.snapshotAt = 0
+    this.emitSnapshot(performance.now())
+    return this.debugState()
+  }
+
   debugAdvanceMovement(steps = 60, dt = 1 / 60) {
     const count = Math.max(1, Math.min(600, Math.floor(Number(steps) || 1)))
     const step = THREE.MathUtils.clamp(Number(dt) || 1 / 60, 0.001, 0.05)

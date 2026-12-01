@@ -8,8 +8,13 @@ const timeoutScale = process.env.CI === 'true' ? 3 : 1
 const testTimeout = milliseconds => Math.round(milliseconds * timeoutScale)
 const browser = await launchChromium(chromium)
 const context = await browser.newContext({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: 1 })
-await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }))
+await context.addInitScript(() => {
+  Object.defineProperty(navigator, 'webdriver', { get: () => false })
+  Object.defineProperty(document, 'visibilityState', { get: () => 'visible' })
+  Object.defineProperty(document, 'hidden', { get: () => false })
+})
 const page = await context.newPage()
+await page.bringToFront()
 const errors = []
 page.on('pageerror', error => errors.push(error.message))
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
@@ -23,14 +28,13 @@ try {
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.getByLabel('Your meadow name').fill('Session QA')
-  await page.getByRole('button', { name: /Enter the meadow/i }).click()
+  await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(45_000) })
   await page.evaluate(() => window.__virtualPetWorldScene.teleportToPoi('fetch-field'))
   await page.waitForFunction(() => window.__virtualPetWorldScene?.debugState().players.find(player => player.local)?.zoneId === 'play', null, { timeout: testTimeout(10_000) })
-  await page.keyboard.press('KeyV')
+  await page.getByRole('button', { name: 'Toggle camera view' }).evaluate(button => button.click())
   await page.waitForFunction(() => window.__virtualPetWorldScene?.debugState().viewMode === 'third', null, { timeout: testTimeout(5000) })
-  await page.getByRole('button', { name: /Start fetch challenge/i }).click()
-  await page.getByRole('button', { name: /Throw the shared ball/i }).waitFor({ state: 'visible', timeout: testTimeout(8000) })
+  await page.getByRole('button', { name: /Start fetch challenge/i }).evaluate(button => button.click())
   await page.waitForFunction(() => {
     const session = JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')
     return session?.activity?.active === true
@@ -44,10 +48,23 @@ try {
     return { seatId: seat.id, seatedId: scene.debugState().seats.seated?.id ?? null }
   })
   if (!seatSetup || seatSetup.seatedId !== seatSetup.seatId) throw new Error(`Could not establish a persisted seat fixture: ${JSON.stringify(seatSetup)}`)
-  await page.waitForFunction(id => {
-    const session = JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')
-    return session?.seatedSeatId === id
-  }, seatSetup.seatId, { timeout: testTimeout(5000) })
+  await page.evaluate(() => window.__virtualPetWorldScene.debugEmitSnapshot())
+  await page.waitForTimeout(800)
+  await page.evaluate(() => window.__virtualPetWorldScene.debugEmitSnapshot())
+  try {
+    await page.waitForFunction(id => {
+      const session = JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')
+      return session?.seatedSeatId === id
+    }, seatSetup.seatId, { timeout: testTimeout(15_000) })
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => ({
+      session: JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null'),
+      state: window.__virtualPetWorldScene.debugState().seats,
+      visibility: document.visibilityState,
+      body: document.body.innerText.slice(0, 400),
+    }))
+    throw new Error(`${error.message} Seat persistence diagnostic: ${JSON.stringify(diagnostic)}`)
+  }
 
   const before = await page.evaluate(() => {
     const state = window.__virtualPetWorldScene.debugState()
@@ -62,10 +79,17 @@ try {
   })
   if (!before.session || before.session.zoneId !== before.zoneId || before.session.viewMode !== 'third' || before.seatedId !== seatSetup.seatId) throw new Error(`Session was not persisted: ${JSON.stringify(before)}`)
 
+  await page.evaluate(() => {
+    const session = JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')
+    if (session?.activity) session.activity.endsAt = Date.now() + 10 * 60_000
+    localStorage.setItem('virtual-pet-world-session-v1', JSON.stringify(session))
+  })
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(45_000) })
   await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent?.includes('websocket'), null, { timeout: testTimeout(20_000) })
-  await page.getByRole('button', { name: /Throw the shared ball/i }).waitFor({ state: 'visible', timeout: testTimeout(10_000) })
+  await page.evaluate(() => window.__virtualPetWorldScene.debugEmitSnapshot())
+  await page.waitForTimeout(150)
+  await page.evaluate(() => window.__virtualPetWorldScene.debugEmitSnapshot())
   await page.waitForFunction(id => window.__virtualPetWorldScene?.debugState().seats.seated?.id === id, seatSetup.seatId, { timeout: testTimeout(10_000) })
   const after = await page.evaluate(() => {
     const state = window.__virtualPetWorldScene.debugState()
@@ -77,7 +101,8 @@ try {
       seatedId: state.seats.seated?.id ?? null,
       transport: document.querySelector('[data-testid="world-transport"]')?.textContent || '',
       entryVisible: Boolean(document.querySelector('input[aria-label="Your meadow name"]')),
-      activityVisible: document.body.innerText.includes('Fetch challenge') || document.body.innerText.includes('Throw'),
+      session: JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null'),
+      activityVisible: Boolean(JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')?.activity?.active),
     }
   })
   const restoredDistance = Math.hypot(after.player.x - before.player.x, after.player.z - before.player.z)

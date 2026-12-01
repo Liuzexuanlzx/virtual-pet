@@ -324,6 +324,45 @@ export default function World() {
   }, [entered, restoredSession?.seatedSeatId, snapshot.nearbySeat?.id, snapshot.seatedSeat?.id])
 
   useEffect(() => {
+    if (!entered) return
+    const current = snapshotRef.current
+    const seatId = snapshot.seatedSeat?.id ?? null
+    writeWorldSession({
+      guestSessionId,
+      playerName,
+      player: current.player,
+      pet: current.pet,
+      playerRotation: current.playerRotation,
+      zoneId: current.zoneId,
+      viewMode: viewModeRef.current,
+      weather: weatherRef.current,
+      waypointId: waypointIdRef.current,
+      selectedId: selectedIdRef.current,
+      seatedSeatId: seatId,
+      activity: activityRef.current.active ? activityRef.current : null,
+    })
+  }, [entered, guestSessionId, playerName, snapshot.seatedSeat?.id])
+
+  useEffect(() => {
+    if (!entered) return
+    const current = snapshotRef.current
+    writeWorldSession({
+      guestSessionId,
+      playerName,
+      player: current.player,
+      pet: current.pet,
+      playerRotation: current.playerRotation,
+      zoneId: current.zoneId,
+      viewMode: viewModeRef.current,
+      weather: weatherRef.current,
+      waypointId: waypointIdRef.current,
+      selectedId: selectedIdRef.current,
+      seatedSeatId: current.seatedSeat?.id ?? null,
+      activity: activity.active ? activity : null,
+    })
+  }, [entered, guestSessionId, playerName, activity])
+
+  useEffect(() => {
     const restoredId = restoredSession?.selectedId
     if (!entered || selected || !restoredId) return
     const entity = snapshot.entities.find(candidate => candidate.id === restoredId)
