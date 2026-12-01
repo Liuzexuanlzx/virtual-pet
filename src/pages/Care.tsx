@@ -8,6 +8,7 @@ import { isHungry } from '../lib/hunger'
 import { DECOR_CATALOG, DEFAULT_ROOM, FOODS } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { FLOOR_THEMES, WALL_COLORS } from '../three/desktopRoom'
+import { canRotateRoomDecor, isRoomDecorPositionFree } from '../three/room'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
 import { WORLD_ZONES } from '../world/worldData'
 import type { DecorItem, DecorType } from '../types/pet'
@@ -73,11 +74,26 @@ export default function Care() {
   const [decorHistory, setDecorHistory] = useState<DecorItem[][]>([])
   const rememberRoom = () => setDecorHistory(history => [...history, structuredClone(state.room)])
   const addRoomItem = (type: DecorType) => { rememberRoom(); addDecor(type) }
+  const showBlockedPlacement = () => toast('That spot overlaps another item. Try a little more space.')
   const moveRoomItem = (id: string, x: number, y: number) => {
     const item = state.room.find(item => item.id === id)
-    if (!item || (item.x === Math.max(2, Math.min(92, x)) && item.y === Math.max(2, Math.min(92, y)))) return
+    const nextX = Math.max(2, Math.min(92, x))
+    const nextY = Math.max(2, Math.min(92, y))
+    if (!item || (item.x === nextX && item.y === nextY)) return
+    if (!isRoomDecorPositionFree(state.room, { ...item, x: nextX, y: nextY })) {
+      showBlockedPlacement()
+      return
+    }
     rememberRoom()
-    moveDecor(id, x, y)
+    moveDecor(id, nextX, nextY)
+  }
+  const rotateRoomItem = (item: DecorItem) => {
+    rememberRoom()
+    update(current => {
+      const target = current.room.find(decor => decor.id === item.id)
+      if (target) target.quarterTurns = (((target.quarterTurns ?? 0) + 1) % 4) || undefined
+      return current
+    })
   }
   const undoDecor = () => {
     const previous = decorHistory.at(-1)
@@ -177,7 +193,7 @@ export default function Care() {
           <div className="relative h-[440px] bg-[#f4f1ea] md:h-[500px]">
             <RoomCanvas custom={state.custom} room={state.room} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
               sleeping={sleeping} feeding={eating?.type} decorating={decorating} theme={state.roomTheme} wallColor={state.roomWallColor} floorTone={state.roomFloorTone} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor}
-              onDecorBlocked={() => toast('That spot overlaps another item. Try a little more space.')}
+              onDecorBlocked={showBlockedPlacement}
               className="absolute inset-0" label={`${state.custom.name}'s little room`} />
             <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-[#25334d]/20 transition-opacity duration-700 motion-reduce:transition-none ${sleeping ? 'opacity-100' : 'opacity-0'}`} />
             {hungry && !sleeping && !eating && <div role="status" className="absolute left-1/2 top-[38%] z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-2xl border border-clay/30 bg-card/95 px-4 py-2.5 text-[12px] text-foreground shadow-lg"><span aria-hidden="true" className="text-lg">🍽</span><span>{state.custom.name}: I’m hungry… Could you feed me?</span><button className="rounded-full bg-clay px-3 py-1 text-white" onClick={() => setFoodOpen(true)}>Feed</button></div>}
@@ -211,6 +227,12 @@ export default function Care() {
             {/* decor catalog */}
             {decorating && (
               <div className="absolute bottom-3 left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur">
+                {selectedItem && canRotateRoomDecor(selectedItem.type) && (
+                  <button type="button" onClick={() => rotateRoomItem(selectedItem)}
+                    className="shrink-0 rounded-full border border-border px-3 py-1.5 text-[11px] text-foreground hover:bg-secondary">
+                    Rotate 90°
+                  </button>
+                )}
                 {selectedItem && (
                   <button onClick={() => { rememberRoom(); removeDecor(selectedItem.id); setSelectedDecor(null) }}
                     className="flex shrink-0 items-center gap-1 rounded-full bg-clay px-3 py-1.5 text-[11px] text-white transition-colors hover:bg-[#b35f3c]">
