@@ -8,6 +8,8 @@ const { chromium } = require('playwright-core')
 const baseUrl = process.env.WORLD_URL || 'http://127.0.0.1:3000/world'
 const healthUrl = process.env.WORLD_HEALTH_URL || 'http://127.0.0.1:8787/health'
 const outputDir = process.env.OUTPUT_DIR || tempPath('virtual-pet-ws-check')
+const timeoutScale = process.env.CI === 'true' ? 3 : 1
+const testTimeout = milliseconds => Math.round(milliseconds * timeoutScale)
 await mkdir(outputDir, { recursive: true })
 
 const browserA = await launchChromium(chromium)
@@ -33,10 +35,10 @@ async function enter(context, name, label) {
     throw error
   }
   await nameInput.fill(name)
-  await page.getByRole('button', { name: /Enter the meadow/i }).click()
+  await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
   await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible' })
-  await page.waitForFunction(() => document.querySelector('.world-shell')?.getAttribute('data-transport') === 'websocket', null, { timeout: 30000 })
-  await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: 30000 })
+  await page.waitForFunction(() => document.querySelector('.world-shell')?.getAttribute('data-transport') === 'websocket', null, { timeout: testTimeout(30_000) })
+  await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(30_000) })
   await page.waitForTimeout(1000)
   return page
 }
