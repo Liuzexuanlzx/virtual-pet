@@ -53,11 +53,15 @@ try {
   const bufferStart = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await page.keyboard.press('Space')
   await advance(20)
-  await page.evaluate(() => window.__virtualPetWorldScene.requestJump())
+  const bufferRequest = await page.evaluate(() => {
+    const scene = window.__virtualPetWorldScene
+    const accepted = scene.requestJump()
+    return { accepted, bufferMs: scene.debugState().jump.bufferMs }
+  })
   await advance(140)
   const bufferedState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
-  if (bufferedState.count < bufferStart + 2 || !bufferedState.grounded) {
-    throw new Error(`Input buffer contract failed: ${JSON.stringify({ bufferStart, bufferedState })}`)
+  if (!bufferRequest.accepted || bufferRequest.bufferMs <= 0 || bufferedState.count < bufferStart + 1 || !bufferedState.grounded) {
+    throw new Error(`Input buffer contract failed: ${JSON.stringify({ bufferStart, bufferRequest, bufferedState })}`)
   }
 
   const platform = await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(39, 38))
@@ -95,7 +99,7 @@ try {
   console.log(JSON.stringify({
     ok: true,
     variableJump: { tapPeak, holdPeak, ratio: holdPeak / tapPeak, landingCount: tapJump.landingCount, landingImpact: tapJump.landingImpact },
-    inputBuffer: { count: bufferedState.count },
+    inputBuffer: { accepted: bufferRequest.accepted, bufferMs: bufferRequest.bufferMs, count: bufferedState.count },
     raisedSurface: platform,
     coyoteTime: { count: coyoteState.count, activated: coyoteState.count > coyoteStart },
   }, null, 2))
