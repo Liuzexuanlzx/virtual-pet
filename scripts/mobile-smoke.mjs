@@ -79,13 +79,13 @@ try {
   if (!(await jumpButton.isVisible())) throw new Error('The mobile Jump control is not visible.')
   const jumpsBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
-  const jumpStarted = await page.evaluate(before => {
+  const jumpStarted = await page.evaluate(() => {
     const scene = window.__virtualPetWorldScene
     scene.debugAdvanceMovement(3)
     const state = scene.debugState()
     const player = state.players.find(item => item.local)
     return { jump: state.jump, player }
-  }, jumpsBefore)
+  })
   await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
   const jumpLanded = await page.evaluate(() => {
     const scene = window.__virtualPetWorldScene
