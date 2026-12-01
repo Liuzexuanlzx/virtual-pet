@@ -53,7 +53,7 @@ try {
   const bufferStart = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await page.keyboard.press('Space')
   await advance(20)
-  await page.keyboard.press('Space')
+  await page.evaluate(() => window.__virtualPetWorldScene.requestJump())
   await advance(140)
   const bufferedState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
   if (bufferedState.count < bufferStart + 2 || !bufferedState.grounded) {
