@@ -70,7 +70,7 @@ try {
       fps: scene.fps,
       frameTimeMs: scene.frameTimeMs,
       renderPixelRatio: scene.renderPixelRatio,
-      transport: document.querySelector('[data-testid="world-transport"]')?.textContent,
+      transport: document.querySelector('.world-shell')?.getAttribute('data-transport'),
     }
   })
   if (state.zoneId !== 'sakura-waterside-room') throw new Error(`Sakura Waterside Room was not entered: ${JSON.stringify(state)}`)

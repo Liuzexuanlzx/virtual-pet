@@ -35,7 +35,7 @@ Remaining launch blockers are operator and live-service systems: managed databas
 | Account export/deletion | Pass | Settings/UI and auth service | Legal retention review still required |
 | Multiplayer interest filtering | Pass | `smoke:load` 64/192 clients | Browser-level cross-zone soak remains limited |
 | Reconnect and session continuity | Pass locally | `smoke:session`, `smoke:ws-policy` | Long mobile-background soak remains an operator run |
-| Authoritative movement/collision | Pass locally | generated collision map, `smoke:movement` | Dynamic actor/player physics remains client-simulated |
+| Authoritative movement/collision | Pass locally | generated collision map, static/dynamic separation, vertical envelope, `smoke:movement` | Replayable command simulation and moving-prop physics remain future work |
 | Frame-tail performance | Pass | production-preview `smoke:performance` | Real low-end device matrix remains required |
 | Long-run stability | Harness ready | `npm run soak` defaults to 30 minutes | Requires three operator evidence runs |
 | Moderation | Pass locally | queue, appeal, mute/kick/ban, revocation, `smoke:moderation` | Staffing, published response times and legal review remain operational work |
@@ -68,10 +68,11 @@ The world keeps one environment scene resident and moves the player between zone
 
 - `world:collision-map` exports 549 static colliders, 27 zones and walkable bridge/dock/platform surfaces for server validation.
 - The server rejects unknown zones, clamps speed, resolves static overlap, validates legal teleports and emits reasoned correction packets.
-- Jump input now has Coyote Time, input buffering, variable height and raised-surface step limits; `smoke:movement-feel` covers each path.
+- Jump input now has Coyote Time, input buffering, variable height, landing squash feedback and raised-surface step limits; `smoke:movement-feel` covers each path.
 - A navigation grid supplies A* long-distance routes and separation steering for residents and exploring pets.
 - The map supports zoom, drag-pan, layer filters, live challenge position, accessible controls and a screen-reader position summary.
-- Refresh continuity restores the same guest/account identity, safe position, zone, view mode, waypoint, selection and active challenge; reconnect returns to the live WebSocket.
+- Refresh continuity restores the same guest/account identity, safe position, zone, view mode, waypoint, selection, seated anchor and active challenge; reconnect returns to the live WebSocket.
+- World startup now has a timeout and recoverable failure surface with an in-place retry; `smoke:loading` forces the failure path.
 - Settings includes local/account report history, report progress and appeals.
 - Color-safe cues supplement hue with shape and outline changes.
 - `smoke:renderer` verifies Home, Customize and World entry mount one visible 3D viewport.

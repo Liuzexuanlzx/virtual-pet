@@ -470,6 +470,9 @@ export class WorldScene {
   private jumpCutApplied = false
   private jumpCount = 0
   private jumpPeak = 0
+  private landingImpact = 0
+  private landingUntil = 0
+  private landingCount = 0
   private correctionTargetPlayer: THREE.Vector3 | null = null
   private correctionTargetPet: THREE.Vector3 | null = null
   private correctionStartedAt = 0
@@ -722,6 +725,7 @@ export class WorldScene {
     group.rotation.y = config.rotation
     group.userData.entityId = config.id
     group.userData.entityType = 'player'
+    group.userData.baseScale = group.scale.clone()
     group.add(avatar.group)
     const shadow = makeSoftShadow(1.48, 0.88, 0.23)
     shadow.castShadow = false
@@ -1368,7 +1372,7 @@ export class WorldScene {
         groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
         lowestFootHeight: player.animated?.lowestFootHeight ?? null,
         footReferenceHeight: player.animated?.footReferenceHeight ?? null,
-        staticClearance: this.minStaticClearance(player.group.position, player.collisionRadius),
+        staticClearance: this.minStaticClearance(player.group.position, player.collisionRadius, player.seatedSeat ? ['bench'] : []),
         dynamicClearance: this.minDynamicClearance(player.id, player.collisionRadius),
       })),
       pets: [...this.pets.values()].map(pet => ({
@@ -1424,6 +1428,9 @@ export class WorldScene {
         coyoteMs: Math.max(0, Math.round(this.coyoteUntil - performance.now())),
         held: this.jumpHeld,
         cutApplied: this.jumpCutApplied,
+        landingCount: this.landingCount,
+        landingImpact: this.landingImpact,
+        landingMs: Math.max(0, Math.round(this.landingUntil - performance.now())),
       },
       fps: this.fps,
       frameTimeMs: this.frameTimeMs,
@@ -1929,7 +1936,8 @@ export class WorldScene {
     const player = this.players.get(this.localPlayerId)
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
-    player.seatedSeat = null
+    // A seated player owns an exact anchor until movement explicitly stands them up.
+    if (player.seatedSeat) return
     const targetPlayer = vec(playerPosition)
     const targetPet = vec(petPosition)
     this.resolveActorPosition(player.id, targetPlayer, player.collisionRadius)
@@ -2330,9 +2338,10 @@ export class WorldScene {
     }
   }
 
-  private minStaticClearance(position: THREE.Vector3, radius: number) {
+  private minStaticClearance(position: THREE.Vector3, radius: number, ignoreKinds: string[] = []) {
     let clearance = Number.POSITIVE_INFINITY
     for (const collider of this.collisionGrid.near(position.x, position.z, radius + 0.6)) {
+      if (ignoreKinds.includes(collider.kind)) continue
       if (collider.kind === 'water' && this.groundHeightAt(position.x, position.z) > 0.1) continue
       if (collider.kind !== 'water' && position.y > (collider.height ?? 1.4) + 0.06) continue
       const distance = Math.hypot(position.x - collider.x, position.z - collider.z)
@@ -2390,6 +2399,7 @@ export class WorldScene {
           type: 'player' as const,
           position: player.group.position,
           radius: player.collisionRadius,
+          seated: Boolean(player.seatedSeat),
         })),
       ...[...this.pets.values()]
         .filter(pet => pet.group.visible)
@@ -2399,10 +2409,11 @@ export class WorldScene {
           type: 'pet' as const,
           position: pet.group.position,
           radius: pet.collisionRadius,
+          seated: false,
         })),
     ]
     const staticPenetrations = agents.flatMap(agent => {
-      const clearance = this.minStaticClearance(agent.position, agent.radius)
+      const clearance = this.minStaticClearance(agent.position, agent.radius, agent.seated ? ['bench'] : [])
       return clearance !== null && clearance < -0.015
         ? [{ id: agent.id, name: agent.name, type: agent.type, clearance }]
         : []
@@ -2790,6 +2801,8 @@ export class WorldScene {
         this.grounded = false
         this.verticalVelocity = PLAYER_JUMP_SPEED
         this.jumpPeak = 0
+        this.landingImpact = 0
+        this.landingUntil = 0
         this.jumpCount += 1
         this.jumpCutApplied = false
         player.action = 'jump'
@@ -2811,6 +2824,9 @@ export class WorldScene {
         this.grounded = true
         this.coyoteUntil = performance.now() + 110
         this.jumpCutApplied = false
+        this.landingImpact = THREE.MathUtils.clamp(impact / 8, 0.18, 1)
+        this.landingUntil = performance.now() + 190
+        this.landingCount += 1
         if (impact > 1.5) this.spawnDust(player.group.position.clone(), '#d9cbb4', 3)
         player.action = hasInput ? (wantsRun ? 'run' : 'walk') : 'idle'
         player.actionUntil = 0
@@ -3079,7 +3095,16 @@ export class WorldScene {
     }
     if (localDistance < PLAYER_DETAIL_RADIUS) this.ensureAnimatedPlayer(entity)
 
+    const landingRemaining = Math.max(0, this.landingUntil - performance.now())
+    const landingSquash = landingRemaining > 0
+      ? Math.sin((1 - landingRemaining / 190) * Math.PI) * this.landingImpact * 0.12
+      : 0
     if (entity.animated) {
+      const baseScale = entity.animated.root.userData.baseScale as THREE.Vector3 | undefined
+      const baseX = baseScale?.x ?? 1
+      const baseY = baseScale?.y ?? 1
+      const baseZ = baseScale?.z ?? 1
+      entity.animated.root.scale.set(baseX * (1 + landingSquash * 0.32), baseY * (1 - landingSquash), baseZ * (1 + landingSquash * 0.32))
       let clip = 'Idle'
       if (entity.action === 'run' || entity.action === 'jump') clip = 'Run'
       else if (entity.action === 'walk') clip = 'Walk'
@@ -3114,6 +3139,11 @@ export class WorldScene {
       return
     }
 
+    const avatarBaseScale = entity.avatar.group.userData.baseScale as THREE.Vector3 | undefined
+    const avatarBaseX = avatarBaseScale?.x ?? 1
+    const avatarBaseY = avatarBaseScale?.y ?? 1
+    const avatarBaseZ = avatarBaseScale?.z ?? 1
+    entity.avatar.group.scale.set(avatarBaseX * (1 + landingSquash * 0.32), avatarBaseY * (1 - landingSquash), avatarBaseZ * (1 + landingSquash * 0.32))
     for (let i = 0; i < 2; i++) {
       const leg = entity.avatar.legs[i]
       const phase = i === 0 ? stride : -stride

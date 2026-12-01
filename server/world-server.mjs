@@ -44,6 +44,7 @@ const MAX_SOCKET_BUFFER_BYTES = 256 * 1024
 const SPATIAL_CELL_SIZE = Math.max(8, INTEREST_RADIUS)
 const MAX_PLAYER_SPEED = Number(process.env.WORLD_MAX_PLAYER_SPEED || 9)
 const MAX_PET_SPEED = Number(process.env.WORLD_MAX_PET_SPEED || 10)
+const MAX_JUMP_HEIGHT = Number(process.env.WORLD_MAX_JUMP_HEIGHT || 2.2)
 const MOVEMENT_GRACE = 1.4
 const MAX_TELEPORT_DISTANCE = 160
 const TELEPORT_COOLDOWN_MS = 8000
@@ -75,6 +76,8 @@ const telemetry = {
   interestLimited: 0,
   movementClamped: 0,
   collisionCorrections: 0,
+  dynamicCollisionCorrections: 0,
+  verticalCorrections: 0,
   unknownZonesRejected: 0,
   teleportsAccepted: 0,
   teleportsRejected: 0,
@@ -213,6 +216,7 @@ function healthSnapshot() {
       interactionRadius: INTERACTION_RADIUS,
       maxPlayerSpeed: MAX_PLAYER_SPEED,
       maxPetSpeed: MAX_PET_SPEED,
+      maxJumpHeight: MAX_JUMP_HEIGHT,
       teleportDistance: MAX_TELEPORT_DISTANCE,
       teleportCooldownMs: TELEPORT_COOLDOWN_MS,
       authoritativeCollision: collisionAuthority.status(),
@@ -375,6 +379,7 @@ function normalizePresence(raw) {
       rotation: Number.isFinite(Number(player.rotation)) ? Number(player.rotation) : 0,
       zoneId: normalizeText(player.zoneId, 48) || 'plaza',
       action: ALLOWED_ACTIONS.has(player.action) ? player.action : 'idle',
+      seatedSeatId: typeof player.seatedSeatId === 'string' ? normalizeText(player.seatedSeatId, 96) : null,
     },
     pet: {
       ...pet,
@@ -412,18 +417,83 @@ function clampTravel(from, to, maxDistance) {
   return { ...to, x: from.x + dx * scale, z: from.z + dz * scale }
 }
 
+const DYNAMIC_COLLISION_SKIN = 0.015
+const DYNAMIC_QUERY_RADIUS = 4
+
+function petCollisionRadius(presence) {
+  return 0.2 + Math.max(0.7, Math.min(1.4, Number(presence?.pet?.custom?.size) || 0.86)) * 0.08
+}
+
+function stablePairDirection(sessionId, otherSessionId) {
+  return sessionId.localeCompare(otherSessionId) <= 0 ? 1 : -1
+}
+
+function resolveDynamicActorCollision(sessionId, position, radius, kind) {
+  const next = { ...position }
+  let corrected = false
+  for (let pass = 0; pass < 3; pass++) {
+    let moved = false
+    for (const otherSession of spatialIndex.nearbySessions({ x: next.x, z: next.z }, DYNAMIC_QUERY_RADIUS)) {
+      if (otherSession === sessionId) continue
+      const other = presenceBySession.get(otherSession)
+      if (!other) continue
+      const candidates = [
+        { kind: 'player', position: other.player.position, radius: 0.32 },
+        { kind: 'pet', position: other.pet.position, radius: petCollisionRadius(other) },
+      ]
+      for (const candidate of candidates) {
+        const verticalGap = Math.abs(next.y - candidate.position.y)
+        if (kind === 'player' && candidate.kind === 'player' && verticalGap > 1.1) continue
+        if ((kind === 'pet' || candidate.kind === 'pet') && verticalGap > 0.72) continue
+        let dx = next.x - candidate.position.x
+        let dz = next.z - candidate.position.z
+        let distance = Math.hypot(dx, dz)
+        const minDistance = radius + candidate.radius + DYNAMIC_COLLISION_SKIN
+        if (distance >= minDistance) continue
+        if (distance < 0.001) {
+          dx = stablePairDirection(sessionId, otherSession)
+          dz = 0
+          distance = 1
+        }
+        const scale = minDistance / distance
+        next.x = candidate.position.x + dx * scale
+        next.z = candidate.position.z + dz * scale
+        moved = true
+        corrected = true
+      }
+    }
+    if (!moved) break
+  }
+  return { position: next, corrected }
+}
+
 function applyAuthoritativeCollision(next) {
-  const playerResult = collisionAuthority.resolve(next.player.position, 0.34)
-  const petRadius = 0.2 + Math.max(0.7, Math.min(1.4, Number(next.pet.custom?.size) || 0.86)) * 0.08
-  const petResult = collisionAuthority.resolve(next.pet.position, petRadius)
-  const collisionCorrected = playerResult.corrected || petResult.corrected
+  const seated = Boolean(next.player.seatedSeatId)
+  const playerStatic = collisionAuthority.resolve(next.player.position, 0.34, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
+  const petRadius = petCollisionRadius(next)
+  const petStatic = collisionAuthority.resolve(next.pet.position, petRadius)
+  const playerDynamic = seated
+    ? { position: playerStatic.position, corrected: false }
+    : resolveDynamicActorCollision(next.sessionId, playerStatic.position, 0.34, 'player')
+  const petDynamic = resolveDynamicActorCollision(next.sessionId, petStatic.position, petRadius, 'pet')
+  const playerResult = collisionAuthority.resolve(playerDynamic.position, 0.34, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
+  const petResult = collisionAuthority.resolve(petDynamic.position, petRadius)
+  const playerGround = collisionAuthority.surfaceHeightAt(playerResult.position.x, playerResult.position.z)
+  const petGround = collisionAuthority.surfaceHeightAt(petResult.position.x, petResult.position.z)
+  const playerY = Math.max(playerGround, Math.min(playerResult.position.y, playerGround + MAX_JUMP_HEIGHT))
+  const petY = Math.max(petGround, Math.min(petResult.position.y, petGround + 0.45))
+  const verticalCorrected = playerY !== playerResult.position.y || petY !== petResult.position.y
+  const dynamicCorrected = playerDynamic.corrected || petDynamic.corrected
+  const collisionCorrected = playerStatic.corrected || petStatic.corrected || dynamicCorrected || playerResult.corrected || petResult.corrected || verticalCorrected
+  if (dynamicCorrected) telemetry.dynamicCollisionCorrections += 1
+  if (verticalCorrected) telemetry.verticalCorrections += 1
   if (collisionCorrected) telemetry.collisionCorrections += 1
   return {
     collisionCorrected,
     presence: {
       ...next,
-      player: { ...next.player, position: playerResult.position },
-      pet: { ...next.pet, position: petResult.position },
+      player: { ...next.player, position: { ...playerResult.position, y: playerY } },
+      pet: { ...next.pet, position: { ...petResult.position, y: petY } },
     },
   }
 }

@@ -60,7 +60,7 @@ try {
       position: local?.position,
       colliders: scene.colliders,
       poiRings: scene.environment.poiRings,
-      transport: document.querySelector('[data-testid="world-transport"]')?.textContent,
+      transport: document.querySelector('.world-shell')?.getAttribute('data-transport'),
       remoteSessions: scene.remoteSessions.length,
       trees: scene.environment.trees.total,
     }

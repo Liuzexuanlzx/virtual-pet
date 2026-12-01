@@ -45,6 +45,8 @@ const sessionA = `move-a-${Date.now()}`
 const sessionB = `move-b-${Date.now()}`
 const socketA = await connect()
 const socketB = await connect()
+let dynamicSocketA = null
+let dynamicSocketB = null
 const observedA = []
 const corrections = []
 const interactionRejections = []
@@ -76,6 +78,18 @@ try {
   const jumpPacket = observedA.at(-1)
   if (jumpPacket?.player?.action !== 'jump' || jumpPacket.player.position.y < 1) {
     throw new Error(`Jump action or height was not replicated: ${JSON.stringify(jumpPacket)}`)
+  }
+
+  const beforeVertical = await fetch(healthUrl).then(response => response.json())
+  socketA.send(JSON.stringify({ type: 'presence', presence: presence(sessionA, 'Runner', 0.5, 'plaza', 8, 'jump', 6) }))
+  await new Promise(resolve => setTimeout(resolve, 300))
+  const afterVertical = await fetch(healthUrl).then(response => response.json())
+  const verticalPacket = observedA.at(-1)
+  if (afterVertical.telemetry.verticalCorrections <= beforeVertical.telemetry.verticalCorrections) {
+    throw new Error('Server-side vertical movement envelope did not advance telemetry.')
+  }
+  if (!verticalPacket || verticalPacket.player.position.y > 2.3) {
+    throw new Error(`Observer received an impossible jump height: ${JSON.stringify(verticalPacket?.player?.position)}`)
   }
 
   socketA.send(JSON.stringify({ type: 'presence', presence: presence(sessionA, 'Runner', 0.4, 'plaza', 0, 'idle', 6) }))
@@ -128,12 +142,41 @@ try {
   await new Promise(resolve => setTimeout(resolve, 350))
   const afterTravel = await fetch(healthUrl).then(response => response.json())
   if (afterTravel.telemetry.teleportsAccepted <= afterHack.telemetry.teleportsAccepted) throw new Error('A zone-changing demo travel was not accepted.')
+
+  const dynamicSessionA = `move-dynamic-a-${Date.now()}`
+  const dynamicSessionB = `move-dynamic-b-${Date.now()}`
+  dynamicSocketA = await connect()
+  dynamicSocketB = await connect()
+  const dynamicCorrections = []
+  dynamicSocketA.on('message', raw => {
+    const packet = JSON.parse(raw.toString())
+    if (packet.type === 'movement-correction') dynamicCorrections.push(packet)
+  })
+  dynamicSocketA.send(JSON.stringify({ type: 'presence', presence: presence(dynamicSessionA, 'Dynamic A', 12, 'plaza', 0, 'idle', 6) }))
+  await new Promise(resolve => setTimeout(resolve, 150))
+  dynamicSocketB.send(JSON.stringify({ type: 'presence', presence: presence(dynamicSessionB, 'Dynamic B', 14.4, 'plaza', 0, 'idle', 6) }))
+  await new Promise(resolve => setTimeout(resolve, 300))
+  dynamicCorrections.length = 0
+  const beforeDynamicCollision = await fetch(healthUrl).then(response => response.json())
+  dynamicSocketA.send(JSON.stringify({ type: 'presence', presence: presence(dynamicSessionA, 'Dynamic A', 14.4, 'plaza', 0, 'idle', 6) }))
+  await new Promise(resolve => setTimeout(resolve, 350))
+  const afterDynamicCollision = await fetch(healthUrl).then(response => response.json())
+  const dynamicCorrection = dynamicCorrections.at(-1)
+  if (afterDynamicCollision.telemetry.dynamicCollisionCorrections <= beforeDynamicCollision.telemetry.dynamicCollisionCorrections) {
+    throw new Error('Server-side dynamic collision did not advance telemetry.')
+  }
+  if (!dynamicCorrection || Math.hypot(dynamicCorrection.player.x - 14.4, dynamicCorrection.player.z - 6) < 0.4) {
+    throw new Error(`Dynamic actor collision was not corrected: ${JSON.stringify(dynamicCorrection)}`)
+  }
+
   console.log(JSON.stringify({
     ok: true,
     observedAfterHack: observedPosition,
     observedPetAfterHack: latest.pet.position,
     movementClamped: afterHack.telemetry.movementClamped,
     collisionCorrections: afterCollision.telemetry.collisionCorrections,
+    dynamicCollisionCorrections: afterDynamicCollision.telemetry.dynamicCollisionCorrections,
+    verticalCorrections: afterVertical.telemetry.verticalCorrections,
     correctionsReceived: corrections.length,
     jumpReplicated: true,
     teleportsAccepted: afterTravel.telemetry.teleportsAccepted,
@@ -146,4 +189,6 @@ try {
 } finally {
   socketA.close()
   socketB.close()
+  dynamicSocketA?.close()
+  dynamicSocketB?.close()
 }

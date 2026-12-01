@@ -61,7 +61,7 @@ That is stronger than a typical course prototype. It is still not a maintainable
 
 1. No public deployment, operational ownership, or production TLS setup.
 2. Account and cloud-save code exists locally, but public email/OAuth/TLS and managed database failover are not yet verified.
-3. Server authority now covers speed, zones and static collision, but dynamic bodies and replayable movement commands remain client-simulated.
+3. Server authority now covers speed, zones, static collision, dynamic actor separation and vertical jump envelopes; moving-prop physics and replayable movement commands remain future work.
 4. The moderation queue and sanctions are implemented, but staffing, published response times, appeals policy and legal retention remain operational work.
 5. Device-emulation and 30-minute soak harnesses exist, but real-device thermal/memory and three retained soak reports are still required.
 6. Account deletion and export exist; privacy review, parental controls and support process remain open.

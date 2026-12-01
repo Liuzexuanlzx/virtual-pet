@@ -147,7 +147,7 @@ export class WorldCollisionAuthority {
     return this.zoneIds.size === 0 || this.zoneIds.has(zoneId)
   }
 
-  resolve(position, radius = 0.34, { preserveY = true } = {}) {
+  resolve(position, radius = 0.34, { preserveY = true, ignoreKinds = [] } = {}) {
     const next = {
       x: Math.max(-this.bounds + radius, Math.min(this.bounds - radius, Number(position.x))),
       y: finite(position.y) ? Number(position.y) : 0,
@@ -179,6 +179,7 @@ export class WorldCollisionAuthority {
       let deepestNormalX = 1
       let deepestNormalZ = 0
       for (const collider of this.near(next.x, next.z, radius + 0.6)) {
+        if (ignoreKinds.includes(collider.kind)) continue
         if (collider.kind === 'water' && this.surfaceHeightAt(next.x, next.z) > 0.1) continue
         if (collider.kind !== 'water' && next.y > collider.height + 0.06) continue
         const dx = next.x - collider.x
@@ -206,7 +207,9 @@ export class WorldCollisionAuthority {
       pushOut(deepestX, deepestZ, deepestRadius)
     }
 
+    const surfaceHeight = this.surfaceHeightAt(next.x, next.z)
     if (!preserveY) next.y = 0
+    if (surfaceHeight > next.y) next.y = surfaceHeight
     return {
       position: next,
       corrected: Math.abs(next.x - Number(position.x)) > 0.001 || Math.abs(next.z - Number(position.z)) > 0.001,

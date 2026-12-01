@@ -21,7 +21,11 @@ try {
   const tapBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await page.keyboard.press('Space')
   await page.waitForFunction(() => { const jump = window.__virtualPetWorldScene.debugState().jump; return jump.grounded && jump.peak > 0 }, null, { timeout: testTimeout(5000) })
-  const tapPeak = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.peak)
+  const tapJump = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+  const tapPeak = tapJump.peak
+  if (tapJump.landingCount < 1 || tapJump.landingImpact <= 0) {
+    throw new Error(`Jump landing feedback was not recorded: ${JSON.stringify(tapJump)}`)
+  }
 
   await page.evaluate(() => window.__virtualPetWorldScene.debugPlaceLocal(0, 6))
   const holdBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
@@ -69,7 +73,7 @@ try {
 
   console.log(JSON.stringify({
     ok: true,
-    variableJump: { tapPeak, holdPeak, ratio: holdPeak / tapPeak },
+    variableJump: { tapPeak, holdPeak, ratio: holdPeak / tapPeak, landingCount: tapJump.landingCount, landingImpact: tapJump.landingImpact },
     inputBuffer: { count: bufferedCount },
     raisedSurface: platform,
     coyoteTime: { count: coyoteState.count, activated: coyoteState.count > coyoteStart },

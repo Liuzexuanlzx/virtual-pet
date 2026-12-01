@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { build } from 'esbuild'
+import { WorldCollisionAuthority } from '../server/world-collision.mjs'
 
 const bundle = await build({
   entryPoints: ['src/world/worldData.ts'],
@@ -43,6 +44,19 @@ for (const surface of collisionManifest.surfaces) {
   assert.ok(Number.isFinite(surface.x) && Number.isFinite(surface.z), 'walkable surface is invalid')
   assert.ok(surface.width > 0 && surface.depth > 0 && surface.height >= 0, 'walkable surface dimensions are invalid')
 }
+
+const collisionAuthority = new WorldCollisionAuthority(collisionManifest)
+const raisedSurface = collisionManifest.surfaces.find(surface => surface.height > 0.5)
+assert.ok(raisedSurface, 'collision authority needs a raised surface fixture')
+const raisedResolved = collisionAuthority.resolve({ x: raisedSurface.x, y: 0, z: raisedSurface.z }, 0.34)
+assert.ok(raisedResolved.position.y >= raisedSurface.height - 0.001, 'collision authority did not resolve raised-surface contact')
+
+const benchFixture = collisionManifest.colliders.find(collider => collider.kind === 'bench')
+assert.ok(benchFixture, 'collision authority needs a bench fixture')
+const benchBlocked = collisionAuthority.resolve({ x: benchFixture.x, y: 0.42, z: benchFixture.z }, 0.34)
+assert.ok(benchBlocked.corrected, 'collision authority did not block a bench')
+const seatedBench = collisionAuthority.resolve({ x: benchFixture.x, y: 0.42, z: benchFixture.z }, 0.34, { ignoreKinds: ['bench'] })
+assert.equal(seatedBench.corrected, false, 'seated actors should be exempt from bench colliders')
 
 const unique = (items, label) => {
   const values = items.map(item => item.id)

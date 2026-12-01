@@ -118,7 +118,7 @@ try {
       tools: rect('[data-testid="world-mobile-tools"]'),
       buttonSizes,
       toolCount,
-      transport: document.querySelector('[data-testid="world-transport"]')?.textContent || '',
+      transport: document.querySelector('.world-shell')?.getAttribute('data-transport') || document.querySelector('[data-testid="world-transport"]')?.textContent?.replace('World connection: ', '').trim() || '',
       quality: (() => {
         const state = window.__virtualPetWorldScene.debugState()
         return {

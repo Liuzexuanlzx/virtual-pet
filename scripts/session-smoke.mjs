@@ -35,6 +35,20 @@ try {
     const session = JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')
     return session?.activity?.active === true
   }, null, { timeout: testTimeout(5000) })
+  const seatSetup = await page.evaluate(() => {
+    const scene = window.__virtualPetWorldScene
+    const seat = scene.environment.seats.find(candidate => candidate.id)
+    if (!seat) return null
+    scene.debugPlaceLocal(seat.position.x, seat.position.z)
+    scene.toggleNearestSeat()
+    return { seatId: seat.id, seatedId: scene.debugState().seats.seated?.id ?? null }
+  })
+  if (!seatSetup || seatSetup.seatedId !== seatSetup.seatId) throw new Error(`Could not establish a persisted seat fixture: ${JSON.stringify(seatSetup)}`)
+  await page.waitForFunction(id => {
+    const session = JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')
+    return session?.seatedSeatId === id
+  }, seatSetup.seatId, { timeout: testTimeout(5000) })
+
   const before = await page.evaluate(() => {
     const state = window.__virtualPetWorldScene.debugState()
     const player = state.players.find(item => item.local)
@@ -42,15 +56,17 @@ try {
       player: player.position,
       zoneId: player.zoneId,
       viewMode: state.viewMode,
+      seatedId: state.seats.seated?.id ?? null,
       session: JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null'),
     }
   })
-  if (!before.session || before.session.zoneId !== 'play' || before.session.viewMode !== 'third') throw new Error(`Session was not persisted: ${JSON.stringify(before)}`)
+  if (!before.session || before.session.zoneId !== before.zoneId || before.session.viewMode !== 'third' || before.seatedId !== seatSetup.seatId) throw new Error(`Session was not persisted: ${JSON.stringify(before)}`)
 
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(45_000) })
   await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent?.includes('websocket'), null, { timeout: testTimeout(20_000) })
   await page.getByRole('button', { name: /Throw the shared ball/i }).waitFor({ state: 'visible', timeout: testTimeout(10_000) })
+  await page.waitForFunction(id => window.__virtualPetWorldScene?.debugState().seats.seated?.id === id, seatSetup.seatId, { timeout: testTimeout(10_000) })
   const after = await page.evaluate(() => {
     const state = window.__virtualPetWorldScene.debugState()
     const player = state.players.find(item => item.local)
@@ -58,6 +74,7 @@ try {
       player: player.position,
       zoneId: player.zoneId,
       viewMode: state.viewMode,
+      seatedId: state.seats.seated?.id ?? null,
       transport: document.querySelector('[data-testid="world-transport"]')?.textContent || '',
       entryVisible: Boolean(document.querySelector('input[aria-label="Your meadow name"]')),
       activityVisible: document.body.innerText.includes('Fetch challenge') || document.body.innerText.includes('Throw'),
@@ -65,7 +82,7 @@ try {
   })
   const restoredDistance = Math.hypot(after.player.x - before.player.x, after.player.z - before.player.z)
   if (after.entryVisible) throw new Error('Refresh returned to the entry screen instead of restoring the session.')
-  if (after.zoneId !== before.zoneId || after.viewMode !== before.viewMode) throw new Error(`Session state changed after refresh: ${JSON.stringify({ before, after })}`)
+  if (after.zoneId !== before.zoneId || after.viewMode !== before.viewMode || after.seatedId !== seatSetup.seatId) throw new Error(`Session state changed after refresh: ${JSON.stringify({ before, after })}`)
   if (restoredDistance > 3) throw new Error(`Restored position drifted too far: ${restoredDistance}`)
   if (!after.activityVisible) throw new Error(`Active shared challenge was not restored after refresh: ${JSON.stringify({ before, after })}`)
 
@@ -77,7 +94,7 @@ try {
     transport: document.querySelector('[data-testid="world-transport"]')?.textContent || '',
     local: window.__virtualPetWorldScene.debugState().players.find(item => item.local),
   }))
-  if (!recovered.local || recovered.local.zoneId !== 'play') throw new Error(`Reconnect lost the active zone: ${JSON.stringify(recovered)}`)
+  if (!recovered.local || recovered.local.zoneId !== before.zoneId) throw new Error(`Reconnect lost the active zone: ${JSON.stringify({ before, recovered })}`)
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
   console.log(JSON.stringify({
     ok: true,
@@ -86,6 +103,7 @@ try {
     restoredViewMode: after.viewMode,
     restoredDistance: Number(restoredDistance.toFixed(2)),
     activityRestored: after.activityVisible,
+    seatedRestored: after.seatedId === seatSetup.seatId,
     reconnectRecovered: recovered.transport,
   }, null, 2))
 } finally {

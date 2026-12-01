@@ -308,6 +308,7 @@ export default function World() {
         weather: weatherRef.current,
         waypointId: waypointIdRef.current,
         selectedId: selectedIdRef.current,
+        seatedSeatId: current.seatedSeat?.id ?? null,
         activity: activityRef.current.active ? activityRef.current : null,
       })
     }
@@ -315,6 +316,12 @@ export default function World() {
     const timer = window.setInterval(persist, 500)
     return () => window.clearInterval(timer)
   }, [entered, guestSessionId, playerName])
+
+  useEffect(() => {
+    const seatId = restoredSession?.seatedSeatId
+    if (!entered || !seatId || snapshot.seatedSeat?.id === seatId) return
+    if (snapshot.nearbySeat?.id === seatId) worldRef.current?.toggleNearestSeat()
+  }, [entered, restoredSession?.seatedSeatId, snapshot.nearbySeat?.id, snapshot.seatedSeat?.id])
 
   useEffect(() => {
     const restoredId = restoredSession?.selectedId
@@ -338,6 +345,7 @@ export default function World() {
         rotation: snapshot.playerRotation,
         zoneId: snapshot.zoneId,
         action: localPlayerEntity?.action ?? 'idle',
+        seatedSeatId: snapshot.seatedSeat?.id ?? null,
       },
       pet: {
         id: selectedPetId,

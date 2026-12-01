@@ -14,6 +14,7 @@ export interface StoredWorldSession {
   weather: WeatherMode
   waypointId: string | null
   selectedId: string | null
+  seatedSeatId: string | null
   activity: WorldActivity | null
   savedAt: number
 }
@@ -43,6 +44,7 @@ export function readWorldSession(): StoredWorldSession | null {
       weather: ['day', 'sunset', 'rain', 'night'].includes(String(raw.weather)) ? raw.weather as WeatherMode : 'day',
       waypointId: typeof raw.waypointId === 'string' ? raw.waypointId.slice(0, 80) : null,
       selectedId: typeof raw.selectedId === 'string' ? raw.selectedId.slice(0, 96) : null,
+      seatedSeatId: typeof raw.seatedSeatId === 'string' ? raw.seatedSeatId.slice(0, 96) : null,
       activity: raw.activity && typeof raw.activity === 'object' && raw.activity.id === 'fetch' ? raw.activity : null,
       savedAt: Number.isFinite(Number(raw.savedAt)) ? Number(raw.savedAt) : 0,
     }

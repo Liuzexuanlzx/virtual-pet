@@ -66,7 +66,7 @@ try {
       autumnMaple: scene.environment.autumnMaple,
       seats: scene.seats.total,
       waterRipples: scene.environment.waterRipples,
-      transport: document.querySelector('[data-testid="world-transport"]')?.textContent,
+      transport: document.querySelector('.world-shell')?.getAttribute('data-transport'),
     }
   })
   if (state.zoneId !== 'autumn-maple-island') throw new Error(`Autumn Maple Island was not entered: ${JSON.stringify(state)}`)

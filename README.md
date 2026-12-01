@@ -179,6 +179,7 @@ Browser smokes require the local app and world server (`npm run dev:world`) unle
 ```bash
 npm run smoke:moderation
 npm run smoke:session
+npm run smoke:loading
 npm run smoke:movement-feel
 npm run acceptance:devices
 SOAK_MINUTES=0.25 npm run soak   # harness check; release gate is the 30-minute default
@@ -221,10 +222,11 @@ npm run smoke:load
 - `check:payload`: enforces public/model, public and production dist size budgets so asset growth cannot silently increase user download cost.
 - `npm run verify`: runs the English-only check, lint, production build, local-runtime check, asset validation and WebSocket policy test in one command.
 - `smoke:world`: verifies Home feeding, state carry-over, external prop loading, tree-canopy continuity, close-camera occlusion, rain textures, locomotion, jump/landing, speech, dual-browser chat, weather, shared activity, true 4K capture, 549-segment compound-collider sweeps, sustained static/dynamic clearance, NPC waypoint safety and gait synchronization.
-- `smoke:movement`: verifies speed clamping, static-collision correction, reserved-name protection, interaction/chat cooldowns and legal zone travel.
+- `smoke:movement`: verifies speed clamping, static/dynamic collision correction, vertical jump envelopes, reserved-name protection, interaction/chat cooldowns and legal zone travel.
 - `smoke:movement-feel`: verifies variable jump height, input buffering, raised-surface contact and Coyote Time.
+- `smoke:loading`: forces a WebGL startup failure, verifies the persistent error surface, then retries successfully.
 - `smoke:moderation`: starts its own temporary server and verifies moderator-only queue access, mute, appeal, ban, revoke and resolution.
-- `smoke:session`: verifies safe-position/view/zone/challenge restoration after refresh and reconnect after network loss.
+- `smoke:session`: verifies safe-position/view/zone/seat/challenge restoration after refresh and reconnect after network loss.
 - `acceptance:devices`: verifies iPhone/Android emulation and can validate an operator real-device evidence file without treating emulation as a device pass.
 - `soak`: samples FPS, frame time, heap, transport and forced reconnects for 30 minutes by default.
 - `smoke:character`: renders fixed camera captures for player idle/walk/wave/sit and pet idle/walk/play, then runs silhouette regression.
@@ -303,7 +305,7 @@ scripts/
   meadow-trail-smoke.mjs        Authored World objective and reward persistence test
   quality-mode-smoke.mjs        Auto/detail/performance budget test
   ws-smoke.mjs                  Two-context WebSocket test
-  ws-movement-smoke.mjs         Server speed, static collision and identity guard test
+  ws-movement-smoke.mjs         Server speed, static/dynamic collision and identity guard test
   moderation-smoke.mjs         Queue, appeal, mute, ban and revoke test
   movement-feel-smoke.mjs      Coyote time, jump buffer, variable jump and surface test
   session-smoke.mjs            Refresh restoration and reconnect test
@@ -405,7 +407,7 @@ See [docs/ASSET_PIPELINE.md](docs/ASSET_PIPELINE.md), [docs/ANIMATION_SYSTEM.md]
 ## Known Boundaries
 
 - Accounts and cloud saves are implemented locally and can switch to Postgres, but email/OAuth delivery, managed database failover, TLS, privacy review, and real staging verification remain operator work.
-- The WebSocket server validates speed, zones and static collisions against a generated manifest, but dynamic bodies and replayable movement commands remain client-simulated.
+- The WebSocket server validates speed, zones, static collisions, dynamic actor separation and vertical jump envelopes against a generated manifest; moving-prop physics and replayable movement commands remain future work.
 - Interest management uses zone and radius bucket indexes backed by exact distance checks; capacity remains 64 clients with no transparent sharding.
 - The world is course-scale content, not a seamless MMO.
 - Player and pet assets use generated low-poly meshes and lack hand-sculpted detail, production UVs, facial shape keys, cloth, and advanced secondary motion.

@@ -56,6 +56,7 @@ export interface PlayerPresence {
   rotation: number
   zoneId: string
   action: WorldAction
+  seatedSeatId?: string | null
 }
 
 export interface PetPresence {

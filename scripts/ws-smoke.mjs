@@ -35,7 +35,7 @@ async function enter(context, name, label) {
   await nameInput.fill(name)
   await page.getByRole('button', { name: /Enter the meadow/i }).click()
   await page.locator('[data-testid="world-canvas"]').waitFor({ state: 'visible' })
-  await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent === 'websocket', null, { timeout: 30000 })
+  await page.waitForFunction(() => document.querySelector('.world-shell')?.getAttribute('data-transport') === 'websocket', null, { timeout: 30000 })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: 30000 })
   await page.waitForTimeout(1000)
   return page

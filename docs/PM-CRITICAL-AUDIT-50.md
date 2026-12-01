@@ -16,7 +16,7 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 - QA-007 is implemented for local saves: versioned JSON export, validated import, cross-tab synchronization, and permanent deletion.
 - QA-045 is implemented for guest names: official/staff aliases are rejected in the client and neutralized again by the server.
 - QA-043 is implemented locally: reports enter a moderator queue with appeals, action history, mute/kick/ban enforcement, revocation and 180-day cleanup. Staffing and published policy remain operational work.
-- QA-049 is implemented for static world authority: generated collider/surface data, speed and teleport envelopes, unknown-zone rejection, collision correction, prediction reconciliation and automated tests are in place. Full dynamic-body and replay authority remain open.
+- QA-049 is implemented for static and dynamic actor authority: generated collider/surface data, speed and teleport envelopes, dynamic separation, vertical jump caps, unknown-zone rejection, collision correction, prediction reconciliation and automated tests are in place. Moving-prop physics and replay authority remain open.
 - QA-054 and QA-055 are materially advanced by a Metal desktop baseline and a repeatable performance-budget lane.
 
 ## 50 Release Gates
@@ -71,7 +71,7 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 | QA-046 | P0 | Password policy avoids preventable credential risk. | Implemented. Email magic links and GitHub OAuth are available; no custom password UI or password storage exists. | Product rejects custom password UI unless a reviewed identity threat model is approved. |
 | QA-047 | P0 | Authenticated WebSocket sessions use short-lived server-verified tickets. | Implemented and tested. Signed-in presence is bound to an account session; logout revokes the live socket. | OAuth/email login issues an HTTP-only cookie and signed short-lived world ticket; server verifies every connection. |
 | QA-048 | P1 | Signed-in saves are cross-device, exportable, and deletable. | Implemented with file and Postgres adapters; cloud-save revisions, conflict rejection, restart persistence, export and account deletion are tested. | Managed storage is canonical, backed up, exportable, and deletable with operator evidence. |
-| QA-049 | P0 | Movement and interactions are server-bounded. | Implemented for static world authority. Server speed/zone/static-collision checks, client correction and prediction smoothing are tested; full dynamic-body replay remains future work. | `smoke:movement` verifies clamping, static-collision correction, legal zone travel and telemetry. |
+| QA-049 | P0 | Movement and interactions are server-bounded. | Implemented for static and dynamic actor authority. Server speed/zone/static-collision checks, dynamic separation, vertical jump envelopes, client correction and prediction smoothing are tested; full replayable command simulation remains future work. | `smoke:movement` verifies clamping, static/dynamic correction, vertical limits, legal zone travel and telemetry. |
 | QA-050 | P0 | Production release has measurable performance, observability, and rollback. | Open. CI exists, but real-device budgets, external alerts, and public run status are not verified. | Desktop/mobile traces, error alerts, uptime checks, feature flags, and one-click rollback are documented and tested. |
 
 ## How Players Play Today

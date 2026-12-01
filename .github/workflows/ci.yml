@@ -27,6 +27,8 @@ jobs:
       - run: npm run verify
       - name: Account, cloud-save, CSRF, and authenticated WebSocket smoke test
         run: npm run smoke:auth
+      - name: Moderation queue and enforcement smoke test
+        run: npm run smoke:moderation
 
   ui-smoke:
     name: Mobile and visual UI smoke
@@ -55,6 +57,10 @@ jobs:
             fi
           done
           CHROMIUM_SOFTWARE_WEBGL=1 WORLD_URL=http://127.0.0.1:3015/world npm run smoke:mobile
+          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:loading
+          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:movement-feel
+          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:session
+          WORLD_URL=http://127.0.0.1:3015/world WORLD_HEALTH_URL=http://127.0.0.1:8795/health npm run smoke:ws
           APP_URL=http://127.0.0.1:3015 npm run smoke:safety
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:coach
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:renderer
@@ -151,6 +157,7 @@ jobs:
               exit 1
             fi
           done
+          npm run smoke:movement
           WORLD_LOAD_CLIENTS=64 npm run smoke:load
       - name: Upload server log
         if: always()

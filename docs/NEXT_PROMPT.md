@@ -119,7 +119,7 @@ Acceptance:
 
 Static movement and collision authority are implemented. The next network-authority increment is:
 
-- replayable movement commands and dynamic actor collision;
+- replayable movement commands and moving-prop physics;
 - authoritative animation/hit validation;
 - activity participation tokens;
 - weather/activity versioning;

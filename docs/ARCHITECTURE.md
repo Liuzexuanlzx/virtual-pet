@@ -164,8 +164,8 @@ This reduces steady-state bandwidth without weakening late-join or reconnect cor
 - Zone and radius-bucket candidate indexes avoid unconditional full-population scans; same-zone fan-out remains linear because every peer in that zone is interested.
 - One Node process and one logical world.
 - No transparent sharding, cross-process handoff, or database.
-- Movement prediction is client-side; the server resolves speed, known-zone travel and static collisions against a generated manifest, then returns corrections.
-- Dynamic player/pet collision remains client-simulated; there is no full server physics or replay validation.
+- Movement prediction is client-side; the server resolves speed, known-zone travel, static collisions, dynamic actor separation and vertical jump envelopes against generated world data, then returns corrections.
+- Moving-prop physics and replayable movement-command simulation remain future work.
 
 ## Server Responsibilities
 
@@ -266,9 +266,10 @@ Clouds, butterflies, POI rings, dynamic props, and the shared ball remain separa
 - `check:data` validates world IDs, bounds, POIs, resident routes, map projections, weather labels, and chat payload limits.
 - `validate:assets` reads each GLB binary chunk and verifies skin accessors, weight sums, joint indices, clips, materials, and triangle budgets.
 - `smoke:world` covers Home-to-World state propagation and the core social loop.
-- `smoke:movement` validates speed clamping, static collision correction, reserved-name protection and legal zone travel.
+- `smoke:movement` validates speed clamping, static/dynamic collision correction, vertical jump envelopes, reserved-name protection and legal zone travel.
 - `smoke:movement-feel` validates Coyote Time, input buffering, variable jump height and raised-surface contact.
-- `smoke:session` validates refresh restoration and offline/online reconnect continuity.
+- `smoke:session` validates refresh restoration, seated-state restoration and offline/online reconnect continuity.
+- `smoke:loading` forces WebGL startup failure and verifies retry recovery.
 - `smoke:moderation` validates report queueing, mute, appeal, ban, revoke and report resolution.
 - `acceptance:devices` checks iPhone/Android emulation and verified operator evidence.
 - `soak` samples FPS, memory and reconnect recovery for 30 minutes by default.

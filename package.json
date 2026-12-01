@@ -48,6 +48,7 @@
     "smoke:ws-policy": "node scripts/ws-policy-smoke.mjs",
     "smoke:moderation": "node scripts/moderation-smoke.mjs",
     "smoke:session": "node scripts/session-smoke.mjs",
+    "smoke:loading": "node scripts/loading-smoke.mjs",
     "smoke:movement-feel": "node scripts/movement-feel-smoke.mjs",
     "verify": "npm run check:english && npm run lint && npm run check:data && npm run check:hunger && npm run check:hygiene && npm run check:compression && npm run build && npm run check:scenes && npm run check:runtime && npm run smoke:ws-policy && npm run validate:assets && npm run check:payload",
     "check:data": "node scripts/check-world-data.mjs",

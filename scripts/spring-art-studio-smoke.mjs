@@ -58,7 +58,7 @@ try {
       seats: scene.seats.total,
       trees: scene.environment.trees.total,
       waterRipples: scene.environment.waterRipples,
-      transport: document.querySelector('[data-testid="world-transport"]')?.textContent,
+      transport: document.querySelector('.world-shell')?.getAttribute('data-transport'),
     }
   })
   if (state.zoneId !== 'spring-art-studio') throw new Error(`Spring studio was not entered: ${JSON.stringify(state)}`)
