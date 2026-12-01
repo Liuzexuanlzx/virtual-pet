@@ -292,7 +292,7 @@ export interface Store {
   setBond: (friend: string, delta: number) => number
   welcome: (friend: string) => void
   saveDiary: (id: string, note: string) => void
-  addDecor: (type: DecorType) => void
+  addDecor: (type: DecorType) => string
   moveDecor: (id: string, x: number, y: number) => void
   removeDecor: (id: string) => void
   setDesktop: (on: boolean) => void
@@ -576,11 +576,15 @@ export function PetProvider({ children }: { children: ReactNode }) {
       if (m) { m.note = note; m.diary = true }
       return s
     }),
-    addDecor: (type) => update(s => {
-      const item: DecorItem = { id: 'd-' + Date.now().toString(36), type, x: 26 + Math.random() * 48, y: 40 + Math.random() * 30 }
-      s.room.push(item)
-      return s
-    }),
+    addDecor: (type) => {
+      const id = `d-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+      update(s => {
+        const item: DecorItem = { id, type, x: 26 + Math.random() * 48, y: 40 + Math.random() * 30 }
+        s.room.push(item)
+        return s
+      })
+      return id
+    },
     moveDecor: (id, x, y) => update(s => {
       const it = s.room.find(r => r.id === id)
       if (it) { it.x = Math.max(2, Math.min(92, x)); it.y = Math.max(2, Math.min(92, y)) }

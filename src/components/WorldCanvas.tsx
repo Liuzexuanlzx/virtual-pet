@@ -109,6 +109,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
         return
       }
       sceneRef.current = scene
+      scene.setBlockedNames(blockedNames)
       observer = new ResizeObserver(() => {
         const element = boxRef.current
         if (!element || !scene) return

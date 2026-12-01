@@ -5,9 +5,16 @@ The course build targets keyboard, reduced-motion and screen-reader-friendly int
 ## Implemented
 
 - Global visible `:focus-visible` outlines for links, buttons, inputs and focusable regions.
+- A visible-on-focus skip link targets the focusable main landmark.
+- Route changes update the browser title and announce the new page through a polite live region.
+- Mobile navigation keeps visible labels, accessible names and 56 px-high targets.
+- Help is available directly from the mobile header.
 - Main 3D viewports expose a focus indicator and labeled canvas/role.
 - The world map behaves as a modal dialog: focus enters the close control, Tab is trapped, Escape closes it, and focus returns to the opener.
-- Chat messages use a polite live region; chat hide controls remain keyboard-reachable and visible on focus.
+- Chat messages use a polite live region; opening chat focuses the composer, and hide controls remain keyboard-reachable and visible on focus.
+- Room decor and accessory placement provide directional/reset buttons as a non-drag alternative.
+- Blocked identities are visible and reversible in Settings; blocking affects the first world scene bootstrap as well as later updates.
+- Radix dialogs expose an accessible title and description; invalid companion names set `aria-invalid`, link the error text and recover focus.
 - `prefers-reduced-motion` is respected by CSS, Home/Customize pet scenes, and the world camera/animation layer.
 - Mobile movement controls meet the 44px touch-target requirement in the automated smoke.
 - Account deletion requires explicit `DELETE` text confirmation.

@@ -116,7 +116,10 @@ export default function Memories() {
 
       <Dialog open={!!editing} onOpenChange={o => !o && setEditId(null)}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[460px]">
-          <DialogHeader><DialogTitle className="font-display text-[22px] italic">Keep this little moment.</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="font-display text-[22px] italic">Keep this little moment.</DialogTitle>
+            <DialogDescription className="text-[12px] leading-relaxed text-muted-foreground">Add a short diary note for this saved memory. Up to 500 characters stay on this device.</DialogDescription>
+          </DialogHeader>
           {editing && (
             <>
               <p className="text-[12.5px] text-muted-foreground">{editing.petName} & {editing.friend} · {editing.activity} · +{editing.gain} friendship already saved.</p>

@@ -50,6 +50,9 @@
     "check:scenes": "node scripts/check-scene-archive.mjs",
     "smoke:scenes": "node scripts/scene-lab-smoke.mjs",
     "smoke:mouths": "node scripts/mouth-lab-smoke.mjs",
+    "smoke:ui-nav": "node scripts/ui-navigation-smoke.mjs",
+    "smoke:home-controls": "node scripts/home-controls-smoke.mjs",
+    "smoke:safety": "node scripts/safety-controls-smoke.mjs",
     "smoke:room-theme": "node scripts/room-theme-smoke.mjs",
     "smoke:station": "node scripts/jacaranda-station-smoke.mjs",
     "smoke:spring": "node scripts/spring-art-studio-smoke.mjs",
@@ -57,6 +60,7 @@
     "smoke:winter": "node scripts/winter-hot-spring-smoke.mjs",
     "smoke:sakura": "node scripts/sakura-waterside-smoke.mjs",
     "smoke:renderer": "node scripts/renderer-policy-smoke.mjs",
+    "smoke:coach": "node scripts/world-coach-smoke.mjs",
     "smoke:accessibility": "node scripts/accessibility-smoke.mjs"
   },
   "dependencies": {

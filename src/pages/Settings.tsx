@@ -1,15 +1,24 @@
-import { useRef, useState } from 'react'
-import { Download, Gauge, Keyboard, Trash2, Upload } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Ban, Download, Gauge, Keyboard, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { readBlockedPlayers, removeBlockedPlayer, subscribeBlockedPlayers } from '../world/blockedPlayers'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import AccountPanel from '@/components/AccountPanel'
 
 export default function SettingsPage() {
   const { state, update, exportSave, importSave, deleteSave } = usePet()
   const [confirm, setConfirm] = useState(false)
+  const [blockedPlayers, setBlockedPlayers] = useState<string[]>(readBlockedPlayers)
   const importInput = useRef<HTMLInputElement>(null)
+
+  useEffect(() => subscribeBlockedPlayers(setBlockedPlayers), [])
+
+  const unblockPlayer = (name: string) => {
+    setBlockedPlayers(removeBlockedPlayer(name))
+    toast(`${name} is visible in the shared meadow again.`)
+  }
 
   const downloadSave = () => {
     const blob = new Blob([exportSave()], { type: 'application/json' })
@@ -48,11 +57,39 @@ export default function SettingsPage() {
 
       <AccountPanel />
 
+      <section className="card-soft p-7" aria-labelledby="blocked-players-title" data-testid="blocked-players-settings">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f1e4e0] text-[#965b4d]"><Ban size={19} /></span>
+            <div>
+              <p className="kicker">Safety and visibility</p>
+              <h2 id="blocked-players-title" className="font-display mt-1 text-[24px] italic">People hidden in the meadow.</h2>
+              <p className="mt-1 max-w-[680px] text-[11.5px] leading-relaxed text-muted-foreground">
+                Blocked identities are hidden locally from the world, nearby lists and chat. Reports remain separate review evidence; unblocking does not withdraw a report.
+              </p>
+            </div>
+          </div>
+          <span className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-semibold text-muted-foreground">{blockedPlayers.length} blocked</span>
+        </div>
+        {blockedPlayers.length === 0 ? (
+          <p className="mt-5 rounded-2xl border border-dashed border-border bg-secondary/25 px-4 py-4 text-[11.5px] text-muted-foreground">No one is blocked on this device.</p>
+        ) : (
+          <ul className="mt-5 grid gap-2 sm:grid-cols-2" aria-label="Blocked players">
+            {blockedPlayers.map(name => (
+              <li key={name} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-white/55 px-4 py-3">
+                <span className="min-w-0 truncate text-[12px] font-semibold text-foreground">{name}</span>
+                <button type="button" className="btn-ghost h-9 shrink-0 px-3 text-[10px]" onClick={() => unblockPlayer(name)} aria-label={`Unblock ${name}`} data-testid={`unblock-${name}`}>Unblock</button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <div className="grid gap-5 md:grid-cols-2">
         <section className="card-soft p-7">
           <h2 className="font-display text-[24px] italic">Comfort comes first.</h2>
           {([
-            ['quiet', 'Quiet mode', 'Pause idle movement and keep the experience calm. This little world has no audio.'],
+            ['quiet', 'Quiet mode', 'Mute world ambience, footsteps and interaction sounds while softening idle motion.'],
             ['motion', 'Reduce motion', 'Turn off breathing, tail and activity animations. Your device preference is also respected.'],
           ] as const).map(([key, title, sub]) => (
             <div key={key} className="mt-5 flex items-center justify-between gap-4 border-b border-border/60 pb-5 last:border-0">
@@ -129,8 +166,10 @@ export default function SettingsPage() {
 
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
-          <DialogHeader><DialogTitle className="font-display text-[22px] italic">Start a fresh little chapter?</DialogTitle></DialogHeader>
-          <p className="text-[12.5px] text-muted-foreground">This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</p>
+          <DialogHeader>
+            <DialogTitle className="font-display text-[22px] italic">Start a fresh little chapter?</DialogTitle>
+            <DialogDescription className="text-[12.5px] leading-relaxed text-muted-foreground">This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</DialogDescription>
+          </DialogHeader>
           <div className="mt-5 flex justify-end gap-2.5">
             <button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my progress</button>
             <button className="btn-ink" onClick={() => { deleteSave(); setConfirm(false); toast('Local save deleted. Momo is ready for a fresh start.') }}>Delete this save</button>

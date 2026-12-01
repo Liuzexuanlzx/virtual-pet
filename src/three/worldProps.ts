@@ -27,7 +27,7 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
   scene.traverse(object => {
     const mesh = object as THREE.Mesh
     if (!mesh.isMesh) return
-    mesh.castShadow = true
+    mesh.castShadow = role !== 'seatingSet' && role !== 'groundFern' && role !== 'heroLamp'
     mesh.receiveShadow = true
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const material of materials) {
@@ -40,9 +40,6 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
     }
   })
   if (role === 'bench') scene.scale.set(1.35, 1.12, 1.25)
-  if (role === 'groundFern') {
-    scene.traverse(object => { if ((object as THREE.Mesh).isMesh) (object as THREE.Mesh).castShadow = false })
-  }
   if (role === 'heroLamp') scene.scale.setScalar(0.7)
   scene.updateMatrixWorld(true)
   const bounds = new THREE.Box3().setFromObject(scene)

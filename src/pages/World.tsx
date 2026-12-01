@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useNavigate } from 'react-router'
 import {
   ArrowLeft,
@@ -51,7 +51,9 @@ import { useMeadowTrail, type MeadowTrailState } from '../world/meadowTrail'
 import { cleanGuestName, isReservedGuestName } from '../world/guestIdentity'
 import { WorldAudio } from '../world/worldAudio'
 import { useWorldPresence } from '../world/useWorldPresence'
-import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { addBlockedPlayer, readBlockedPlayers, subscribeBlockedPlayers } from '../world/blockedPlayers'
+import { WORLD_ALLOW_PETTING_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { WORLD_COACH_STEPS, useWorldCoach, type WorldCoachStep } from '../world/worldCoach'
 import {
   BOT_PLAYERS,
   WEATHER_LABELS,
@@ -78,7 +80,6 @@ import {
 } from '../world/worldData'
 
 const NAME_KEY = WORLD_PLAYER_NAME_KEY
-const BLOCK_KEY = WORLD_BLOCKED_PLAYERS_KEY
 const PETTING_KEY = WORLD_ALLOW_PETTING_KEY
 
 const EMPTY_SNAPSHOT: WorldSnapshot = {
@@ -182,15 +183,6 @@ function useSystemReducedMotion() {
   return reduced
 }
 
-function readBlocked(): string[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(BLOCK_KEY) || '[]')
-    return Array.isArray(saved) ? saved.filter(item => typeof item === 'string') : []
-  } catch {
-    return []
-  }
-}
-
 export default function World() {
   const nav = useNavigate()
   const systemReducedMotion = useSystemReducedMotion()
@@ -199,6 +191,7 @@ export default function World() {
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
   const { trail, advance: advanceTrail, restart: restartTrail } = useMeadowTrail()
+  const coach = useWorldCoach()
   const [guestSessionId] = useState(() => createUuid())
   const sessionId = user ? `account-${user.id}` : guestSessionId
   const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
@@ -219,7 +212,7 @@ export default function World() {
   const [messageText, setMessageText] = useState('')
   const [activity, setActivity] = useState<WorldActivity>(INITIAL_ACTIVITY)
   const [nowTick, setNowTick] = useState(() => Date.now())
-  const [blockedNames, setBlockedNames] = useState<string[]>(readBlocked)
+  const [blockedNames, setBlockedNames] = useState<string[]>(readBlockedPlayers)
   const [allowPetting, setAllowPetting] = useState(() => localStorage.getItem(PETTING_KEY) !== 'false')
   const [waypointId, setWaypointId] = useState<string | null>(null)
   const [debugOpen, setDebugOpen] = useState(false)
@@ -239,6 +232,7 @@ export default function World() {
   const chatEndRef = useRef<HTMLDivElement>(null)
   const lastRecordedZone = useRef('')
   const audioRef = useRef<WorldAudio | null>(null)
+  const completeCoachStep = coach.complete
 
   const localPlayerEntity = snapshot.entities.find(entity => entity.id === sessionId)
   const localPetEntity = snapshot.entities.find(entity => entity.id === selectedPetId)
@@ -252,6 +246,11 @@ export default function World() {
     return WORLD_POIS.find(poi => poi.id === MEADOW_TRAIL_TARGETS[step]) ?? null
   }, [trail.step])
   const presenceRef = useRef<PeerPresence | null>(null)
+
+  const toggleView = useCallback(() => {
+    setViewMode(mode => mode === 'first' ? 'third' : 'first')
+    completeCoachStep('camera')
+  }, [completeCoachStep])
 
   useEffect(() => {
     snapshotRef.current = snapshot
@@ -401,10 +400,9 @@ export default function World() {
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [playerName])
 
-  useEffect(() => {
-    localStorage.setItem(BLOCK_KEY, JSON.stringify(blockedNames))
-    window.dispatchEvent(new Event('virtual-pet:world-sync'))
-  }, [blockedNames])
+  useEffect(() => subscribeBlockedPlayers(names => {
+    setBlockedNames(current => current.length === names.length && current.every((name, index) => name === names[index]) ? current : names)
+  }), [])
 
   useEffect(() => {
     localStorage.setItem(PETTING_KEY, String(allowPetting))
@@ -514,6 +512,14 @@ export default function World() {
   }, [blockedNames, entered])
 
   useEffect(() => {
+    if (entered && selected) completeCoachStep('interact')
+  }, [completeCoachStep, entered, selected])
+
+  useEffect(() => {
+    if (entered && mapOpen) completeCoachStep('map')
+  }, [completeCoachStep, entered, mapOpen])
+
+  useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       if (event.key.toLowerCase() === 'm') {
@@ -524,7 +530,10 @@ export default function World() {
         worldRef.current?.releasePointerLock()
         setChatOpen(open => !open)
       }
-      if (event.key.toLowerCase() === 'v') setViewMode(mode => mode === 'first' ? 'third' : 'first')
+      if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) {
+        completeCoachStep('move')
+      }
+      if (event.key.toLowerCase() === 'v') toggleView()
       if (event.key.toLowerCase() === 'p') {
         worldRef.current?.releasePointerLock()
         setSelected(null)
@@ -559,7 +568,7 @@ export default function World() {
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [completeOnboardingStep])
+  }, [completeCoachStep, completeOnboardingStep, toggleView])
 
   function enterWorld() {
     const cleanName = cleanGuestName(draftName)
@@ -756,7 +765,7 @@ export default function World() {
 
   function blockPlayer(name: string) {
     if (!name || name === playerName) return
-    setBlockedNames(current => current.includes(name) ? current : [...current, name])
+    setBlockedNames(addBlockedPlayer(name))
     setMessages(current => [...current.slice(-49), systemMessage(`${name} is now hidden on this device.`)])
     if (selected?.ownerName === name || selected?.name === name) setSelected(null)
   }
@@ -938,7 +947,7 @@ export default function World() {
                 <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
                   <WeatherIcon size={17} />
                 </button>
-                <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => setViewMode(mode => mode === 'first' ? 'third' : 'first')} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
+                <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={toggleView} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
                   <Eye size={17} />
                 </button>
                 <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
@@ -972,6 +981,15 @@ export default function World() {
             </div>
           </header>
 
+          {coach.activeStep && !coach.skipped && (
+            <WorldCoach
+              step={coach.activeStep}
+              completedCount={coach.completed.length}
+              onDismiss={() => coach.complete(coach.activeStep!.id)}
+              onSkip={coach.skip}
+            />
+          )}
+
           {mobileToolsOpen && (
             <>
               <button type="button" aria-label="Close world tools" className="absolute inset-0 z-30 bg-[#102e27]/35 backdrop-blur-[2px] md:hidden" onClick={() => setMobileToolsOpen(false)} />
@@ -990,7 +1008,7 @@ export default function World() {
                   </button>
                   {[
                     { key: 'weather', label: WEATHER_LABELS[weather], icon: <WeatherIcon size={17} />, action: cycleWeather },
-                    { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: () => setViewMode(mode => mode === 'first' ? 'third' : 'first') },
+                    { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: toggleView },
                     { key: 'sound', label: state.quiet ? 'Sound on' : 'Sound off', icon: state.quiet ? <Volume2 size={17} /> : <VolumeX size={17} />, action: () => update(current => { current.quiet = !current.quiet; return current }) },
                     { key: 'actions', label: 'Actions', icon: <Music2 size={17} />, action: () => setEmoteOpen(true) },
                     { key: 'photo', label: 'Photo mode', icon: <Camera size={17} />, action: () => setPhotoMode(true) },
@@ -1047,7 +1065,7 @@ export default function World() {
           <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 md:block">
             <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/35 bg-[#fbf7ed]/84 p-1.5 shadow-lg backdrop-blur-xl">
               <button className={`world-bottom-button ${snapshot.petMode === 'exploring' ? 'bg-[#f1dfbd] text-[#805328]' : ''}`} onClick={openPetPanel} data-testid="world-bottom-pet"><PawPrint size={15} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</button>
-              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }}><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
+              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }} data-testid="world-nearby-button"><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }}><MessageCircle size={15} /> Chat</button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }}><MapIcon size={15} /> Map</button>
             </div>
@@ -1156,6 +1174,9 @@ export default function World() {
             <HelpPanel
               allowPetting={allowPetting}
               onAllowPetting={setAllowPetting}
+              coachComplete={coach.completed.length === WORLD_COACH_STEPS.length}
+              coachSkipped={coach.skipped}
+              onRestartCoach={() => { coach.restart(); setHelpOpen(false) }}
               onHome={() => nav('/')}
               onOpenSecondWindow={() => window.open(window.location.href, '_blank', 'noopener,noreferrer')}
               onClose={() => setHelpOpen(false)}
@@ -1539,6 +1560,10 @@ function ChatPanel({
   onBlock: (name: string) => void
   onClose: () => void
 }) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
   return (
     <section className="absolute bottom-5 left-4 z-40 flex h-[min(430px,calc(100dvh-150px))] w-[min(370px,calc(100%-32px))] flex-col overflow-hidden rounded-[24px] border border-white/55 bg-[#fbf7ed]/96 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] backdrop-blur-xl md:left-5 md:bottom-[175px]">
       <header className="border-b border-[#e2dbcd] px-4 pt-3">
@@ -1580,7 +1605,7 @@ function ChatPanel({
           ))}
         </div>
         <div className="flex items-center gap-2 rounded-2xl border border-[#d9d1c4] bg-white/75 p-1.5 pl-3">
-          <input value={value} maxLength={100} onChange={event => onValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') onSend() }} className="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-[#6d7a73]" placeholder={`Message the ${tab}`} aria-label="Chat message" />
+          <input ref={inputRef} value={value} maxLength={100} onChange={event => onValue(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') onSend() }} className="min-w-0 flex-1 bg-transparent text-[11.5px] outline-none placeholder:text-[#6d7a73]" placeholder={`Message the ${tab}`} aria-label="Chat message" />
           <button className="grid h-8 w-8 place-items-center rounded-full bg-[#214d43] text-white disabled:opacity-40" disabled={!value.trim()} onClick={onSend} aria-label="Send message"><Send size={13} /></button>
         </div>
       </div>
@@ -1601,7 +1626,7 @@ function NearbyPanel({
     <aside className="absolute bottom-[82px] left-1/2 z-40 w-[min(340px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/96 p-3 shadow-2xl backdrop-blur-xl md:bottom-[83px]">
       <div className="flex items-center justify-between px-1 pb-2">
         <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Within 12 metres</p><h3 className="font-display text-[20px] italic">Nearby souls</h3></div>
-        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
+        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose} aria-label="Close nearby list"><X size={14} /></button>
       </div>
       <div className="max-h-[260px] space-y-1.5 overflow-auto">
         {entities.length === 0 && <p className="py-6 text-center text-[11px] text-[#879089]">No one nearby. Follow the paths toward the landmarks.</p>}
@@ -1683,15 +1708,69 @@ function ActivityPill({ activity, countdown, onThrow }: { activity: WorldActivit
   )
 }
 
+function WorldCoach({
+  step,
+  completedCount,
+  onDismiss,
+  onSkip,
+}: {
+  step: WorldCoachStep
+  completedCount: number
+  onDismiss: () => void
+  onSkip: () => void
+}) {
+  const Icon = step.id === 'move' ? Footprints : step.id === 'camera' ? Eye : step.id === 'map' ? MapIcon : Hand
+  return (
+    <aside
+      className="absolute bottom-[182px] left-1/2 z-20 w-[min(390px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/94 p-3.5 text-[#24483f] shadow-[0_20px_55px_-20px_rgba(12,42,34,.7)] backdrop-blur-xl md:bottom-[84px]"
+      aria-label="World controls tour"
+      aria-live="polite"
+      data-testid="world-coach"
+      data-step={step.id}
+    >
+      <div className="flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[#e5eadc] text-[#315c4e]"><Icon size={17} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#7a887f]">Controls tour · {completedCount + 1}/{WORLD_COACH_STEPS.length}</p>
+              <h2 className="font-display mt-0.5 text-[18px] italic leading-tight">{step.title}</h2>
+            </div>
+            <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#718078] transition hover:bg-[#e8e3d7] hover:text-[#315c4e]" onClick={onSkip} aria-label="Skip controls tour" title="Skip controls tour"><X size={13} /></button>
+          </div>
+          <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#607168]">{step.body}</p>
+          <div className="mt-2.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1" aria-hidden="true">
+              {WORLD_COACH_STEPS.map((candidate, index) => (
+                <span key={candidate.id} className={`h-1.5 rounded-full transition-all ${index === completedCount ? 'w-4 bg-[#3e6d5c]' : index < completedCount ? 'w-1.5 bg-[#91aa98]' : 'w-1.5 bg-[#d6d8ce]'}`} />
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="px-1 text-[9.5px] font-semibold text-[#7c887f] hover:text-[#405f53]" onClick={onSkip}>Skip tour</button>
+              <button type="button" className="rounded-full bg-[#214d43] px-3.5 py-2 text-[10px] font-semibold text-white transition hover:bg-[#173b34] active:scale-[.98]" onClick={onDismiss}>{step.action}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  )
+}
+
 function HelpPanel({
   allowPetting,
   onAllowPetting,
+  coachComplete,
+  coachSkipped,
+  onRestartCoach,
   onHome,
   onOpenSecondWindow,
   onClose,
 }: {
   allowPetting: boolean
   onAllowPetting: (value: boolean) => void
+  coachComplete: boolean
+  coachSkipped: boolean
+  onRestartCoach: () => void
   onHome: () => void
   onOpenSecondWindow: () => void
   onClose: () => void
@@ -1700,18 +1779,22 @@ function HelpPanel({
     <aside className="absolute right-4 top-[94px] z-50 w-[min(340px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/97 p-4 shadow-2xl backdrop-blur-xl">
       <div className="flex items-start justify-between">
         <div><p className="text-[9px] uppercase tracking-[0.2em] text-[#7c877f]">A soft introduction</p><h3 className="font-display mt-1 text-[24px] italic">How this world works</h3></div>
-        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose}><X size={14} /></button>
+        <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose} aria-label="Close help"><X size={14} /></button>
       </div>
       <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
         <p><strong className="text-[#2d4a40]">Walk close.</strong> Click the 3D world to capture the mouse, then use WASD and the mouse to explore in first person. Press Space to jump, or use the mobile Jump button. Press V for third person. Petting and play unlock at 4.8 metres.</p>
         <p><strong className="text-[#2d4a40]">Let your companion roam.</strong> Press P or open the paw button to choose Explore freely. Find opens the map and marks their location; Stay close calls them back on foot.</p>
         <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
+        <p><strong className="text-[#2d4a40]">Stay in control.</strong> Select a nearby player or companion to hide or report them. The petting permission below can be changed at any time.</p>
         <p><strong className="text-[#2d4a40]">One world.</strong> Nearby players and their pets share the same scene through the WebSocket server; actions like waves, dancing and pet tricks replicate automatically.</p>
       </div>
       <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#e0d8ca] bg-white/60 px-3 py-2.5">
         <span><strong className="block text-[10.5px] text-[#334e44]">Allow other players to pet your companion</strong><span className="text-[9px] text-[#7e8982]">You can change this at any time.</span></span>
         <input type="checkbox" checked={allowPetting} onChange={event => onAllowPetting(event.target.checked)} className="h-4 w-4 accent-[#28594d]" />
       </label>
+      <button type="button" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2.5 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onRestartCoach} data-testid="world-coach-restart">
+        <Footprints size={13} /> {coachComplete ? 'Replay controls tour' : coachSkipped ? 'Resume controls tour' : 'Restart controls tour'}
+      </button>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button className="rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onOpenSecondWindow}><Globe2 size={12} className="mr-1 inline" /> Second window</button>
         <button className="rounded-xl bg-[#214d43] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#173b34]" onClick={onHome}><ArrowLeft size={12} className="mr-1 inline" /> Back Home</button>
@@ -1743,7 +1826,7 @@ function DebugPanel({
     <aside className="absolute bottom-5 left-4 z-40 w-[min(330px,calc(100%-32px))] rounded-[22px] border border-[#43584f]/20 bg-[#173b34]/93 p-4 text-white shadow-2xl backdrop-blur-xl md:left-[190px] md:bottom-[78px]">
       <div className="flex items-center justify-between">
         <div><p className="text-[8px] uppercase tracking-[0.2em] text-white/45">Course demo tools</p><h3 className="font-display text-[19px] italic">World console</h3></div>
-        <button className="grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20" onClick={onClose}><X size={12} /></button>
+        <button className="grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20" onClick={onClose} aria-label="Close world console"><X size={12} /></button>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-1.5 text-[9px] text-white/65">
         <Metric label="FPS" value={Math.round(snapshot.fps)} />

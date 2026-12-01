@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Apple, ArrowUpRight, Bone, Check, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
+import NudgeControls from '../components/NudgeControls'
 import RoomCanvas from '../components/RoomCanvas'
 import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
@@ -73,7 +74,10 @@ export default function Care() {
   const [selectedDecor, setSelectedDecor] = useState<string | null>(null)
   const [decorHistory, setDecorHistory] = useState<DecorItem[][]>([])
   const rememberRoom = () => setDecorHistory(history => [...history, structuredClone(state.room)])
-  const addRoomItem = (type: DecorType) => { rememberRoom(); addDecor(type) }
+  const addRoomItem = (type: DecorType) => {
+    rememberRoom()
+    setSelectedDecor(addDecor(type))
+  }
   const showBlockedPlacement = () => toast('That spot overlaps another item. Try a little more space.')
   const moveRoomItem = (id: string, x: number, y: number) => {
     const item = state.room.find(item => item.id === id)
@@ -94,6 +98,11 @@ export default function Care() {
       if (target) target.quarterTurns = (((target.quarterTurns ?? 0) + 1) % 4) || undefined
       return current
     })
+  }
+  const nudgeRoomItem = (id: string, dx: number, dy: number) => {
+    const item = state.room.find(candidate => candidate.id === id)
+    if (!item) return
+    moveRoomItem(id, item.x + dx * 2, item.y + dy * 2)
   }
   const undoDecor = () => {
     const previous = decorHistory.at(-1)
@@ -129,6 +138,29 @@ export default function Care() {
     { key: 'social', label: 'Share one social moment', done: state.onboarding.social },
   ] as const
   const onboardingDone = onboardingSteps.filter(step => step.done).length
+  const nextOnboardingIndex = onboardingSteps.findIndex(step => !step.done)
+  const nextOnboardingStep = nextOnboardingIndex >= 0 ? onboardingSteps[nextOnboardingIndex] : null
+  const onboardingStepNode = (step: (typeof onboardingSteps)[number], index: number) => {
+    const content = (
+      <>
+        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${step.done ? 'bg-sage text-white' : 'bg-secondary text-muted-foreground'}`}>
+          {step.done ? <Check size={14} /> : index + 1}
+        </span>
+        <span className="min-w-0 flex-1 text-[11.5px] font-semibold">{step.label}</span>
+        {!step.done && <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" />}
+      </>
+    )
+    return step.key === 'fed' ? (
+      <button key={step.key} type="button" disabled={step.done || sleeping || !!eating} onClick={() => setFoodOpen(true)}
+        className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400 disabled:opacity-60'}`}>
+        {content}
+      </button>
+    ) : (
+      <Link key={step.key} to="/world" className={`flex min-h-[64px] items-center gap-2 rounded-2xl border px-2.5 text-left transition md:min-h-[54px] md:gap-3 md:px-3 ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400'}`}>
+        {content}
+      </Link>
+    )
+  }
 
   return (
     <div className="space-y-8">
@@ -160,28 +192,18 @@ export default function Care() {
             </div>
             <span className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{onboardingDone}/4 complete</span>
           </div>
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
-            {onboardingSteps.map((step, index) => {
-              const content = (
-                <>
-                  <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${step.done ? 'bg-sage text-white' : 'bg-secondary text-muted-foreground'}`}>
-                    {step.done ? <Check size={14} /> : index + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 text-[11.5px] font-semibold">{step.label}</span>
-                  {!step.done && <ArrowUpRight size={14} className="shrink-0 text-muted-foreground" />}
-                </>
-              )
-              return step.key === 'fed' ? (
-                <button key={step.key} type="button" disabled={step.done || sleeping || !!eating} onClick={() => setFoodOpen(true)}
-                  className={`flex min-h-[54px] items-center gap-3 rounded-2xl border px-3 text-left transition ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400 disabled:opacity-60'}`}>
-                  {content}
-                </button>
-              ) : (
-                <Link key={step.key} to="/world" className={`flex min-h-[54px] items-center gap-3 rounded-2xl border px-3 text-left transition ${step.done ? 'border-sage/30 bg-sage-soft/35' : 'border-border bg-card hover:border-neutral-400'}`}>
-                  {content}
-                </Link>
-              )
-            })}
+          <div className="mt-4 md:hidden">
+            <p className="mb-2 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Next step</p>
+            {nextOnboardingStep && onboardingStepNode(nextOnboardingStep, nextOnboardingIndex)}
+            <details className="mt-3 rounded-2xl border border-border/70 bg-secondary/25 px-3 py-2">
+              <summary className="cursor-pointer list-none text-[10.5px] font-semibold text-muted-foreground">View all four steps</summary>
+              <div className="mt-2 grid gap-2">
+                {onboardingSteps.map((step, index) => onboardingStepNode(step, index))}
+              </div>
+            </details>
+          </div>
+          <div className="mt-4 hidden gap-2.5 md:grid md:grid-cols-4">
+            {onboardingSteps.map((step, index) => onboardingStepNode(step, index))}
           </div>
         </section>
       )}
@@ -225,6 +247,16 @@ export default function Care() {
               </div>
             </div>
             {/* decor catalog */}
+            {decorating && selectedItem && (
+              <div className="absolute bottom-[62px] left-1/2 z-30 flex w-max max-w-[94%] -translate-x-1/2 flex-col items-center gap-2 rounded-2xl border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur sm:flex-row">
+                <span className="text-[10px] font-semibold text-foreground">Adjust {selectedName}</span>
+                <NudgeControls
+                  label={selectedName}
+                  onMove={(dx, dy) => nudgeRoomItem(selectedItem.id, dx, dy)}
+                  onReset={() => moveRoomItem(selectedItem.id, 50, 50)}
+                />
+              </div>
+            )}
             {decorating && (
               <div className="absolute bottom-3 left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur">
                 {selectedItem && canRotateRoomDecor(selectedItem.type) && (
