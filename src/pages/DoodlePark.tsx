@@ -1,17 +1,31 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { useTranslation } from '../lib/i18n'
 import { Link } from 'react-router'
 import { usePet } from '../lib/store'
 import { createUuid } from '../lib/uuid'
-import { ANIMAL_LIMIT, POINT_LIMIT, STROKE_LIMIT, loadAnimals, saveAnimal } from '../lib/doodle-storage'
+import { ANIMAL_LIMIT, NAME_LIMIT, POINT_LIMIT, STROKE_LIMIT, loadAnimals, saveAnimal, setAnimalEaten } from '../lib/doodle-storage'
 import { HEIGHT, WIDTH, animatePoint, bounds, distance, headSideOf, movementFacing, recognize, trace, type Animal, type HeadSide, type Point, type Rig, type Stroke } from '../lib/doodle'
+import { LANDSCAPE_HEIGHT, LANDSCAPE_WIDTH, isPondWater, landscapeColors, landscapeFit, paintLandscape, paintLandscapeMotion } from '../lib/doodle-landscape'
+import { animalSpecies, createEcosystem, inParkPond, species, speciesLabel, stepEcosystem, suggestedSpecies, syncEcosystem, type ParkMeal, type Species } from '../lib/doodle-ecosystem'
+import './DoodlePark.css'
 
 const palette = ['#292623', '#9b492e', '#436878', '#44734d']
 type Joint = { bone: number; end: 'root' | 'tip' } | { spine: 0 | 1 | 2 }
 const pen = (points: number[][]): Stroke => ({ color: palette[0], points: points.map(([x, y]) => ({ x, y })) })
 const oval = (x: number, y: number, w: number, h: number) =>
   pen(Array.from({ length: 65 }, (_, i) => [x + w * Math.cos(i * Math.PI / 32), y + h * Math.sin(i * Math.PI / 32)]))
-const example = (kind: Rig['kind']): Stroke[] => kind === 'fish'
+const example = (kind: Species): Stroke[] => kind === 'duck'
+  ? [oval(316, 221, 105, 52), oval(237, 148, 40, 37), oval(225, 142, 4, 4),
+    pen([[203, 146], [158, 159], [203, 170]]), oval(329, 213, 44, 23),
+    pen([[276, 269], [273, 307], [251, 311]]), pen([[326, 269], [322, 312], [302, 316]])]
+  : kind === 'sheep'
+    ? [pen(Array.from({ length: 113 }, (_, i) => {
+      const angle = i * Math.PI / 56
+      const wave = 1 + Math.sin(angle * 14) * 0.06
+      return [338 + Math.cos(angle) * 113 * wave, 182 + Math.sin(angle) * 55 * wave]
+    })), oval(218, 174, 41, 34), oval(200, 165, 4, 4),
+    ...[260, 296, 360, 399].map(x => pen([[x, 229], [x + 2, 289]]))]
+  : kind === 'fish'
   ? [oval(298, 200, 126, 62), pen([[420, 201], [498, 148], [482, 199], [498, 250], [420, 201]]), oval(223, 186, 5, 5)]
   : [oval(331, 184, 116, 42), oval(203, 152, 36, 36),
     pen([[174, 135], [172, 94], [197, 116]]), pen([[211, 118], [239, 97], [233, 137]]),
@@ -28,51 +42,169 @@ function joints(rig: Rig): { key: Joint; point: Point }[] {
   ]
 }
 
-function Habitat({ animals, kind, still, label }: { animals: Animal[]; kind: Rig['kind']; still: boolean; label: string }) {
+function Habitat({ animals, still, quiet, onToggleQuiet, onMeal }: {
+  animals: Animal[]; still: boolean; quiet: boolean; onToggleQuiet: () => void; onMeal: (meal: ParkMeal) => boolean
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const backdrop = useRef<HTMLCanvasElement>(null)
+  const repaint = useRef<(() => void) | null>(null)
+  const ripple = useRef<{ x: number; y: number; time: number } | null>(null)
   const elapsed = useRef(0)
+  const [hour, setHour] = useState(7)
+  const [world] = useState(createEcosystem)
+  const tr = useTranslation()
+  const mood = landscapeColors(hour)
   useEffect(() => {
-    const ctx = canvas.current?.getContext('2d')
-    if (!ctx) return
-    const residents = animals.filter(animal => animal.rig.kind === kind).map(animal => ({
+    const overlay = canvas.current
+    const background = backdrop.current
+    const ctx = overlay?.getContext('2d')
+    const art = background?.getContext('2d')
+    if (!ctx || !overlay || !art || !background) return
+    const sheet = document.createElement('canvas')
+    sheet.width = LANDSCAPE_WIDTH
+    sheet.height = LANDSCAPE_HEIGHT
+    const sheetContext = sheet.getContext('2d')
+    if (!sheetContext) return
+    paintLandscape(sheetContext, hour)
+    const colors = landscapeColors(hour)
+    syncEcosystem(world, animals, elapsed.current)
+    const residents = animals.filter(animal => !animal.eaten).map(animal => ({
       ...animal, rig: { ...animal.rig, headSide: headSideOf(animal.strokes, animal.rig) }, box: bounds(animal.strokes),
     }))
     let frame = 0
-    let previousFrame = performance.now()
-    const render = (now: number) => {
-      if (!still) elapsed.current += Math.max(0, Math.min(50, now - previousFrame)) / 1000
-      previousFrame = now
+    const draw = () => {
       const t = elapsed.current
-      ctx.clearRect(0, 0, WIDTH, HEIGHT)
-      residents.forEach(({ strokes, rig, box }, index) => {
-        const scale = 100 / Math.max(1, box.width, box.height)
-        const phase = t * (0.4 + (index % 3) * 0.09) + index * 2
-        const fish = kind === 'fish'
-        const x = 320 + Math.sin(phase) * (fish ? 183 : 233)
-        const y = (fish ? 188 : 248) + (index % 3) * 34 + Math.cos(phase * 1.3) * (fish ? 26 : 5)
+      const width = overlay.clientWidth
+      const height = overlay.clientHeight
+      if (!width || !height) return
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.6)
+      const pixelsWide = Math.max(1, Math.round(width * pixelRatio))
+      const pixelsHigh = Math.max(1, Math.round(height * pixelRatio))
+      const fit = landscapeFit(width, height)
+      for (const layer of [overlay, background]) {
+        if (layer.width !== pixelsWide) layer.width = pixelsWide
+        if (layer.height !== pixelsHigh) layer.height = pixelsHigh
+      }
+      for (const layer of [ctx, art]) {
+        layer.resetTransform()
+        layer.clearRect(0, 0, pixelsWide, pixelsHigh)
+        layer.setTransform(pixelRatio * fit.scale, 0, 0, pixelRatio * fit.scale, pixelRatio * fit.left, pixelRatio * fit.top)
+      }
+      art.drawImage(sheet, 0, 0)
+      paintLandscapeMotion(art, t, colors, world.growingUntil, ripple.current, still)
+      const labels: { x: number; y: number; text: string }[] = []
+      for (const [index, { id, strokes, rig, box, name }] of residents.entries()) {
+        const resident = world.residents.get(id)
+        if (!resident) continue
+        const { x, y } = resident.position
+        const fish = resident.kind === 'fish'
+        const swimming = fish || (resident.kind === 'duck' && inParkPond(resident.position))
+        const size = fish ? 60 : resident.kind === 'duck' ? 65 : 77
+        const scale = size / Math.max(1, box.width, box.height)
+        const rise = (fish ? 0 : swimming ? 0.29 : 0.5) * box.height * scale
         ctx.save()
         ctx.translate(x, y)
-        if (!fish) {
+        if (!swimming) {
           ctx.fillStyle = '#34431c25'
           ctx.beginPath()
-          ctx.ellipse(0, 43, 39, 7, 0, 0, Math.PI * 2)
+          ctx.ellipse(0, 0, size * 0.39, size * 0.08, 0, 0, Math.PI * 2)
           ctx.fill()
         }
-        ctx.scale(movementFacing(rig.headSide, Math.cos(phase)) * scale, scale)
+        ctx.translate(0, -rise)
+        ctx.shadowColor = fish ? '#cce9dc' : '#fff5df'
+        ctx.shadowBlur = 2.6
+        if (fish) ctx.globalAlpha = 0.87
+        ctx.scale(movementFacing(rig.headSide, resident.facing) * scale, scale)
         ctx.translate(-(box.left + box.width / 2), -(box.top + box.height / 2))
-        trace(ctx, strokes, point => t === 0 ? point : animatePoint(point, rig, t + index))
+        trace(ctx, strokes, point => still ? point : animatePoint(point, rig, t + index), Math.max(3, 3.1 / scale))
         ctx.restore()
+        const title = name ?? tr(speciesLabel[resident.kind]) + ' ' + (index + 1)
+        labels.push({
+          x, y: y - rise - box.height * scale * 0.5 - 11,
+          text: t < resident.grazedUntil ? title + ' \u00b7 ' + tr('Eating') : title,
+        })
+      }
+      ctx.save()
+      const fontSize = Math.max(15, 10 / fit.scale)
+      ctx.font = '600 ' + fontSize + 'px system-ui, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const placed: { left: number; right: number; y: number }[] = []
+      labels.sort((a, b) => b.y - a.y).forEach(({ x, y, text }) => {
+        const width = Math.min(186, ctx.measureText(text).width) + 13
+        const left = Math.max(4, Math.min(LANDSCAPE_WIDTH - width - 4, x - width / 2))
+        const height = fontSize + 7
+        const anchorY = y
+        while (y > height && placed.some(label => left < label.right + 3 && left + width + 3 > label.left && Math.abs(label.y - y) < height + 2)) y -= height + 3
+        placed.push({ left, right: left + width, y })
+        if (anchorY - y > height) {
+          ctx.strokeStyle = '#fff7dfb8'
+          ctx.beginPath()
+          ctx.moveTo(left + width / 2, y + height / 2)
+          ctx.lineTo(x, anchorY + 3)
+          ctx.stroke()
+        }
+        ctx.fillStyle = '#fff8e9f2'
+        ctx.beginPath()
+        ctx.roundRect(left, y - height / 2, width, height, height / 2)
+        ctx.fill()
+        ctx.fillStyle = '#263e32'
+        ctx.fillText(text, left + width / 2, y, width - 10)
       })
-      if (!still && residents.length) frame = requestAnimationFrame(render)
+      ctx.restore()
     }
-    render(performance.now())
-    return () => cancelAnimationFrame(frame)
-  }, [animals, kind, still])
-  const pond = kind === 'fish'
-  return <div className={`relative overflow-hidden rounded-2xl ${pond ? 'bg-[#d8e9d2]' : 'bg-gradient-to-b from-[#dcecec] via-[#edf0c9] to-[#a6bf79]'}`}>
-    <div aria-hidden="true" className={`absolute ${pond ? 'inset-x-[8%] inset-y-[13%] rounded-[45%] border-8 border-[#bee1d9] bg-gradient-to-br from-[#9bd5d3] to-[#77b8c4]' : 'inset-x-[-12%] bottom-[-30%] top-[37%] rounded-[50%] bg-[#c5d99c]'}`} />
-    <div aria-hidden="true" className={`absolute ${pond ? 'right-[20%] top-[28%] h-[4%] w-[18%] rounded-[50%] border-t-2 border-white/60' : 'left-[13%] top-[11%] h-[10%] w-[6%] rounded-full bg-[#fff6c9]'}`} />
-    <canvas ref={canvas} width={WIDTH} height={HEIGHT} role="img" aria-label={label} className="relative block h-auto w-full" />
+    repaint.current = draw
+    const observer = new ResizeObserver(draw)
+    observer.observe(background)
+    let previousFrame = performance.now()
+    const render = (now: number) => {
+      const dt = Math.max(0, Math.min(50, now - previousFrame)) / 1000
+      elapsed.current += dt
+      stepEcosystem(world, elapsed.current, dt, onMeal)
+      previousFrame = now
+      draw()
+      frame = requestAnimationFrame(render)
+    }
+    draw()
+    if (!still) frame = requestAnimationFrame(render)
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      repaint.current = null
+    }
+  }, [animals, hour, onMeal, still, tr, world])
+  const tapWater = (event: MouseEvent<HTMLCanvasElement>) => {
+    const ctx = event.currentTarget.getContext('2d')
+    if (!ctx) return
+    const rect = event.currentTarget.getBoundingClientRect()
+    const fit = landscapeFit(rect.width, rect.height)
+    const x = (event.clientX - rect.left - fit.left) / fit.scale
+    const y = (event.clientY - rect.top - fit.top) / fit.scale
+    if (isPondWater(ctx, x, y)) {
+      ripple.current = { x, y, time: elapsed.current }
+      repaint.current?.()
+    }
+  }
+  const clock = `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`
+  return <div className={`doodle-garden ${quiet ? 'doodle-garden--quiet' : ''}`} style={{ backgroundColor: mood('sky'), color: mood('ink') }}>
+    <div className="doodle-garden__stage">
+      <canvas ref={backdrop} aria-hidden="true" onClick={tapWater} className="doodle-garden__backdrop" />
+      <canvas ref={canvas} role="img" aria-label={tr('Meadow and pond')} className="doodle-garden__animals" />
+      <button type="button" className="doodle-garden__quiet" aria-pressed={quiet} onClick={onToggleQuiet}>
+        {quiet ? 'Show controls' : 'Quiet view'}
+      </button>
+    </div>
+    {!quiet && <div className="doodle-garden__controls">
+      <div className="doodle-garden__presets">
+        {[[7, 'Morning'], [18, 'Dusk'], [22, 'Night']].map(([value, title]) => <button
+          key={value} type="button" aria-pressed={hour === value} onClick={() => setHour(Number(value))}>{title}</button>)}
+      </div>
+      <label className="doodle-garden__time">
+        <input aria-label="Time of day" aria-valuetext={clock} type="range" min="7" max="22" step="0.25" value={hour}
+          onChange={event => setHour(Number(event.target.value))} />
+        <span aria-hidden="true">{clock}</span>
+      </label>
+    </div>}
   </div>
 }
 
@@ -84,10 +216,14 @@ export default function DoodlePark() {
   const [rig, setRig] = useState<Rig | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [animals, setAnimals] = useState(loadAnimals)
-  const [habitat, setHabitat] = useState<Rig['kind']>(() => animals.at(-1)?.rig.kind ?? 'walker')
+  const [kind, setKind] = useState<Species>('other')
+  const [name, setName] = useState('')
+  const [exampleKind, setExampleKind] = useState<Species | null>(null)
+  const [meal, setMeal] = useState<ParkMeal | null>(null)
   const [stage, setStage] = useState<'draw' | 'review' | 'habitat'>(() => animals.length ? 'habitat' : 'draw')
   const [saveError, setSaveError] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [quiet, setQuiet] = useState(false)
   const [reduced, setReduced] = useState(false)
   const drawing = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ pointer: number; stroke?: Point[]; joint?: Joint } | null>(null)
@@ -179,12 +315,16 @@ export default function DoodlePark() {
     if (drag.current?.pointer === event.pointerId) drag.current = null
   }
   const newDrawing = () => {
+    setName('')
+    setExampleKind(null)
     setStrokes([])
     setRig(null)
     setEditingId(null)
     setStage('draw')
   }
   const editAnimal = (animal: Animal) => {
+    setName(animal.name ?? '')
+    setKind(animalSpecies(animal))
     setStrokes(animal.strokes)
     setRig(animal.rig)
     setEditingId(animal.id)
@@ -193,12 +333,11 @@ export default function DoodlePark() {
   }
   const ready = rig && (rig.kind === 'fish' ? distance(rig.spine[0], rig.spine[2]) > 8 : rig.legs.length > 0 && rig.legs.every(leg => distance(leg.root, leg.tip) > 5))
   const release = () => {
-    if (!ready || !rig) return
+    if (!ready || !rig || !name.trim()) return
     setSaveError(false)
-    const animal = { id: editingId ?? createUuid(), rig: { ...rig, headSide: headSideOf(strokes, rig) }, strokes }
+    const animal: Animal = { id: editingId ?? createUuid(), rig: { ...rig, headSide: headSideOf(strokes, rig) }, strokes, name: name.trim(), species: kind }
     try {
       setAnimals(saveAnimal(animal, editingId !== null))
-      setHabitat(rig.kind)
       setEditingId(null)
       setStage('habitat')
     } catch {
@@ -206,7 +345,40 @@ export default function DoodlePark() {
     }
   }
 
-  return <div className="mx-auto max-w-4xl space-y-5">
+  const onMeal = useCallback((event: ParkMeal) => {
+    if (event.prey) {
+      try {
+        setAnimals(setAnimalEaten(event.prey, true))
+      } catch {
+        setSaveError(true)
+        return false
+      }
+    }
+    setMeal(event)
+    return true
+  }, [])
+  const restore = (id: string) => {
+    try {
+      setAnimals(setAnimalEaten(id, false))
+      setMeal(null)
+      setSaveError(false)
+    } catch {
+      setSaveError(true)
+    }
+  }
+  const showExample = (kind: Species) => {
+    setExampleKind(kind)
+    setStrokes(example(kind))
+  }
+  const selectSpecies = (next: Species) => {
+    setKind(next)
+    const mode = next === 'fish' ? 'fish' : 'walker'
+    if (rig?.kind !== mode) setRig({ ...recognize(strokes, mode), headSide: rig?.headSide })
+  }
+  const eater = meal && animals.find(animal => animal.id === meal.eater)
+  const eaten = meal?.prey ? animals.find(animal => animal.id === meal.prey) : undefined
+  const title = (animal: Animal) => animal.name ?? tr(speciesLabel[animalSpecies(animal)])
+  return <div className={'mx-auto space-y-5 ' + (stage === 'habitat' ? 'max-w-6xl' : 'max-w-4xl')}>
     <Link className="text-sm text-muted-foreground underline underline-offset-4" to="/">{ tr("Back to my room")}</Link>
     <h1 className="font-display text-4xl md:text-5xl">{tr("Doodle Park")}</h1>
     <p className="text-sm text-muted-foreground">{tr("Your animals are saved in this browser.")}</p>
@@ -227,17 +399,25 @@ export default function DoodlePark() {
         </div>
         <div className="flex flex-wrap gap-2">
           {!strokes.length && <>
-            <button className="btn-ghost" onClick={() => setStrokes(example('walker'))}>{ tr("Try a cat example")}</button>
-            <button className="btn-ghost" onClick={() => setStrokes(example('fish'))}>{ tr("Try a fish example")}</button>
+            <button className="btn-ghost" onClick={() => showExample('other')}>{ tr("Try a cat example")}</button>
+            <button className="btn-ghost" onClick={() => showExample('fish')}>{ tr("Try a fish example")}</button>
+            <button className="btn-ghost" onClick={() => showExample('duck')}>{tr('Try a duck example')}</button>
+            <button className="btn-ghost" onClick={() => showExample('sheep')}>{tr('Try a sheep example')}</button>
           </>}
-          <button className="btn-ink" disabled={!canReview} onClick={() => { setRig(recognize(strokes, 'auto')); setStage('review') }}>{ tr("Detect skeleton")}</button>
-          {!!animals.length && <button className="btn-ghost" onClick={() => setStage('habitat')}>{'Visit habitat'}</button>}
+          <button className="btn-ink" disabled={!canReview} onClick={() => { const detected = recognize(strokes, exampleKind === 'fish' ? 'fish' : exampleKind ? 'walker' : 'auto')
+            setRig(detected)
+            setKind(exampleKind ?? suggestedSpecies(detected))
+            setStage('review') }}>{ tr("Detect skeleton")}</button>
+          <button className="btn-ghost" onClick={() => setStage('habitat')}>{tr('Visit habitat')}</button>
         </div>
       </> : rig && <>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-sm">{'Movement'}
-            <select className="rounded border p-2" value={rig.kind} onChange={event => setRig({ ...recognize(strokes, event.target.value as Rig['kind']), headSide: rig.headSide })}>
-              <option value="walker">{'Walk'}</option><option value="fish">{'Swim'}</option>
+          <label className="grid gap-1 text-sm">{tr('Animal name')}
+            <input className="rounded border bg-background p-2" value={name} maxLength={NAME_LIMIT} required onChange={event => setName(event.target.value)} />
+          </label>
+          <label className="grid gap-1 text-sm">{tr('Animal species')}
+            <select className="rounded border bg-background p-2" value={kind} onChange={event => selectSpecies(event.target.value as Species)}>
+              {species.map(item => <option key={item} value={item}>{tr(speciesLabel[item])}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-2 text-sm">{ tr("Head direction")}
@@ -265,32 +445,44 @@ export default function DoodlePark() {
         </details>
         <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={() => { setStage(editingId ? 'habitat' : 'draw'); setEditingId(null) }}>{editingId ? tr("Cancel") : 'Edit drawing'}</button>
-          <button className="btn-ink" disabled={!ready || (!editingId && animals.length >= ANIMAL_LIMIT)} onClick={release}>{editingId ? tr("Save changes") : rig.kind === 'fish' ? tr("Confirm and enter pond") : tr("Confirm and enter meadow")}</button>
+          <button className="btn-ink" disabled={!ready || !name.trim() || (!editingId && animals.length >= ANIMAL_LIMIT)} onClick={release}>{editingId ? tr("Save changes") : rig.kind === 'fish' ? tr("Confirm and enter pond") : tr("Confirm and enter meadow")}</button>
         </div>
         {!ready && <p className="text-sm text-muted-foreground">{'Add or separate the joints before confirming.'}</p>}
         {!editingId && animals.length >= ANIMAL_LIMIT && <p role="status" className="text-sm">This park has reached its {ANIMAL_LIMIT}-animal limit.</p>}
         {saveError && <p role="alert" className="text-sm">{'Could not save this animal. Try again.'}</p>}
       </>}
     </section> : <section className="card-soft space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap gap-2">
-        <button className="btn-ghost" aria-pressed={habitat === 'walker'} onClick={() => setHabitat('walker')}>{ tr("Meadow")}</button>
-        <button className="btn-ghost" aria-pressed={habitat === 'fish'} onClick={() => setHabitat('fish')}>{ tr("Pond")}</button>
+      {!quiet && <div className="flex flex-wrap gap-2">
         <button className="btn-ghost" aria-pressed={paused} disabled={reduced || state.motion} onClick={() => setPaused(value => !value)}>{paused ? 'Resume motion' : 'Pause motion'}</button>
         <button className="btn-ink ml-auto" onClick={newDrawing}>{ tr("Draw another animal")}</button>
-      </div>
-      <Habitat animals={animals} kind={habitat} still={paused || reduced || state.motion} label={habitat === 'fish' ? 'Fish pond' : 'Animal meadow'} />
-      <div className="flex flex-wrap gap-2">
-        {animals.filter(animal => animal.rig.kind === habitat).map((animal, index) => {
+      </div>}
+      <Habitat animals={animals} still={paused || reduced || state.motion} onMeal={onMeal}
+        quiet={quiet} onToggleQuiet={() => setQuiet(value => !value)} />
+      {!quiet && <div className="flex flex-wrap gap-2">
+        {animals.filter(animal => !animal.eaten).map(animal => {
           const box = bounds(animal.strokes)
           return <button key={animal.id} className="btn-ghost" onClick={() => editAnimal(animal)}>
             <svg aria-hidden="true" width="32" height="24" viewBox={`${box.left - 4} ${box.top - 4} ${box.width + 8} ${box.height + 8}`}>
               {animal.strokes.map(({ points, color }, i) => <polyline key={i} points={points.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke={color} strokeWidth="1.3" vectorEffect="non-scaling-stroke" />)}
             </svg>
-            {`Edit animal ${index + 1}`}
+            {title(animal)} <span className="text-xs opacity-70">{tr('Edit animal')}</span>
           </button>
         })}
-      </div>
-      {!animals.some(animal => animal.rig.kind === habitat) && <p className="text-sm text-muted-foreground">{'No animals in this habitat yet.'}</p>}
+      </div>}
+      {!quiet && <>
+        <p className="text-sm text-muted-foreground">{tr('Sheep and rabbits eat grass. Ducks eat fish. Foxes and wolves hunt on land.')}</p>
+        {eater && <p role="status" className="text-sm">{eaten
+          ? title(eater) + ' ' + tr('ate') + ' ' + title(eaten)
+          : title(eater) + ' ' + tr('grazed on grass')}</p>}
+        {animals.some(animal => animal.eaten) && <details className="rounded-xl border p-3 text-sm">
+          <summary>{tr('Eaten animals')}</summary>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {animals.filter(animal => animal.eaten).map(animal =>
+              <button key={animal.id} type="button" className="btn-ghost" onClick={() => restore(animal.id)}>{tr('Restore animal')} {title(animal)}</button>)}
+          </div>
+        </details>}
+        {saveError && <p role="alert" className="text-sm">{tr('Could not save park changes.')}</p>}
+      </>}
     </section>}
   </div>
 }
