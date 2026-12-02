@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { PetScene, type Mood } from '../three/pet'
+import { PetScene, type Mood, type PetGesture, type PetPreview } from '../three/pet'
 import type { AccessoryPos, PetCustom } from '../types/pet'
 
 interface Props {
@@ -9,6 +9,8 @@ interface Props {
   /** still: display only · pet: click to pet + drag to rotate · spin: drag to rotate · accessory: drag moves the accessory */
   mode?: 'still' | 'pet' | 'spin' | 'accessory'
   onPet?: () => void
+  onPetGesture?: (gesture: PetGesture, alternate: boolean) => void
+  preview?: { kind: PetPreview }
   onAccessoryMove?: (pos: AccessoryPos) => void
   cameraZoom?: number
   groundShadow?: boolean
@@ -18,7 +20,7 @@ interface Props {
 }
 
 /** A live 3D pet viewport. Rebuilds the model when its custom profile changes. */
-export default function PetCanvas({ custom, mood = 'happy', reduced = false, mode = 'pet', onPet, onAccessoryMove, cameraZoom = 1, groundShadow = true, onCameraZoomChange, className, label }: Props) {
+export default function PetCanvas({ custom, mood = 'happy', reduced = false, mode = 'pet', onPet, onPetGesture, preview, onAccessoryMove, cameraZoom = 1, groundShadow = true, onCameraZoomChange, className, label }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const scene = useRef<PetScene | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -67,6 +69,8 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   useEffect(() => { scene.current?.setReduced(reduced || systemReduced) }, [reduced, systemReduced])
   useEffect(() => { if (scene.current) scene.current.mode = mode }, [mode])
   useEffect(() => { if (scene.current) scene.current.onPet = onPet ?? null }, [onPet])
+  useEffect(() => { if (scene.current) scene.current.onPetGesture = onPetGesture ?? null }, [onPetGesture])
+  useEffect(() => { if (preview) scene.current?.previewFeedback(preview.kind) }, [preview])
   useEffect(() => { if (scene.current) scene.current.onAccessoryMove = onAccessoryMove ?? null }, [onAccessoryMove])
   useEffect(() => { scene.current?.setCameraZoom(cameraZoom) }, [cameraZoom])
 

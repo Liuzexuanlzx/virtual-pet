@@ -1,4 +1,6 @@
 import { createReadStream } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync } from 'node:fs'
 import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import path from "path"
 import react from "@vitejs/plugin-react"
@@ -132,7 +134,18 @@ function copySceneArchivePlugin(): Plugin {
 // cache-bust 5: refresh imported companions, dye zones and thumbnails
 export default defineConfig({
   base: './',
-  plugins: [serveSceneArchivePlugin(), copySceneArchivePlugin(), inspectAttr(), react()],
+  plugins: [serveSceneArchivePlugin(), copySceneArchivePlugin(), inspectAttr(), react(), {
+    name: 'virtual-pet-offline',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const worker = readFileSync(new URL('./offline-worker.js', import.meta.url), 'utf8')
+      const thumbs = readdirSync(new URL('./public/thumbs/', import.meta.url)).map(file => 'thumbs/' + file)
+      const files = [...new Set(['index.html', ...Object.keys(bundle), ...thumbs])]
+      const revision = createHash('sha256').update(worker + JSON.stringify(files)).digest('hex').slice(0, 16)
+      this.emitFile({ type: 'asset', fileName: 'offline.js',
+        source: `self.PET_CACHE = ${JSON.stringify('virtual-pet-offline-' + revision)}; self.PET_FILES = ${JSON.stringify(files)};\n${worker}` })
+    },
+  }],
   optimizeDeps: {
     entries: ['index.html'],
   },

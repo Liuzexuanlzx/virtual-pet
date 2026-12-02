@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Apple, ArrowUpRight, Bone, Check, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
+import { Apple, ArrowUpRight, Bone, Camera, Check, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import NudgeControls from '../components/NudgeControls'
 import RoomCanvas from '../components/RoomCanvas'
+import NamedPresets from '../components/NamedPresets'
+import { savePreset } from '../lib/presets'
+import { saveScenePhoto } from '../lib/photo'
+import { playSound } from '../lib/sound'
 import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
-import { DECOR_CATALOG, FOODS } from '../types/pet'
+import { recordRest, useCarePreferences, writeCarePreferences } from '../lib/care-preferences'
+import { DECOR_CATALOG, DEFAULT_ROOM, FOODS, RETENTION_KEEPSAKES } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { FLOOR_THEMES, WALL_COLORS } from '../three/desktopRoom'
+import { canRotateRoomDecor, isRoomDecorPositionFree } from '../three/room'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
 import { WORLD_ZONES } from '../world/worldData'
 import type { DecorItem, DecorType } from '../types/pet'
@@ -19,7 +25,19 @@ const FOOD_TINT = { fish: 'bg-mist-soft text-mist', apple: 'bg-clay-soft text-cl
 type Food = (typeof FOODS)[number]
 
 export default function Care() {
+  const tr = useTranslation()
   const { state, update, feed, addDecor, moveDecor, removeDecor } = usePet()
+  const preferences = useCarePreferences()
+  const roomFrame = useRef<HTMLDivElement>(null)
+  const [photoMode, setPhotoMode] = useState(false)
+  const [localHour, setLocalHour] = useState(() => new Date().getHours())
+  useEffect(() => {
+    const timer = window.setInterval(() => setLocalHour(new Date().getHours()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const roomLight = preferences.roomLight === 'auto'
+    ? (localHour < 6 || localHour >= 21 ? 'night' : localHour >= 17 ? 'dusk' : 'day')
+    : preferences.roomLight
   const wellbeing = derivePetWellbeing(state)
   const { discovered, nextZone, progress } = useWorldDiscovery()
   const [, refreshHunger] = useState(0)
@@ -28,9 +46,11 @@ export default function Care() {
     return () => window.clearInterval(timer)
   }, [])
   const hungry = isHungry(state.lastFedAt)
+  const keepsakes = RETENTION_KEEPSAKES.filter(item => state.retention.keepsakes.includes(item.id))
   const sleeping = state.sleeping
   const toggleRest = () => {
     if (feedingBusy.current) return
+    if (!sleeping) recordRest()
     setDecorating(false)
     setSelectedDecor(null)
     setHearts([])
@@ -53,6 +73,7 @@ export default function Care() {
   const startFeeding = (food: Food) => {
     if (feedingBusy.current || sleeping) return
     feedingBusy.current = true
+    playSound(preferences.interactionSounds, state.quiet, 'feed')
     const before = state.fullness
     setFoodOpen(false)
     setDecorating(false)
@@ -68,18 +89,36 @@ export default function Care() {
     }, 3000)
   }
   const [decorating, setDecorating] = useState(false)
+  const [showGuide, setShowGuide] = useState(false)
+  const [confirmRoomReset, setConfirmRoomReset] = useState(false)
   const [selectedDecor, setSelectedDecor] = useState<string | null>(null)
+  const [wallPreview, setWallPreview] = useState<{ id: string; wall: 'left' | 'back' } | null>(null)
   const [decorHistory, setDecorHistory] = useState<DecorItem[][]>([])
   const rememberRoom = () => setDecorHistory(history => [...history, structuredClone(state.room)])
   const addRoomItem = (type: DecorType) => {
     rememberRoom()
     setSelectedDecor(addDecor(type))
   }
+  const showBlockedPlacement = () => toast('That spot overlaps another item. Try a little more space.')
   const moveRoomItem = (id: string, x: number, y: number) => {
     const item = state.room.find(item => item.id === id)
-    if (!item || (item.x === Math.max(2, Math.min(92, x)) && item.y === Math.max(2, Math.min(92, y)))) return
+    const nextX = Math.max(2, Math.min(92, x))
+    const nextY = Math.max(2, Math.min(92, y))
+    if (!item || (item.x === nextX && item.y === nextY)) return
+    if (!isRoomDecorPositionFree(state.room, { ...item, x: nextX, y: nextY })) {
+      showBlockedPlacement()
+      return
+    }
     rememberRoom()
-    moveDecor(id, x, y)
+    moveDecor(id, nextX, nextY)
+  }
+  const rotateRoomItem = (item: DecorItem) => {
+    rememberRoom()
+    update(current => {
+      const target = current.room.find(decor => decor.id === item.id)
+      if (target) target.quarterTurns = (((target.quarterTurns ?? 0) + 1) % 4) || undefined
+      return current
+    })
   }
   const nudgeRoomItem = (id: string, dx: number, dy: number) => {
     const item = state.room.find(candidate => candidate.id === id)
@@ -94,16 +133,29 @@ export default function Care() {
     setSelectedDecor(null)
     toast('Last room change undone.')
   }
+  const resetRoom = () => {
+    rememberRoom()
+    update(s => { s.room = structuredClone(DEFAULT_ROOM); return s })
+    setDecorating(true)
+    setSelectedDecor(null)
+    setConfirmRoomReset(false)
+    toast('The original furniture layout has been restored.')
+  }
   const [hearts, setHearts] = useState<number[]>([])
   const full = state.fullness >= 80
 
   const petIt = () => {
+    playSound(preferences.interactionSounds, state.quiet, 'pet')
     setHearts(h => [...h, Date.now()])
     setTimeout(() => setHearts(h => h.slice(1)), 1200)
     toast(`${state.custom.name} is happy to see you.`)
   }
 
   const selectedItem = state.room.find(r => r.id === selectedDecor)
+  const previewWall = wallPreview && wallPreview.id === selectedDecor ? wallPreview : null
+  const displayRoom = previewWall
+    ? state.room.map(item => item.id === previewWall.id ? { ...item, wall: previewWall.wall } : item)
+    : state.room
   const selectedName = selectedItem ? DECOR_CATALOG.find(d => d.type === selectedItem.type)?.name ?? selectedItem.type : ''
   const onboardingSteps = [
     { key: 'fed', label: `Feed ${state.custom.name}`, done: state.onboarding.fed },
@@ -140,17 +192,34 @@ export default function Care() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="kicker mb-3">The everyday, a little softer</p>
-          <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">A little pause.<br />A little {state.custom.name}.</h1>
-          <p className="mt-3 text-[13.5px] text-muted-foreground">A small moment of care can make the day feel different.</p>
+          <p className="kicker mb-3">{tr("The everyday, a little softer")}</p>
+          <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">{tr("A little pause.")}<br />{tr("A little")} {state.custom.name}.</h1>
+          <p className="mt-3 text-[13.5px] text-muted-foreground">{tr("A small moment of care can make the day feel different.")}</p>
         </div>
-        <span className="hidden items-center gap-2 rounded-full border border-clay/30 bg-clay-soft px-4 py-2 text-[11px] text-clay sm:inline-flex">
-          <Sparkles size={13} /> {discovered.length}/{WORLD_ZONES.length} field notes · companion ready
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="hidden items-center gap-2 rounded-full border border-clay/30 bg-clay-soft px-4 py-2 text-[11px] text-clay sm:inline-flex">
+            <Sparkles size={13} /> {discovered.length}/{WORLD_ZONES.length} field notes · companion ready
+          </span>
+          {state.onboarding.completedAt && (
+            <button type="button" className="btn-ghost" aria-expanded={showGuide} aria-controls="first-session-guide" onClick={() => setShowGuide(open => !open)}>
+              {showGuide ? 'Hide starter guide' : 'Review starter guide'}
+            </button>
+          )}
+        </div>
       </div>
 
-      {!state.onboarding.completedAt && (
-        <section className="card-soft p-5 md:p-6" aria-labelledby="first-day-title" data-testid="first-session-guide">
+      <Link to="/doodle-park" className="card-soft flex items-center gap-4 p-5 transition hover:border-primary/40">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sage-soft text-sage"><Pencil size={19} aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1">
+          <strong className="block text-[15px]">{tr("Doodle Park")}</strong>
+          <span className="text-sm text-muted-foreground">{tr("Draw an animal and watch it walk or swim.")}</span>
+        </span>
+        <ArrowUpRight size={17} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+      </Link>
+      <Link to="/park-date" className="btn-ghost">{tr("Park activities")} <ArrowUpRight size={15} aria-hidden="true" /></Link>
+
+      {(!state.onboarding.completedAt || showGuide) && (
+        <section id="first-session-guide" className="card-soft p-5 md:p-6" aria-labelledby="first-day-title" data-testid="first-session-guide">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="kicker mb-2">A gentle first day</p>
@@ -179,12 +248,15 @@ export default function Care() {
         <div className="min-w-0 space-y-8">
         {/* ——— the room ——— */}
         <section className="card-soft relative self-start overflow-hidden" aria-label={`${state.custom.name}’s room`}>
-          <div className="relative h-[440px] bg-[#f4f1ea] md:h-[500px]">
-            <RoomCanvas custom={state.custom} room={state.room} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
+          <div ref={roomFrame} className="relative h-[440px] bg-[#f4f1ea] md:h-[500px]">
+            <RoomCanvas custom={state.custom} room={displayRoom} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
+              brightness={roomLight === 'night' ? 0.48 : roomLight === 'dusk' ? 0.76 : 1} lightweight={state.renderQuality === 'performance'}
               sleeping={sleeping} feeding={eating?.type} decorating={decorating} theme={state.roomTheme} wallColor={state.roomWallColor} floorTone={state.roomFloorTone} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor}
+              onDecorBlocked={showBlockedPlacement}
               className="absolute inset-0" label={`${state.custom.name}'s little room`} />
-            <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-[#25334d]/20 transition-opacity duration-700 motion-reduce:transition-none ${sleeping ? 'opacity-100' : 'opacity-0'}`} />
-            {hungry && !sleeping && !eating && <div role="status" className="absolute left-1/2 top-[38%] z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-2xl border border-clay/30 bg-card/95 px-4 py-2.5 text-[12px] text-foreground shadow-lg"><span aria-hidden="true" className="text-lg">🍽</span><span>{state.custom.name}: I’m hungry… Could you feed me?</span><button className="rounded-full bg-clay px-3 py-1 text-white" onClick={() => setFoodOpen(true)}>Feed</button></div>}
+            <div hidden={photoMode} aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-[#25334d]/20 transition-opacity duration-700 motion-reduce:transition-none ${sleeping ? 'opacity-100' : 'opacity-0'}`} />
+            {!photoMode && <>
+            {hungry && !sleeping && !eating && <div role="status" className="absolute left-1/2 top-[38%] z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-2xl border border-clay/30 bg-card/95 px-4 py-2.5 text-[12px] text-foreground shadow-lg"><span aria-hidden="true" className="text-lg">🍽</span><span>{state.custom.name}: I’m hungry… Could you feed me?</span><button className="rounded-full bg-clay px-3 py-1 text-white" onClick={() => setFoodOpen(true)}>{tr("Feed")}</button></div>}
             {sleeping && <div className="pointer-events-none absolute left-1/2 top-[42%] z-20 -translate-x-1/2 rounded-full bg-[#25334d]/65 px-3 py-1 text-sm tracking-[.3em] text-white">z z Z</div>}
             {sleeping && <button onClick={toggleRest} className="absolute bottom-7 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/40 bg-card/95 px-5 py-2.5 text-xs shadow-lg"><Sun size={14} /> Wake up {state.custom.name}</button>}
             {hearts.map(id => (
@@ -199,7 +271,7 @@ export default function Care() {
                 <p className={`mt-1 max-w-[200px] text-[11px] ${sleeping ? 'text-white/75' : 'text-muted-foreground'}`}>{sleeping ? 'Lights down. A little time to dream.' : hungry ? `A little tummy rumble. ${state.custom.name} is ready for a snack.` : decorating ? 'Drag pieces into place. Tap one to put it away.' : 'A sunlit corner, just for you.'}</p>
               </div>
               <div className="pointer-events-auto flex shrink-0 flex-col items-end gap-2">
-              <button disabled={!!eating || sleeping} onClick={() => { setDecorating(d => !d); setSelectedDecor(null); setDecorHistory([]) }}
+              <button disabled={!!eating || sleeping} onClick={() => { setDecorating(d => !d); setSelectedDecor(null); setDecorHistory([]); setWallPreview(null) }}
                 className={`pointer-events-auto flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-[11px] backdrop-blur transition-colors ${decorating ? 'border-clay bg-clay text-white' : 'border-border bg-card/80 text-muted-foreground hover:border-neutral-400 hover:text-foreground'}`}>
                 <Pencil size={11} /> {decorating ? 'Done' : 'Decorate'}
               </button>
@@ -225,10 +297,16 @@ export default function Care() {
             )}
             {decorating && (
               <div className="absolute bottom-3 left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-border bg-card/90 p-1.5 shadow-lg backdrop-blur">
+                {selectedItem && canRotateRoomDecor(selectedItem.type) && (
+                  <button type="button" onClick={() => rotateRoomItem(selectedItem)}
+                    className="shrink-0 rounded-full border border-border px-3 py-1.5 text-[11px] text-foreground hover:bg-secondary">
+                    Rotate 90°
+                  </button>
+                )}
                 {selectedItem && (
                   <button onClick={() => { rememberRoom(); removeDecor(selectedItem.id); setSelectedDecor(null) }}
                     className="flex shrink-0 items-center gap-1 rounded-full bg-clay px-3 py-1.5 text-[11px] text-white transition-colors hover:bg-[#b35f3c]">
-                    <X size={11} /> Put away the {selectedName.toLowerCase()}
+                    <X size={11} /> {tr("Put away the")} {selectedName.toLowerCase()}
                   </button>
                 )}
                 {DECOR_CATALOG.map(d => (
@@ -239,8 +317,56 @@ export default function Care() {
                 ))}
               </div>
             )}
+            </>}
+          </div>
+          <div className="flex flex-wrap gap-2 border-t p-3">
+            <button className="btn-ghost" onClick={() => {
+              setPhotoMode(!photoMode)
+              setDecorating(false)
+              setSelectedDecor(null)
+              setWallPreview(null)
+            }}><Camera size={15} /> {photoMode ? 'Exit room photo mode' : 'Room photo mode'}</button>
+            {photoMode && <button className="btn-ink" onClick={() => {
+              if (roomFrame.current) void saveScenePhoto(roomFrame.current, '#f4f1ea', 'room').catch(() => toast.error('The room frame is not ready to capture.'))
+            }}>{tr("Download PNG")}</button>}
           </div>
           <div role="status" aria-live="polite" className="sr-only">{sleeping ? `${state.custom.name} is sleeping. Use Wake up to wake your companion.` : eating ? `${state.custom.name} is eating ${eating.name.toLowerCase()}.` : ''}</div>
+          {decorating && <div className="grid gap-3 p-4">
+            <label className="flex flex-wrap items-center gap-2 text-sm">Select furniture
+              <select className="rounded border p-1" value={selectedItem?.id ?? ''} onChange={event => setSelectedDecor(event.target.value || null)}>
+                <option value="">Choose a piece</option>
+                {state.room.map((item, index) => <option key={item.id} value={item.id}>{DECOR_CATALOG.find(entry => entry.type === item.type)?.name ?? item.type} {index + 1}</option>)}
+              </select>
+            </label>
+            {selectedItem && <div className="flex flex-wrap gap-2" role="group" aria-label="Move selected furniture">
+              <button className="btn-ghost" onClick={() => moveRoomItem(selectedItem.id, selectedItem.x - 3, selectedItem.y)}>Move left</button>
+              <button className="btn-ghost" onClick={() => moveRoomItem(selectedItem.id, selectedItem.x + 3, selectedItem.y)}>Move right</button>
+              <button className="btn-ghost" onClick={() => moveRoomItem(selectedItem.id, selectedItem.x, selectedItem.y - 3)}>Move back</button>
+              <button className="btn-ghost" onClick={() => moveRoomItem(selectedItem.id, selectedItem.x, selectedItem.y + 3)}>Move forward</button>
+              <button className="btn-ghost" onClick={() => {
+                rememberRoom()
+                update(saved => ({
+                  ...saved, room: saved.room.map(item => item.id === selectedItem.id
+                    ? { ...item, rotation: (item.rotation ?? 0) >= 180 ? -165 : (item.rotation ?? 0) + 15 }
+                    : item),
+                }))
+              }}>Rotate furniture</button>
+              {['shelf', 'window', 'poster'].includes(selectedItem.type) && <button className="btn-ghost" onClick={() => {
+                setWallPreview({ id: selectedItem.id, wall: (previewWall?.wall ?? selectedItem.wall) === 'left' ? 'back' : 'left' })
+              }}>{tr("Preview wall snap")}</button>}
+              {previewWall && <>
+                <button className="btn-ink" onClick={() => {
+                  rememberRoom()
+                  update(saved => ({ ...saved, room: saved.room.map(item => item.id === previewWall.id ? { ...item, wall: previewWall.wall } : item) }))
+                  setWallPreview(null)
+                }}>Apply wall snap</button>
+                <button className="btn-ghost" onClick={() => setWallPreview(null)}>Cancel wall preview</button>
+              </>}
+            </div>}
+            <NamedPresets title={tr("Room layouts")} presets={state.layouts} value={state.room}
+              onSave={preset => update(saved => ({ ...saved, layouts: savePreset(saved.layouts, preset) }))}
+              onLoad={room => { rememberRoom(); setSelectedDecor(null); setWallPreview(null); update(saved => ({ ...saved, room })) }} />
+          </div>}
           <details className="group border-t border-border/60 bg-card/80" data-testid="room-style-panel">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-[11px] font-medium text-muted-foreground transition hover:text-foreground">
               <span className="flex items-center gap-2"><Sparkles size={13} /> Room studio · {state.roomTheme === 'studio' ? 'Desktop studio' : 'Cozy cottage'}</span>
@@ -248,6 +374,11 @@ export default function Care() {
             </summary>
             <div className="grid gap-3 px-5 pb-4 sm:grid-cols-[auto_1fr] sm:items-start">
               <div>
+                <label className="flex flex-wrap items-center gap-2 text-xs">{tr('Room lighting')}
+                  <select className="rounded border p-1" value={preferences.roomLight} onChange={event => writeCarePreferences({ roomLight: event.target.value as typeof preferences.roomLight })}>
+                    <option value="auto">{tr("Local time")}</option><option value="day">{tr("Day")}</option><option value="dusk">{tr("Dusk")}</option><option value="night">{tr("Night")}</option>
+                  </select>
+                </label>
                 <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Room theme</p>
                 <div className="mt-2 flex gap-2">
                   {(['cozy', 'studio'] as const).map(theme => (
@@ -257,6 +388,7 @@ export default function Care() {
                     </button>
                   ))}
                 </div>
+                <button type="button" className="btn-ghost mt-3" onClick={() => setConfirmRoomReset(true)}>Reset furniture layout</button>
               </div>
               {state.roomTheme === 'studio' && (
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -297,8 +429,8 @@ export default function Care() {
         {/* ——— moments ——— */}
         <div>
           <div className="mb-4 flex items-end justify-between">
-            <h2 className="font-display text-[24px] italic">Make a little moment.</h2>
-            <span className="text-[11px] text-muted-foreground">Something small, something good.</span>
+            <h2 className="font-display text-[24px] italic">{tr("Make a little moment.")}</h2>
+            <span className="text-[11px] text-muted-foreground">{tr("Something small, something good.")}</span>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
             {[
@@ -325,24 +457,36 @@ export default function Care() {
         {/* ——— wellbeing ——— */}
         <aside className="card-soft flex flex-col gap-5 p-6" aria-label="Companion wellbeing">
           <div className="flex items-center justify-between">
-            <h3 className="text-[13px] font-semibold tracking-wide">A little check-in</h3>
+            <h3 className="text-[13px] font-semibold tracking-wide">{tr("A little check-in")}</h3>
             <Sparkles size={15} className="text-butter" />
           </div>
           <div className="rounded-2xl bg-secondary/70 p-5">
             <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span>Fullness</span><span>{hungry ? 'Time for a snack' : full ? 'Comfortably full' : 'Ready for a snack'}</span>
+              <span>{tr("Fullness")}</span><span>{hungry ? 'Time for a snack' : full ? 'Comfortably full' : 'Ready for a snack'}</span>
             </div>
             <div className="font-display mt-2 text-[40px] leading-none">
               {state.fullness}<span className="ml-1 align-top text-[12px] text-muted-foreground">%</span>
             </div>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-300/60" role="progressbar" aria-label="Fullness" aria-valuenow={state.fullness} aria-valuemin={0} aria-valuemax={100}>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-300/60" role="progressbar" aria-label={tr("Fullness")} aria-valuenow={state.fullness} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded-full bg-gradient-to-r from-clay to-butter transition-all duration-500" style={{ width: `${state.fullness}%` }} />
             </div>
             <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">{full ? 'You can still try another food. Fullness tops out at 100%.' : 'A fish adds 60 points of fullness.'}</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Last fed {state.onboarding.fed ? new Date(state.lastFedAt).toLocaleString() : '—'}
+              {' · '}Last rested {preferences.lastRestAt ? new Date(preferences.lastRestAt).toLocaleString() : '—'}
+            </p>
           </div>
           <div className="flex items-center justify-between text-[12px]">
-            <span className="flex items-center gap-2 text-muted-foreground"><Bone size={14} /> Energy</span>
+            <span className="flex items-center gap-2 text-muted-foreground"><Bone size={14} /> {tr("Energy")}</span>
             <strong className="font-display text-[18px]">{state.energy}%</strong>
+          </div>
+          <div className="text-[11px] leading-relaxed text-muted-foreground" aria-live="polite">
+            {!sleeping && wellbeing.energy <= 30 && (
+              <p>{state.custom.name} is getting tired. A rest helps before running out of energy.</p>
+            )}
+            {!sleeping && wellbeing.fullness <= 30 && (
+              <p>{state.custom.name} is getting hungry. A snack will make active play easier.</p>
+            )}
           </div>
           <div className="h-px bg-border/70" />
           <p className="text-[11.5px] leading-relaxed text-muted-foreground">
@@ -411,6 +555,13 @@ export default function Care() {
                 )
               })}
             </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5" data-testid="retention-keepsakes" aria-label="Unlocked keepsakes">
+              {keepsakes.map(item => (
+                <span key={item.id} className="rounded-full border border-clay/25 bg-card/75 px-2 py-1 text-[9px] font-semibold text-clay" title={item.detail}>
+                  {item.label}
+                </span>
+              ))}
+            </div>
             <p className="mt-2.5 text-[10px] leading-relaxed text-muted-foreground">
               {state.retention.milestones.day7
                 ? 'A whole week of small hellos. The meadow remembers this.'
@@ -422,11 +573,22 @@ export default function Care() {
         </aside>
       </div>
 
+      <Dialog open={confirmRoomReset} onOpenChange={setConfirmRoomReset}>
+        <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
+          <DialogHeader><DialogTitle className="font-display text-[22px] italic">Reset the furniture layout?</DialogTitle></DialogHeader>
+          <DialogDescription>Restore the original furniture and positions. You can undo this from the room editor.</DialogDescription>
+          <div className="flex justify-end gap-2.5">
+            <button type="button" className="btn-ghost" onClick={() => setConfirmRoomReset(false)}>Keep layout</button>
+            <button type="button" className="btn-ink" onClick={resetRoom}>Reset layout</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       {/* ——— food dialog ——— */}
       <Dialog open={foodOpen} onOpenChange={setFoodOpen}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[440px]">
           <DialogHeader>
-            <DialogTitle className="font-display text-[24px] italic">A little something to eat.</DialogTitle>
+            <DialogTitle className="font-display text-[24px] italic">{tr("A little something to eat.")}</DialogTitle>
           </DialogHeader>
           <DialogDescription className="text-[12.5px] text-muted-foreground">Fullness is {state.fullness}%. Choose a food — food is free in this little world.</DialogDescription>
           <div className="mt-3 space-y-2.5">
@@ -438,8 +600,9 @@ export default function Care() {
                   onClick={() => startFeeding(f)}>
                   <span className={`grid h-12 w-12 place-items-center rounded-xl ${FOOD_TINT[f.type]}`}><Icon size={20} strokeWidth={1.6} /></span>
                   <span>
-                    <strong className="block text-[13.5px]">{f.name}</strong>
-                    <span className="text-[11.5px] text-muted-foreground">Fullness {state.fullness}% → {Math.min(100, state.fullness + f.gain)}%</span>
+                    <strong className="block text-[13.5px]">{preferences.foodNames[f.type] || f.name}</strong>
+                    {preferences.foodNames[f.type] && <span className="block text-[11px] text-muted-foreground">{f.name}</span>}
+                    <span className="text-[11.5px] text-muted-foreground">{tr("Fullness")} {state.fullness}% → {Math.min(100, state.fullness + f.gain)}%</span>
                   </span>
                   <em className="ml-auto rounded-full bg-primary px-3 py-1 text-[11px] not-italic text-primary-foreground">{state.fullness >= 100 ? 'Just for fun' : `+${Math.min(f.gain, 100 - state.fullness)}`}</em>
                 </button>
@@ -451,3 +614,4 @@ export default function Care() {
     </div>
   )
 }
+import { useTranslation } from '../lib/i18n'

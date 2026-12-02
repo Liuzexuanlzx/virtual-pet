@@ -5,8 +5,10 @@ import { createAuthService } from './auth-service.mjs'
 import { createAuthStore } from './auth-store.mjs'
 import { loadWorldCollisionAuthority } from './world-collision.mjs'
 import { normalizePlayerName, sanctionIsActive } from './moderation.mjs'
+import { createParkDateHandler } from './park-date.mjs'
 
 const collisionAuthority = loadWorldCollisionAuthority()
+const handleParkDate = createParkDateHandler()
 
 const authStore = await createAuthStore({
   dataDir: process.env.AUTH_DATA_DIR || 'server-data',
@@ -263,6 +265,7 @@ const httpServer = createServer((request, response) => {
 
 async function routeHttp(request, response) {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`)
+  if (url.pathname === '/api/park-date') return handleParkDate(request, response)
   if (await authService.handleHttp(request, response, url.pathname, url)) return
   if (url.pathname === '/health') {
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })

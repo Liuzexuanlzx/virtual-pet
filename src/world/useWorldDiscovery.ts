@@ -12,7 +12,7 @@ function readStoredZones(): string[] {
   if (typeof window === 'undefined') return EMPTY_ZONES
   let raw = ''
   try {
-    raw = localStorage.getItem(STORAGE_KEY) ?? ''
+    raw = profileStorage().getItem(STORAGE_KEY) ?? ''
   } catch {
     return EMPTY_ZONES
   }
@@ -46,7 +46,7 @@ export function recordZoneDiscovery(zoneId: string): boolean {
   const current = readStoredZones()
   if (current.includes(zoneId)) return false
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify([...current, zoneId]))
+    profileStorage().setItem(STORAGE_KEY, JSON.stringify([...current, zoneId]))
     window.dispatchEvent(new Event(CHANGE_EVENT))
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   } catch {
@@ -57,7 +57,7 @@ export function recordZoneDiscovery(zoneId: string): boolean {
 
 export function resetWorldDiscovery() {
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    profileStorage().removeItem(STORAGE_KEY)
     window.dispatchEvent(new Event(CHANGE_EVENT))
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   } catch {
@@ -79,3 +79,4 @@ export function useWorldDiscovery() {
   const progress = Math.round((discovered.length / WORLD_ZONES.length) * 100)
   return { discovered, discoveredIds: ids, nextZone, progress, record }
 }
+import { profileStorage } from '../lib/profile-storage'

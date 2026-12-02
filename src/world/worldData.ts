@@ -24,6 +24,9 @@ export interface PetWellbeing {
 export type WorldAction = 'idle' | 'walk' | 'run' | 'jump' | 'wave' | 'pet' | 'play' | 'fetch' | 'sleep' | 'sit' | 'dance' | 'cheer' | 'point' | 'throw' | 'trick'
 export type ChatChannel = 'nearby' | 'world' | 'system'
 export type InteractionAction = 'pet' | 'play' | 'wave'
+
+export const COMPANION_ACTIVITIES = ['Play ball', 'Sing together'] as const
+export type CompanionActivity = typeof COMPANION_ACTIVITIES[number]
 export type EmoteAction = 'wave' | 'cheer' | 'dance' | 'point' | 'throw' | 'trick'
 export type WorldViewMode = 'first' | 'third'
 
@@ -106,6 +109,7 @@ export interface InteractionEvent {
   targetId: string
   targetName: string
   action: InteractionAction
+  activity?: CompanionActivity
   duration: number
   ts: number
 }
