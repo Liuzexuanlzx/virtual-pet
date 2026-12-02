@@ -27,6 +27,8 @@ jobs:
       - run: npm run verify
       - name: Account, cloud-save, CSRF, and authenticated WebSocket smoke test
         run: npm run smoke:auth
+      - name: Moderation queue and enforcement smoke test
+        run: npm run smoke:moderation
 
   ui-smoke:
     name: Mobile and visual UI smoke
@@ -55,10 +57,40 @@ jobs:
             fi
           done
           CHROMIUM_SOFTWARE_WEBGL=1 WORLD_URL=http://127.0.0.1:3015/world npm run smoke:mobile
-          APP_URL=http://127.0.0.1:3015 npm run smoke:safety
-          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:coach
-          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:renderer
-          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:accessibility
+          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:loading
+          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:movement-feel
+          WORLD_URL=http://127.0.0.1:3015/world npm run smoke:session
+
+  ui-safety-smoke:
+    name: Safety, coach, renderer, and accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run safety, coach, renderer, and accessibility smokes
+        run: |
+          AUTH_REQUIRED_FOR_WORLD=false WORLD_SERVER_PORT=8797 VITE_DEV_PORT=3017 VITE_WORLD_SERVER_URL=ws://127.0.0.1:8797/world npm run dev:world > /tmp/ui-safety.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if curl --fail --silent http://127.0.0.1:8797/health >/dev/null && curl --fail --silent http://127.0.0.1:3017/ >/dev/null; then
+              break
+            fi
+            sleep 1
+            if [ "$attempt" -eq 45 ]; then
+              cat /tmp/ui-safety.log
+              exit 1
+            fi
+          done
+          APP_URL=http://127.0.0.1:3017 npm run smoke:safety
+          WORLD_URL=http://127.0.0.1:3017/world npm run smoke:coach
+          WORLD_URL=http://127.0.0.1:3017/world npm run smoke:renderer
+          WORLD_URL=http://127.0.0.1:3017/world npm run smoke:accessibility
 
   ui-lab-smoke:
     name: Visual labs and home controls
@@ -151,6 +183,7 @@ jobs:
               exit 1
             fi
           done
+          npm run smoke:movement
           WORLD_LOAD_CLIENTS=64 npm run smoke:load
       - name: Upload server log
         if: always()

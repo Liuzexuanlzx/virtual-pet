@@ -79,21 +79,22 @@ try {
   if (!(await jumpButton.isVisible())) throw new Error('The mobile Jump control is not visible.')
   const jumpsBefore = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump.count)
   await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
-  try {
-    await page.waitForFunction(before => {
-      const state = window.__virtualPetWorldScene?.debugState()
-      const player = state?.players.find(item => item.local)
-      return !!state && !!player && state.jump.count === before + 1 && player.position.y > 0.15
-    }, jumpsBefore, { timeout: testTimeout(3000) })
-  } finally {
-    await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
-  }
-  await page.waitForFunction(() => {
-    const state = window.__virtualPetWorldScene?.debugState()
-    const player = state?.players.find(item => item.local)
-    return !!state && !!player && state.jump.grounded && player.position.y < 0.02
-  }, null, { timeout: testTimeout(15000) })
-  const jumpState = await page.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+  const jumpStarted = await page.evaluate(() => {
+    const scene = window.__virtualPetWorldScene
+    scene.debugAdvanceMovement(3)
+    const state = scene.debugState()
+    const player = state.players.find(item => item.local)
+    return { jump: state.jump, player }
+  })
+  await jumpButton.evaluate(button => button.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2, pointerType: 'touch', isPrimary: true })))
+  const jumpLanded = await page.evaluate(() => {
+    const scene = window.__virtualPetWorldScene
+    scene.debugAdvanceMovement(140)
+    const state = scene.debugState()
+    const player = state.players.find(item => item.local)
+    return { jump: state.jump, player }
+  })
+  const jumpState = jumpLanded.jump
   if (hudScreenshotPath) await page.screenshot({ path: hudScreenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
 
   await page.getByTestId('world-mobile-tools-button').evaluate(button => button.click())
@@ -118,7 +119,7 @@ try {
       tools: rect('[data-testid="world-mobile-tools"]'),
       buttonSizes,
       toolCount,
-      transport: document.querySelector('[data-testid="world-transport"]')?.textContent || '',
+      transport: document.querySelector('.world-shell')?.getAttribute('data-transport') || document.querySelector('[data-testid="world-transport"]')?.textContent?.replace('World connection: ', '').trim() || '',
       quality: (() => {
         const state = window.__virtualPetWorldScene.debugState()
         return {
@@ -134,8 +135,8 @@ try {
   if (screenshotPath) await page.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })
 
   if (moved < 0.05) throw new Error(`The touch movement control did not move the player: ${JSON.stringify(movementState)}`)
-  if (jumpState.count !== jumpsBefore + 1 || jumpState.peak < 0.8 || !jumpState.grounded) {
-    throw new Error(`Mobile jump did not complete a full arc: ${JSON.stringify(jumpState)}`)
+  if (jumpStarted.jump.count !== jumpsBefore + 1 || jumpStarted.player.position.y <= 0.15 || jumpState.peak < 0.8 || !jumpState.grounded) {
+    throw new Error(`Mobile jump did not complete a full arc: ${JSON.stringify({ jumpsBefore, jumpStarted, jumpLanded })}`)
   }
   if (Math.abs(metrics.scroll[0] - metrics.viewport[0]) > 1) throw new Error(`Mobile page overflows horizontally: ${JSON.stringify(metrics.scroll)}`)
   if (!metrics.header || metrics.header.height > 112) throw new Error(`Mobile header is too tall: ${JSON.stringify(metrics.header)}`)

@@ -42,6 +42,9 @@ interface Props {
   reduced: boolean
   renderQuality: RenderQuality
   viewMode: WorldViewMode
+  initialPlayerPosition?: PeerPresence['player']['position']
+  initialPetPosition?: PeerPresence['pet']['position']
+  initialZoneId?: string
   remotePeers: PeerPresence[]
   blockedNames: string[]
   weather: WeatherMode
@@ -60,6 +63,9 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   reduced,
   renderQuality,
   viewMode,
+  initialPlayerPosition,
+  initialPetPosition,
+  initialZoneId,
   remotePeers,
   blockedNames,
   weather,
@@ -71,7 +77,9 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const sceneRef = useRef<WorldScene | null>(null)
-  const [unsupported, setUnsupported] = useState(false)
+  const [loadState, setLoadState] = useState<'starting' | 'running' | 'failed'>('starting')
+  const [failureReason, setFailureReason] = useState('')
+  const [attempt, setAttempt] = useState(0)
   const snapshotRef = useRef(onSnapshot)
   const selectRef = useRef(onSelect)
   const zoneRef = useRef(onZoneChange)
@@ -87,6 +95,10 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     let scene: WorldScene | null = null
     let observer: ResizeObserver | null = null
     let stopped = false
+    let startupTimer = 0
+    let handleContextLost: ((event: Event) => void) | null = null
+    setLoadState('starting')
+    setFailureReason('')
     const timer = window.setTimeout(() => {
       if (stopped) return
       try {
@@ -99,16 +111,39 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
           reduced,
           renderQuality,
           viewMode,
-          onSnapshot: snapshot => snapshotRef.current(snapshot),
+          initialPlayerPosition,
+          initialPetPosition,
+          initialZoneId,
+          onSnapshot: snapshot => {
+            setLoadState(current => current === 'starting' ? 'running' : current)
+            snapshotRef.current(snapshot)
+          },
           onSelect: entity => selectRef.current(entity),
           onZoneChange: zoneId => zoneRef.current(zoneId),
         })
       } catch (error) {
         console.warn('The 3D world could not start in this browser.', error)
-        if (!stopped) setUnsupported(true)
+        if (!stopped) {
+          setLoadState('failed')
+          setFailureReason('WebGL could not start. Enable hardware acceleration or try another browser.')
+        }
         return
       }
       sceneRef.current = scene
+      startupTimer = window.setTimeout(() => {
+        if (!stopped && scene && sceneRef.current === scene) {
+          setLoadState(current => current === 'starting' ? 'failed' : current)
+          setFailureReason('The meadow is taking longer than expected to open.')
+        }
+      }, 25_000)
+      handleContextLost = (event: Event) => {
+        event.preventDefault()
+        if (!stopped) {
+          setLoadState('failed')
+          setFailureReason('The 3D context was lost. Your browser may be low on memory.')
+        }
+      }
+      canvas.addEventListener('webglcontextlost', handleContextLost)
       scene.setBlockedNames(blockedNames)
       observer = new ResizeObserver(() => {
         const element = boxRef.current
@@ -121,13 +156,15 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     return () => {
       stopped = true
       window.clearTimeout(timer)
+      window.clearTimeout(startupTimer)
+      if (handleContextLost) canvas.removeEventListener('webglcontextlost', handleContextLost)
       observer?.disconnect()
       scene?.dispose()
       sceneRef.current = null
     }
     // The scene owns a single session. Player identity changes remount the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionId])
+  }, [sessionId, attempt])
 
   useEffect(() => { sceneRef.current?.setPetCustom(petCustom) }, [petCustom])
   useEffect(() => { sceneRef.current?.setPetWellbeing(petWellbeing) }, [petWellbeing])
@@ -167,11 +204,15 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
       className="h-full w-full cursor-crosshair touch-none select-none outline-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[-5px] focus-visible:outline-[#f0c57d]"
         data-testid="world-canvas"
       />
-      {unsupported && (
-        <div className="absolute inset-0 z-20 grid place-items-center bg-[#173d34] p-6 text-center text-white" role="alert">
+      {loadState === 'failed' && (
+        <div className="absolute inset-0 z-20 grid place-items-center bg-[#173d34] p-6 text-center text-white" role="alert" data-testid="world-load-failure">
           <div className="max-w-sm rounded-3xl border border-white/20 bg-white/10 p-6 backdrop-blur">
-            <p className="font-display text-2xl italic">This device could not start 3D.</p>
-            <p className="mt-3 text-sm leading-relaxed text-white/70">Enable WebGL or hardware acceleration, then reload. The Home screens remain available on browsers without 3D.</p>
+            <p className="font-display text-2xl italic">The meadow could not open.</p>
+            <p className="mt-3 text-sm leading-relaxed text-white/70">{failureReason || 'Enable WebGL or hardware acceleration, then try again.'}</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <button type="button" className="rounded-full bg-[#f0c57d] px-4 py-2 text-[11px] font-semibold text-[#173d34]" onClick={() => setAttempt(value => value + 1)}>Try again</button>
+              <a className="rounded-full border border-white/25 px-4 py-2 text-[11px] font-semibold text-white/80" href="/">Return Home</a>
+            </div>
           </div>
         </div>
       )}

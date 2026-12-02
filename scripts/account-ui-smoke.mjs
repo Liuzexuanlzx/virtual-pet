@@ -41,7 +41,7 @@ try {
     await page.getByLabel('Your meadow name').fill('Guest Check')
     await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
     await page.getByTestId('world-sign-in').waitFor({ state: 'visible', timeout: 30000 })
-    guestWorldBlocked = (await page.getByTestId('world-transport').textContent()) === 'auth-required'
+    guestWorldBlocked = (await page.locator('.world-shell').getAttribute('data-transport')) === 'auth-required'
     await page.goto(`${appUrl}/settings`, { waitUntil: 'networkidle' })
   }
   await signIn()
@@ -71,8 +71,8 @@ try {
   await page.goto(`${appUrl}/world`, { waitUntil: 'networkidle' })
   await page.getByLabel('Your meadow name').fill('Account Explorer')
   await page.getByRole('button', { name: /Enter the meadow/i }).click({ noWaitAfter: true })
-  await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent === 'websocket', null, { timeout: 30000 })
-  const authenticatedWorldTransport = await page.getByTestId('world-transport').textContent()
+  await page.waitForFunction(() => document.querySelector('.world-shell')?.getAttribute('data-transport') === 'websocket', null, { timeout: 30000 })
+  const authenticatedWorldTransport = await page.locator('.world-shell').getAttribute('data-transport')
   await page.goto(`${appUrl}/settings`, { waitUntil: 'networkidle' })
 
   await page.getByTestId('sign-out').click()

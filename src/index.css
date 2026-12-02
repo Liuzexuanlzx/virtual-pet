@@ -246,3 +246,21 @@
 [hidden] {
   display: none !important;
 }
+
+
+/* Color-safe cues: status remains legible without relying on hue alone. */
+[data-color-safe="true"] .map-player-marker {
+  border-radius: 1px;
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+[data-color-safe="true"] .map-pet-marker {
+  border-radius: 9999px;
+  box-shadow: 0 0 0 2px #5f452d;
+}
+
+[data-color-safe="true"] [aria-pressed="true"],
+[data-color-safe="true"] [aria-current="page"] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

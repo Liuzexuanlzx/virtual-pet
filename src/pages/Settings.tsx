@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Ban, Download, Gauge, Keyboard, Trash2, Upload } from 'lucide-react'
+import { Ban, Download, Gauge, Keyboard, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { readBlockedPlayers, removeBlockedPlayer, subscribeBlockedPlayers } from '../world/blockedPlayers'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import AccountPanel from '@/components/AccountPanel'
+import ReportHistory from '@/components/ReportHistory'
+import { useAuth } from '../lib/auth'
 
 export default function SettingsPage() {
   const { state, update, exportSave, importSave, deleteSave } = usePet()
+  const { user } = useAuth()
   const [confirm, setConfirm] = useState(false)
   const [blockedPlayers, setBlockedPlayers] = useState<string[]>(readBlockedPlayers)
   const importInput = useRef<HTMLInputElement>(null)
@@ -57,6 +60,21 @@ export default function SettingsPage() {
 
       <AccountPanel />
 
+      <ReportHistory />
+
+      {user?.moderator && (
+        <a href="/moderation" className="card-soft flex items-center justify-between gap-4 p-5 transition hover:border-neutral-400">
+          <span className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8efe5] text-[#31574b]"><ShieldCheck size={18} /></span>
+            <span>
+              <strong className="block text-[13px] text-foreground">Moderation console</strong>
+              <span className="mt-0.5 block text-[10.5px] text-muted-foreground">Review reports, record decisions and manage sanctions.</span>
+            </span>
+          </span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Open</span>
+        </a>
+      )}
+
       <section className="card-soft p-7" aria-labelledby="blocked-players-title" data-testid="blocked-players-settings">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4">
@@ -91,6 +109,7 @@ export default function SettingsPage() {
           {([
             ['quiet', 'Quiet mode', 'Mute world ambience, footsteps and interaction sounds while softening idle motion.'],
             ['motion', 'Reduce motion', 'Turn off breathing, tail and activity animations. Your device preference is also respected.'],
+            ['colorSafe', 'Color-safe cues', 'Adds shape, outline and label cues so status does not rely on color alone.'],
           ] as const).map(([key, title, sub]) => (
             <div key={key} className="mt-5 flex items-center justify-between gap-4 border-b border-border/60 pb-5 last:border-0">
               <span>

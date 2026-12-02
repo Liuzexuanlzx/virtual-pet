@@ -11,11 +11,14 @@ The project already has:
 - one lazy-loaded `/world` route with 27 zones and a roughly 168m playable meadow;
 - 16 deterministic resident player/pet pairs;
 - real Blender-generated skinned players and pets;
-- a Node.js WebSocket world server with 64-client cap, 42m/area interest management, proximity-validated interactions, target locks, rate limits, reconnect backoff and metrics;
+- a Node.js WebSocket world server with 64-client cap, 42m/area interest management, proximity-validated interactions, target locks, rate limits, static-collision authority, session takeover, reconnect backoff and metrics;
+- signed-in reports with a moderator queue, appeals, mute/kick/ban enforcement and audit retention;
+- A* navigation-grid routes, separation steering and raised bridge/dock/platform contact;
+- refresh continuity for identity, safe position, zone, view, waypoint, selection and active challenge;
 - a same-origin BroadcastChannel fallback;
 - exploration Field Notes, data-driven 27-zone map, seat interactions, chat, weather, shared fetch, photo mode and procedural audio;
 - static scene batching, distance culling, animation LOD, on-demand GLB loading and adaptive rendering;
-- passing `lint`, `build`, `validate:assets`, `smoke:world`, `smoke:ws` and 24-client `smoke:load`.
+- passing `verify`, `smoke:world`, `smoke:movement`, `smoke:moderation`, `smoke:session`, `smoke:movement-feel`, device emulation and a short soak harness check.
 
 This is a production-inspired course vertical slice, **not** a commercial MMO.
 
@@ -97,7 +100,7 @@ Acceptance:
 
 ## Priority 3 — Navigation and collision
 
-- Replace steering-only pet movement with a project-owned NavMesh or equivalent navigation graph.
+- Replace the current 1.5 m A* grid with authored polygon NavMesh data for slopes, stairs and furniture-aware routes.
 - Add:
   - walkable polygons;
   - obstacle carve-outs;
@@ -114,14 +117,13 @@ Acceptance:
 
 ## Priority 4 — Network authority
 
-Keep the existing WebSocket protocol but move these to server authority:
+Static movement and collision authority are implemented. The next network-authority increment is:
 
-- movement speed and collision resolution;
-- interaction range;
-- target lock;
-- activity participation;
+- replayable movement commands and moving-prop physics;
+- authoritative animation/hit validation;
+- activity participation tokens;
 - weather/activity versioning;
-- session resume token.
+- resumable session tokens bound to account identity.
 
 Extend the existing interest index:
 
@@ -137,7 +139,7 @@ Targets:
 - p95 presence fan-out under 5ms on the test machine;
 - no stale remote entity after 2 seconds;
 - reconnect within 5 seconds;
-- automated 10-minute soak test.
+- automated 30-minute soak test.
 
 ## Priority 5 — Persistence and social trust
 
@@ -177,7 +179,7 @@ Extend the debug console with:
 ## Required engineering
 
 - Preserve `npm run lint`, `npm run build`, `npm run validate:assets`, `npm run smoke:world`, `npm run smoke:ws` and `npm run smoke:load`.
-- Add a 10-minute soak mode.
+- Retain three full 30-minute soak runs.
 - Add reconnect/resume test.
 - Update asset manifest with LOD paths, sockets, shape keys, UV sets and texture budgets.
 - Keep docs honest about what remains non-production.

@@ -55,7 +55,7 @@ try {
   }
   await page.waitForTimeout(2500)
   await page.waitForFunction(
-    () => document.querySelector('[data-testid="world-transport"]')?.textContent === 'websocket',
+    () => document.querySelector('.world-shell')?.getAttribute('data-transport') === 'websocket',
     null,
     { timeout: testTimeout(15000) },
   )
@@ -76,7 +76,7 @@ try {
       fps: scene.fps,
       frameTimeMs: scene.frameTimeMs,
       renderPixelRatio: scene.renderPixelRatio,
-      transport: document.querySelector('[data-testid="world-transport"]')?.textContent,
+      transport: document.querySelector('.world-shell')?.getAttribute('data-transport'),
     }
   })
   if (state.zoneId !== 'winter-hot-spring') throw new Error(`Winter Hot Spring was not entered: ${JSON.stringify(state)}`)

@@ -133,10 +133,10 @@ Two concurrent WebGL contexts reduce headless FPS further because they share sof
 
 ### Severity 3 — Product-Scale Work
 
-19. No authoritative movement or anti-cheat.
+19. Static movement authority exists, but dynamic-body anti-cheat and replay validation do not.
 20. No spatial hash, transparent sharding, or cross-process handoff.
 21. No accounts, cloud saves, or stable identity.
-22. No moderation console or report evidence storage.
+22. A moderation console exists; staffing, response-time commitments and real-device evidence remain open.
 23. No long-running soak test, crash recovery, or versioned live operations.
 24. No content-authoring tools or commercial operations requirements.
 

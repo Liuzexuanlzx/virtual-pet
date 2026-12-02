@@ -59,3 +59,41 @@ CREATE TABLE IF NOT EXISTS audit_log (
 );
 
 CREATE INDEX IF NOT EXISTS audit_log_created_idx ON audit_log (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS moderation_reports (
+  id uuid PRIMARY KEY,
+  reporter_user_id uuid REFERENCES app_users(id) ON DELETE SET NULL,
+  reporter_name text NOT NULL,
+  target_name text NOT NULL,
+  target_key text NOT NULL,
+  zone_id text NOT NULL DEFAULT '',
+  reason text NOT NULL,
+  status text NOT NULL DEFAULT 'open',
+  evidence jsonb NOT NULL DEFAULT '{}'::jsonb,
+  actions jsonb NOT NULL DEFAULT '[]'::jsonb,
+  appeal jsonb,
+  created_at timestamptz NOT NULL DEFAULT NOW(),
+  updated_at timestamptz NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS moderation_reports_status_created_idx ON moderation_reports (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS moderation_reports_reporter_idx ON moderation_reports (reporter_user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS moderation_reports_target_idx ON moderation_reports (target_key, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS moderation_sanctions (
+  id uuid PRIMARY KEY,
+  target_name text NOT NULL,
+  target_key text NOT NULL,
+  type text NOT NULL,
+  reason text NOT NULL,
+  report_id uuid REFERENCES moderation_reports(id) ON DELETE SET NULL,
+  created_by uuid REFERENCES app_users(id) ON DELETE SET NULL,
+  expires_at timestamptz,
+  revoked_at timestamptz,
+  revoked_by uuid REFERENCES app_users(id) ON DELETE SET NULL,
+  revoke_note text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS moderation_sanctions_target_idx ON moderation_sanctions (target_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS moderation_sanctions_active_idx ON moderation_sanctions (revoked_at, expires_at);

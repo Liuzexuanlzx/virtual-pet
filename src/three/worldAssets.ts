@@ -433,6 +433,7 @@ export async function loadAnimatedPlayer(id: string, shirtColor: string, accentC
     PlayerAccent: accentColor,
   })
   root.scale.setScalar(0.96)
+  root.userData.baseScale = root.scale.clone()
   const rig = new AnimatedWorldRig(root, gltf.animations)
   rig.alignToGround(0.03)
   return rig
@@ -450,6 +451,7 @@ export async function loadAnimatedPet(custom: PetCustom) {
     PetCollar: custom.accessory === 'None' ? mix(custom.color, '#f1d28a', 0.3) : accent,
   })
   root.scale.setScalar(0.82)
+  root.userData.baseScale = root.scale.clone()
   const rig = new AnimatedWorldRig(root, gltf.animations)
   rig.alignToGround(0.035)
   return rig

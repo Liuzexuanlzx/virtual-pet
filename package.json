@@ -8,6 +8,9 @@
     "dev:world": "node scripts/dev-all.mjs",
     "server:world": "node server/world-server.mjs",
     "db:migrate": "node scripts/migrate-auth-db.mjs",
+    "db:backup": "node scripts/db-backup.mjs",
+    "db:restore-drill": "node scripts/db-restore-drill.mjs",
+    "world:collision-map": "node scripts/export-world-collision-map.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
@@ -43,6 +46,10 @@
     "check:payload": "node scripts/check-payload-budget.mjs",
     "check:runtime": "node scripts/check-playable-runtime.mjs",
     "smoke:ws-policy": "node scripts/ws-policy-smoke.mjs",
+    "smoke:moderation": "node scripts/moderation-smoke.mjs",
+    "smoke:session": "node scripts/session-smoke.mjs",
+    "smoke:loading": "node scripts/loading-smoke.mjs",
+    "smoke:movement-feel": "node scripts/movement-feel-smoke.mjs",
     "verify": "npm run check:english && npm run lint && npm run check:data && npm run check:hunger && npm run check:hygiene && npm run check:compression && npm run build && npm run check:scenes && npm run check:runtime && npm run smoke:ws-policy && npm run validate:assets && npm run check:payload",
     "check:data": "node scripts/check-world-data.mjs",
     "dev:world:lan": "node scripts/dev-all.mjs --lan",
@@ -61,7 +68,9 @@
     "smoke:sakura": "node scripts/sakura-waterside-smoke.mjs",
     "smoke:renderer": "node scripts/renderer-policy-smoke.mjs",
     "smoke:coach": "node scripts/world-coach-smoke.mjs",
-    "smoke:accessibility": "node scripts/accessibility-smoke.mjs"
+    "smoke:accessibility": "node scripts/accessibility-smoke.mjs",
+    "acceptance:devices": "node scripts/device-acceptance.mjs",
+    "soak": "node scripts/soak.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

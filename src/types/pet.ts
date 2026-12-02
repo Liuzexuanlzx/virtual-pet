@@ -106,6 +106,7 @@ export interface AppState {
   desktop: boolean
   quiet: boolean
   motion: boolean
+  colorSafe: boolean
   onboarding: OnboardingState
   renderQuality: RenderQuality
 }

@@ -11,6 +11,7 @@ coverage/
 
 # local server data and logs
 server-data/
+backups/
 
 # local environment and logs
 .env

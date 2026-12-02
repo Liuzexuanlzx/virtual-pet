@@ -53,6 +53,8 @@ import { WorldAudio } from '../world/worldAudio'
 import { useWorldPresence } from '../world/useWorldPresence'
 import { addBlockedPlayer, readBlockedPlayers, subscribeBlockedPlayers } from '../world/blockedPlayers'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
+import { addSafetyHistory, updateSafetyHistory } from '../world/safetyHistory'
+import { readWorldSession, writeWorldSession } from '../world/worldSession'
 import { WORLD_COACH_STEPS, useWorldCoach, type WorldCoachStep } from '../world/worldCoach'
 import {
   BOT_PLAYERS,
@@ -187,20 +189,29 @@ export default function World() {
   const nav = useNavigate()
   const systemReducedMotion = useSystemReducedMotion()
   const { state, addMemory, update, completeOnboardingStep } = usePet()
-  const { user, csrfToken, getWsTicket, authRequiredForWorld } = useAuth()
+  const { user, csrfToken, getWsTicket, authRequiredForWorld, status: authStatus } = useAuth()
   const wellbeing = derivePetWellbeing(state)
   const { discovered, discoveredIds, nextZone, record: recordZone } = useWorldDiscovery()
   const { trail, advance: advanceTrail, restart: restartTrail } = useMeadowTrail()
   const coach = useWorldCoach()
-  const [guestSessionId] = useState(() => createUuid())
+  const [restoredSession] = useState(readWorldSession)
+  const [guestSessionId] = useState(() => restoredSession?.guestSessionId || createUuid())
   const sessionId = user ? `account-${user.id}` : guestSessionId
-  const [playerName, setPlayerName] = useState(() => localStorage.getItem(NAME_KEY) || 'Mia')
+  const [playerName, setPlayerName] = useState(() => restoredSession?.playerName || localStorage.getItem(NAME_KEY) || 'Mia')
   const [draftName, setDraftName] = useState(playerName)
-  const [entered, setEntered] = useState(false)
-  const [snapshot, setSnapshot] = useState<WorldSnapshot>({ ...EMPTY_SNAPSHOT, playerId: sessionId, petId: `pet-${sessionId}` })
+  const [manualEntered, setManualEntered] = useState(false)
+  const [snapshot, setSnapshot] = useState<WorldSnapshot>(() => restoredSession ? {
+    ...EMPTY_SNAPSHOT,
+    playerId: sessionId,
+    petId: `pet-${sessionId}`,
+    player: restoredSession.player,
+    pet: restoredSession.pet,
+    playerRotation: restoredSession.playerRotation,
+    zoneId: restoredSession.zoneId,
+  } : { ...EMPTY_SNAPSHOT, playerId: sessionId, petId: `pet-${sessionId}` })
   const [selected, setSelected] = useState<SelectedEntity | null>(null)
-  const [weather, setWeather] = useState<WeatherMode>('day')
-  const [viewMode, setViewMode] = useState<WorldViewMode>('first')
+  const [weather, setWeather] = useState<WeatherMode>(restoredSession?.weather ?? 'day')
+  const [viewMode, setViewMode] = useState<WorldViewMode>(restoredSession?.viewMode ?? 'first')
   const [emoteOpen, setEmoteOpen] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
@@ -210,11 +221,13 @@ export default function World() {
     createChatMessage('bot-aria', 'Aria', 'Pip says hello to everyone arriving at the plaza!', 'nearby', 'plaza'),
   ])
   const [messageText, setMessageText] = useState('')
-  const [activity, setActivity] = useState<WorldActivity>(INITIAL_ACTIVITY)
+  const [activity, setActivity] = useState<WorldActivity>(restoredSession?.activity ?? INITIAL_ACTIVITY)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const [blockedNames, setBlockedNames] = useState<string[]>(readBlockedPlayers)
   const [allowPetting, setAllowPetting] = useState(() => localStorage.getItem(PETTING_KEY) !== 'false')
-  const [waypointId, setWaypointId] = useState<string | null>(null)
+  const [waypointId, setWaypointId] = useState<string | null>(restoredSession?.waypointId ?? null)
+  const autoEntered = Boolean(restoredSession) && authStatus !== 'loading' && (!authRequiredForWorld || Boolean(user))
+  const entered = manualEntered || autoEntered
   const [debugOpen, setDebugOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [nearbyOpen, setNearbyOpen] = useState(false)
@@ -224,6 +237,10 @@ export default function World() {
   const worldRef = useRef<WorldCanvasHandle>(null)
   const snapshotRef = useRef(snapshot)
   const blockedRef = useRef(blockedNames)
+  const selectedIdRef = useRef<string | null>(null)
+  const weatherRef = useRef<WeatherMode>(weather)
+  const viewModeRef = useRef<WorldViewMode>(viewMode)
+  const waypointIdRef = useRef<string | null>(waypointId)
   const selectedPetId = `pet-${sessionId}`
   const lastChatSent = useRef(0)
   const lastMovementCorrection = useRef(0)
@@ -261,6 +278,98 @@ export default function World() {
   }, [blockedNames])
 
   useEffect(() => {
+    selectedIdRef.current = selected?.id ?? null
+  }, [selected?.id])
+
+  useEffect(() => {
+    weatherRef.current = weather
+  }, [weather])
+
+  useEffect(() => {
+    viewModeRef.current = viewMode
+  }, [viewMode])
+
+  useEffect(() => {
+    waypointIdRef.current = waypointId
+  }, [waypointId])
+
+  useEffect(() => {
+    if (!entered) return
+    const persist = () => {
+      const current = snapshotRef.current
+      writeWorldSession({
+        guestSessionId,
+        playerName,
+        player: current.player,
+        pet: current.pet,
+        playerRotation: current.playerRotation,
+        zoneId: current.zoneId,
+        viewMode: viewModeRef.current,
+        weather: weatherRef.current,
+        waypointId: waypointIdRef.current,
+        selectedId: selectedIdRef.current,
+        seatedSeatId: current.seatedSeat?.id ?? null,
+        activity: activityRef.current.active ? activityRef.current : null,
+      })
+    }
+    persist()
+    const timer = window.setInterval(persist, 500)
+    return () => window.clearInterval(timer)
+  }, [entered, guestSessionId, playerName])
+
+  useEffect(() => {
+    const seatId = restoredSession?.seatedSeatId
+    if (!entered || !seatId || snapshot.seatedSeat?.id === seatId) return
+    if (snapshot.nearbySeat?.id === seatId) worldRef.current?.toggleNearestSeat()
+  }, [entered, restoredSession?.seatedSeatId, snapshot.nearbySeat?.id, snapshot.seatedSeat?.id])
+
+  useEffect(() => {
+    if (!entered) return
+    const current = snapshotRef.current
+    const seatId = snapshot.seatedSeat?.id ?? null
+    writeWorldSession({
+      guestSessionId,
+      playerName,
+      player: current.player,
+      pet: current.pet,
+      playerRotation: current.playerRotation,
+      zoneId: current.zoneId,
+      viewMode: viewModeRef.current,
+      weather: weatherRef.current,
+      waypointId: waypointIdRef.current,
+      selectedId: selectedIdRef.current,
+      seatedSeatId: seatId,
+      activity: activityRef.current.active ? activityRef.current : null,
+    })
+  }, [entered, guestSessionId, playerName, snapshot.seatedSeat?.id])
+
+  useEffect(() => {
+    if (!entered) return
+    const current = snapshotRef.current
+    writeWorldSession({
+      guestSessionId,
+      playerName,
+      player: current.player,
+      pet: current.pet,
+      playerRotation: current.playerRotation,
+      zoneId: current.zoneId,
+      viewMode: viewModeRef.current,
+      weather: weatherRef.current,
+      waypointId: waypointIdRef.current,
+      selectedId: selectedIdRef.current,
+      seatedSeatId: current.seatedSeat?.id ?? null,
+      activity: activity.active ? activity : null,
+    })
+  }, [entered, guestSessionId, playerName, activity])
+
+  useEffect(() => {
+    const restoredId = restoredSession?.selectedId
+    if (!entered || selected || !restoredId) return
+    const entity = snapshot.entities.find(candidate => candidate.id === restoredId)
+    if (entity) worldRef.current?.selectEntity(entity.id)
+  }, [entered, restoredSession, selected, snapshot.entities, snapshot.player])
+
+  useEffect(() => {
     if (!entered) {
       presenceRef.current = null
       return
@@ -275,6 +384,7 @@ export default function World() {
         rotation: snapshot.playerRotation,
         zoneId: snapshot.zoneId,
         action: localPlayerEntity?.action ?? 'idle',
+        seatedSeatId: snapshot.seatedSeat?.id ?? null,
       },
       pet: {
         id: selectedPetId,
@@ -317,19 +427,35 @@ export default function World() {
         setMessages(current => [...current.slice(-49), systemMessage(`The world shifted to ${WEATHER_LABELS[nextWeather].toLowerCase()}.`)])
       },
       onActivity: nextActivity => {
-        setActivity(nextActivity)
+        setActivity(current => (
+          nextActivity.active || !current.active || nextActivity.endsAt >= current.endsAt
+            ? nextActivity
+            : current
+        ))
         if (nextActivity.active) toast(`${nextActivity.startedBy} started a shared fetch challenge.`)
       },
       onInteractionRejected: (reason, targetId) => {
         locks.current.delete(targetId)
         toast(reason || 'The world server rejected that interaction.')
       },
-      onMovementCorrection: (player, pet, zoneId) => {
+      onMovementCorrection: (player, pet, zoneId, reason) => {
         worldRef.current?.correctLocalPosition(player, pet, zoneId)
         if (Date.now() - lastMovementCorrection.current > 1800) {
           lastMovementCorrection.current = Date.now()
-          toast('The world server corrected an impossible movement.')
+          toast(reason === 'collision' ? 'The world server moved you clear of an obstacle.' : 'The world server corrected an impossible movement.')
         }
+      },
+      onModerationState: (sanctionType, reason) => {
+        const message = sanctionType === 'ban'
+          ? reason || 'This meadow name is temporarily banned.'
+          : reason || 'Chat is temporarily muted for this meadow name.'
+        setMessages(current => [...current.slice(-49), systemMessage(message)])
+        toast.error(message)
+      },
+      onModerationEnforced: (action, reason) => {
+        const message = reason || (action === 'ban' ? 'This meadow name is temporarily banned.' : 'A moderator removed you from the meadow.')
+        setMessages(current => [...current.slice(-49), systemMessage(message)])
+        toast.error(message)
       },
     },
     {
@@ -337,6 +463,11 @@ export default function World() {
       requiresAccount: authRequiredForWorld,
     },
   )
+
+  useEffect(() => {
+    if (!entered || !activityRef.current.active) return
+    sendActivity(activityRef.current)
+  }, [entered, sendActivity])
 
   const remotePeers = Object.values(peers)
   const visiblePeers = remotePeers.filter(peer => !blockedNames.includes(peer.player.name))
@@ -586,7 +717,7 @@ export default function World() {
     const debugWindow = window as typeof window & { __virtualPetWorldAudio?: WorldAudio }
     debugWindow.__virtualPetWorldAudio = audioRef.current
     audioRef.current.playCue('enter', state.custom.species)
-    setEntered(true)
+    setManualEntered(true)
     setNowTick(Date.now())
     setMessages(current => [...current, systemMessage(`${cleanName} entered the shared meadow.`)])
   }
@@ -770,18 +901,28 @@ export default function World() {
     if (selected?.ownerName === name || selected?.name === name) setSelected(null)
   }
 
-  async function reportPlayer(name: string) {
+  async function reportPlayer(name: string, targetSessionId?: string) {
     if (!name || name === playerName) return
+    const localReport = addSafetyHistory({
+      id: createUuid(),
+      serverReportId: null,
+      targetName: name,
+      zoneId: snapshot.zoneId,
+      reason: 'Player report from in-world selection',
+      status: 'local',
+    })
     if (!user || !csrfToken) {
       setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}. Sign in to submit an account-backed report for review.`)])
       toast('Report saved locally. Sign in to submit it for review.')
       return
     }
     try {
-      await submitPlayerReport({ targetName: name, zoneId: snapshot.zoneId, reason: 'Player report from in-world selection' }, csrfToken)
-      setMessages(current => [...current.slice(-49), systemMessage(`A report about ${name} was submitted for review.`)])
+      const result = await submitPlayerReport({ targetName: name, targetSessionId, zoneId: snapshot.zoneId, reason: localReport.reason }, csrfToken)
+      updateSafetyHistory(localReport.id, { serverReportId: result.reportId, status: 'submitted' })
+      setMessages(current => [...current.slice(-49), systemMessage(`A report about ${name} was submitted for review. Track its status in Settings.`)])
       toast('Report submitted for review.')
     } catch {
+      updateSafetyHistory(localReport.id, { status: 'failed' })
       setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}; the server report could not be submitted.`)])
       toast.error('Report saved locally, but the server report failed.')
     }
@@ -865,8 +1006,8 @@ export default function World() {
   }
 
   return (
-    <div className="world-shell relative h-dvh min-h-dvh overflow-hidden bg-[#bcd3c3] text-[#173b34] md:min-h-[620px]" data-transport={transport}>
-      <span className="sr-only" data-testid="world-transport">{transport}</span>
+    <div className="world-shell relative h-dvh min-h-dvh overflow-hidden bg-[#bcd3c3] text-[#173b34] md:min-h-[min(620px,100dvh)]" data-transport={transport} data-color-safe={state.colorSafe ? 'true' : undefined}>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="world-transport">World connection: {transport}</span>
       <WorldCanvas
         ref={worldRef}
         sessionId={sessionId}
@@ -877,6 +1018,9 @@ export default function World() {
         reduced={state.motion || state.quiet || systemReducedMotion}
         renderQuality={state.renderQuality}
         viewMode={viewMode}
+        initialPlayerPosition={restoredSession?.player ?? snapshot.player}
+        initialPetPosition={restoredSession?.pet ?? snapshot.pet}
+        initialZoneId={restoredSession?.zoneId ?? snapshot.zoneId}
         remotePeers={visiblePeers}
         blockedNames={blockedNames}
         weather={weather}
@@ -1113,7 +1257,7 @@ export default function World() {
               onViewMemories={() => nav('/memories')}
               onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is running back to your side.`) }}
               onBlock={() => blockPlayer(selected.ownerName ?? selected.name)}
-              onReport={() => reportPlayer(selected.ownerName ?? selected.name)}
+              onReport={() => reportPlayer(selected.ownerName ?? selected.name, selected.type === 'pet' ? selected.ownerId : selected.id)}
             />
           )}
 
@@ -1216,6 +1360,7 @@ export default function World() {
           snapshot={snapshot}
           weather={weather}
           onlineCount={onlineCount}
+          activity={activity}
           waypointId={waypointId}
           blockedNames={blockedNames}
           discoveredZoneIds={discoveredIds}
@@ -1528,7 +1673,7 @@ function SelectionPanel({
 
       {!ownPlayer && (
         <div className="mt-3 flex justify-end">
-          <button className="inline-flex items-center gap-1.5 text-[9.5px] text-[#879087] hover:text-[#b06b58]" onClick={onReport}><Flag size={11} /> Report locally</button>
+          <button className="inline-flex items-center gap-1.5 text-[9.5px] text-[#879087] hover:text-[#b06b58]" onClick={onReport}><Flag size={11} /> Report</button>
         </div>
       )}
     </aside>

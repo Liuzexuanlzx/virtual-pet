@@ -1,0 +1,4733 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-01T09:19:23.721Z",
+  "bounds": 84,
+  "zones": [
+    {
+      "id": "plaza",
+      "name": "Welcome Plaza",
+      "center": {
+        "x": 0,
+        "y": 0,
+        "z": 6
+      },
+      "radius": 6.6
+    },
+    {
+      "id": "meadow",
+      "name": "Sunny Meadow",
+      "center": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "radius": 6.4
+    },
+    {
+      "id": "play",
+      "name": "Play Garden",
+      "center": {
+        "x": -11,
+        "y": 0,
+        "z": -2
+      },
+      "radius": 5.2
+    },
+    {
+      "id": "rest",
+      "name": "Quiet Rest",
+      "center": {
+        "x": 11,
+        "y": 0,
+        "z": -3
+      },
+      "radius": 5.2
+    },
+    {
+      "id": "water",
+      "name": "Ripple Pond",
+      "center": {
+        "x": 0,
+        "y": 0,
+        "z": -13
+      },
+      "radius": 6.2
+    },
+    {
+      "id": "stage",
+      "name": "Little Stage",
+      "center": {
+        "x": 0,
+        "y": 0,
+        "z": 11
+      },
+      "radius": 5.5
+    },
+    {
+      "id": "photo",
+      "name": "Memory Corner",
+      "center": {
+        "x": 14,
+        "y": 0,
+        "z": 8
+      },
+      "radius": 4.7
+    },
+    {
+      "id": "woodland",
+      "name": "Whisper Grove",
+      "center": {
+        "x": -15,
+        "y": 0,
+        "z": 10
+      },
+      "radius": 6
+    },
+    {
+      "id": "wildflower",
+      "name": "Wildflower Rise",
+      "center": {
+        "x": -21,
+        "y": 0,
+        "z": 20
+      },
+      "radius": 6.4
+    },
+    {
+      "id": "orchard",
+      "name": "Sunset Orchard",
+      "center": {
+        "x": 21,
+        "y": 0,
+        "z": -17
+      },
+      "radius": 6.2
+    },
+    {
+      "id": "great-oak",
+      "name": "Great Oak",
+      "center": {
+        "x": 20,
+        "y": 0,
+        "z": 19
+      },
+      "radius": 6.3
+    },
+    {
+      "id": "willow-creek",
+      "name": "Willow Creek",
+      "center": {
+        "x": -21,
+        "y": 0,
+        "z": -18
+      },
+      "radius": 6.3
+    },
+    {
+      "id": "moon-lake",
+      "name": "Moon Lake",
+      "center": {
+        "x": 0,
+        "y": 0,
+        "z": -43
+      },
+      "radius": 9
+    },
+    {
+      "id": "sunset-hill",
+      "name": "Sunset Hill",
+      "center": {
+        "x": -38,
+        "y": 0,
+        "z": 36
+      },
+      "radius": 8.5
+    },
+    {
+      "id": "market-lane",
+      "name": "Market Lane",
+      "center": {
+        "x": 39,
+        "y": 0,
+        "z": 35
+      },
+      "radius": 8.5
+    },
+    {
+      "id": "moss-gate",
+      "name": "Moss Gate",
+      "center": {
+        "x": -38,
+        "y": 0,
+        "z": -36
+      },
+      "radius": 8.5
+    },
+    {
+      "id": "festival-green",
+      "name": "Festival Green",
+      "center": {
+        "x": 2,
+        "y": 0,
+        "z": 56
+      },
+      "radius": 9.5
+    },
+    {
+      "id": "lavender-farm",
+      "name": "Lavender Farm",
+      "center": {
+        "x": -56,
+        "y": 0,
+        "z": 4
+      },
+      "radius": 9.5
+    },
+    {
+      "id": "sunrise-terrace",
+      "name": "Sunrise Terrace",
+      "center": {
+        "x": 56,
+        "y": 0,
+        "z": 8
+      },
+      "radius": 9.5
+    },
+    {
+      "id": "crystal-falls",
+      "name": "Crystal Falls",
+      "center": {
+        "x": 24,
+        "y": 0,
+        "z": -58
+      },
+      "radius": 10
+    },
+    {
+      "id": "starfall-ridge",
+      "name": "Starfall Ridge",
+      "center": {
+        "x": -68,
+        "y": 0,
+        "z": 65
+      },
+      "radius": 10
+    },
+    {
+      "id": "cedar-pass",
+      "name": "Cedar Pass",
+      "center": {
+        "x": 69,
+        "y": 0,
+        "z": -64
+      },
+      "radius": 10
+    },
+    {
+      "id": "jacaranda-station",
+      "name": "Jacaranda Station",
+      "center": {
+        "x": 64,
+        "y": 0,
+        "z": 36
+      },
+      "radius": 8.5
+    },
+    {
+      "id": "spring-art-studio",
+      "name": "Spring Art Studio",
+      "center": {
+        "x": -66,
+        "y": 0,
+        "z": 32
+      },
+      "radius": 8.8
+    },
+    {
+      "id": "autumn-maple-island",
+      "name": "Autumn Maple Island",
+      "center": {
+        "x": -66,
+        "y": 0,
+        "z": -24
+      },
+      "radius": 10.2
+    },
+    {
+      "id": "winter-hot-spring",
+      "name": "Winter Hot Spring",
+      "center": {
+        "x": -66,
+        "y": 0,
+        "z": -64
+      },
+      "radius": 10
+    },
+    {
+      "id": "sakura-waterside-room",
+      "name": "Sakura Waterside Room",
+      "center": {
+        "x": 64,
+        "y": 0,
+        "z": -28
+      },
+      "radius": 10.2
+    }
+  ],
+  "surfaces": [
+    {
+      "id": "willow-bridge",
+      "kind": "bridge",
+      "x": -21,
+      "z": -18,
+      "width": 2.12,
+      "depth": 4.55,
+      "rotation": 0.42,
+      "height": 0.23
+    },
+    {
+      "id": "jacaranda-platform",
+      "kind": "platform",
+      "x": 64,
+      "z": 36,
+      "width": 10.2,
+      "depth": 3.8,
+      "rotation": 0,
+      "height": 0.29
+    },
+    {
+      "id": "moon-lake-dock",
+      "kind": "dock",
+      "x": 0,
+      "z": -36.8,
+      "width": 2.75,
+      "depth": 4.65,
+      "rotation": 0,
+      "height": 0.22
+    },
+    {
+      "id": "market-pavilion-34.5",
+      "kind": "platform",
+      "x": 34.5,
+      "z": 38,
+      "width": 4.2,
+      "depth": 2.8,
+      "rotation": 0,
+      "height": 0.84
+    },
+    {
+      "id": "market-pavilion-39",
+      "kind": "platform",
+      "x": 39,
+      "z": 38,
+      "width": 4.2,
+      "depth": 2.8,
+      "rotation": 0,
+      "height": 0.84
+    },
+    {
+      "id": "market-pavilion-43.5",
+      "kind": "platform",
+      "x": 43.5,
+      "z": 38,
+      "width": 4.2,
+      "depth": 2.8,
+      "rotation": 0,
+      "height": 0.84
+    }
+  ],
+  "colliders": [
+    {
+      "x": 0,
+      "z": 0,
+      "radius": 2.72,
+      "cameraRadius": 2.72,
+      "height": 1.4,
+      "kind": "water"
+    },
+    {
+      "x": -8.5,
+      "z": 11.5,
+      "radius": 1.23,
+      "cameraRadius": 1.4,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": 8.2,
+      "z": 12.2,
+      "radius": 1.3800000000000001,
+      "cameraRadius": 1.55,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": -26.5,
+      "z": 29,
+      "radius": 1.4300000000000002,
+      "cameraRadius": 1.6,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": 27.5,
+      "z": 30,
+      "radius": 1.33,
+      "cameraRadius": 1.5,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": -46,
+      "z": -40,
+      "radius": 1.28,
+      "cameraRadius": 1.45,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": 45.5,
+      "z": -41,
+      "radius": 1.4300000000000002,
+      "cameraRadius": 1.6,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": 59,
+      "z": 19,
+      "radius": 1.3800000000000001,
+      "cameraRadius": 1.55,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": -59,
+      "z": 18.5,
+      "radius": 1.33,
+      "cameraRadius": 1.5,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": -7,
+      "z": -49,
+      "radius": 1.28,
+      "cameraRadius": 1.45,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": 13,
+      "z": -55,
+      "radius": 1.4300000000000002,
+      "cameraRadius": 1.6,
+      "height": 0.72,
+      "kind": "structure"
+    },
+    {
+      "x": -15,
+      "z": 34,
+      "radius": 1.6720000000000002,
+      "cameraRadius": 2.0240000000000005,
+      "height": 0.77,
+      "kind": "structure"
+    },
+    {
+      "x": 16,
+      "z": 35,
+      "radius": 1.8239999999999998,
+      "cameraRadius": 2.208,
+      "height": 0.83,
+      "kind": "structure"
+    },
+    {
+      "x": -35,
+      "z": -10,
+      "radius": 1.596,
+      "cameraRadius": 1.9320000000000002,
+      "height": 0.71,
+      "kind": "structure"
+    },
+    {
+      "x": 35,
+      "z": -9,
+      "radius": 1.7479999999999998,
+      "cameraRadius": 2.116,
+      "height": 0.79,
+      "kind": "structure"
+    },
+    {
+      "x": -44,
+      "z": 46,
+      "radius": 1.9760000000000002,
+      "cameraRadius": 2.3920000000000003,
+      "height": 0.87,
+      "kind": "structure"
+    },
+    {
+      "x": 44,
+      "z": 45,
+      "radius": 1.8239999999999998,
+      "cameraRadius": 2.208,
+      "height": 0.81,
+      "kind": "structure"
+    },
+    {
+      "x": -61,
+      "z": -14,
+      "radius": 1.6720000000000002,
+      "cameraRadius": 2.0240000000000005,
+      "height": 0.75,
+      "kind": "structure"
+    },
+    {
+      "x": 61,
+      "z": -13,
+      "radius": 1.9,
+      "cameraRadius": 2.3000000000000003,
+      "height": 0.85,
+      "kind": "structure"
+    },
+    {
+      "x": 9.6,
+      "z": -1.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 9.1,
+      "z": -1.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 8.6,
+      "z": -1.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 13.4,
+      "z": -1.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 12.9,
+      "z": -1.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 12.4,
+      "z": -1.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 0,
+      "z": -13,
+      "radius": 4.55,
+      "cameraRadius": 4.55,
+      "height": 1.4,
+      "kind": "water"
+    },
+    {
+      "x": -5.7,
+      "z": -13,
+      "radius": 0.44079999999999997,
+      "cameraRadius": 0.522,
+      "height": 0.9029999999999999,
+      "kind": "rock"
+    },
+    {
+      "x": 5.7,
+      "z": -13,
+      "radius": 0.41800000000000004,
+      "cameraRadius": 0.49500000000000005,
+      "height": 0.817,
+      "kind": "rock"
+    },
+    {
+      "x": -24.6,
+      "z": 19.9,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -24.6,
+      "z": 19.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -24.6,
+      "z": 18.9,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -17.4,
+      "z": 19.9,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -17.4,
+      "z": 20.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -17.4,
+      "z": 20.9,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.2,
+      "z": -20.5,
+      "radius": 0.28853001484477997,
+      "cameraRadius": 1.2325639766880296,
+      "height": 3.7236164855279936,
+      "kind": "tree"
+    },
+    {
+      "x": 23.4,
+      "z": -19.1,
+      "radius": 0.3449794344030263,
+      "cameraRadius": 1.3314205580574943,
+      "height": 4.056980898194597,
+      "kind": "tree"
+    },
+    {
+      "x": 17.5,
+      "z": -14.2,
+      "radius": 0.2104803994800021,
+      "cameraRadius": 1.2162949044182652,
+      "height": 3.3484378999676867,
+      "kind": "tree"
+    },
+    {
+      "x": 24.1,
+      "z": -14.8,
+      "radius": 0.296730097222932,
+      "cameraRadius": 1.0091882343590575,
+      "height": 3.8147418371771,
+      "kind": "tree"
+    },
+    {
+      "x": 17.409966711079377,
+      "z": -16.300665334602467,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 17.9,
+      "z": -16.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.39003328892062,
+      "z": -16.49933466539753,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 23.60996671107938,
+      "z": -17.59933466539753,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 24.1,
+      "z": -17.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 24.590033288920623,
+      "z": -17.40066533460247,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 20,
+      "z": 19,
+      "radius": 2.05,
+      "cameraRadius": 2.05,
+      "height": 4.6,
+      "kind": "tree"
+    },
+    {
+      "x": 24.6,
+      "z": 19.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 24.6,
+      "z": 19,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 24.6,
+      "z": 18.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 23.427585547978524,
+      "z": 22.10832065773285,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 23.72147817412476,
+      "z": 21.703812160545375,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 24.015370800270993,
+      "z": 21.2993036633579,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 20.94594991597718,
+      "z": 23.52936847214518,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 21.421478174124758,
+      "z": 23.374859974957705,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 21.897006432272335,
+      "z": 23.22035147777023,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.102993567727665,
+      "z": 23.220351477770233,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.578521825875242,
+      "z": 23.374859974957708,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 19.05405008402282,
+      "z": 23.529368472145183,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 15.984629199729005,
+      "z": 21.2993036633579,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 16.27852182587524,
+      "z": 21.703812160545375,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 16.572414452021476,
+      "z": 22.10832065773285,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 15.4,
+      "z": 18.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 15.4,
+      "z": 19,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 15.4,
+      "z": 19.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 16.572414452021476,
+      "z": 15.891679342267151,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 16.27852182587524,
+      "z": 16.296187839454625,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 15.984629199729005,
+      "z": 16.7006963366421,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 19.05405008402282,
+      "z": 14.470631527854822,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.578521825875242,
+      "z": 14.625140025042295,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.102993567727665,
+      "z": 14.779648522229769,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 21.897006432272335,
+      "z": 14.779648522229767,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 21.421478174124758,
+      "z": 14.625140025042294,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 20.94594991597718,
+      "z": 14.47063152785482,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 24.015370800270993,
+      "z": 16.7006963366421,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 23.72147817412476,
+      "z": 16.296187839454625,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 23.427585547978524,
+      "z": 15.891679342267151,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 19.57382039764679,
+      "z": 15.223974186192835,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.49535999999999997,
+      "kind": "rock"
+    },
+    {
+      "x": 21.836558083261423,
+      "z": 15.673281736183972,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.49535999999999997,
+      "kind": "rock"
+    },
+    {
+      "x": 23.42243265506212,
+      "z": 17.34865063612679,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.49535999999999997,
+      "kind": "rock"
+    },
+    {
+      "x": 23.746970357184264,
+      "z": 19.63262401344119,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.49535999999999997,
+      "kind": "rock"
+    },
+    {
+      "x": 22.69056288449964,
+      "z": 21.68344393728525,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.49535999999999997,
+      "kind": "rock"
+    },
+    {
+      "x": 20.64254899951982,
+      "z": 22.7452811354044,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.49535999999999997,
+      "kind": "rock"
+    },
+    {
+      "x": -27.8,
+      "z": -18.8,
+      "radius": 0.5788238673159322,
+      "cameraRadius": 2.795,
+      "height": 5.767001485682864,
+      "kind": "tree"
+    },
+    {
+      "x": -15.6,
+      "z": -20.7,
+      "radius": 0.5167293475833867,
+      "cameraRadius": 2.5799999999999996,
+      "height": 5.303417268260848,
+      "kind": "tree"
+    },
+    {
+      "x": -25.6,
+      "z": -12.5,
+      "radius": 0.378922337600136,
+      "cameraRadius": 2.15,
+      "height": 4.468569790234433,
+      "kind": "tree"
+    },
+    {
+      "x": -13.2,
+      "z": -17.7,
+      "radius": 0.4007741184570432,
+      "cameraRadius": 2.0425,
+      "height": 4.18410653120069,
+      "kind": "tree"
+    },
+    {
+      "x": -25.277668244562804,
+      "z": -20.652239896669332,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -24.8,
+      "z": -20.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -24.322331755437197,
+      "z": -20.94776010333067,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -17.060530497001444,
+      "z": -15.894709171154325,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -16.6,
+      "z": -15.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -16.13946950299856,
+      "z": -15.505290828845673,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 64,
+      "z": 40.45,
+      "radius": 3.5,
+      "cameraRadius": 4.1,
+      "height": 2.7,
+      "kind": "structure"
+    },
+    {
+      "x": 61,
+      "z": 34.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.5,
+      "z": 34.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60,
+      "z": 34.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 68,
+      "z": 34.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 67.5,
+      "z": 34.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 67,
+      "z": 34.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 64.5,
+      "z": 34.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 64,
+      "z": 34.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 63.5,
+      "z": 34.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 54.8,
+      "z": 38,
+      "radius": 0.35700000000000004,
+      "cameraRadius": 2.3100000000000005,
+      "height": 5.775,
+      "kind": "tree"
+    },
+    {
+      "x": 71.8,
+      "z": 32.4,
+      "radius": 0.37400000000000005,
+      "cameraRadius": 2.4200000000000004,
+      "height": 6.050000000000001,
+      "kind": "tree"
+    },
+    {
+      "x": 54.8,
+      "z": 43.8,
+      "radius": 0.323,
+      "cameraRadius": 2.09,
+      "height": 5.225,
+      "kind": "tree"
+    },
+    {
+      "x": 72.2,
+      "z": 42.1,
+      "radius": 0.34,
+      "cameraRadius": 2.2,
+      "height": 5.5,
+      "kind": "tree"
+    },
+    {
+      "x": 64,
+      "z": 36.6,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 56.7,
+      "z": 34,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -68.39999999999999,
+      "z": 33.35,
+      "radius": 2.35,
+      "cameraRadius": 2.5,
+      "height": 4.85,
+      "kind": "structure"
+    },
+    {
+      "x": -68.52,
+      "z": 30.72,
+      "radius": 2.45,
+      "cameraRadius": 2.7,
+      "height": 7.1,
+      "kind": "structure"
+    },
+    {
+      "x": -63.45,
+      "z": 35.4,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.45322,
+      "kind": "rock"
+    },
+    {
+      "x": -61,
+      "z": 37.099999999999994,
+      "radius": 0.2356,
+      "cameraRadius": 0.279,
+      "height": 0.41323,
+      "kind": "rock"
+    },
+    {
+      "x": -62.2,
+      "z": 36.3,
+      "radius": 1.92,
+      "cameraRadius": 2.02,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": -61.2,
+      "z": 29.8,
+      "radius": 0.68,
+      "cameraRadius": 0.76,
+      "height": 1.9,
+      "kind": "structure"
+    },
+    {
+      "x": -60.6,
+      "z": 33.3,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -60.1,
+      "z": 33.3,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -59.6,
+      "z": 33.3,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -62.6,
+      "z": 27.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -63.1,
+      "z": 27.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -63.6,
+      "z": 27.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -59.3,
+      "z": 32.5,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -65.7,
+      "z": 27.2,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -60.4,
+      "z": 27.2,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -71,
+      "z": 35.2,
+      "radius": 0.37400000000000005,
+      "cameraRadius": 2.4200000000000004,
+      "height": 6.050000000000001,
+      "kind": "tree"
+    },
+    {
+      "x": -58.7,
+      "z": 37.3,
+      "radius": 0.2992,
+      "cameraRadius": 1.9360000000000002,
+      "height": 4.84,
+      "kind": "tree"
+    },
+    {
+      "x": -60.43494075303592,
+      "z": -22.365951170319708,
+      "radius": 0.31920000000000004,
+      "cameraRadius": 0.37800000000000006,
+      "height": 0.5418,
+      "kind": "rock"
+    },
+    {
+      "x": -61.07025429760928,
+      "z": -20.831844809710198,
+      "radius": 0.38304,
+      "cameraRadius": 0.4536,
+      "height": 0.65016,
+      "kind": "rock"
+    },
+    {
+      "x": -62.241099387154065,
+      "z": -19.66199744320656,
+      "radius": 0.44688000000000005,
+      "cameraRadius": 0.5292000000000001,
+      "height": 0.75852,
+      "kind": "rock"
+    },
+    {
+      "x": -63.59059292458906,
+      "z": -18.724134426943795,
+      "radius": 0.25536000000000003,
+      "cameraRadius": 0.3024,
+      "height": 0.43344,
+      "kind": "rock"
+    },
+    {
+      "x": -65.16603504771855,
+      "z": -18.199646350577737,
+      "radius": 0.31920000000000004,
+      "cameraRadius": 0.37800000000000006,
+      "height": 0.5418,
+      "kind": "rock"
+    },
+    {
+      "x": -66.81688717168866,
+      "z": -18.318424923603445,
+      "radius": 0.38304,
+      "cameraRadius": 0.4536,
+      "height": 0.65016,
+      "kind": "rock"
+    },
+    {
+      "x": -68.40940707541094,
+      "z": -18.724134426943795,
+      "radius": 0.44688000000000005,
+      "cameraRadius": 0.5292000000000001,
+      "height": 0.75852,
+      "kind": "rock"
+    },
+    {
+      "x": -69.83748390091937,
+      "z": -19.571307494284046,
+      "radius": 0.25536000000000003,
+      "cameraRadius": 0.3024,
+      "height": 0.43344,
+      "kind": "rock"
+    },
+    {
+      "x": -70.82879527845098,
+      "z": -20.896721707804872,
+      "radius": 0.31920000000000004,
+      "cameraRadius": 0.37800000000000006,
+      "height": 0.5418,
+      "kind": "rock"
+    },
+    {
+      "x": -71.56505924696408,
+      "z": -22.365951170319708,
+      "radius": 0.38304,
+      "cameraRadius": 0.4536,
+      "height": 0.65016,
+      "kind": "rock"
+    },
+    {
+      "x": -71.86,
+      "z": -24,
+      "radius": 0.44688000000000005,
+      "cameraRadius": 0.5292000000000001,
+      "height": 0.75852,
+      "kind": "rock"
+    },
+    {
+      "x": -71.50748966854721,
+      "z": -25.617144876269805,
+      "radius": 0.25536000000000003,
+      "cameraRadius": 0.3024,
+      "height": 0.43344,
+      "kind": "rock"
+    },
+    {
+      "x": -70.87927049042085,
+      "z": -27.135716741242465,
+      "radius": 0.31920000000000004,
+      "cameraRadius": 0.37800000000000006,
+      "height": 0.5418,
+      "kind": "rock"
+    },
+    {
+      "x": -69.83748390091937,
+      "z": -28.42869250571595,
+      "radius": 0.38304,
+      "cameraRadius": 0.4536,
+      "height": 0.65016,
+      "kind": "rock"
+    },
+    {
+      "x": -68.38448217463083,
+      "z": -29.221287653334933,
+      "radius": 0.44688000000000005,
+      "cameraRadius": 0.5292000000000001,
+      "height": 0.75852,
+      "kind": "rock"
+    },
+    {
+      "x": -66.82542606198506,
+      "z": -29.74096436290941,
+      "radius": 0.25536000000000003,
+      "cameraRadius": 0.3024,
+      "height": 0.43344,
+      "kind": "rock"
+    },
+    {
+      "x": -65.16603504771855,
+      "z": -29.800353649422266,
+      "radius": 0.31920000000000004,
+      "cameraRadius": 0.37800000000000006,
+      "height": 0.5418,
+      "kind": "rock"
+    },
+    {
+      "x": -63.61551782536917,
+      "z": -29.221287653334933,
+      "radius": 0.38304,
+      "cameraRadius": 0.4536,
+      "height": 0.65016,
+      "kind": "rock"
+    },
+    {
+      "x": -62.20180774311734,
+      "z": -28.383347531254696,
+      "radius": 0.44688000000000005,
+      "cameraRadius": 0.5292000000000001,
+      "height": 0.75852,
+      "kind": "rock"
+    },
+    {
+      "x": -61.07025429760928,
+      "z": -27.168155190289806,
+      "radius": 0.25536000000000003,
+      "cameraRadius": 0.3024,
+      "height": 0.43344,
+      "kind": "rock"
+    },
+    {
+      "x": -60.492510331452785,
+      "z": -25.61714487626981,
+      "radius": 0.31920000000000004,
+      "cameraRadius": 0.37800000000000006,
+      "height": 0.5418,
+      "kind": "rock"
+    },
+    {
+      "x": -65.11,
+      "z": -25,
+      "radius": 0.12100000000000001,
+      "cameraRadius": 0.198,
+      "height": 2.75,
+      "kind": "structure"
+    },
+    {
+      "x": -66.155,
+      "z": -23.190006906090524,
+      "radius": 0.12100000000000001,
+      "cameraRadius": 0.198,
+      "height": 2.75,
+      "kind": "structure"
+    },
+    {
+      "x": -68.245,
+      "z": -23.190006906090524,
+      "radius": 0.12100000000000001,
+      "cameraRadius": 0.198,
+      "height": 2.75,
+      "kind": "structure"
+    },
+    {
+      "x": -69.29,
+      "z": -25,
+      "radius": 0.12100000000000001,
+      "cameraRadius": 0.198,
+      "height": 2.75,
+      "kind": "structure"
+    },
+    {
+      "x": -68.245,
+      "z": -26.809993093909476,
+      "radius": 0.12100000000000001,
+      "cameraRadius": 0.198,
+      "height": 2.75,
+      "kind": "structure"
+    },
+    {
+      "x": -66.155,
+      "z": -26.809993093909476,
+      "radius": 0.12100000000000001,
+      "cameraRadius": 0.198,
+      "height": 2.75,
+      "kind": "structure"
+    },
+    {
+      "x": -61.97,
+      "z": -21.6,
+      "radius": 0.077,
+      "cameraRadius": 0.126,
+      "height": 1.75,
+      "kind": "structure"
+    },
+    {
+      "x": -62.635,
+      "z": -20.448186212966696,
+      "radius": 0.077,
+      "cameraRadius": 0.126,
+      "height": 1.75,
+      "kind": "structure"
+    },
+    {
+      "x": -63.964999999999996,
+      "z": -20.448186212966696,
+      "radius": 0.077,
+      "cameraRadius": 0.126,
+      "height": 1.75,
+      "kind": "structure"
+    },
+    {
+      "x": -64.63,
+      "z": -21.6,
+      "radius": 0.077,
+      "cameraRadius": 0.126,
+      "height": 1.75,
+      "kind": "structure"
+    },
+    {
+      "x": -63.964999999999996,
+      "z": -22.751813787033303,
+      "radius": 0.077,
+      "cameraRadius": 0.126,
+      "height": 1.75,
+      "kind": "structure"
+    },
+    {
+      "x": -62.635,
+      "z": -22.751813787033306,
+      "radius": 0.077,
+      "cameraRadius": 0.126,
+      "height": 1.75,
+      "kind": "structure"
+    },
+    {
+      "x": -70.8,
+      "z": -26.4,
+      "radius": 0.3128,
+      "cameraRadius": 2.0240000000000005,
+      "height": 5.0600000000000005,
+      "kind": "tree"
+    },
+    {
+      "x": -69.8,
+      "z": -20.5,
+      "radius": 0.2924,
+      "cameraRadius": 1.8920000000000001,
+      "height": 4.7299999999999995,
+      "kind": "tree"
+    },
+    {
+      "x": -62,
+      "z": -21,
+      "radius": 0.24480000000000002,
+      "cameraRadius": 1.584,
+      "height": 3.96,
+      "kind": "tree"
+    },
+    {
+      "x": -62.1,
+      "z": -27.5,
+      "radius": 0.2516,
+      "cameraRadius": 1.6280000000000001,
+      "height": 4.07,
+      "kind": "tree"
+    },
+    {
+      "x": -66,
+      "z": -18.6,
+      "radius": 0.238,
+      "cameraRadius": 1.54,
+      "height": 3.8499999999999996,
+      "kind": "tree"
+    },
+    {
+      "x": -70.8,
+      "z": -23.5,
+      "radius": 0.2856,
+      "cameraRadius": 1.848,
+      "height": 4.62,
+      "kind": "tree"
+    },
+    {
+      "x": -61.2,
+      "z": -25.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -61.2,
+      "z": -25.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -61.2,
+      "z": -24.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -68.91488437297635,
+      "z": -26.881117648932747,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -69.3,
+      "z": -27.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -69.68511562702365,
+      "z": -27.51888235106725,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -60.9,
+      "z": -22,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -55.6,
+      "z": -21.8,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -58.960037962263996,
+      "z": -21.083952245378015,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -59.6642015542546,
+      "z": -19.76655482439063,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -60.611846327358506,
+      "z": -18.611846327358506,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -61.76655482439063,
+      "z": -17.664201554254603,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -63.083952245378015,
+      "z": -16.960037962263996,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -64.5134117462371,
+      "z": -16.526416163327383,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -66,
+      "z": -16.38,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -67.4865882537629,
+      "z": -16.526416163327383,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -68.91604775462199,
+      "z": -16.960037962263996,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -70.23344517560936,
+      "z": -17.664201554254603,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -71.3881536726415,
+      "z": -18.611846327358506,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -72.3357984457454,
+      "z": -19.76655482439063,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -73.039962037736,
+      "z": -21.083952245378015,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -73.47358383667262,
+      "z": -22.5134117462371,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -73.62,
+      "z": -24,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -73.47358383667262,
+      "z": -25.486588253762896,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -73.039962037736,
+      "z": -26.916047754621985,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -72.3357984457454,
+      "z": -28.23344517560937,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -71.3881536726415,
+      "z": -29.388153672641494,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -70.23344517560938,
+      "z": -30.335798445745397,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -68.91604775462199,
+      "z": -31.039962037736004,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -67.4865882537629,
+      "z": -31.473583836672617,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -66,
+      "z": -31.62,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -64.5134117462371,
+      "z": -31.473583836672617,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -63.083952245378015,
+      "z": -31.039962037736004,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -61.76655482439063,
+      "z": -30.335798445745397,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -60.611846327358506,
+      "z": -29.388153672641494,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -59.6642015542546,
+      "z": -28.23344517560937,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -58.960037962263996,
+      "z": -26.91604775462199,
+      "radius": 1.25,
+      "cameraRadius": 1.3,
+      "height": 0.2,
+      "kind": "water"
+    },
+    {
+      "x": -69.7,
+      "z": -64.4,
+      "radius": 2.25,
+      "cameraRadius": 2.5,
+      "height": 4.3,
+      "kind": "structure"
+    },
+    {
+      "x": -60.6728,
+      "z": -64.8,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -61.15545225181563,
+      "z": -63.53626170757118,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -62.419052251815636,
+      "z": -62.75522848996542,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -63.98094774818437,
+      "z": -62.75522848996542,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -65.24454774818437,
+      "z": -63.53626170757118,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -65.7272,
+      "z": -64.8,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -65.24454774818437,
+      "z": -66.06373829242881,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -63.98094774818437,
+      "z": -66.84477151003458,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -62.419052251815636,
+      "z": -66.84477151003458,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -61.15545225181564,
+      "z": -66.06373829242881,
+      "radius": 0.2584,
+      "cameraRadius": 0.30600000000000005,
+      "height": 0.5375,
+      "kind": "rock"
+    },
+    {
+      "x": -63.2,
+      "z": -64.8,
+      "radius": 2.42,
+      "cameraRadius": 2.55,
+      "height": 0.3,
+      "kind": "water"
+    },
+    {
+      "x": -59.4,
+      "z": -67.3,
+      "radius": 0.2788,
+      "cameraRadius": 1.804,
+      "height": 4.51,
+      "kind": "tree"
+    },
+    {
+      "x": -71.1,
+      "z": -67.7,
+      "radius": 0.38,
+      "cameraRadius": 1.8,
+      "height": 6.2,
+      "kind": "tree"
+    },
+    {
+      "x": -61.1,
+      "z": -69,
+      "radius": 0.2964,
+      "cameraRadius": 1.4040000000000001,
+      "height": 4.836,
+      "kind": "tree"
+    },
+    {
+      "x": -62.1,
+      "z": -61.3,
+      "radius": 0.378,
+      "cameraRadius": 0.45,
+      "height": 1.53,
+      "kind": "structure"
+    },
+    {
+      "x": -60.2,
+      "z": -66.3,
+      "radius": 0.336,
+      "cameraRadius": 0.4,
+      "height": 1.36,
+      "kind": "structure"
+    },
+    {
+      "x": -67.7,
+      "z": -67.7,
+      "radius": 0.378,
+      "cameraRadius": 0.45,
+      "height": 1.53,
+      "kind": "structure"
+    },
+    {
+      "x": -65.4,
+      "z": -61.2,
+      "radius": 0.3024,
+      "cameraRadius": 0.36,
+      "height": 1.224,
+      "kind": "structure"
+    },
+    {
+      "x": -61.2,
+      "z": -59.3,
+      "radius": 0.36,
+      "cameraRadius": 0.45,
+      "height": 1.35,
+      "kind": "structure"
+    },
+    {
+      "x": -61.5,
+      "z": -62,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -62,
+      "z": -62,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -62.5,
+      "z": -62,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -65.18445621085533,
+      "z": -67.87629802037274,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -64.7,
+      "z": -68,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -64.21554378914468,
+      "z": -68.12370197962726,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -60.5,
+      "z": -56.8,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 60.1,
+      "z": -31,
+      "radius": 0.2976,
+      "cameraRadius": 1.632,
+      "height": 4.896,
+      "kind": "tree"
+    },
+    {
+      "x": 67.9,
+      "z": -30.8,
+      "radius": 0.3224,
+      "cameraRadius": 1.768,
+      "height": 5.303999999999999,
+      "kind": "tree"
+    },
+    {
+      "x": 59.8,
+      "z": -22.2,
+      "radius": 0.24180000000000001,
+      "cameraRadius": 1.326,
+      "height": 3.9779999999999998,
+      "kind": "tree"
+    },
+    {
+      "x": 68.3,
+      "z": -22,
+      "radius": 0.26039999999999996,
+      "cameraRadius": 1.428,
+      "height": 4.284,
+      "kind": "tree"
+    },
+    {
+      "x": 64,
+      "z": -31.2,
+      "radius": 2.9,
+      "cameraRadius": 3.2,
+      "height": 4,
+      "kind": "structure"
+    },
+    {
+      "x": 60.5,
+      "z": -28.25,
+      "radius": 0.357,
+      "cameraRadius": 0.425,
+      "height": 1.4024999999999999,
+      "kind": "structure"
+    },
+    {
+      "x": 68,
+      "z": -27.2,
+      "radius": 0.3276,
+      "cameraRadius": 0.39,
+      "height": 1.287,
+      "kind": "structure"
+    },
+    {
+      "x": 57.5,
+      "z": -27.35,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 58.53846153846154,
+      "z": -23.781623615358157,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 59.57692307692308,
+      "z": -27.605597744624074,
+      "radius": 0.33440000000000003,
+      "cameraRadius": 0.396,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 60.61538461538461,
+      "z": -24.014717462032436,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 61.65384615384615,
+      "z": -27.80264112624151,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 66.84615384615384,
+      "z": -24.102641126241508,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 68.92307692307692,
+      "z": -23.90559774462407,
+      "radius": 0.33440000000000003,
+      "cameraRadius": 0.396,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 69.96153846153847,
+      "z": -27.48162361535816,
+      "radius": 0.2432,
+      "cameraRadius": 0.28800000000000003,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 71,
+      "z": -23.65,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.516,
+      "kind": "rock"
+    },
+    {
+      "x": 60.7,
+      "z": -22.1,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.2,
+      "z": -22.1,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 59.7,
+      "z": -22.1,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 67,
+      "z": -22.6,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 66.5,
+      "z": -22.6,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 66,
+      "z": -22.6,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 59,
+      "z": -19.1,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 57,
+      "z": -25.6,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 57.937166894711126,
+      "z": -25.454802990525053,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 58.87427322482427,
+      "z": -25.305933797509212,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 59.8122274593091,
+      "z": -25.208475174065942,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 60.74953792067495,
+      "z": -25.203325488686577,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 61.687651619778535,
+      "z": -25.266595209866793,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 66.37505000572659,
+      "z": -25.856136490246143,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 67.31289379509698,
+      "z": -26.023324860688373,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 68.25051434461646,
+      "z": -26.163118185388893,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 69.18770190048527,
+      "z": -26.193526369482026,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 70.12553840129402,
+      "z": -26.07857031861874,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 71.06274676725975,
+      "z": -25.886532229366924,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 72,
+      "z": -25.699999999999996,
+      "radius": 1.55,
+      "cameraRadius": 1.7,
+      "height": 0.25,
+      "kind": "water"
+    },
+    {
+      "x": 0,
+      "z": -43,
+      "radius": 10.3,
+      "cameraRadius": 10.3,
+      "height": 1.4,
+      "kind": "water"
+    },
+    {
+      "x": -10.428092600787588,
+      "z": -46.437336862950616,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.7026199999999999,
+      "kind": "rock"
+    },
+    {
+      "x": 5.203338140642731,
+      "z": -53.05324187484479,
+      "radius": 0.32680000000000003,
+      "cameraRadius": 0.38700000000000007,
+      "height": 0.57319,
+      "kind": "rock"
+    },
+    {
+      "x": -6.340153839659262,
+      "z": -51.964532853944704,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.50654,
+      "kind": "rock"
+    },
+    {
+      "x": 10.161486876494033,
+      "z": -47.98864555353851,
+      "radius": 0.32680000000000003,
+      "cameraRadius": 0.38700000000000007,
+      "height": 0.68413,
+      "kind": "rock"
+    },
+    {
+      "x": 0.23320211374663322,
+      "z": -53.97752325318166,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.60458,
+      "kind": "rock"
+    },
+    {
+      "x": 11.136209528271284,
+      "z": -40.96843967787322,
+      "radius": 0.32680000000000003,
+      "cameraRadius": 0.38700000000000007,
+      "height": 0.79507,
+      "kind": "rock"
+    },
+    {
+      "x": 6.715140010518638,
+      "z": -51.68719141259888,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.7026199999999999,
+      "kind": "rock"
+    },
+    {
+      "x": 7.745402996003068,
+      "z": -34.744630085241084,
+      "radius": 0.32680000000000003,
+      "cameraRadius": 0.38700000000000007,
+      "height": 0.57319,
+      "kind": "rock"
+    },
+    {
+      "x": 10.564661588573896,
+      "z": -45.991375188589906,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.50654,
+      "kind": "rock"
+    },
+    {
+      "x": 1.3183045606950816,
+      "z": -31.757025612176704,
+      "radius": 0.32680000000000003,
+      "cameraRadius": 0.38700000000000007,
+      "height": 0.68413,
+      "kind": "rock"
+    },
+    {
+      "x": 10.272707706114607,
+      "z": -39.12290361420643,
+      "radius": 0.2888,
+      "cameraRadius": 0.342,
+      "height": 0.60458,
+      "kind": "rock"
+    },
+    {
+      "x": -5.6255852495025955,
+      "z": -33.17680344284108,
+      "radius": 0.32680000000000003,
+      "cameraRadius": 0.38700000000000007,
+      "height": 0.79507,
+      "kind": "rock"
+    },
+    {
+      "x": -11.7,
+      "z": -43,
+      "radius": 0.5168,
+      "cameraRadius": 0.6120000000000001,
+      "height": 1.032,
+      "kind": "rock"
+    },
+    {
+      "x": 11.7,
+      "z": -43,
+      "radius": 0.4864,
+      "cameraRadius": 0.5760000000000001,
+      "height": 0.946,
+      "kind": "rock"
+    },
+    {
+      "x": -32.6,
+      "z": 36.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -32.6,
+      "z": 36,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -32.6,
+      "z": 35.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -35.733012701892214,
+      "z": 40.92653718043597,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -35.3,
+      "z": 40.67653718043597,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -34.86698729810778,
+      "z": 40.42653718043597,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -41.13301270189221,
+      "z": 40.42653718043597,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -40.699999999999996,
+      "z": 40.67653718043597,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -40.26698729810778,
+      "z": 40.92653718043597,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -43.4,
+      "z": 35.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -43.4,
+      "z": 36,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -43.4,
+      "z": 36.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -40.266987298107786,
+      "z": 31.073462819564032,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -40.7,
+      "z": 31.323462819564032,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -41.13301270189222,
+      "z": 31.573462819564032,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -34.86698729810778,
+      "z": 31.573462819564032,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -35.3,
+      "z": 31.323462819564032,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -35.733012701892214,
+      "z": 31.073462819564032,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -43,
+      "z": 34.5,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -33,
+      "z": 34.5,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -43,
+      "z": 38.5,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -33,
+      "z": 38.5,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 33.5,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 34,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 34.5,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 38.5,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 39,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 39.5,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 43.5,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 44,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 44.5,
+      "z": 31.5,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 30.8,
+      "z": 38.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 47.2,
+      "z": 38.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -43.5,
+      "z": -33,
+      "radius": 0.23414950028020487,
+      "cameraRadius": 1.0693583307078274,
+      "height": 3.977686489698419,
+      "kind": "tree"
+    },
+    {
+      "x": -32.5,
+      "z": -39,
+      "radius": 0.28533436232539267,
+      "cameraRadius": 1.1054419627275276,
+      "height": 3.7310167815848105,
+      "kind": "tree"
+    },
+    {
+      "x": -42.6,
+      "z": -40.5,
+      "radius": 0.29163031581430415,
+      "cameraRadius": 1.034377075062824,
+      "height": 3.8307209650444056,
+      "kind": "tree"
+    },
+    {
+      "x": -33.8,
+      "z": -30.5,
+      "radius": 0.28997967663445234,
+      "cameraRadius": 1.013550101256331,
+      "height": 3.7854865685864283,
+      "kind": "tree"
+    },
+    {
+      "x": -35.96053049700144,
+      "z": -33.00529082884568,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -35.5,
+      "z": -33.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -35.03946950299856,
+      "z": -33.394709171154325,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -40.91266780745484,
+      "z": -39.08232123669752,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -40.5,
+      "z": -38.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -40.08733219254516,
+      "z": -38.51767876330248,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 2,
+      "z": 56,
+      "radius": 0.18,
+      "cameraRadius": 0.28,
+      "height": 5,
+      "kind": "structure"
+    },
+    {
+      "x": -5.7,
+      "z": 56.6,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -5.7,
+      "z": 56.1,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -5.7,
+      "z": 55.6,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 9.8,
+      "z": 55.6,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 9.8,
+      "z": 56.1,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 9.8,
+      "z": 56.6,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -5.4,
+      "z": 49.1,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 9.1,
+      "z": 49.4,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -5.5,
+      "z": 63.2,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 9.5,
+      "z": 63.4,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -12,
+      "z": 51,
+      "radius": 0.2619802205928327,
+      "cameraRadius": 1.0983717117330483,
+      "height": 3.8384090497503642,
+      "kind": "tree"
+    },
+    {
+      "x": 16,
+      "z": 62,
+      "radius": 0.30352768134482927,
+      "cameraRadius": 1.4540195144676809,
+      "height": 4.082824687177432,
+      "kind": "tree"
+    },
+    {
+      "x": -12,
+      "z": 64,
+      "radius": 0.2595082274233387,
+      "cameraRadius": 1.2077196873729608,
+      "height": 3.8256955189798285,
+      "kind": "tree"
+    },
+    {
+      "x": 15,
+      "z": 48,
+      "radius": 0.2638296647510101,
+      "cameraRadius": 1.0830594759426422,
+      "height": 3.301863447212206,
+      "kind": "tree"
+    },
+    {
+      "x": -59.5,
+      "z": 7.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -59,
+      "z": 7.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -58.5,
+      "z": 7.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -49,
+      "z": 0.3,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -48.8,
+      "z": 9.2,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -62.5,
+      "z": -1,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -66,
+      "z": -5,
+      "radius": 0.3122244173469471,
+      "cameraRadius": 1.662335337457055,
+      "height": 4.37565452998083,
+      "kind": "tree"
+    },
+    {
+      "x": -48,
+      "z": -3,
+      "radius": 0.2675411304995366,
+      "cameraRadius": 1.468933237562536,
+      "height": 4.249976058042252,
+      "kind": "tree"
+    },
+    {
+      "x": -66,
+      "z": 15,
+      "radius": 0.29417458939820734,
+      "cameraRadius": 1.495341657975912,
+      "height": 4.233656173212206,
+      "kind": "tree"
+    },
+    {
+      "x": -48,
+      "z": 14,
+      "radius": 0.29298725174344725,
+      "cameraRadius": 1.270040875959872,
+      "height": 4.367828609851305,
+      "kind": "tree"
+    },
+    {
+      "x": 51.339469502998554,
+      "z": 12.194709171154326,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 51.8,
+      "z": 12,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 52.26053049700144,
+      "z": 11.805290828845674,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 59.66120871905481,
+      "z": 11.160287230697898,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.1,
+      "z": 11.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.53879128094519,
+      "z": 11.639712769302102,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.69425055862767,
+      "z": 3.795751798090205,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.4,
+      "z": 4.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.105749441372325,
+      "z": 4.604248201909796,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 50.5,
+      "z": 4.2,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 61.2,
+      "z": 4.4,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 50.5,
+      "z": 11.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 61.4,
+      "z": 11.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 64,
+      "z": 1,
+      "radius": 0.3316501570529402,
+      "cameraRadius": 1.2500577229691034,
+      "height": 4.252387830530992,
+      "kind": "tree"
+    },
+    {
+      "x": 64,
+      "z": 17,
+      "radius": 0.2605373657751987,
+      "cameraRadius": 1.4439015529415358,
+      "height": 4.258022973829844,
+      "kind": "tree"
+    },
+    {
+      "x": 47,
+      "z": 1,
+      "radius": 0.2484289332126378,
+      "cameraRadius": 1.0940321227744865,
+      "height": 3.5596013131036015,
+      "kind": "tree"
+    },
+    {
+      "x": 46.5,
+      "z": 16,
+      "radius": 0.30429248906639084,
+      "cameraRadius": 1.2258656493988584,
+      "height": 4.279322840480468,
+      "kind": "tree"
+    },
+    {
+      "x": 23.6,
+      "z": -57.4,
+      "radius": 4.18,
+      "cameraRadius": 4.18,
+      "height": 1.4,
+      "kind": "water"
+    },
+    {
+      "x": 19.06026569838209,
+      "z": -58.896399836512195,
+      "radius": 0.30400000000000005,
+      "cameraRadius": 0.36000000000000004,
+      "height": 0.8772,
+      "kind": "rock"
+    },
+    {
+      "x": 25.907487408659588,
+      "z": -61.858239771353425,
+      "radius": 0.3496,
+      "cameraRadius": 0.41400000000000003,
+      "height": 0.6923,
+      "kind": "rock"
+    },
+    {
+      "x": 20.839896598035406,
+      "z": -61.30259262676281,
+      "radius": 0.30400000000000005,
+      "cameraRadius": 0.36000000000000004,
+      "height": 0.6019999999999999,
+      "kind": "rock"
+    },
+    {
+      "x": 28.106242413427566,
+      "z": -59.612279211904884,
+      "radius": 0.3496,
+      "cameraRadius": 0.41400000000000003,
+      "height": 0.85054,
+      "kind": "rock"
+    },
+    {
+      "x": 23.70152150307003,
+      "z": -62.17892178052899,
+      "radius": 0.30400000000000005,
+      "cameraRadius": 0.36000000000000004,
+      "height": 0.7396,
+      "kind": "rock"
+    },
+    {
+      "x": 28.538495744869422,
+      "z": -56.499078373049784,
+      "radius": 0.3496,
+      "cameraRadius": 0.41400000000000003,
+      "height": 1.00878,
+      "kind": "rock"
+    },
+    {
+      "x": 26.523348747748553,
+      "z": -61.181855642278926,
+      "radius": 0.30400000000000005,
+      "cameraRadius": 0.36000000000000004,
+      "height": 0.8772,
+      "kind": "rock"
+    },
+    {
+      "x": 18.2,
+      "z": -57.4,
+      "radius": 0.45599999999999996,
+      "cameraRadius": 0.54,
+      "height": 0.9029999999999999,
+      "kind": "rock"
+    },
+    {
+      "x": 29,
+      "z": -57.4,
+      "radius": 0.4712,
+      "cameraRadius": 0.558,
+      "height": 0.9675,
+      "kind": "rock"
+    },
+    {
+      "x": 15.7,
+      "z": -53.2,
+      "radius": 0.2516301570458021,
+      "cameraRadius": 0.9130222671039836,
+      "height": 3.0276126137216575,
+      "kind": "tree"
+    },
+    {
+      "x": 16.6,
+      "z": -61.1,
+      "radius": 0.2459719629922455,
+      "cameraRadius": 0.8735867506602086,
+      "height": 3.1327836174399013,
+      "kind": "tree"
+    },
+    {
+      "x": 32,
+      "z": -54,
+      "radius": 0.21065894355660372,
+      "cameraRadius": 1.1182818142255555,
+      "height": 3.436691284034564,
+      "kind": "tree"
+    },
+    {
+      "x": 31,
+      "z": -60.4,
+      "radius": 0.2012513904519199,
+      "cameraRadius": 0.9348892111772127,
+      "height": 3.035358527048543,
+      "kind": "tree"
+    },
+    {
+      "x": 14.4,
+      "z": -58,
+      "radius": 0.23935307567204847,
+      "cameraRadius": 0.9227552609996215,
+      "height": 3.231121295679267,
+      "kind": "tree"
+    },
+    {
+      "x": 17.6,
+      "z": -47.2,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 30.4,
+      "z": -48.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 16.2,
+      "z": -64.2,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 30.418821122761663,
+      "z": -57.266019542983614,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 30.6,
+      "z": -56.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 30.78117887723834,
+      "z": -56.33398045701638,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.051646645326414,
+      "z": -50.041321954550234,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.4,
+      "z": -50.4,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 18.748353354673583,
+      "z": -50.75867804544976,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -64.89804189927453,
+      "z": 59.897406797131985,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -64.5,
+      "z": 60.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -64.10195810072547,
+      "z": 60.50259320286802,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -72.24864346161321,
+      "z": 69.55573667639543,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -72.6,
+      "z": 69.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -72.95135653838678,
+      "z": 68.84426332360458,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -75.4,
+      "z": 65.4,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -76,
+      "z": 59,
+      "radius": 0.2627256123091443,
+      "cameraRadius": 1.2386765687248251,
+      "height": 4.030328415134797,
+      "kind": "tree"
+    },
+    {
+      "x": -61,
+      "z": 69.5,
+      "radius": 0.2703718055526146,
+      "cameraRadius": 0.9934369476532401,
+      "height": 3.487912658464821,
+      "kind": "tree"
+    },
+    {
+      "x": -73,
+      "z": 73,
+      "radius": 0.2543947810121345,
+      "cameraRadius": 1.1811764054419285,
+      "height": 3.483590980845417,
+      "kind": "tree"
+    },
+    {
+      "x": 62.0783162497376,
+      "z": -58.72333062746119,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 62.433737187303194,
+      "z": -58.917497970595896,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 62.7891581248688,
+      "z": -59.1116653137306,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 63.144579062434396,
+      "z": -59.3058326568653,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 63.5,
+      "z": -59.5,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 63.855420937565604,
+      "z": -59.6941673431347,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 64.21084187513121,
+      "z": -59.8883346862694,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 64.5662628126968,
+      "z": -60.082502029404104,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 64.9216837502624,
+      "z": -60.27666937253881,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 73.19040831278448,
+      "z": -69.55036734715375,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 73.52693887518966,
+      "z": -69.26691156476917,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 73.86346943759483,
+      "z": -68.98345578238458,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 74.2,
+      "z": -68.7,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 74.53653056240518,
+      "z": -68.41654421761542,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 74.87306112481035,
+      "z": -68.13308843523083,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 75.20959168721552,
+      "z": -67.84963265284625,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 60.31465215007463,
+      "z": -65.44640812473428,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 60.508791290044776,
+      "z": -65.82784487484057,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 60.70293043001492,
+      "z": -66.20928162494685,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 60.89706956998507,
+      "z": -66.59071837505316,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 61.09120870995522,
+      "z": -66.97215512515945,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 61.285347849925365,
+      "z": -67.35359187526574,
+      "radius": 0.28,
+      "cameraRadius": 0.4,
+      "height": 0.62,
+      "kind": "structure"
+    },
+    {
+      "x": 62.73031364357632,
+      "z": -70.02855109627228,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 63.2,
+      "z": -70.2,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 63.66968635642369,
+      "z": -70.37144890372772,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 75.67367883274014,
+      "z": -58.51844939539925,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 75.4,
+      "z": -58.1,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 75.12632116725987,
+      "z": -57.68155060460075,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 60.2,
+      "z": -63.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 62,
+      "z": -57.5,
+      "radius": 0.2917839455771132,
+      "cameraRadius": 1.131614508171011,
+      "height": 3.986867783630543,
+      "kind": "tree"
+    },
+    {
+      "x": 75,
+      "z": -71.5,
+      "radius": 0.3307600626122272,
+      "cameraRadius": 1.6561243214737242,
+      "height": 4.041070129432599,
+      "kind": "tree"
+    },
+    {
+      "x": 78,
+      "z": -61,
+      "radius": 0.23918676643731346,
+      "cameraRadius": 1.3386867365330604,
+      "height": 4.095841446938504,
+      "kind": "tree"
+    },
+    {
+      "x": 57.5,
+      "z": -68.5,
+      "radius": 0.2722315341833997,
+      "cameraRadius": 1.1023566480876033,
+      "height": 3.934014302132745,
+      "kind": "tree"
+    },
+    {
+      "x": 70,
+      "z": -54.8,
+      "radius": 0.21264311017600557,
+      "cameraRadius": 1.2615233342565073,
+      "height": 3.4451504898912626,
+      "kind": "tree"
+    },
+    {
+      "x": -17,
+      "z": 12,
+      "radius": 0.26023241963838256,
+      "cameraRadius": 1.172891201366295,
+      "height": 3.6870981512524885,
+      "kind": "tree"
+    },
+    {
+      "x": -12,
+      "z": 12.5,
+      "radius": 0.25991624833342675,
+      "cameraRadius": 1.0976491631114476,
+      "height": 3.121904076441101,
+      "kind": "tree"
+    },
+    {
+      "x": -16,
+      "z": 6.5,
+      "radius": 0.1978797267076326,
+      "cameraRadius": 0.8166308791105334,
+      "height": 3.107422093477915,
+      "kind": "tree"
+    },
+    {
+      "x": -10.5,
+      "z": 7.8,
+      "radius": 0.3035400754187021,
+      "cameraRadius": 1.1267371463107194,
+      "height": 3.9580452975456284,
+      "kind": "tree"
+    },
+    {
+      "x": -19,
+      "z": 16.5,
+      "radius": 0.30071764456864625,
+      "cameraRadius": 1.5795939861134038,
+      "height": 4.61905030997243,
+      "kind": "tree"
+    },
+    {
+      "x": -20,
+      "z": 2,
+      "radius": 0.3186729808248474,
+      "cameraRadius": 1.3640103634972014,
+      "height": 4.039658738976664,
+      "kind": "tree"
+    },
+    {
+      "x": -18,
+      "z": -5,
+      "radius": 0.2517867159981104,
+      "cameraRadius": 1.1415407040762537,
+      "height": 3.471442546395294,
+      "kind": "tree"
+    },
+    {
+      "x": -16,
+      "z": -11,
+      "radius": 0.34294983565173787,
+      "cameraRadius": 1.1752903131196824,
+      "height": 4.181547919370408,
+      "kind": "tree"
+    },
+    {
+      "x": -10,
+      "z": -16,
+      "radius": 0.28309862398623864,
+      "cameraRadius": 1.1803989790169453,
+      "height": 3.6424327843681654,
+      "kind": "tree"
+    },
+    {
+      "x": 19,
+      "z": -14,
+      "radius": 0.30005398794449545,
+      "cameraRadius": 1.173603053397231,
+      "height": 4.115308046141057,
+      "kind": "tree"
+    },
+    {
+      "x": 16,
+      "z": -17,
+      "radius": 0.2757597933047182,
+      "cameraRadius": 1.1388914110064507,
+      "height": 3.44139879023016,
+      "kind": "tree"
+    },
+    {
+      "x": 20,
+      "z": 1,
+      "radius": 0.2734059341897075,
+      "cameraRadius": 1.2419653511451862,
+      "height": 4.24852867355186,
+      "kind": "tree"
+    },
+    {
+      "x": 6,
+      "z": 17,
+      "radius": 0.25086089222846186,
+      "cameraRadius": 1.061703419864627,
+      "height": 3.9826116068179838,
+      "kind": "tree"
+    },
+    {
+      "x": -5,
+      "z": 18,
+      "radius": 0.23163836757249923,
+      "cameraRadius": 1.1563958461287165,
+      "height": 3.7192370208512875,
+      "kind": "tree"
+    },
+    {
+      "x": 7,
+      "z": -19,
+      "radius": 0.23161899149470994,
+      "cameraRadius": 1.4181268452763598,
+      "height": 3.6307405105247748,
+      "kind": "tree"
+    },
+    {
+      "x": -7,
+      "z": -18,
+      "radius": 0.2520421532451889,
+      "cameraRadius": 1.52274215055069,
+      "height": 3.9566388598327977,
+      "kind": "tree"
+    },
+    {
+      "x": 21,
+      "z": 9,
+      "radius": 0.30314898510470906,
+      "cameraRadius": 1.4164076522647597,
+      "height": 3.6850633947124516,
+      "kind": "tree"
+    },
+    {
+      "x": -21,
+      "z": 11,
+      "radius": 0.254600768401956,
+      "cameraRadius": 1.359653974155339,
+      "height": 3.403815896978485,
+      "kind": "tree"
+    },
+    {
+      "x": -29,
+      "z": 18,
+      "radius": 0.32143072033177605,
+      "cameraRadius": 1.6296383676569737,
+      "height": 5.272579000715032,
+      "kind": "tree"
+    },
+    {
+      "x": -25,
+      "z": 25,
+      "radius": 0.24162377969772675,
+      "cameraRadius": 1.0914156926352614,
+      "height": 3.9072719101733098,
+      "kind": "tree"
+    },
+    {
+      "x": -17,
+      "z": 27,
+      "radius": 0.2641327001994934,
+      "cameraRadius": 1.5593907340662376,
+      "height": 4.462755054343957,
+      "kind": "tree"
+    },
+    {
+      "x": -30,
+      "z": 3,
+      "radius": 0.3166959644517198,
+      "cameraRadius": 1.7355353952061765,
+      "height": 4.370566112636243,
+      "kind": "tree"
+    },
+    {
+      "x": -31,
+      "z": -5,
+      "radius": 0.25204311502636173,
+      "cameraRadius": 1.2905332648030345,
+      "height": 3.9824301459216946,
+      "kind": "tree"
+    },
+    {
+      "x": 28,
+      "z": 15,
+      "radius": 0.27112774528688705,
+      "cameraRadius": 1.3341526542161708,
+      "height": 4.701959178036486,
+      "kind": "tree"
+    },
+    {
+      "x": 27,
+      "z": 23,
+      "radius": 0.3329978381098503,
+      "cameraRadius": 1.4378334317980392,
+      "height": 4.02917699932371,
+      "kind": "tree"
+    },
+    {
+      "x": 30,
+      "z": -7,
+      "radius": 0.31804558214303474,
+      "cameraRadius": 1.5644140717307724,
+      "height": 5.093512012189352,
+      "kind": "tree"
+    },
+    {
+      "x": 29,
+      "z": -20,
+      "radius": 0.2800642262628774,
+      "cameraRadius": 1.244113822037323,
+      "height": 4.102128682362891,
+      "kind": "tree"
+    },
+    {
+      "x": 9,
+      "z": 26,
+      "radius": 0.2766068483170905,
+      "cameraRadius": 1.224825601506167,
+      "height": 3.924213090101257,
+      "kind": "tree"
+    },
+    {
+      "x": -8,
+      "z": 27,
+      "radius": 0.3163588249191043,
+      "cameraRadius": 1.2148220825375289,
+      "height": 4.021917095472221,
+      "kind": "tree"
+    },
+    {
+      "x": -48,
+      "z": 19,
+      "radius": 0.3510288599020759,
+      "cameraRadius": 1.792192214039405,
+      "height": 5.351703878107969,
+      "kind": "tree"
+    },
+    {
+      "x": -49,
+      "z": 42,
+      "radius": 0.32202215245119786,
+      "cameraRadius": 1.2252284280894985,
+      "height": 4.0404087568946405,
+      "kind": "tree"
+    },
+    {
+      "x": -33,
+      "z": 47,
+      "radius": 0.2955381604993183,
+      "cameraRadius": 1.3297622677142675,
+      "height": 4.200471549908921,
+      "kind": "tree"
+    },
+    {
+      "x": -49,
+      "z": -18,
+      "radius": 0.33072953716722625,
+      "cameraRadius": 1.3016051109758566,
+      "height": 4.731263617975856,
+      "kind": "tree"
+    },
+    {
+      "x": -44,
+      "z": -44,
+      "radius": 0.3176669499529019,
+      "cameraRadius": 1.5460012497173075,
+      "height": 4.127311104109867,
+      "kind": "tree"
+    },
+    {
+      "x": -27,
+      "z": -48,
+      "radius": 0.36579275718644894,
+      "cameraRadius": 1.2551704972730766,
+      "height": 4.528458198122709,
+      "kind": "tree"
+    },
+    {
+      "x": 48,
+      "z": 20,
+      "radius": 0.3065029033651888,
+      "cameraRadius": 1.2098571224302386,
+      "height": 4.09411830370361,
+      "kind": "tree"
+    },
+    {
+      "x": 48,
+      "z": 43,
+      "radius": 0.3581406358447237,
+      "cameraRadius": 1.452202050635163,
+      "height": 4.484786349321636,
+      "kind": "tree"
+    },
+    {
+      "x": 32,
+      "z": 47,
+      "radius": 0.27866010391748747,
+      "cameraRadius": 1.0686108384260862,
+      "height": 3.842792375259174,
+      "kind": "tree"
+    },
+    {
+      "x": 49,
+      "z": -17,
+      "radius": 0.30364067610926154,
+      "cameraRadius": 1.529001126489192,
+      "height": 4.664647700320543,
+      "kind": "tree"
+    },
+    {
+      "x": 45,
+      "z": -44,
+      "radius": 0.24840742010661698,
+      "cameraRadius": 1.243361498940642,
+      "height": 4.027575169598814,
+      "kind": "tree"
+    },
+    {
+      "x": 23,
+      "z": -49,
+      "radius": 0.27627901531549925,
+      "cameraRadius": 1.5211228771284953,
+      "height": 4.5811800970275725,
+      "kind": "tree"
+    },
+    {
+      "x": 0,
+      "z": 49,
+      "radius": 0.3051526861258448,
+      "cameraRadius": 1.682293574012683,
+      "height": 4.199466215304397,
+      "kind": "tree"
+    },
+    {
+      "x": -70,
+      "z": 2,
+      "radius": 0.33915408112149675,
+      "cameraRadius": 1.4027884404350708,
+      "height": 4.924726246561216,
+      "kind": "tree"
+    },
+    {
+      "x": -68,
+      "z": 24,
+      "radius": 0.27619739497970613,
+      "cameraRadius": 1.5180797715316132,
+      "height": 4.779093887749696,
+      "kind": "tree"
+    },
+    {
+      "x": -45,
+      "z": 58,
+      "radius": 0.33751915313370273,
+      "cameraRadius": 1.3623604864415622,
+      "height": 4.7951571355105065,
+      "kind": "tree"
+    },
+    {
+      "x": -21,
+      "z": 66,
+      "radius": 0.2909231337507794,
+      "cameraRadius": 1.6135282339714443,
+      "height": 4.054982369918434,
+      "kind": "tree"
+    },
+    {
+      "x": 7,
+      "z": 69,
+      "radius": 0.3211755082355848,
+      "cameraRadius": 1.6494805657146994,
+      "height": 4.381464942549519,
+      "kind": "tree"
+    },
+    {
+      "x": 28,
+      "z": 64,
+      "radius": 0.28105975181537945,
+      "cameraRadius": 1.6829451997581042,
+      "height": 4.221022093530366,
+      "kind": "tree"
+    },
+    {
+      "x": 50,
+      "z": 53,
+      "radius": 0.3521870915289384,
+      "cameraRadius": 1.7387565089275723,
+      "height": 4.525300317117173,
+      "kind": "tree"
+    },
+    {
+      "x": 76,
+      "z": 29,
+      "radius": 0.34868047565098553,
+      "cameraRadius": 1.4266609196406208,
+      "height": 4.534833107569284,
+      "kind": "tree"
+    },
+    {
+      "x": 70,
+      "z": -8,
+      "radius": 0.26465837404579146,
+      "cameraRadius": 1.6627817534416576,
+      "height": 4.239484521089005,
+      "kind": "tree"
+    },
+    {
+      "x": 62,
+      "z": -43,
+      "radius": 0.37221200914911595,
+      "cameraRadius": 1.806789875850822,
+      "height": 4.847404122635606,
+      "kind": "tree"
+    },
+    {
+      "x": 38,
+      "z": -68,
+      "radius": 0.35298294860986296,
+      "cameraRadius": 1.3216346696527501,
+      "height": 4.603208836954582,
+      "kind": "tree"
+    },
+    {
+      "x": 5,
+      "z": -67,
+      "radius": 0.3168742949814674,
+      "cameraRadius": 1.3472390578081235,
+      "height": 4.192841389278998,
+      "kind": "tree"
+    },
+    {
+      "x": -23,
+      "z": -65,
+      "radius": 0.2941678142952577,
+      "cameraRadius": 1.3956501914933581,
+      "height": 4.680262198740355,
+      "kind": "tree"
+    },
+    {
+      "x": -55,
+      "z": -51,
+      "radius": 0.3128164399510464,
+      "cameraRadius": 1.2649813926913973,
+      "height": 4.089049982546595,
+      "kind": "tree"
+    },
+    {
+      "x": -3.5,
+      "z": 7.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -3,
+      "z": 7.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -2.5,
+      "z": 7.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 3.5,
+      "z": 4.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 3,
+      "z": 4.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 2.5,
+      "z": 4.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -3.5,
+      "z": 2.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -4,
+      "z": 2.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": -4.5,
+      "z": 2.7,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 4.3,
+      "z": 0.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 4.8,
+      "z": 0.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 5.3,
+      "z": 0.8,
+      "radius": 0.36,
+      "cameraRadius": 0.48,
+      "height": 1.1,
+      "kind": "bench"
+    },
+    {
+      "x": 12.5,
+      "z": 16.5,
+      "radius": 1.15,
+      "cameraRadius": 1.35,
+      "height": 1.05,
+      "kind": "structure"
+    },
+    {
+      "x": 44.5,
+      "z": 29.2,
+      "radius": 1.15,
+      "cameraRadius": 1.35,
+      "height": 1.05,
+      "kind": "structure"
+    },
+    {
+      "x": -63.2,
+      "z": 68.2,
+      "radius": 1.15,
+      "cameraRadius": 1.35,
+      "height": 1.05,
+      "kind": "structure"
+    },
+    {
+      "x": 64.8,
+      "z": -68.2,
+      "radius": 1.15,
+      "cameraRadius": 1.35,
+      "height": 1.05,
+      "kind": "structure"
+    },
+    {
+      "x": -79,
+      "z": 70,
+      "radius": 0.55,
+      "cameraRadius": 3.8,
+      "height": 6.8,
+      "kind": "tree"
+    },
+    {
+      "x": 78,
+      "z": -72,
+      "radius": 0.55,
+      "cameraRadius": 3.8,
+      "height": 6.2,
+      "kind": "tree"
+    },
+    {
+      "x": -57,
+      "z": 69,
+      "radius": 0.55,
+      "cameraRadius": 3.8,
+      "height": 7.2,
+      "kind": "tree"
+    },
+    {
+      "x": -6,
+      "z": 8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 6.2,
+      "z": 7.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -8.5,
+      "z": -6,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 8.7,
+      "z": -6.7,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -14,
+      "z": 12.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 15.5,
+      "z": 8.3,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 0,
+      "z": -7.7,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 0,
+      "z": 14.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -18,
+      "z": 16.8,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 25,
+      "z": 22,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -17,
+      "z": -21,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 25,
+      "z": -21,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -24,
+      "z": 15,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -31.5,
+      "z": -31.5,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 31,
+      "z": -31.5,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -31,
+      "z": 31,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": 31,
+      "z": 31,
+      "radius": 0.16,
+      "cameraRadius": 0.22,
+      "height": 2.7,
+      "kind": "lamp"
+    },
+    {
+      "x": -4.8,
+      "z": 9.3,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -15.8,
+      "z": -5,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 15.5,
+      "z": -5.4,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 4.9,
+      "z": -9.4,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 18.1,
+      "z": 6.5,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -18.2,
+      "z": 5.4,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -15.8,
+      "z": 18.2,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 16.1,
+      "z": -19.2,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -25.5,
+      "z": -14.7,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -29.4,
+      "z": 38.2,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 29.2,
+      "z": 38.2,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -28.8,
+      "z": -33.1,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -48.1,
+      "z": 7.9,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 47.9,
+      "z": 12.3,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 16.1,
+      "z": -50.8,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": -61.5,
+      "z": 62.2,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 61.7,
+      "z": -60.8,
+      "radius": 0.34,
+      "cameraRadius": 0.34,
+      "height": 1.4,
+      "kind": "sign"
+    },
+    {
+      "x": 3.5,
+      "z": 7.35,
+      "radius": 0.3,
+      "cameraRadius": 0.38,
+      "height": 2.12,
+      "kind": "structure"
+    },
+    {
+      "x": 4.25,
+      "z": 8.05,
+      "radius": 0.3,
+      "cameraRadius": 0.38,
+      "height": 2.12,
+      "kind": "structure"
+    },
+    {
+      "x": 33.2,
+      "z": 34.3,
+      "radius": 0.3,
+      "cameraRadius": 0.38,
+      "height": 2.12,
+      "kind": "structure"
+    },
+    {
+      "x": 34.45,
+      "z": 35,
+      "radius": 0.3,
+      "cameraRadius": 0.38,
+      "height": 2.12,
+      "kind": "structure"
+    },
+    {
+      "x": -2.6,
+      "z": 51.8,
+      "radius": 0.32,
+      "cameraRadius": 0.38,
+      "height": 2.01,
+      "kind": "structure"
+    },
+    {
+      "x": 7.05,
+      "z": 53,
+      "radius": 0.32,
+      "cameraRadius": 0.38,
+      "height": 2.01,
+      "kind": "structure"
+    },
+    {
+      "x": -37.6,
+      "z": 30.1,
+      "radius": 0.3,
+      "cameraRadius": 0.38,
+      "height": 2.12,
+      "kind": "structure"
+    },
+    {
+      "x": -55.2,
+      "z": 7.15,
+      "radius": 0.32,
+      "cameraRadius": 0.38,
+      "height": 1.7799999999999998,
+      "kind": "structure"
+    },
+    {
+      "x": 54.2,
+      "z": 10.6,
+      "radius": 0.3,
+      "cameraRadius": 0.38,
+      "height": 2.12,
+      "kind": "structure"
+    }
+  ]
+}

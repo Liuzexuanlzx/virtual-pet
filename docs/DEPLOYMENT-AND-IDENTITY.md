@@ -111,11 +111,11 @@ Before exposing the beta publicly, add:
 - Origin allow-listing for the WebSocket upgrade request.
 - Per-IP connection and handshake limits in addition to per-socket message limits.
 - Structured logs with request or session correlation, retention, and alert rules.
-- A 30-minute browser soak, a reconnect-storm test, and a server-restart recovery test.
-- A rollback procedure pinned to a known Git commit and a database migration version.
-- Moderation and abuse controls before open registration.
+- Three retained 30-minute browser soak reports, a reconnect-storm test, and a server-restart recovery test.
+- A rollback procedure pinned to a known Git commit, collision-manifest checksum and database snapshot.
+- Staffed moderation coverage, appeal response targets and jurisdiction-specific retention.
 
-The largest remaining gameplay risk is still client-authoritative movement. The server now bounds speed and teleport distance, but it does not yet simulate collision or reconcile predicted movement. Public multiplayer should either keep an invite-only audience or add full server collision and prediction before open access.
+The largest remaining gameplay risk is dynamic-body authority. The server now bounds speed and teleport distance, rejects unknown zones and resolves movement against a generated static-collision manifest with client correction. Full dynamic player/pet physics and replayable movement commands remain future work, so public multiplayer should stay invite-only until those are added.
 
 The server now applies player/pet speed envelopes, same-zone teleport rejection, zone-change travel cooldowns and authoritative correction packets. `/health` returns JSON readiness/configuration and `/metrics` exposes Prometheus text counters and gauges for clients, presence, interest selection, movement corrections, backpressure and telemetry.
 
@@ -241,7 +241,7 @@ This gives the project the useful part of multi-agent design without sacrificing
 
 ### Phase 2: Scaling work
 
-- Add server-side movement constraints or authoritative movement with client prediction.
+- Add full dynamic-body authority and replayable movement commands on top of the current static-collision correction layer.
 - Extend the in-process interest index across shards or processes if measured capacity requires it.
 - Add binary or quantized snapshots and priority scheduling.
 - Add transparent zone assignment and horizontal sharding only after the single-process beta is stable.

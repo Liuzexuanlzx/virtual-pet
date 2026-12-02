@@ -25,7 +25,7 @@ Priority legend:
 | W-05 | A new client receives the current nearby player and pet state shortly after joining. | P0 | ✅ | First presence triggers nearby state exchange; two-context test |
 | W-06 | A leaving client is removed and its pet is cleaned up. | P0 | ✅ | `leave` packet + 1.8s stale presence pruning |
 | W-07 | World capacity has an explicit maximum and an overflow/queue state. | P1 | ✅ | 64-client cap + `server-full` close reason |
-| W-08 | Reconnecting restores the same persistent player identity and safe position. | P1 | 🟡 | Page reload creates a new session ID |
+| W-08 | Reconnecting restores the same persistent player identity and safe position. | P1 | ✅ | `worldSession.ts` restores identity, position, view, activity and seated state; `smoke:session` |
 | W-09 | The world has a shared clock for patrols and events. | P1 | 🟡 | Bot patrol uses wall-clock time; no protocol clock |
 | W-10 | World reset is a global, auditable action rather than a local debug action. | P2 | 🟡 | Debug reset only affects the current client |
 | W-11 | Friends can locate one another and meet in the same public world. | P2 | ⬜ | Needs a persistent social graph |
@@ -44,8 +44,8 @@ Priority legend:
 | MAP-08 | Selecting a POI sets a destination and draws a route hint. | P0 | ✅ | Waypoint line + 3D destination ring |
 | MAP-09 | A prototype travel shortcut can move the player to a POI for demo purposes. | P0 | ✅ | `teleportToPoi()` |
 | MAP-10 | A minimap is available inside the world HUD. | P1 | ✅ | `WorldMiniMap` |
-| MAP-11 | The map can zoom and pan. | P1 | ⬜ | Current map is fixed-fit |
-| MAP-12 | Active events appear on the map. | P1 | 🟡 | POIs exist; live activity markers do not |
+| MAP-11 | The map can zoom and pan. | P1 | ✅ | Wheel/buttons, drag pan, touch pan and reset controls |
+| MAP-12 | Active events appear on the map. | P1 | ✅ | Live fetch marker on the Play Garden |
 | MAP-13 | Friend, party and blocked-player visibility rules are represented on the map. | P2 | 🟡 | Blocked entities are hidden; no friend layer |
 | MAP-14 | Map labels remain readable at small screen sizes. | P1 | 🟡 | Desktop reviewed; mobile needs more testing |
 | MAP-15 | Map metadata is data-driven rather than hard-coded into the SVG. | P1 | ✅ | Zone/POI configuration in `worldData.ts` |
@@ -96,7 +96,7 @@ Priority legend:
 | PL-08 | Remote player animation states such as wave and petting are shown. | P1 | ✅ | `triggerInteraction()` |
 | PL-09 | Players can select a custom avatar outfit or colour. | P2 | ⬜ | Only a generated display colour exists |
 | PL-10 | Touch-screen movement controls are available. | P1 | ✅ | Mobile D-pad |
-| PL-11 | Players cannot permanently block paths or crowd other players. | P1 | 🟡 | No hard player collision, but no spawn protection yet |
+| PL-11 | Players cannot permanently block paths or crowd other players. | P1 | ✅ | Client and server dynamic separation, spawn spacing and correction telemetry |
 | PL-12 | Each player receives a distinct procedural skin, hair, clothing and accessory palette from their identity. | P1 | ✅ | `createPlayerAvatar(color, seed)` |
 | PL-13 | Player heads turn toward the nearest nearby entity. | P1 | ✅ | Procedural gaze tracking |
 | PL-14 | Players blink, breathe, swing limbs and animate their mouth while speaking. | P1 | ✅ | Hierarchical limb and face rig |
@@ -118,8 +118,8 @@ Priority legend:
 | PET-04 | Pet follows the owner at a reasonable distance. | P0 | ✅ | Follow target |
 | PET-05 | Pet can be recalled to the owner. | P0 | ✅ | `recallPet()` |
 | PET-06 | Pet performs autonomous idle, wander and stop behaviour. | P0 | ✅ | Wander target timer |
-| PET-07 | Pet avoids the fountain and deep water. | P0 | 🟡 | Position push-out only |
-| PET-08 | Pet pathfinding handles trees, benches, fences and stairs. | P1 | ⬜ | No navmesh path graph yet |
+| PET-07 | Pet avoids the fountain and deep water. | P0 | ✅ | Server collision authority plus client multi-pass resolution |
+| PET-08 | Pet pathfinding handles trees, benches, fences and stairs. | P1 | 🟡 | A* grid, collision-aware replanning and separation are implemented; stair/slope polygons remain |
 | PET-09 | A stuck pet automatically recovers or teleports to its owner. | P0 | ✅ | Distance-based recovery |
 | PET-10 | Pet express mood through movement and body animation. | P1 | ✅ | `tickRig` + excited/happy/sleepy |
 | PET-11 | Pet can receive sit, stay and trick commands. | P1 | 🟡 | Recall only |
@@ -176,7 +176,7 @@ Priority legend:
 | CHAT-08 | Message spam is rate-limited. | P0 | ✅ | 800ms client rate limit |
 | CHAT-09 | Sensitive-word and link filtering exists. | P1 | ⬜ | No word filter yet |
 | CHAT-10 | Players can block another player's messages and world presence. | P0 | ✅ | Blocked names hide peer/pet and chat |
-| CHAT-11 | A report creates a local evidence record for the course demo. | P1 | 🟡 | Local system message only |
+| CHAT-11 | A report creates a local evidence record for the course demo. | P1 | ✅ | Local history, server queue, status, appeals and moderator actions |
 | CHAT-12 | Nearby players and pets appear in a social list. | P0 | ✅ | Nearby panel |
 | CHAT-13 | Friend requests, direct messages and parties exist. | P2 | ⬜ | Future social layer |
 | CHAT-14 | Voice chat and voice moderation exist. | P2 | ⬜ | Explicitly out of scope for the course prototype |
@@ -213,8 +213,8 @@ Priority legend:
 | NET-07 | Activity score synchronizes to all clients. | P1 | ✅ | Activity packet |
 | NET-08 | Late join sees world metadata and nearby current state. | P0 | ✅ | Initial snapshot + first-presence interest sync |
 | NET-09 | Disconnected clients are pruned. | P0 | ✅ | 1.8s stale timeout |
-| NET-10 | Reconnect restores a stable identity. | P1 | ⬜ | New tab/reload gets a new ID |
-| NET-11 | A server owns movement and interaction decisions. | P2 | 🟡 | Interaction distance/locks validated; movement remains client-authored |
+| NET-10 | Reconnect restores a stable identity. | P1 | ✅ | Persisted guest/account session ID; `smoke:session` |
+| NET-11 | A server owns movement and interaction decisions. | P2 | 🟡 | Static/dynamic collision, speed, zone and vertical envelopes validated; replayable command simulation remains future work |
 | NET-12 | A spatial index supports large player counts. | P2 | ✅ | Zone sets + 42m radius buckets; exact distance filtering; 192-client synthetic run passed |
 | NET-13 | Interest management limits replicated entities to nearby players/pets. | P2 | ✅ | Same zone or 42m proximity set |
 | NET-14 | World sharding and seamless handoff are supported. | P2 | ⬜ | Documented future work |
@@ -255,7 +255,7 @@ Priority legend:
 | SAFE-04 | A local report action exists for the course demo. | P1 | ✅ | Report message |
 | SAFE-05 | Chat has a profanity/link filter. | P1 | ⬜ | Rate/length only |
 | SAFE-06 | Reserved spawn protection prevents trapping new players. | P1 | ⬜ | Distributed spawns help, but no timed protection |
-| SAFE-07 | An admin can mute, kick or ban a persistent public-world user. | P2 | ⬜ | No server moderation tools |
+| SAFE-07 | An admin can mute, kick or ban a persistent public-world user. | P2 | ✅ | Moderator queue, sanction history, mute/kick/ban and revoke; `smoke:moderation` |
 | SAFE-08 | Player names and pet names are filtered before display. | P2 | ⬜ | Local names only |
 | SAFE-09 | No external personal data is collected by the prototype. | P0 | ✅ | Browser-local storage only |
 | SAFE-10 | Third-party 3D assets retain license/credit records. | P0 | ✅ | Existing model credits retained |
@@ -354,4 +354,4 @@ The course demo is intentionally **not** a production MMO. It demonstrates:
 8. weather and activity state;
 9. a reusable visual smoke test.
 
-The biggest missing production systems are authoritative movement, a spatial index, transparent sharding, full moderation, persistent identity and social services, true navigation meshes, hand-authored hero assets and long-duration load testing.
+The biggest missing production systems are full dynamic-body server authority, transparent sharding, staffed moderation operations, managed database failover evidence, real-device thermal/memory proof, hand-authored hero assets and retained long-duration load testing. Static movement authority, spatial interest indexing, persistent identity, reports and navigation-grid routing are implemented.

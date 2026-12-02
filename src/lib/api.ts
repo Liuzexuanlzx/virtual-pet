@@ -66,7 +66,7 @@ export async function downloadAccountExport(): Promise<{ blob: Blob; filename: s
 }
 
 export async function submitPlayerReport(
-  report: { targetName: string; zoneId: string; reason: string },
+  report: { targetName: string; targetSessionId?: string; zoneId: string; reason: string },
   csrfToken: string,
 ): Promise<{ ok: boolean; reportId: string }> {
   return apiJson('/api/reports', 'POST', report, csrfToken)
@@ -74,4 +74,77 @@ export async function submitPlayerReport(
 
 export function apiBaseUrl() {
   return apiBase
+}
+
+export type SafetyReportStatus = 'open' | 'resolved' | 'dismissed'
+
+export interface SafetyReport {
+  id: string
+  reporterName: string
+  targetName: string
+  zoneId: string
+  reason: string
+  status: SafetyReportStatus
+  evidence: Record<string, unknown>
+  actions: Array<{ type: string; note?: string; moderatorName?: string; at: number; expiresAt?: number | null }>
+  appeal: { message: string; submittedAt: number; status: string } | null
+  createdAt: number
+  updatedAt: number
+}
+
+export interface ModerationSanction {
+  id: string
+  targetName: string
+  targetKey: string
+  type: 'mute' | 'ban'
+  reason: string
+  reportId: string | null
+  createdAt: number
+  expiresAt: number | null
+  revokedAt: number | null
+  revokeNote: string
+}
+
+export async function fetchMyReports(): Promise<SafetyReport[]> {
+  const response = await apiRequest<{ ok: boolean; reports: SafetyReport[] }>('/api/reports/mine')
+  return response.reports
+}
+
+export async function appealReport(reportId: string, message: string, csrfToken: string): Promise<SafetyReport> {
+  const response = await apiJson<{ ok: boolean; report: SafetyReport }>(`/api/reports/${encodeURIComponent(reportId)}/appeal`, 'POST', { message }, csrfToken)
+  return response.report
+}
+
+export async function fetchModerationQueue(status: SafetyReportStatus | 'all' = 'open'): Promise<SafetyReport[]> {
+  const response = await apiRequest<{ ok: boolean; reports: SafetyReport[] }>(`/api/moderation/queue?status=${encodeURIComponent(status)}`)
+  return response.reports
+}
+
+export async function fetchModerationSanctions(): Promise<ModerationSanction[]> {
+  const response = await apiRequest<{ ok: boolean; sanctions: ModerationSanction[] }>('/api/moderation/sanctions')
+  return response.sanctions
+}
+
+export async function applyModerationAction(
+  reportId: string,
+  action: 'resolve' | 'dismiss' | 'reopen' | 'mute' | 'kick' | 'ban',
+  note: string,
+  durationMinutes: number,
+  csrfToken: string,
+): Promise<{ report: SafetyReport; sanction: ModerationSanction | null }> {
+  return apiJson(`/api/moderation/reports/${encodeURIComponent(reportId)}/actions`, 'POST', {
+    action,
+    note,
+    durationMinutes,
+  }, csrfToken)
+}
+
+export async function revokeModerationSanction(sanctionId: string, note: string, csrfToken: string): Promise<ModerationSanction> {
+  const response = await apiJson<{ ok: boolean; sanction: ModerationSanction }>(
+    `/api/moderation/sanctions/${encodeURIComponent(sanctionId)}/revoke`,
+    'POST',
+    { note },
+    csrfToken,
+  )
+  return response.sanction
 }

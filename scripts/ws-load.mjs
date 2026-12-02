@@ -178,16 +178,16 @@ try {
   })
   const firstSessionSocket = await openSocket()
   const duplicateSessionSocket = await openSocket()
-  const duplicateClosed = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Duplicate session was not rejected.')), 5000)
-    duplicateSessionSocket.on('close', code => { clearTimeout(timer); resolve(code) })
+  const takeoverClosed = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Previous session owner was not replaced.')), 5000)
+    firstSessionSocket.on('close', code => { clearTimeout(timer); resolve(code) })
   })
   firstSessionSocket.send(JSON.stringify({ type: 'presence', presence: guardPresence }))
   await new Promise(resolve => setTimeout(resolve, 150))
   duplicateSessionSocket.send(JSON.stringify({ type: 'presence', presence: guardPresence }))
-  const duplicateCloseCode = await duplicateClosed
-  firstSessionSocket.close()
-  if (duplicateCloseCode !== 1008) throw new Error(`Duplicate session closed with unexpected code ${duplicateCloseCode}`)
+  const takeoverCloseCode = await takeoverClosed
+  duplicateSessionSocket.close()
+  if (takeoverCloseCode !== 1008) throw new Error(`Previous session owner closed with unexpected code ${takeoverCloseCode}`)
   console.log(JSON.stringify({
     ok: true,
     clients: clientCount,
@@ -206,7 +206,7 @@ try {
     bytesOut: health.telemetry.bytesOut,
     packetsDropped: health.telemetry.packetsDropped,
     slowClientsClosed: health.telemetry.slowClientsClosed,
-    duplicateSessionRejected: true,
+    sessionTakeoverVerified: true,
   }, null, 2))
 } finally {
   for (const socket of clients) socket?.close()

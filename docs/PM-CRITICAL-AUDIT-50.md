@@ -2,7 +2,7 @@
 
 Assessment date: 2026-11-25
 
-Product verdict: **not public-launch ready**. This is a credible course vertical slice with a working care-to-world loop, but it is not yet a trustworthy public game service. The most serious blockers are missing public hosting, absent authenticated identity, browser-only saves, weak first-session direction, client-authoritative movement, and generated low-poly assets that still read as procedural at close range.
+Product verdict: **not public-launch ready**. This is a credible course vertical slice with a working care-to-world loop and an implemented account/cloud-save/moderation foundation, but it is not yet a trustworthy public game service. The most serious blockers are missing public hosting, managed database failover evidence, real-device thermal/memory proof, full dynamic-body authority, and generated low-poly assets that still read as procedural at close range.
 
 The gates below are deliberately strict. A gate is closed only when the acceptance statement is observable in a build, test, or production run. Existing functionality is credited, but no item is treated as complete merely because code exists.
 
@@ -15,7 +15,8 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 - QA-005 is implemented by a persisted four-step Home path: feed, enter the meadow, discover a field note, and complete one social action.
 - QA-007 is implemented for local saves: versioned JSON export, validated import, cross-tab synchronization, and permanent deletion.
 - QA-045 is implemented for guest names: official/staff aliases are rejected in the client and neutralized again by the server.
-- QA-049 is partially implemented: the server now clamps impossible speed and teleport distance, applies a travel cooldown, records telemetry, and sends authoritative corrections. Collision-authoritative movement and prediction remain open.
+- QA-043 is implemented locally: reports enter a moderator queue with appeals, action history, mute/kick/ban enforcement, revocation and 180-day cleanup. Staffing and published policy remain operational work.
+- QA-049 is implemented for static and dynamic actor authority: generated collider/surface data, speed and teleport envelopes, dynamic separation, vertical jump caps, unknown-zone rejection, collision correction, prediction reconciliation and automated tests are in place. Moving-prop physics and replay authority remain open.
 - QA-054 and QA-055 are materially advanced by a Metal desktop baseline and a repeatable performance-budget lane.
 
 ## 50 Release Gates
@@ -61,16 +62,16 @@ The gates below are deliberately strict. A gate is closed only when the acceptan
 | QA-037 | P1 | Water, banks, and shoreline props share a coherent depth model. | Open. | Foam, submerged geometry, refraction approximation, and bank transitions work across all water bodies. |
 | QA-038 | P1 | Lighting preserves character and material separation in every weather preset. | Partial. Key/fill tuning exists, but ground and character detail can merge. | Fixed camera tests pass contrast thresholds for skin, shirt, fur, path, and foliage in four weather modes. |
 | QA-039 | P1 | Signage and labels prioritize navigation without occluding subjects. | Partial. Labels exist, but screen-space collision handling is incomplete. | Labels fade or offset near the reticle, characters, and interaction panels. |
-| QA-040 | P1 | Collision and grounding are believable on all visible surfaces. | Partial. Static and dynamic clearance tests exist; foot IK and slopes remain incomplete. | Feet and paws maintain contact on flats, slopes, seats, and dock transitions. |
+| QA-040 | P1 | Collision and grounding are believable on all visible surfaces. | Partial. Static/dynamic clearance, raised bridge/dock/platform contact, step limits and group grounding are tested; deformable foot IK and authored slopes remain incomplete. | Feet and paws maintain contact on flats, slopes, seats, dock transitions and raised platforms. |
 | QA-041 | P1 | Residents have schedules, routines, and context reactions. | Partial. Deterministic residents exist, but schedules and conversations are limited. | At least four time-of-day routines and three player-reactive states are observable. |
 | QA-042 | P1 | Social interaction vocabulary expands beyond Pet, Play, and Wave. | Partial. Enough exists for a demo, not for repeated play. | Treat share, photo pose, follow invitation, and pet introduction have permission and cooldown rules. |
-| QA-043 | P0 | Reports reach a server-side moderation workflow. | Open. Reports are local-only records. | Moderator queue contains evidence, status, action history, mute/kick/ban controls, and audit retention. |
+| QA-043 | P0 | Reports reach a server-side moderation workflow. | Implemented locally. `smoke:moderation` covers moderator-only queue access, appeal, mute, ban, revoke and resolution. | Moderator queue contains evidence, status, action history, mute/kick/ban controls, and audit retention. |
 | QA-044 | P0 | Safety controls are visible before abuse occurs. | Partial. Blocking and pet permissions exist inside social UI. | Onboarding and nearby cards expose hide, block, report, and interaction permissions. |
 | QA-045 | P1 | Guest nicknames cannot impersonate trusted staff or other players. | Implemented for official/staff aliases. Client validation and server normalization both reject protected names. Account badges remain future work for authenticated identity. | `smoke:movement` verifies a reserved name becomes Guest on the server. |
 | QA-046 | P0 | Password policy avoids preventable credential risk. | Implemented. Email magic links and GitHub OAuth are available; no custom password UI or password storage exists. | Product rejects custom password UI unless a reviewed identity threat model is approved. |
 | QA-047 | P0 | Authenticated WebSocket sessions use short-lived server-verified tickets. | Implemented and tested. Signed-in presence is bound to an account session; logout revokes the live socket. | OAuth/email login issues an HTTP-only cookie and signed short-lived world ticket; server verifies every connection. |
 | QA-048 | P1 | Signed-in saves are cross-device, exportable, and deletable. | Implemented with file and Postgres adapters; cloud-save revisions, conflict rejection, restart persistence, export and account deletion are tested. | Managed storage is canonical, backed up, exportable, and deletable with operator evidence. |
-| QA-049 | P0 | Movement and interactions are server-bounded. | Partial. Speed and teleport envelopes, cooldowns, telemetry and source corrections exist; authoritative collision and prediction remain open. | `smoke:movement` verifies clamping, correction, legal zone travel and telemetry. |
+| QA-049 | P0 | Movement and interactions are server-bounded. | Implemented for static and dynamic actor authority. Server speed/zone/static-collision checks, dynamic separation, vertical jump envelopes, client correction and prediction smoothing are tested; full replayable command simulation remains future work. | `smoke:movement` verifies clamping, static/dynamic correction, vertical limits, legal zone travel and telemetry. |
 | QA-050 | P0 | Production release has measurable performance, observability, and rollback. | Open. CI exists, but real-device budgets, external alerts, and public run status are not verified. | Desktop/mobile traces, error alerts, uptime checks, feature flags, and one-click rollback are documented and tested. |
 
 ## How Players Play Today

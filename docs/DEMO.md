@@ -123,4 +123,4 @@ Add authoritative movement, binary/quantized delta compression, network prioriti
 
 ### Why is this not commercial-quality?
 
-World content, character art, facial/cloth/IK systems, accounts, moderation, authoritative networking, live operations, and mobile UX are still below a commercial bar. It is a production-inspired course vertical slice.
+World content, character art, facial/cloth/IK systems, full dynamic-body networking, live operations, staffing and real-device proof remain below a commercial bar. It is a production-inspired course vertical slice.
