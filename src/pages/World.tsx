@@ -444,7 +444,7 @@ export default function World() {
           next.delete(targetId)
           return next
         })
-        setRejectedInteraction(interactionId)
+        setRejectedInteraction(interactionId ?? null)
         toast(reason || 'The world server rejected that interaction.')
       },
       onMovementCorrection: (player, pet, zoneId, reason) => {
