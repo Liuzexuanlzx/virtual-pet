@@ -15,17 +15,17 @@ const errors = []
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
 page.on('pageerror', error => errors.push(error.message))
 
-await page.goto(`${appUrl}/settings`, { waitUntil: 'networkidle' })
-await page.evaluate(() => {
+await page.addInitScript(() => {
+  if (sessionStorage.getItem('virtual-pet-save-fixture-ready') === '1') return
   const current = JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}')
-  const next = {
+  localStorage.setItem('virtual-pet-v1', JSON.stringify({
     ...current,
     version: 4,
     fullness: 91,
     energy: 64,
+    lastSeenAt: Date.now(),
     custom: { ...current.custom, name: 'Export Buddy', species: 'Fox', color: '#ebab63' },
-  }
-  localStorage.setItem('virtual-pet-v1', JSON.stringify(next))
+  }))
   localStorage.setItem('virtual-pet-world-discovery-v1', JSON.stringify(['plaza', 'quiet-rest']))
   localStorage.setItem('virtual-pet-blocked-players', JSON.stringify(['Troublemaker']))
   localStorage.setItem('virtual-pet-player-name', 'Export Buddy')
@@ -39,8 +39,9 @@ await page.evaluate(() => {
     completedAt: null,
     rewardMemoryId: null,
   }))
+  sessionStorage.setItem('virtual-pet-save-fixture-ready', '1')
 })
-await page.reload({ waitUntil: 'networkidle' })
+await page.goto(`${appUrl}/settings`, { waitUntil: 'networkidle' })
 await page.getByTestId('export-save').waitFor({ state: 'visible' })
 await page.getByRole('group', { name: 'World quality' }).getByRole('button', { name: /Speed/i }).click()
 await page.waitForFunction(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').renderQuality === 'performance', null, { timeout: 5000 })
@@ -51,7 +52,7 @@ const exportPath = path.join(outputDir, 'virtual-pet-save.json')
 await download.saveAs(exportPath)
 const exported = JSON.parse(await readFile(exportPath, 'utf8'))
 if (exported.format !== 'virtual-pet-save' || exported.version !== 1) throw new Error(`Unexpected export envelope: ${JSON.stringify(exported)}`)
-if (exported.state?.custom?.name !== 'Export Buddy' || exported.state?.fullness !== 91) throw new Error('Exported state did not preserve companion data.')
+if (exported.state?.custom?.name !== 'Export Buddy' || exported.state?.fullness !== 91) throw new Error(`Exported state did not preserve companion data: ${JSON.stringify({ name: exported.state?.custom?.name, fullness: exported.state?.fullness, lastSeenAt: exported.state?.lastSeenAt })}`)
 if (exported.world?.discovery?.length !== 2 || exported.world?.blockedPlayers?.[0] !== 'Troublemaker' || exported.world?.allowPetting !== false || exported.world?.meadowTrail?.step !== 2) {
   throw new Error(`Exported world data is incomplete: ${JSON.stringify(exported.world)}`)
 }

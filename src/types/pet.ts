@@ -89,12 +89,25 @@ export interface OnboardingState {
   completedAt: number | null
 }
 
+export interface RetentionState {
+  firstVisitAt: number
+  lastVisitAt: number
+  visitDays: number
+  milestones: {
+    day1: boolean
+    day3: boolean
+    day7: boolean
+  }
+}
+
 export interface AppState {
   version: 4
   fullness: number
   energy: number
   sleeping: boolean
   lastFedAt: number
+  lastSeenAt: number
+  retention: RetentionState
   custom: PetCustom
   bonds: Record<string, number>
   welcomed: Record<string, boolean>

@@ -217,6 +217,7 @@ npm run smoke:load
 
 - `check:english`: rejects CJK text in tracked source, documentation, UI strings, and repository-facing configuration.
 - `check:data`: validates zone, POI, resident, route, map, weather, and chat contracts.
+- `check:pet-time`: validates seven-day offline fullness decay, sleeping energy recovery, visit-day milestones, and old-save defaults.
 - `check:runtime`: rejects external runtime CDN URLs and verifies local Scene Lab vendor assets.
 - `validate:assets`: validates character GLB structure, skins, clips, weights and joints; it also enforces CC0 provenance, embedded 1K/2K textures, Meshopt compression, triangle limits and per-role file-size budgets for external props.
 - `check:payload`: enforces public/model, public and production dist size budgets so asset growth cannot silently increase user download cost.
