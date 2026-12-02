@@ -1,4 +1,4 @@
-import type { AppState, RetentionState } from '../types/pet'
+import { RETENTION_KEEPSAKES, type AppState, type RetentionKeepsakeId, type RetentionState } from '../types/pet'
 
 export const HOUR_MS = 60 * 60 * 1000
 export const DAY_MS = 24 * HOUR_MS
@@ -8,6 +8,20 @@ export const ENERGY_DECAY_PER_HOUR = 1
 export const SLEEP_RECOVERY_PER_HOUR = 4
 
 const clampPercent = (value: number) => Math.max(0, Math.min(100, Math.round(value)))
+const KEEPSAKE_IDS = new Set<RetentionKeepsakeId>(RETENTION_KEEPSAKES.map(item => item.id))
+
+function keepsakesFor(visitDays: number, existing: unknown): RetentionKeepsakeId[] {
+  const unlocked = new Set<RetentionKeepsakeId>()
+  if (Array.isArray(existing)) {
+    for (const value of existing) {
+      if (typeof value === 'string' && KEEPSAKE_IDS.has(value as RetentionKeepsakeId)) unlocked.add(value as RetentionKeepsakeId)
+    }
+  }
+  for (const keepsake of RETENTION_KEEPSAKES) {
+    if (visitDays >= keepsake.day) unlocked.add(keepsake.id)
+  }
+  return RETENTION_KEEPSAKES.map(item => item.id).filter(id => unlocked.has(id))
+}
 
 export function normalizeTimestamp(value: unknown, fallback = Date.now()): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback
@@ -24,6 +38,7 @@ export function createRetention(now = Date.now()): RetentionState {
     lastVisitAt: now,
     visitDays: 1,
     milestones: { day1: true, day3: false, day7: false },
+    keepsakes: keepsakesFor(1, []),
   }
 }
 
@@ -33,15 +48,17 @@ export function normalizeRetention(value: unknown, now = Date.now()): RetentionS
     ? raw.milestones as Record<string, unknown>
     : {}
   const visitDays = Math.max(1, Math.min(7, Math.round(Number(raw.visitDays) || 1)))
+  const normalizedMilestones = {
+    day1: milestones.day1 === true || visitDays >= 1,
+    day3: milestones.day3 === true || visitDays >= 3,
+    day7: milestones.day7 === true || visitDays >= 7,
+  }
   return {
     firstVisitAt: normalizeTimestamp(raw.firstVisitAt, now),
     lastVisitAt: normalizeTimestamp(raw.lastVisitAt, now),
     visitDays,
-    milestones: {
-      day1: milestones.day1 === true || visitDays >= 1,
-      day3: milestones.day3 === true || visitDays >= 3,
-      day7: milestones.day7 === true || visitDays >= 7,
-    },
+    milestones: normalizedMilestones,
+    keepsakes: keepsakesFor(visitDays, raw.keepsakes),
   }
 }
 
@@ -54,7 +71,7 @@ export function advanceRetention(retention: RetentionState, now = Date.now()): R
     return { ...normalized, lastVisitAt: now }
   }
   const visitDays = Math.min(7, normalized.visitDays + 1)
-  return {
+  return normalizeRetention({
     ...normalized,
     lastVisitAt: now,
     visitDays,
@@ -63,7 +80,8 @@ export function advanceRetention(retention: RetentionState, now = Date.now()): R
       day3: normalized.milestones.day3 || visitDays >= 3,
       day7: normalized.milestones.day7 || visitDays >= 7,
     },
-  }
+    keepsakes: normalized.keepsakes,
+  }, now)
 }
 
 export function advancePetState(state: AppState, now = Date.now()): AppState {

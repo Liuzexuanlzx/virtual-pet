@@ -89,6 +89,14 @@ export interface OnboardingState {
   completedAt: number | null
 }
 
+export type RetentionKeepsakeId = 'first-hello' | 'three-day-ribbon' | 'week-one-medal'
+
+export const RETENTION_KEEPSAKES: Array<{ id: RetentionKeepsakeId; day: 1 | 3 | 7; label: string; detail: string }> = [
+  { id: 'first-hello', day: 1, label: 'First hello', detail: 'A tiny beginning kept forever.' },
+  { id: 'three-day-ribbon', day: 3, label: 'Three-visit ribbon', detail: 'You found your way back twice more.' },
+  { id: 'week-one-medal', day: 7, label: 'Week-one medal', detail: 'Seven days of small hellos.' },
+]
+
 export interface RetentionState {
   firstVisitAt: number
   lastVisitAt: number
@@ -98,6 +106,7 @@ export interface RetentionState {
     day3: boolean
     day7: boolean
   }
+  keepsakes: RetentionKeepsakeId[]
 }
 
 export interface AppState {
