@@ -75,6 +75,7 @@ export interface DecorItem {
   /** percent of the room box */
   x: number
   y: number
+  quarterTurns?: number
 }
 
 export type OnboardingStep = 'fed' | 'enteredWorld' | 'discovered' | 'social'

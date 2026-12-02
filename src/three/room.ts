@@ -13,6 +13,20 @@ const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 const ROOM = { w: 4.6, d: 3.2, h: 2.9, backZ: -1.7, leftX: -2.3 }
 const WALL_TYPES: DecorType[] = ['shelf', 'window', 'poster']
 
+export function canRotateRoomDecor(type: DecorType) {
+  return !WALL_TYPES.includes(type)
+}
+
+export function isRoomDecorPositionFree(items: readonly DecorItem[], item: DecorItem) {
+  const wall = WALL_TYPES.includes(item.type)
+  const yScale = wall ? 0.0175 : 0.022
+  const clearance = wall ? 0.34 : 0.38
+  return items.every(other => {
+    if (other.id === item.id || WALL_TYPES.includes(other.type) !== wall) return true
+    return Math.hypot((other.x - item.x) * 0.034, (other.y - item.y) * yScale) >= clearance
+  })
+}
+
 export interface RoomSceneOptions {
   theme?: RoomTheme
   wallColor?: string
@@ -265,6 +279,8 @@ export class RoomScene {
 
   private draggingDecor: string | null = null
   private pendingDecorMove: { id: string; x: number; y: number } | null = null
+  private decorBlocked = false
+  private roomItems: readonly DecorItem[] = []
   private orbiting = false
   private moved = 0
   private lastX = 0
@@ -275,6 +291,7 @@ export class RoomScene {
   onPet: (() => void) | null = null
   onDecorMove: ((id: string, x: number, y: number) => void) | null = null
   onDecorSelect: ((id: string | null) => void) | null = null
+  onDecorBlocked: (() => void) | null = null
 
   private canvas: HTMLCanvasElement
 
@@ -431,6 +448,7 @@ export class RoomScene {
   }
 
   setRoom(items: DecorItem[]) {
+    this.roomItems = items
     while (this.furniture.children.length) {
       const c = this.furniture.children[0]
       this.furniture.remove(c)
@@ -445,6 +463,7 @@ export class RoomScene {
       g.userData.decorId = it.id
       g.userData.decorType = it.type
       g.position.copy(toWorld(it.type, it.x, it.y))
+      if (canRotateRoomDecor(it.type)) g.rotation.y = (it.quarterTurns ?? 0) * Math.PI / 2
       this.furniture.add(g)
     }
     this.updateHighlight()
@@ -480,21 +499,6 @@ export class RoomScene {
     return new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
   }
 
-  private decorPositionFree(type: DecorType, x: number, y: number, exceptId: string | null) {
-    const next = toWorld(type, x, y)
-    const isWall = WALL_TYPES.includes(type)
-    for (const child of this.furniture.children) {
-      if (!child.userData.decorId || child.userData.decorId === exceptId) continue
-      const otherType = child.userData.decorType as DecorType
-      if (WALL_TYPES.includes(otherType) !== isWall) continue
-      const distance = isWall
-        ? Math.hypot(child.position.x - next.x, child.position.y - next.y)
-        : Math.hypot(child.position.x - next.x, child.position.z - next.z)
-      if (distance < (isWall ? 0.34 : 0.38)) return false
-    }
-    return true
-  }
-
   private pickDecor(e: PointerEvent): { id: string; type: DecorType } | null {
     this.raycaster.setFromCamera(this.ndc(e), this.camera)
     const hits = this.raycaster.intersectObjects(this.furniture.children, true)
@@ -520,6 +524,7 @@ export class RoomScene {
         if (hit) {
           this.draggingDecor = hit.id
           this.pendingDecorMove = null
+          this.decorBlocked = false
           this.select(hit.id)
           this.onDecorSelect?.(hit.id)
           return
@@ -545,7 +550,9 @@ export class RoomScene {
         const plane = WALL_TYPES.includes(type) ? this.wallPlane : this.floorPlane
         if (this.raycaster.ray.intersectPlane(plane, pt)) {
           const { x, y } = toPercent(type, pt)
-          if (!this.decorPositionFree(type, x, y, g.userData.decorId as string)) return
+          this.decorBlocked = !isRoomDecorPositionFree(this.roomItems, { id: this.draggingDecor, type, x, y })
+          el.toggleAttribute('data-decor-blocked', this.decorBlocked)
+          if (this.decorBlocked) return
           g.position.copy(toWorld(type, x, y))
           this.updateHighlight()
           this.pendingDecorMove = { id: g.userData.decorId, x, y }
@@ -568,6 +575,9 @@ export class RoomScene {
         this.onDecorMove?.(id, x, y)
       }
       if (!this.decorating && this.orbiting && this.moved < 6) { this.hop(); this.onPet?.() }
+      if (this.decorBlocked) this.onDecorBlocked?.()
+      this.decorBlocked = false
+      el.removeAttribute('data-decor-blocked')
       this.orbiting = false
       this.draggingDecor = null
     }

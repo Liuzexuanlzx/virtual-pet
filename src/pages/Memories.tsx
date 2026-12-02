@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { ArrowUpRight, BookOpen, Check, Footprints, Heart, Music, PawPrint, Volleyball } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, Footprints, Heart, Music, PawPrint, Trash2, Volleyball } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -9,12 +9,13 @@ const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 
 const sharedPlayActivity = 'Shared play in Sunny Meadow'
 
 export default function Memories() {
-  const { state, saveDiary } = usePet()
+  const { state, saveDiary, update } = usePet()
   const nav = useNavigate()
   const loc = useLocation()
   const [editId, setEditId] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
+  const [deleteId, setDeleteId] = useState<string | null>(null)
   const memories = [...state.memories].reverse()
   const editing = state.memories.find(m => m.id === editId)
 
@@ -40,6 +41,19 @@ export default function Memories() {
     saveDiary(editId!, note.trim())
     setEditId(null)
     toast('Diary saved. A little moment, kept close.')
+  }
+
+  const deleteNote = () => {
+    update(current => {
+      const memory = current.memories.find(item => item.id === deleteId)
+      if (memory) {
+        memory.diary = false
+        memory.note = ''
+      }
+      return current
+    })
+    setDeleteId(null)
+    toast('Diary note deleted. Your activity is still saved.')
   }
 
   return (
@@ -89,7 +103,10 @@ export default function Memories() {
               <div className="mt-5 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-[11px] text-muted-foreground"><Heart size={11} /> +{m.gain} with {m.friend}</span>
                 {m.diary
-                  ? <span className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary/70 px-3 py-1.5 text-[11px] text-foreground"><Check size={12} /> Diary saved</span>
+                  ? <div className="flex items-center gap-2">
+                      <span className="flex items-center gap-1.5 rounded-lg border border-border bg-secondary/70 px-3 py-1.5 text-[11px] text-foreground"><Check size={12} /> Diary saved</span>
+                      <button type="button" className="icon-btn h-8 w-8" aria-label={`Delete diary note for ${m.activity} with ${m.friend}`} onClick={() => setDeleteId(m.id)}><Trash2 size={14} /></button>
+                    </div>
                   : <button className="text-[12px] text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => openFor(m.id)}>Add a diary note</button>}
               </div>
             </article>
@@ -119,6 +136,16 @@ export default function Memories() {
               </div>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+      <Dialog open={deleteId !== null} onOpenChange={open => { if (!open) setDeleteId(null) }}>
+        <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
+          <DialogHeader><DialogTitle className="font-display text-[22px] italic">Delete this diary note?</DialogTitle></DialogHeader>
+          <DialogDescription>Your activity and friendship will stay in Memories.</DialogDescription>
+          <div className="flex justify-end gap-2.5">
+            <button type="button" className="btn-ghost" onClick={() => setDeleteId(null)}>Keep note</button>
+            <button type="button" className="btn-ink" onClick={deleteNote}>Delete note</button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

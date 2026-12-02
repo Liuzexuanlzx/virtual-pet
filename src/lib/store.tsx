@@ -155,6 +155,7 @@ function normalizeState(raw: unknown): AppState {
     type: (item as DecorItem).type,
     x: clampPercent((item as DecorItem).x, 50),
     y: clampPercent((item as DecorItem).y, 50),
+    quarterTurns: [1, 2, 3].includes((item as DecorItem).quarterTurns ?? 0) ? (item as DecorItem).quarterTurns : undefined,
   })) : structuredClone(base.room)
   const rawOnboarding = saved.onboarding && typeof saved.onboarding === 'object' ? saved.onboarding as Record<string, unknown> : {}
   return {

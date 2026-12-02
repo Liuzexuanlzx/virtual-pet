@@ -7,6 +7,8 @@ import { petMotionFor } from './petMotion'
 import type { AccessoryPos, PartColor, PartId, PetCustom, Species } from '../types/pet'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
+export type PetGesture = 'head' | 'body' | 'tail' | 'hold' | 'relax'
+export type PetPreview = PetGesture | 'play' | 'welcome'
 
 export interface PetRigOptions {
   forWorld?: boolean
@@ -930,9 +932,19 @@ export class PetScene {
   private dragging = false
   private moved = 0
   private lastX = 0
+  private lastY = 0
+  private activePointer: number | null = null
+  private heldPart: PetGesture | null = null
+  private holdTimer: number | undefined
+  private held = false
+  private lift = 0
+  private holdStageTimer = 0
+  private reaction: { part: Exclude<PetPreview, 'play'>; until: number; alternate: boolean } | null = null
+  private raycaster = new THREE.Raycaster()
 
   mode: 'still' | 'pet' | 'spin' | 'accessory' = 'pet'
   onPet: (() => void) | null = null
+  onPetGesture: ((gesture: PetGesture, alternate: boolean) => void) | null = null
   onAccessoryMove: ((pos: AccessoryPos) => void) | null = null
 
   private canvas: HTMLCanvasElement
@@ -1015,7 +1027,41 @@ export class PetScene {
       this.raf = requestAnimationFrame(this.loop)
     }
   }
-  pet() { this.anim.hopT = 0; this.onPet?.() }
+  pet() {
+    if (!this.reduced) this.anim.hopT = 0
+    this.onPet?.()
+  }
+  previewFeedback(preview: PetPreview) {
+    if (this.reduced) return
+    if (preview === 'play') this.anim.hopT = 0
+    else this.showReaction(preview, false)
+  }
+
+  private showReaction(part: Exclude<PetPreview, 'play'>, alternate: boolean) {
+    if (part === 'body' && !alternate && !this.reduced) this.anim.hopT = 0
+    const seconds = part === 'welcome' ? 1.5 : part === 'hold' || part === 'relax' ? 1.4 : 0.7
+    this.reaction = { part, alternate, until: this.clock.elapsedTime + seconds }
+  }
+
+  private reactToGesture(part: PetGesture) {
+    const alternate = Math.random() < 0.5
+    this.showReaction(part, alternate)
+    this.onPetGesture?.(part, alternate)
+  }
+
+  private partAt(x: number, y: number): PetGesture | null {
+    const rig = this.rig
+    if (!rig) return null
+    this.raycaster.setFromCamera(new THREE.Vector2(x, -y), this.camera)
+    const hit = this.raycaster.intersectObject(rig.root, true)[0]
+    if (!hit) return null
+    for (let node: THREE.Object3D | null = hit.object; node && node !== rig.root; node = node.parent) {
+      if (node === rig.tail) return 'tail'
+      if (node === rig.head) return 'head'
+    }
+    if (rig.chubby && rig.frame && rig.root.worldToLocal(hit.point.clone()).y > rig.frame.height * 0.55) return 'head'
+    return 'body'
+  }
 
   dragAccessory(nx: number, ny: number) {
     if (!this.rig || this.rig.accessoryType === 'None') return
@@ -1032,30 +1078,62 @@ export class PetScene {
       const nx = ((e.clientX - r.left) / r.width) * 2 - 1
       const ny = ((e.clientY - r.top) / r.height) * 2 - 1
       this.anim.pointer.set(nx, -ny)
+      if (this.activePointer !== e.pointerId) return
       if (this.dragging && this.mode === 'accessory') {
         this.dragAccessory(nx, ny)
       } else if (this.dragging) {
         const dx = e.clientX - this.lastX
-        this.moved += Math.abs(dx)
+        this.moved += Math.hypot(dx, e.clientY - this.lastY)
+        if (this.moved >= 6) {
+          window.clearTimeout(this.holdTimer)
+          window.clearTimeout(this.holdStageTimer)
+        }
         this.rotTarget += dx * 0.008
         this.lastX = e.clientX
+        this.lastY = e.clientY
       }
     })
     el.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || this.activePointer !== null) return
+      this.activePointer = e.pointerId
       this.dragging = true
       this.moved = 0
       this.lastX = e.clientX
+      this.lastY = e.clientY
+      this.held = false
       el.setPointerCapture(e.pointerId)
-      if (this.mode === 'accessory') {
+      if (this.mode === 'accessory' || (this.mode === 'pet' && this.onPetGesture)) {
         const r = el.getBoundingClientRect()
-        this.dragAccessory(((e.clientX - r.left) / r.width) * 2 - 1, ((e.clientY - r.top) / r.height) * 2 - 1)
+        const x = ((e.clientX - r.left) / r.width) * 2 - 1
+        const y = ((e.clientY - r.top) / r.height) * 2 - 1
+        if (this.mode === 'accessory') this.dragAccessory(x, y)
+        else {
+          this.heldPart = this.partAt(x, y)
+          if (this.heldPart) this.holdTimer = window.setTimeout(() => {
+            this.held = true
+            this.reactToGesture('hold')
+            this.holdStageTimer = window.setTimeout(() => this.reactToGesture('relax'), 1150)
+          }, 500)
+        }
       }
     })
-    el.addEventListener('pointerup', () => {
+    const release = (e: PointerEvent) => {
+      if (this.activePointer !== e.pointerId) return
+      this.activePointer = null
+      window.clearTimeout(this.holdTimer)
+      window.clearTimeout(this.holdStageTimer)
       this.dragging = false
-      if (this.mode === 'pet' && this.moved < 6) this.pet()
-    })
-    el.addEventListener('pointerleave', () => { this.anim.pointer.set(0, 0); this.dragging = false })
+      if (e.type === 'pointerup' && this.mode === 'pet' && this.moved < 6 && !this.held) {
+        if (this.onPetGesture) {
+          if (this.heldPart) this.reactToGesture(this.heldPart)
+        } else this.pet()
+      }
+      this.heldPart = null
+    }
+    el.addEventListener('pointerup', release)
+    el.addEventListener('pointercancel', release)
+    el.addEventListener('lostpointercapture', release)
+    el.addEventListener('pointerleave', () => this.anim.pointer.set(0, 0))
   }
 
   private loop() {
@@ -1065,7 +1143,28 @@ export class PetScene {
     const t = this.clock.elapsedTime
     const rig = this.rig
     if (rig) {
+      if (this.onPetGesture) rig.root.position.y = 0
       tickRig(rig, this.anim, t, dt, this.mood, this.reduced)
+      if (this.onPetGesture) {
+        const lifted = !this.reduced && this.mode === 'pet' && this.dragging && this.heldPart && this.moved >= 6
+        this.lift = THREE.MathUtils.damp(this.lift, lifted ? 0.22 : 0, 13, dt)
+        rig.root.position.y += this.lift
+        const reaction = this.reaction
+        if (!this.reduced && reaction && reaction.until > t) {
+          const pulse = Math.sin(Math.min(1, (reaction.until - t) / 0.7) * Math.PI / 2)
+          const head = rig.chubby ? rig.body : rig.head
+          const direction = reaction.alternate ? -1 : 1
+          if (reaction.part === 'head') head.rotation.z += direction * 0.075 * pulse
+          if (reaction.part === 'body' && reaction.alternate) rig.body.scale.y *= 1 - 0.1 * pulse
+          if (reaction.part === 'tail' && rig.tail) rig.tail.rotation.y += Math.sin(t * (reaction.alternate ? 11 : 18)) * pulse * 0.35
+          if (reaction.part === 'hold') rig.root.position.y += Math.abs(Math.sin(t * 7)) * pulse * 0.05
+          if (reaction.part === 'relax') rig.body.scale.y *= 1 - 0.12 * pulse
+          if (reaction.part === 'welcome') {
+            rig.root.position.y += Math.abs(Math.sin((reaction.until - t) * 7)) * pulse * 0.15
+            head.rotation.z += Math.sin(t * 11) * pulse * 0.09
+          }
+        }
+      }
       if (!this.dragging) this.rotTarget += ((rig.defaultRotationY ?? 0.12) - this.rotTarget) * 0.02
       rig.root.rotation.y += (this.rotTarget - rig.root.rotation.y) * 0.08
     }
@@ -1095,6 +1194,8 @@ export class PetScene {
 
   dispose() {
     this.disposed = true
+    window.clearTimeout(this.holdTimer)
+    window.clearTimeout(this.holdStageTimer)
     cancelAnimationFrame(this.raf)
     if (this.rig) disposeRig(this.rig.root)
     this.renderer.dispose()
