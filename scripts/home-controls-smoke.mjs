@@ -95,9 +95,13 @@ try {
     return { quiet: state.quiet, motion: state.motion }
   })
   if (!preferences.quiet || !preferences.motion) throw new Error(`Comfort preferences were not saved: ${JSON.stringify(preferences)}`)
+  await page.goto(`${appUrl}/`, { waitUntil: 'domcontentloaded' })
+  const retentionCard = page.getByTestId('retention-card')
+  await retentionCard.waitFor({ state: 'visible', timeout: 5000 })
+  if (!(await retentionCard.getByText(/visit days/i).isVisible())) throw new Error('First-week retention card is missing visit-day progress.')
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
-  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.head.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, blockedPlayersManaged: true, preferences }, null, 2))
+  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.head.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, blockedPlayersManaged: true, retentionCard: true, preferences }, null, 2))
 } finally {
   await browser.close()
 }

@@ -12,7 +12,7 @@ const JOURNEYS = [
 const DETAILS = [
   ['Fullness is a 0–100 scale', 'A fish adds 60, an apple 20, and a biscuit 15. No more food is needed at 80 or above. Values are capped at 100.'],
   ['Friendship belongs to each friend', 'Each friend has a separate score. A treat adds 5, an activity adds up to 10. A completed activity stays saved even when you skip its diary note.'],
-  ['Everything stays on this device', 'States are saved locally in your browser. Time does not reduce fullness. Pets and responses are simulated; personality preferences are saved and reflected in the profile.'],
+  ['Everything stays on this device', 'States are saved locally in your browser. Fullness slowly lowers while you are away, rest restores energy, and missed days never break a streak or remove progress. Pets and responses are simulated; personality preferences are saved and reflected in the profile.'],
   ['Accounts and passwords', 'There are no passwords to manage today. A public beta should use GitHub OAuth or passkeys, keep session cookies HTTP-only and secure, and issue short-lived WebSocket tickets. Custom passwords are deliberately not stored in browser storage or application logs.'],
 ] as const
 

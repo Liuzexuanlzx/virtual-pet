@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality } from '../types/pet'
 import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
+import { advancePetState, createRetention, normalizeRetention, normalizeTimestamp } from './petTime'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_MEADOW_TRAIL_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
 import { normalizeMeadowTrailState, readMeadowTrailState, type MeadowTrailState } from '../world/meadowTrail'
 import { ApiError, apiJson, apiRequest } from './api'
@@ -163,6 +164,8 @@ function normalizeState(raw: unknown): AppState {
     energy: clampPercent(saved.energy, base.energy),
     sleeping: saved.sleeping === true,
     lastFedAt: normalizeLastFedAt(saved.lastFedAt),
+    lastSeenAt: normalizeTimestamp(saved.lastSeenAt, base.lastSeenAt),
+    retention: normalizeRetention(saved.retention, base.retention.lastVisitAt),
     custom: {
       ...base.custom,
       name: typeof rawCustom.name === 'string' && rawCustom.name.trim() ? rawCustom.name.trim().slice(0, 24) : base.custom.name,
@@ -202,12 +205,16 @@ function normalizeState(raw: unknown): AppState {
   }
 }
 
-const initial = (): AppState => ({
+const initial = (): AppState => {
+  const now = Date.now()
+  return {
   version: 4,
   fullness: 30,
   energy: 75,
   sleeping: false,
-  lastFedAt: Date.now(),
+  lastFedAt: now,
+  lastSeenAt: now,
+  retention: createRetention(now),
   custom: {
     name: 'Momo',
     species: 'Chubby',
@@ -232,28 +239,29 @@ const initial = (): AppState => ({
   colorSafe: false,
   onboarding: emptyOnboarding(),
   renderQuality: 'auto',
-})
+  }
+}
 
 function load(): AppState {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || 'null')
     if (!saved) return initial()
-    if (saved.version === 4) return normalizeState(saved)
+    if (saved.version === 4) return advancePetState(normalizeState(saved), Date.now())
     if (saved.version === 3) {
       // migrate: add per-part dye map
-      return {
+      return advancePetState({
         ...initial(),
         ...saved,
         version: 4,
         custom: { ...initial().custom, ...(saved.custom ?? {}), species: savedSpecies(saved.custom?.species), parts: saved.custom?.parts ?? {} },
-      }
+      }, Date.now())
     }
     if (saved.version === 2 || saved.version === 1) {
       // migrate: traits 1..4 → 0..100; accessories renamed; add size / room / desktop
       const base = initial()
       const c = saved.custom ?? {}
       const mapAcc = (a: string) => (a === 'Bell collar' ? 'Star clip' : a === 'Soft scarf' ? 'Soft scarf' : a === 'Knit hat' ? 'Knit hat' : 'None')
-      return {
+      return advancePetState({
         ...base,
         fullness: saved.fullness ?? 30,
         energy: saved.energy ?? 75,
@@ -272,7 +280,7 @@ function load(): AppState {
           accessoryPos: base.custom.accessoryPos,
           traits: Array.isArray(c.traits) ? c.traits.map((v: number) => Math.round(((v - 1) / 3) * 100)) : base.custom.traits,
         } as AppState['custom'],
-      }
+      }, Date.now())
     }
   } catch { /* ignore */ }
   return initial()
@@ -321,6 +329,27 @@ export function PetProvider({ children }: { children: ReactNode }) {
   }, [state])
 
   useEffect(() => {
+    const touch = () => {
+      try {
+        const stored = JSON.parse(localStorage.getItem(KEY) || 'null')
+        const source = stored && typeof stored === 'object' ? stored : stateRef.current
+        const next = { ...source, lastSeenAt: Date.now() }
+        localStorage.setItem(KEY, JSON.stringify(next))
+        stateRef.current = { ...stateRef.current, lastSeenAt: next.lastSeenAt }
+      } catch {
+        // Leaving the page is best-effort; never overwrite a user's save with a partial write.
+      }
+    }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') touch() }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('beforeunload', touch)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('beforeunload', touch)
+    }
+  }, [])
+
+  useEffect(() => {
     const sync = (event: StorageEvent) => {
       if (event.key !== KEY) return
       if (!event.newValue) {
@@ -328,7 +357,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
         return
       }
       try {
-        setState(normalizeState(JSON.parse(event.newValue)))
+        setState(advancePetState(normalizeState(JSON.parse(event.newValue)), Date.now()))
       } catch {
         // Ignore malformed writes from another tab.
       }
@@ -439,7 +468,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
           return
         }
         if (cancelled || generation !== cloudGenerationRef.current) return
-        const next = normalizeState(remote.state)
+        const next = advancePetState(normalizeState(remote.state), Date.now())
         const world = remote.world || readCloudWorld()
         cloudReadyRef.current = true
         cloudRevisionRef.current = remote.revision
@@ -498,7 +527,11 @@ export function PetProvider({ children }: { children: ReactNode }) {
     }
   }, [authStatus, csrfToken, pushSnapshot, user])
 
-  const update = useCallback((fn: (s: AppState) => AppState) => setState(s => fn(structuredClone(s))), [])
+  const update = useCallback((fn: (s: AppState) => AppState) => setState(s => {
+    const next = fn(structuredClone(s))
+    next.lastSeenAt = Date.now()
+    return next
+  }), [])
 
   const store = useMemo<Store>(() => ({
     state,

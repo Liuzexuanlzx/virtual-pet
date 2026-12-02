@@ -392,6 +392,33 @@ export default function Care() {
               Take {state.custom.name} outside <ArrowUpRight size={15} />
             </Link>
           </div>
+          <div className="rounded-2xl border border-clay/20 bg-clay-soft/45 p-4" data-testid="retention-card" aria-label="First week together">
+            <div className="flex items-center justify-between gap-2">
+              <span className="kicker">First week together</span>
+              <span className="text-[10px] font-semibold text-clay">{state.retention.visitDays}/7 visit days</span>
+            </div>
+            <p className="mt-2 text-[10.5px] leading-relaxed text-muted-foreground">
+              Come back whenever you like. Missed days are never punished.
+            </p>
+            <div className="mt-3 grid grid-cols-3 gap-2" role="list" aria-label="First week milestones">
+              {[1, 3, 7].map(day => {
+                const done = day === 1 ? state.retention.milestones.day1 : day === 3 ? state.retention.milestones.day3 : state.retention.milestones.day7
+                return (
+                  <div key={day} role="listitem" className={`rounded-xl border px-2 py-2 text-center ${done ? 'border-clay/35 bg-card/80 text-clay' : 'border-border/60 bg-card/35 text-muted-foreground'}`}>
+                    <span className="block text-[9px] uppercase tracking-[0.12em]">Day {day}</span>
+                    <strong className="mt-0.5 block text-[12px]">{done ? 'Kept' : 'Ahead'}</strong>
+                  </div>
+                )
+              })}
+            </div>
+            <p className="mt-2.5 text-[10px] leading-relaxed text-muted-foreground">
+              {state.retention.milestones.day7
+                ? 'A whole week of small hellos. The meadow remembers this.'
+                : state.retention.milestones.day3
+                  ? 'Three visit days together. Day seven is still yours to find.'
+                  : 'Day one is already a good beginning.'}
+            </p>
+          </div>
         </aside>
       </div>
 
