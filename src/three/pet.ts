@@ -368,6 +368,7 @@ function loadGlb(spec: GlbSpec): Promise<GlbModel> {
     return { scene, scale, offset, rotX: spec.rotX ?? 0, rotY: spec.rotY ?? 0, rotZ: spec.rotZ ?? 0, frame, zoneBaseL }
   })()
   glbCache.set(spec.file, p)
+  void p.catch(() => { if (glbCache.get(spec.file) === p) glbCache.delete(spec.file) })
   return p
 }
 
@@ -454,7 +455,10 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec, options: PetRigOptions): 
     rig.frame = model.frame
     layoutAccessoryOn(rig, root.userData.accessoryPos ?? { x: 0, y: 0.85 })
     root.userData.onFrame?.()
-  }).catch(e => console.warn(`${spec.file} failed to load`, e))
+  }).catch(error => {
+    console.warn(`${spec.file} failed to load`, error)
+    if (!root.userData.disposed) root.userData.onLoadError?.()
+  })
 
   const accessoryAnchor = new THREE.Group()
   if (custom.species === 'Bitsy') accessoryAnchor.scale.setScalar(0.72)

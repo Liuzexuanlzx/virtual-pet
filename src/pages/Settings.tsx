@@ -6,14 +6,20 @@ import { readBlockedPlayers, removeBlockedPlayer, subscribeBlockedPlayers } from
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import AccountPanel from '@/components/AccountPanel'
-import ReportHistory from '@/components/ReportHistory'
+import ReportHistory from '../components/ReportHistory'
 import { useAuth } from '../lib/auth'
+import { useCarePreferences, writeCarePreferences } from '../lib/care-preferences'
+import { FOODS } from '../types/pet'
+import { endTrial, startTrial, trialMode } from '../lib/profile-storage'
 
 export default function SettingsPage() {
-  const { state, update, exportSave, importSave, deleteSave } = usePet()
+  const tr = useTranslation()
+  const { state, update, exportSave, validateSave, importSave, deleteSave } = usePet()
   const { user } = useAuth()
   const [confirm, setConfirm] = useState(false)
+  const [pendingImport, setPendingImport] = useState<string | null>(null)
   const [blockedPlayers, setBlockedPlayers] = useState<string[]>(readBlockedPlayers)
+  const care = useCarePreferences()
   const importInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => subscribeBlockedPlayers(setBlockedPlayers), [])
@@ -41,8 +47,9 @@ export default function SettingsPage() {
       return
     }
     try {
-      importSave(await file.text())
-      toast('Save imported. Your companion, room and memories are back.')
+      const text = await file.text()
+      validateSave(text)
+      setPendingImport(text)
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not import that save file.')
     } finally {
@@ -53,12 +60,56 @@ export default function SettingsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <p className="kicker mb-3">At your own pace</p>
-        <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">A little space for<br />your preferences.</h1>
-        <p className="mt-3 text-[13.5px] text-muted-foreground">Make your companion fit your day.</p>
+        <p className="kicker mb-3">{tr("At your own pace")}</p>
+        <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">{tr("A little space for")}<br />{tr("your preferences.")}</h1>
+        <p className="mt-3 text-[13.5px] text-muted-foreground">{tr("Make your companion fit your day.")}</p>
       </div>
 
-      <AccountPanel />
+      {!trialMode && <AccountPanel />}
+      <label className="card-soft flex items-center justify-between gap-3 p-5 text-sm">
+        {tr('Language')}
+        <select aria-label={tr('Language')} className="rounded border p-2" value={care.language} onChange={event => writeCarePreferences({ language: event.target.value === 'zh' ? 'zh' : 'en' })}>
+          <option value="en">{tr('English')}</option>
+          <option value="zh">{tr('Chinese')}</option>
+        </select>
+      </label>
+      <section className="card-soft flex flex-wrap items-center justify-between gap-3 p-5">
+        <div>
+          <h2 className="font-display text-xl">{tr("Guest trial")}</h2>
+          <p className="text-sm text-muted-foreground">Try care, customization and park activities in a separate tab session.</p>
+        </div>
+        <button className="btn-ghost" onClick={trialMode ? endTrial : startTrial}>{trialMode ? tr("End guest trial") : tr("Start guest trial")}</button>
+      </section>
+
+      <section className="card-soft space-y-4 p-6" aria-labelledby="care-preferences">
+        <h2 id="care-preferences" className="font-display text-[24px] italic">{tr("Care reminders and food")}</h2>
+        <div className="flex items-center gap-3 text-sm">
+          <Switch checked={care.interactionSounds} onCheckedChange={interactionSounds => writeCarePreferences({ interactionSounds })} aria-label={tr("Care interaction sounds")} />
+          <span>{tr("Care interaction sounds")}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Switch checked={care.reminders} onCheckedChange={reminders => writeCarePreferences({ reminders, reminderStartedAt: Date.now() })} aria-label={tr("Feeding reminders")} />
+          <span>{tr("Feeding reminders")}</span>
+          <label>After <input className="w-20 rounded border px-2 py-1" type="number" min={1} max={1440} value={care.reminderMinutes}
+            onChange={event => {
+              const reminderMinutes = event.target.valueAsNumber
+              if (Number.isInteger(reminderMinutes) && reminderMinutes >= 1 && reminderMinutes <= 1440) writeCarePreferences({ reminderMinutes })
+            }} /> {tr("minutes")}</label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <Switch checked={care.quietHours} onCheckedChange={quietHours => writeCarePreferences({ quietHours })} aria-label={tr("Quiet hours")} />
+          <span>{tr("Quiet hours")}</span>
+          <label>{tr("From")} <input className="rounded border px-2 py-1" type="time" value={care.quietStart} onChange={event => { if (event.target.value) writeCarePreferences({ quietStart: event.target.value }) }} /></label>
+          <label>To <input className="rounded border px-2 py-1" type="time" value={care.quietEnd} onChange={event => { if (event.target.value) writeCarePreferences({ quietEnd: event.target.value }) }} /></label>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          {FOODS.map(food => <label key={food.type} className="grid gap-1 text-xs">{food.name} nickname
+            <input className="rounded border px-2 py-1" value={care.foodNames[food.type]} maxLength={32} placeholder={food.name}
+              onChange={event => writeCarePreferences({ foodNames: { ...care.foodNames, [food.type]: event.target.value } })} />
+          </label>)}
+          <button className="btn-ghost" onClick={() => writeCarePreferences({ foodNames: { fish: '', apple: '', biscuit: '' } })}>Reset food names</button>
+        </div>
+      </section>
 
       <ReportHistory />
 
@@ -105,7 +156,7 @@ export default function SettingsPage() {
 
       <div className="grid gap-5 md:grid-cols-2">
         <section className="card-soft p-7">
-          <h2 className="font-display text-[24px] italic">Comfort comes first.</h2>
+          <h2 className="font-display text-[24px] italic">{tr("Comfort comes first.")}</h2>
           {([
             ['quiet', 'Quiet mode', 'Mute world ambience, footsteps and interaction sounds while softening idle motion.'],
             ['motion', 'Reduce motion', 'Turn off breathing, tail and activity animations. Your device preference is also respected.'],
@@ -121,9 +172,9 @@ export default function SettingsPage() {
             </div>
           ))}
           <div className="mt-5 border-b border-border/60 pb-5">
-            <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><Gauge size={15} /> World quality</h3>
+            <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><Gauge size={15} /> {tr("World quality")}</h3>
             <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">Choose how the shared meadow balances sharpness, effects and frame rate.</p>
-            <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="World quality">
+            <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={tr("World quality")}>
               {([
                 ['auto', 'Auto', 'Adapts live'],
                 ['detail', 'Detail', 'Sharper'],
@@ -140,15 +191,15 @@ export default function SettingsPage() {
           </div>
           <div className="mt-5 flex items-center justify-between gap-4">
             <span>
-              <h3 className="text-[13.5px] font-semibold">Keyboard access</h3>
-              <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">Tab to move, Enter or Space to choose, Escape to close a dialog.</p>
+              <h3 className="text-[13.5px] font-semibold">{tr("Keyboard access")}</h3>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{tr("Tab to move, Enter or Space to choose, Escape to close a dialog.")}</p>
             </span>
             <Keyboard size={20} strokeWidth={1.5} className="shrink-0 text-muted-foreground" />
           </div>
         </section>
 
         <section className="card-soft p-7">
-          <h2 className="font-display text-[24px] italic">Your little corner.</h2>
+          <h2 className="font-display text-[24px] italic">{tr("Your little corner.")}</h2>
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
             Your companion remains available as a browser guest save. When you sign in, the same companion, room, memories and meadow progress are mirrored to a versioned cloud save and can be restored on another device.
             The WebSocket server is used when available, with a same-browser fallback for local demos.
@@ -157,13 +208,13 @@ export default function SettingsPage() {
             Virtual Pet · 3D edition — home care, customization and a shared browser-world prototype. Sign-in uses email or GitHub; no Virtual Pet password is stored. Payments are not implemented.
           </p>
           <div className="my-6 h-px bg-border/70" />
-          <h3 className="text-[13.5px] font-semibold">Back up or move your save</h3>
+          <h3 className="text-[13.5px] font-semibold">{tr("Back up or move your save")}</h3>
           <p className="mb-4 mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
             Export a versioned JSON save, import it in another browser, or permanently delete this browser&apos;s save.
           </p>
           <div className="flex flex-wrap gap-2.5">
-            <button className="btn-ghost" onClick={downloadSave} data-testid="export-save"><Download size={14} /> Export save</button>
-            <button className="btn-ghost" onClick={() => importInput.current?.click()} data-testid="import-save-button"><Upload size={14} /> Import save</button>
+            <button className="btn-ghost" onClick={downloadSave} data-testid="export-save"><Download size={14} /> {tr("Export save")}</button>
+            <button className="btn-ghost" onClick={() => importInput.current?.click()} data-testid="import-save-button"><Upload size={14} /> {tr("Import save")}</button>
             <input
               ref={importInput}
               type="file"
@@ -183,14 +234,34 @@ export default function SettingsPage() {
         </section>
       </div>
 
+      <Dialog open={pendingImport !== null} onOpenChange={open => { if (!open) setPendingImport(null) }}>
+        <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
+          <DialogHeader><DialogTitle>Replace the current save?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Importing replaces your saved companion, room and memories.</p>
+          <div className="flex justify-end gap-2">
+            <button className="btn-ghost" onClick={() => setPendingImport(null)}>{tr("Cancel")}</button>
+            <button className="btn-ink" onClick={() => {
+              if (pendingImport === null) return
+              try {
+                importSave(pendingImport)
+                toast('Save imported. Your companion, room and memories are back.')
+              } catch (error) {
+                toast.error(error instanceof Error ? error.message : 'Could not import that save file.')
+              }
+              setPendingImport(null)
+            }}>Replace save</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={confirm} onOpenChange={setConfirm}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle className="font-display text-[22px] italic">Start a fresh little chapter?</DialogTitle>
-            <DialogDescription className="text-[12.5px] leading-relaxed text-muted-foreground">This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.</DialogDescription>
+            <DialogTitle className="font-display text-[22px] italic">{tr('Start a fresh little chapter?')}</DialogTitle>
+            <DialogDescription className="text-[12.5px] leading-relaxed text-muted-foreground">{tr('This clears only Virtual Pet’s saved companion, care, friendship and diary data in this browser. It cannot be undone.')}</DialogDescription>
           </DialogHeader>
           <div className="mt-5 flex justify-end gap-2.5">
-            <button className="btn-ghost" onClick={() => setConfirm(false)}>Keep my progress</button>
+            <button className="btn-ghost" onClick={() => setConfirm(false)}>{tr("Keep my progress")}</button>
             <button className="btn-ink" onClick={() => { deleteSave(); setConfirm(false); toast('Local save deleted. Momo is ready for a fresh start.') }}>Delete this save</button>
           </div>
         </DialogContent>
@@ -198,3 +269,4 @@ export default function SettingsPage() {
     </div>
   )
 }
+import { useTranslation } from '../lib/i18n'

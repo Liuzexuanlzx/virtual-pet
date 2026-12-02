@@ -57,7 +57,7 @@ export function readMeadowTrailState(): MeadowTrailState {
   if (typeof window === 'undefined') return DEFAULT_TRAIL
   let raw = ''
   try {
-    raw = localStorage.getItem(WORLD_MEADOW_TRAIL_KEY) ?? ''
+    raw = profileStorage().getItem(WORLD_MEADOW_TRAIL_KEY) ?? ''
   } catch {
     return DEFAULT_TRAIL
   }
@@ -85,7 +85,7 @@ function subscribe(callback: () => void) {
 
 function commit(next: MeadowTrailState): MeadowTrailState | null {
   try {
-    localStorage.setItem(WORLD_MEADOW_TRAIL_KEY, JSON.stringify(next))
+    profileStorage().setItem(WORLD_MEADOW_TRAIL_KEY, JSON.stringify(next))
     window.dispatchEvent(new Event(CHANGE_EVENT))
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
     return next
@@ -134,3 +134,4 @@ export function useMeadowTrail() {
   const restart = useCallback(() => restartMeadowTrail(), [])
   return { trail, advance, restart }
 }
+import { profileStorage } from '../lib/profile-storage'

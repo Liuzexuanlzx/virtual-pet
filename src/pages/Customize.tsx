@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowDown, ArrowUpDown, Check, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { HexColorPicker } from 'react-colorful'
 import { toast } from 'sonner'
 import NudgeControls from '../components/NudgeControls'
 import PetCanvas from '../components/PetCanvas'
+import NamedPresets from '../components/NamedPresets'
+import { savePreset } from '../lib/presets'
 import { usePet } from '../lib/store'
 import { darken, defaultPartColor, isValidHex, paletteFrom } from '../lib/color'
 import { ACCESSORY_DEFAULT_COLOR, accessoryPositionFor, PART_LABELS, PRESET_COLORS, SPECIES_DEFAULT_COLOR, SPECIES_PARTS, TRAITS, traitLabel, type Accessory, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
@@ -14,9 +16,13 @@ import { SPECIES_LIST } from '../three/pet'
 const ACCESSORIES: Exclude<Accessory, 'None'>[] = ['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip']
 
 export default function Customize() {
-  const { state, saveCustom } = usePet()
+  const tr = useTranslation()
+  const { state, update, saveCustom, customDraft, setCustomDraft } = usePet()
   const nav = useNavigate()
-  const [draft, setDraft] = useState<PetCustom>(() => structuredClone(state.custom))
+  const draft = customDraft ?? state.custom
+  const setDraft = (next: SetStateAction<PetCustom>) => {
+    setCustomDraft(typeof next === 'function' ? next(draft) : next)
+  }
   const [previous, setPrevious] = useState<PetCustom | null>(null)
   const [nameError, setNameError] = useState('')
   const nameInputRef = useRef<HTMLInputElement>(null)
@@ -91,7 +97,6 @@ export default function Customize() {
   const undo = () => {
     if (!previous) return
     saveCustom(previous)
-    setDraft(structuredClone(previous))
     setHexInput(previous.color)
     setPrevious(null)
     toast('Previous companion profile restored.')
@@ -101,9 +106,9 @@ export default function Customize() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="kicker mb-3">A companion, your way</p>
-          <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">Make it feel<br />like you.</h1>
-          <p className="mt-3 text-[13.5px] text-muted-foreground">Try things on. Nothing changes until you save.</p>
+          <p className="kicker mb-3">{tr("A companion, your way")}</p>
+          <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">{tr("Make it feel")}<br />{tr("like you.")}</h1>
+          <p className="mt-3 text-[13.5px] text-muted-foreground">{tr("Try things on. Nothing changes until you save.")}</p>
         </div>
         <span className={`rounded-full border px-4 py-2 text-[11px] ${dirty ? 'border-clay/40 bg-clay-soft text-clay' : 'border-border bg-card text-muted-foreground'}`}>
           {dirty ? '● Unsaved changes' : 'Saved profile · ready to explore'}
@@ -113,7 +118,7 @@ export default function Customize() {
       <div className="grid gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
         {/* ——— live preview ——— */}
         <aside className="card-soft self-start p-6 text-center lg:sticky lg:top-24">
-          <p className="kicker">Your little companion</p>
+          <p className="kicker">{tr("Your little companion")}</p>
           <div className={`relative mt-4 h-[280px] overflow-hidden rounded-2xl bg-[radial-gradient(100%_90%_at_50%_20%,#ffffff_0%,#f0f0ed_70%,#e6e6e2_100%)] ${draft.accessory !== 'None' ? 'cursor-grab active:cursor-grabbing' : ''}`}>
             <PetCanvas custom={draft} mode={draft.accessory !== 'None' ? 'accessory' : 'spin'} cameraZoom={previewZoom} onCameraZoomChange={setPreviewZoom}
               onAccessoryMove={pos => set('accessoryPos', pos)} className="absolute inset-0" />
@@ -132,6 +137,16 @@ export default function Customize() {
               </span>
             )}
           </div>
+          {draft.accessory !== 'None' && <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <label className="grid gap-1 text-xs">Accessory horizontal position
+              <input type="range" min={-1} max={1} step={0.01} value={draft.accessoryPos.x}
+                onChange={event => set('accessoryPos', { ...draft.accessoryPos, x: event.target.valueAsNumber })} />
+            </label>
+            <label className="grid gap-1 text-xs">Accessory vertical position
+              <input type="range" min={0} max={1} step={0.01} value={draft.accessoryPos.y}
+                onChange={event => set('accessoryPos', { ...draft.accessoryPos, y: event.target.valueAsNumber })} />
+            </label>
+          </div>}
           <h2 className="font-display mt-5 text-[26px] italic">{draft.name || 'Momo'}</h2>
           <p className="mt-1 text-[12px] text-muted-foreground">{draft.species} · {draft.pronouns}</p>
           <div className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground">
@@ -142,7 +157,7 @@ export default function Customize() {
             A new look, the same friendship.<br />Your care and memories stay with you.
           </p>
           {previous && (
-            <button className="btn-ghost mt-4 w-full" onClick={undo}><Undo2 size={14} /> Undo last saved look</button>
+            <button className="btn-ghost mt-4 w-full" onClick={undo}><Undo2 size={14} /> {tr("Undo last saved look")}</button>
           )}
         </aside>
 
@@ -150,8 +165,8 @@ export default function Customize() {
         <section className="card-soft p-6 md:p-8" aria-label="Customize your companion">
           {/* species + name */}
           <div>
-            <h3 className="text-[14px] font-semibold">Choose your companion</h3>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">There is more than one way to belong.</p>
+            <h3 className="text-[14px] font-semibold">{tr("Choose your companion")}</h3>
+            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("There is more than one way to belong.")}</p>
             <div className="grid grid-cols-3 gap-3 xl:grid-cols-7">
               {SPECIES_LIST.map(sp => (
                 <button key={sp} aria-pressed={draft.species === sp}
@@ -186,8 +201,8 @@ export default function Customize() {
 
           {/* color & part dye */}
           <div className="mt-8 border-t border-border/70 pt-8">
-            <h3 className="text-[14px] font-semibold">Color, part by part</h3>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">Set a base tone for the whole companion, or dye any part on its own — solid, top-to-bottom or left-to-right.</p>
+            <h3 className="text-[14px] font-semibold">{tr("Color, part by part")}</h3>
+            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("Set a base tone for the whole companion, or dye any part on its own — solid, top-to-bottom or left-to-right.")}</p>
 
             <div className="mb-4 flex flex-wrap gap-1.5">
               <button className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] transition-colors ${!dyePart ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}
@@ -270,7 +285,7 @@ export default function Customize() {
               </div>
               <div className="rounded-2xl border border-border/70 bg-secondary/40 p-3">
                 <HexColorPicker color={isValidHex(hexInput) ? hexInput : editTarget} onChange={v => { setHexInput(v); applyColor(v) }} />
-                <p className="mt-2.5 text-center text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Palette · drag to mix</p>
+                <p className="mt-2.5 text-center text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{tr("Palette · drag to mix")}</p>
               </div>
             </div>
           </div>
@@ -278,20 +293,20 @@ export default function Customize() {
           {/* size */}
           <div className="mt-8 border-t border-border/70 pt-8">
             <div className="flex items-baseline justify-between">
-              <h3 className="text-[14px] font-semibold">A size that fits your desk</h3>
+              <h3 className="text-[14px] font-semibold">{tr("A size that fits your desk")}</h3>
               <span className="font-display text-[20px] italic">{Math.round(draft.size * 100)}%</span>
             </div>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">Drag the bar — from pocket-sized to full presence.</p>
+            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("Drag the bar — from pocket-sized to full presence.")}</p>
             <input type="range" min={0.7} max={1.4} step={0.05} value={draft.size} aria-label="Companion size"
               className="trait-range w-full" style={{ ['--accent' as string]: '#7a9bb5', ['--fill' as string]: `${((draft.size - 0.7) / 0.7) * 100}%` }}
               onChange={e => set('size', Number(e.target.value))} />
-            <div className="mt-1.5 flex justify-between text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground"><span>Petite · 70%</span><span>Grand · 140%</span></div>
+            <div className="mt-1.5 flex justify-between text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground"><span>{tr("Petite · 70%")}</span><span>{tr("Grand · 140%")}</span></div>
           </div>
 
           {/* accessory */}
           <div className="mt-8 border-t border-border/70 pt-8">
-            <h3 className="text-[14px] font-semibold">A little finishing touch</h3>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">Pick one, then drag it into place or use the position controls below.</p>
+            <h3 className="text-[14px] font-semibold">{tr('A little finishing touch')}</h3>
+            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr('Pick one, then drag it into place or use the position controls below.')}</p>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               {ACCESSORIES.map(a => (
                 <button key={a} aria-pressed={draft.accessory === a}
@@ -340,8 +355,8 @@ export default function Customize() {
 
           {/* personality sliders */}
           <div className="mt-8 border-t border-border/70 pt-8">
-            <h3 className="text-[14px] font-semibold">A personality with a little nuance</h3>
-            <p className="mb-2 mt-1 text-[12px] text-muted-foreground">Drag each bar freely — every point on the scale is yours.</p>
+            <h3 className="text-[14px] font-semibold">{tr("A personality with a little nuance")}</h3>
+            <p className="mb-2 mt-1 text-[12px] text-muted-foreground">{tr("Drag each bar freely — every point on the scale is yours.")}</p>
             {TRAITS.map((t, i) => (
               <fieldset key={t.key} className="mt-6">
                 <div className="mb-2 flex items-baseline justify-between">
@@ -359,11 +374,16 @@ export default function Customize() {
           </div>
 
           <div className="mt-9 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-6">
-            <p className="text-[11px] text-muted-foreground">Your preview is yours to change.</p>
+            <p className="text-[11px] text-muted-foreground">{tr("Your preview is yours to change.")}</p>
             <div className="flex gap-2.5">
-              <CancelButton dirty={dirty} onDiscard={() => nav('/')} />
-              <button className="btn-ink" onClick={save}>Save companion <Check size={15} /></button>
+              <CancelButton dirty={dirty} onDiscard={() => { setCustomDraft(null); nav('/') }} />
+              <button className="btn-ink" onClick={save}>{tr("Save companion")} <Check size={15} /></button>
             </div>
+          </div>
+          <div className="mt-5">
+            <NamedPresets title={tr("Saved looks")} presets={state.looks} value={{ ...draft, name: draft.name.trim() || state.custom.name }}
+              onSave={preset => update(saved => ({ ...saved, looks: savePreset(saved.looks, preset) }))}
+              onLoad={look => { setDyePart(null); setDraft(look) }} />
           </div>
         </section>
       </div>
@@ -372,22 +392,24 @@ export default function Customize() {
 }
 
 function CancelButton({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => void }) {
+  const tr = useTranslation()
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button className="btn-ghost" onClick={() => (dirty ? setOpen(true) : onDiscard())}><RotateCcw size={14} /> Cancel</button>
+      <button className="btn-ghost" onClick={() => (dirty ? setOpen(true) : onDiscard())}><RotateCcw size={14} /> {tr("Cancel")}</button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle className="font-display text-[22px] italic">Leave your preview?</DialogTitle>
-            <DialogDescription className="text-[12.5px] leading-relaxed text-muted-foreground">Your saved companion stays unchanged. Discard these unsaved changes to continue.</DialogDescription>
+            <DialogTitle className="font-display text-[22px] italic">{tr('Leave your preview?')}</DialogTitle>
+            <DialogDescription className="text-[12.5px] leading-relaxed text-muted-foreground">{tr('Your saved companion stays unchanged. Discard these unsaved changes to continue.')}</DialogDescription>
           </DialogHeader>
           <div className="mt-5 flex justify-end gap-2.5">
-            <button className="btn-ghost" onClick={() => setOpen(false)}>Keep editing</button>
-            <button className="btn-ink" onClick={onDiscard}>Discard preview</button>
+            <button className="btn-ghost" onClick={() => setOpen(false)}>{tr("Keep editing")}</button>
+            <button className="btn-ink" onClick={onDiscard}>{tr("Discard preview")}</button>
           </div>
         </DialogContent>
       </Dialog>
     </>
   )
 }
+import { useTranslation } from '../lib/i18n'

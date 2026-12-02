@@ -43,6 +43,7 @@ import MeadowTrailCard from '../components/MeadowTrailCard'
 import { usePet } from '../lib/store'
 import { createUuid } from '../lib/uuid'
 import { useAuth } from '../lib/auth'
+import { profileStorage } from '../lib/profile-storage'
 import { submitPlayerReport } from '../lib/api'
 import type { Memory, PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
@@ -199,7 +200,7 @@ export default function World() {
   const [restoredSession] = useState(readWorldSession)
   const [guestSessionId] = useState(() => restoredSession?.guestSessionId || createUuid())
   const sessionId = user ? `account-${user.id}` : guestSessionId
-  const [playerName, setPlayerName] = useState(() => restoredSession?.playerName || localStorage.getItem(NAME_KEY) || 'Mia')
+  const [playerName, setPlayerName] = useState(() => restoredSession?.playerName || profileStorage().getItem(NAME_KEY) || 'Mia')
   const [draftName, setDraftName] = useState(playerName)
   const [manualEntered, setManualEntered] = useState(false)
   const [snapshot, setSnapshot] = useState<WorldSnapshot>(() => restoredSession ? {
@@ -227,7 +228,7 @@ export default function World() {
   const [activity, setActivity] = useState<WorldActivity>(restoredSession?.activity ?? INITIAL_ACTIVITY)
   const [nowTick, setNowTick] = useState(() => Date.now())
   const [blockedNames, setBlockedNames] = useState<string[]>(readBlockedPlayers)
-  const [allowPetting, setAllowPetting] = useState(() => localStorage.getItem(PETTING_KEY) !== 'false')
+  const [allowPetting, setAllowPetting] = useState(() => profileStorage().getItem(PETTING_KEY) !== 'false')
   const [waypointId, setWaypointId] = useState<string | null>(restoredSession?.waypointId ?? null)
   const autoEntered = Boolean(restoredSession) && authStatus !== 'loading' && (!authRequiredForWorld || Boolean(user))
   const entered = manualEntered || autoEntered
@@ -538,7 +539,7 @@ export default function World() {
   }, [entered, localPlayerEntity?.action, snapshot.playerRotation, snapshot.zoneId, waterLevel, waterPan, weather])
 
   useEffect(() => {
-    localStorage.setItem(NAME_KEY, playerName)
+    profileStorage().setItem(NAME_KEY, playerName)
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [playerName])
 
@@ -547,7 +548,7 @@ export default function World() {
   }), [])
 
   useEffect(() => {
-    localStorage.setItem(PETTING_KEY, String(allowPetting))
+    profileStorage().setItem(PETTING_KEY, String(allowPetting))
     window.dispatchEvent(new Event('virtual-pet:world-sync'))
   }, [allowPetting])
 
@@ -879,6 +880,8 @@ export default function World() {
         id: createUuid(),
         when: new Date().toISOString(),
         activity: 'Shared play in Sunny Meadow',
+        scene: currentZone.name,
+        petProfile: structuredClone(state.custom),
         friend: selected.ownerName ?? 'A meadow friend',
         petName: state.custom.name,
         gain: 5,

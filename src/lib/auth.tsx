@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ApiError, apiJson, apiRequest } from './api'
+import { trialMode } from './profile-storage'
 
 export interface AuthUser {
   id: string
@@ -60,7 +61,7 @@ const EMPTY_PROVIDERS: AuthProviders = { email: false, github: false }
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>('loading')
+  const [status, setStatus] = useState<AuthStatus>(trialMode ? 'guest' : 'loading')
   const [user, setUser] = useState<AuthUser | null>(null)
   const [csrfToken, setCsrfToken] = useState('')
   const [providers, setProviders] = useState<AuthProviders>(EMPTY_PROVIDERS)
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
+    if (trialMode) return
     try {
       const session = await apiRequest<AuthSessionResponse>('/api/auth/session')
       applySession(session)
@@ -93,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applySession])
 
   useEffect(() => {
+    if (trialMode) return
     let cancelled = false
     void apiRequest<AuthSessionResponse>('/api/auth/session')
       .then(session => { if (!cancelled) applySession(session) })
