@@ -6,7 +6,7 @@ import NudgeControls from '../components/NudgeControls'
 import RoomCanvas from '../components/RoomCanvas'
 import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
-import { DECOR_CATALOG, FOODS } from '../types/pet'
+import { DECOR_CATALOG, FOODS, RETENTION_KEEPSAKES } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { FLOOR_THEMES, WALL_COLORS } from '../three/desktopRoom'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
@@ -28,6 +28,7 @@ export default function Care() {
     return () => window.clearInterval(timer)
   }, [])
   const hungry = isHungry(state.lastFedAt)
+  const keepsakes = RETENTION_KEEPSAKES.filter(item => state.retention.keepsakes.includes(item.id))
   const sleeping = state.sleeping
   const toggleRest = () => {
     if (feedingBusy.current) return
@@ -410,6 +411,13 @@ export default function Care() {
                   </div>
                 )
               })}
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-1.5" data-testid="retention-keepsakes" aria-label="Unlocked keepsakes">
+              {keepsakes.map(item => (
+                <span key={item.id} className="rounded-full border border-clay/25 bg-card/75 px-2 py-1 text-[9px] font-semibold text-clay" title={item.detail}>
+                  {item.label}
+                </span>
+              ))}
             </div>
             <p className="mt-2.5 text-[10px] leading-relaxed text-muted-foreground">
               {state.retention.milestones.day7

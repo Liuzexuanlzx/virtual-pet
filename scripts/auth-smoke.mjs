@@ -123,8 +123,20 @@ try {
   let authenticatedSocketCloseCode = 0
   const socketClosedPromise = new Promise(resolve => socket.once('close', code => { authenticatedSocketClosed = true; authenticatedSocketCloseCode = code; resolve() }))
 
+  const now = Date.now()
   const saveState = {
     version: 4,
+    fullness: 64,
+    energy: 70,
+    lastFedAt: now,
+    lastSeenAt: now,
+    retention: {
+      firstVisitAt: now - 2 * 24 * 60 * 60 * 1000,
+      lastVisitAt: now,
+      visitDays: 3,
+      milestones: { day1: true, day3: true, day7: false },
+      keepsakes: ['first-hello', 'three-day-ribbon'],
+    },
     custom: { name: 'Smoke Pet', species: 'Chubby', color: '#e8e4de', accessory: 'None', accessoryPos: { x: 0, y: 0.2 }, traits: [50, 50, 50, 50] },
     memories: [],
     room: [],
@@ -173,7 +185,7 @@ try {
 
   const savedResponse = await request('/api/save', {}, sessionCookie)
   const saved = await jsonBody(savedResponse)
-  if (!savedResponse.ok || saved.revision !== 3 || saved.state.energy !== 77 || saved.world.discovery.length !== 2 || saved.world.meadowTrail?.step !== 3 || saved.world.meadowTrail?.rewardMemoryId !== meadowTrail.rewardMemoryId) {
+  if (!savedResponse.ok || saved.revision !== 3 || saved.state.energy !== 77 || saved.state.retention?.visitDays !== 3 || saved.state.retention?.keepsakes?.length !== 2 || saved.world.discovery.length !== 2 || saved.world.meadowTrail?.step !== 3 || saved.world.meadowTrail?.rewardMemoryId !== meadowTrail.rewardMemoryId) {
     throw new Error(`Cloud save read failed: ${JSON.stringify(saved)}`)
   }
 
@@ -209,7 +221,7 @@ try {
   const restartCookie = cookiesFrom(restartVerify)
   const persistedResponse = await request('/api/save', {}, restartCookie)
   const persisted = await jsonBody(persistedResponse)
-  if (!persistedResponse.ok || persisted.revision !== 3 || persisted.state.energy !== 77 || persisted.world.meadowTrail?.step !== 3 || persisted.world.meadowTrail?.run !== 2) {
+  if (!persistedResponse.ok || persisted.revision !== 3 || persisted.state.energy !== 77 || persisted.state.retention?.keepsakes?.[1] !== 'three-day-ribbon' || persisted.world.meadowTrail?.step !== 3 || persisted.world.meadowTrail?.run !== 2) {
     throw new Error(`Cloud save did not survive restart: ${JSON.stringify(persisted)}`)
   }
 
