@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { useCarePreferences } from './lib/care-preferences'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
+import { BookOpen, CircleHelp, Globe2, Home, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
 import { AuthProvider, useAuth } from './lib/auth'
@@ -67,7 +67,7 @@ function Shell() {
   const tr = useTranslation()
   const { language } = useCarePreferences()
   useEffect(() => { document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en' }, [language])
-  const { state, update, setDesktop } = usePet()
+  const { state, update } = usePet()
   const { user } = useAuth()
   return (
     <div className="flex min-h-dvh bg-background" data-color-safe={state.colorSafe ? 'true' : undefined}>
@@ -117,11 +117,6 @@ function Shell() {
             <span className="hidden items-center gap-2 text-[11px] tracking-wide text-muted-foreground sm:flex">
               <span className="h-1.5 w-1.5 rounded-full bg-neutral-800" /> A little company, out in the world
             </span>
-            <button className={`icon-btn hidden sm:inline-grid ${state.desktop ? 'border-clay text-clay' : ''}`} aria-pressed={state.desktop}
-              aria-label={state.desktop ? 'Hide desktop companion' : 'Keep on desktop'} title="Keep on desktop"
-              onClick={() => setDesktop(!state.desktop)}>
-              <Monitor size={16} strokeWidth={1.7} />
-            </button>
             <FloatingCompanion />
             {trialMode && <button className="btn-ghost" onClick={endTrial}>{tr('End trial')}</button>}
             <button className="icon-btn" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}
