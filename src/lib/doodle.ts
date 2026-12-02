@@ -1,9 +1,11 @@
+import type { Species } from './doodle-ecosystem'
+
 export type Point = { x: number; y: number }
 export type Stroke = { points: Point[]; color: string }
 export type Bone = { root: Point; tip: Point }
 export type HeadSide = 'left' | 'right'
 export type Rig = { kind: 'walker' | 'fish'; spine: [Point, Point, Point]; legs: Bone[]; headSide?: HeadSide }
-export type Animal = { id: string; strokes: Stroke[]; rig: Rig }
+export type Animal = { id: string; strokes: Stroke[]; rig: Rig; name?: string; species?: Species; eaten?: boolean }
 
 export const WIDTH = 640
 export const HEIGHT = 400
@@ -128,8 +130,8 @@ type DrawingContext = {
   stroke(): void
 }
 
-export function trace(ctx: DrawingContext, strokes: Stroke[], move: (p: Point) => Point = p => p) {
-  ctx.lineWidth = 4
+export function trace(ctx: DrawingContext, strokes: Stroke[], move: (p: Point) => Point = p => p, lineWidth = 4) {
+  ctx.lineWidth = lineWidth
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   for (const stroke of strokes) {

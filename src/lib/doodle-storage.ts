@@ -1,10 +1,12 @@
 import { HEIGHT, WIDTH, type Animal, type Bone, type Point, type Stroke } from './doodle'
+import { species } from './doodle-ecosystem'
 
 const KEY = 'virtual-pet-doodles-v1'
 const LEGACY_KEY = 'momo-studio-v2'
 export const ANIMAL_LIMIT = 20
 export const STROKE_LIMIT = 160
 export const POINT_LIMIT = 900
+export const NAME_LIMIT = 24
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object'
@@ -31,6 +33,9 @@ function isAnimal(value: unknown): value is Animal {
   if (!isRecord(value) || typeof value.id !== 'string' || !value.id || value.id.length > 120 ||
       !Array.isArray(value.strokes) || !value.strokes.length || value.strokes.length > STROKE_LIMIT ||
       !value.strokes.every(isStroke) || !isRecord(value.rig)) return false
+  if (value.name !== undefined && (typeof value.name !== 'string' || !value.name.trim() || value.name.length > NAME_LIMIT)) return false
+  if (value.species !== undefined && !species.some(kind => kind === value.species)) return false
+  if (value.eaten !== undefined && typeof value.eaten !== 'boolean') return false
   const { kind, headSide, spine, legs } = value.rig
   return (kind === 'walker' || kind === 'fish') &&
     (headSide === undefined || headSide === 'left' || headSide === 'right') &&
@@ -61,6 +66,15 @@ export function saveAnimal(animal: Animal, editing: boolean): Animal[] {
   if (editing ? index < 0 : residents.length >= ANIMAL_LIMIT) throw new Error('Habitat changed')
   if (editing) residents[index] = animal
   else residents.push(animal)
+  profileStorage().setItem(KEY, JSON.stringify(residents))
+  return residents
+}
+
+export function setAnimalEaten(id: string, eaten: boolean): Animal[] {
+  const residents = loadAnimals()
+  const animal = residents.find(item => item.id === id)
+  if (!animal) throw new Error('Animal is missing from the park')
+  animal.eaten = eaten
   profileStorage().setItem(KEY, JSON.stringify(residents))
   return residents
 }
