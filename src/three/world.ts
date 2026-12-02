@@ -249,6 +249,7 @@ const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
 const FIRST_PERSON_PET_HIDE_DISTANCE = 3.2
 const FIRST_PERSON_PET_FORWARD = 4.05
 const FIRST_PERSON_PET_RIGHT = 1.65
+const PET_LOCATOR_RETURN_GRACE_MS = 2500
 const DETAILED_PLAYER_BUDGET = 6
 const DETAILED_PET_BUDGET = 10
 const PLAYER_DETAIL_RADIUS = 24
@@ -458,6 +459,7 @@ export class WorldScene {
   private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
   private ballFlight: BallFlight | null = null
+  private companionBalls: (BallFlight & { ball: THREE.Object3D })[] = []
   private selectedId: string | null = null
   private lastZoneId = ''
   private keys = new Set<string>()
@@ -1732,7 +1734,8 @@ export class WorldScene {
       this.enqueueRemoteMotion(pet, new THREE.Vector3(peer.pet.position.x, peer.pet.position.y, peer.pet.position.z))
       pet.zoneId = peer.pet.zoneId
       pet.mood = peer.pet.mood
-      pet.action = peer.pet.action
+      // Keep the paired animation active while ordinary presence packets arrive.
+      if (pet.busyUntil <= Date.now()) pet.action = peer.pet.action
       pet.wellbeing = peer.pet.wellbeing
       pet.allowPetting = peer.pet.allowPetting
       pet.group.userData.allowPetting = peer.pet.allowPetting
@@ -1874,6 +1877,7 @@ export class WorldScene {
     const player = this.players.get(this.localPlayerId)
     const pet = this.pets.get(this.localPetId)
     if (!player || !pet) return
+    if (pet.travelMode === 'exploring') this.showPetLocator(pet)
     pet.travelMode = 'returning'
     pet.returnStartedAt = Date.now()
     pet.busyUntil = 0
@@ -1974,15 +1978,28 @@ export class WorldScene {
     target.group.rotation.y = face + Math.PI
     const now = Date.now()
     if (interaction.action === 'play') {
+      const action = interaction.activity === 'Sing together' ? 'dance' : 'play'
       if (this.isPet(source)) {
-        source.action = 'play'
+        source.action = action
         source.busyUntil = now + interaction.duration
         source.mood = 'excited'
       }
       if (this.isPet(target)) {
-        target.action = 'play'
+        target.action = action
         target.busyUntil = now + interaction.duration
         target.mood = 'excited'
+      }
+      if (interaction.activity === 'Play ball' && this.companionBalls.length < 6) {
+        const ball = this.environment.ball.clone()
+        ball.position.copy(sourcePosition)
+        ball.position.y = 0.24
+        this.scene.add(ball)
+        const duration = THREE.MathUtils.clamp(Number(interaction.duration) || 2100, 500, 5000)
+        this.companionBalls.push({ ball, start: sourcePosition.clone(), end: targetPosition.clone(), startedAt: performance.now(), duration })
+      }
+      if (interaction.activity === 'Sing together') {
+        this.speak(source.id, '♪', interaction.duration)
+        this.speak(target.id, '♫', interaction.duration)
       }
       this.spawnHearts(targetPosition, 4)
       this.spawnSparkles(targetPosition, '#f0b96b', 9)
@@ -2738,6 +2755,9 @@ export class WorldScene {
 
   private updatePetLocator(pet: PetEntity, nowMs: number) {
     if (!pet.locator) return
+    if (pet.travelMode === 'returning' && pet.locator.visible) {
+      pet.locatorUntil = Math.max(pet.locatorUntil, nowMs + PET_LOCATOR_RETURN_GRACE_MS)
+    }
     if (nowMs >= pet.locatorUntil) {
       pet.locator.visible = false
       return
@@ -3301,6 +3321,7 @@ export class WorldScene {
       }
       const motionProfile = petMotionFor(pet.custom.species)
       const desired = pet.target
+      this.updatePetLocator(pet, nowMs)
       if (pet.isLocal && localPlayer) {
         const facing = this.petFacing.set(Math.sin(localPlayer.group.rotation.y), 0, Math.cos(localPlayer.group.rotation.y))
         const side = this.petSide.set(Math.cos(localPlayer.group.rotation.y), 0, -Math.sin(localPlayer.group.rotation.y))
@@ -3504,14 +3525,23 @@ export class WorldScene {
         const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
         this.spawnSparkles(particlePosition, particleColor, 1)
       }
-      this.updatePetLocator(pet, nowMs)
       pet.model.position.y = 0.035
     }
   }
 
   private updateBall() {
-    if (!this.ballFlight) return
     const now = performance.now()
+    this.companionBalls = this.companionBalls.filter(({ ball, start, end, startedAt, duration }) => {
+      const progress = (now - startedAt) / duration
+      if (progress >= 1) {
+        this.scene.remove(ball)
+        return false
+      }
+      ball.position.lerpVectors(start, end, 1 - Math.abs(2 * progress - 1))
+      ball.position.y = 0.24 + Math.abs(Math.sin(2 * Math.PI * progress)) * 0.35
+      return true
+    })
+    if (!this.ballFlight) return
     const progress = THREE.MathUtils.clamp((now - this.ballFlight.startedAt) / this.ballFlight.duration, 0, 1)
     const position = this.ballFlight.start.clone().lerp(this.ballFlight.end, progress)
     position.y = 0.24 + Math.sin(progress * Math.PI) * 2.2
