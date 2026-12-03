@@ -1245,7 +1245,7 @@ export default function World() {
               {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="ui-hud-panel ui-accent-2-text rounded-full px-3 py-2 text-[10px] font-semibold" data-testid="world-sign-in">Sign in to join</button>}
               <div className="ui-hud-panel hidden items-center gap-1 rounded-full p-1.5 md:flex">
                 <div className="hidden items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-1.5 text-[10px] font-semibold text-foreground/85 lg:flex" title={transportLabel}>
-                  <Users size={12} className="ui-accent-text" /> {onlineCount}
+                  <Users size={12} className="ui-accent-text" /> <span>{onlineCount} online</span>
                   <span className="text-muted-foreground/60">·</span>
                   <span>{Math.round(snapshot.fps)} fps</span>
                 </div>

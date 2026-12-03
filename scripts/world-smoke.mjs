@@ -475,7 +475,13 @@ const pageB = await contextB.newPage()
 watch(pageB, 'B')
 await enter(pageB, 'Noah')
 await pageA.waitForTimeout(testTimeout(1200))
-await pageA.waitForFunction(() => document.body.innerText.includes('18 online'), null, { timeout: testTimeout(8000) })
+try {
+  await pageA.waitForFunction(() => document.body.innerText.includes('18 online'), null, { timeout: testTimeout(8000) })
+} catch (error) {
+  const body = await pageA.locator('body').innerText().catch(() => '')
+  console.error('Online-count diagnostic:', body.slice(0, 1500))
+  throw error
+}
 const onlineText = await pageA.locator('body').innerText()
 if (!onlineText.includes('18 online')) throw new Error(`Expected two live tabs to show 18 online. Body: ${onlineText.slice(0, 500)}`)
 
@@ -538,7 +544,18 @@ try {
   const remotePlayers = state.players
     .filter(player => player.remote)
     .map(player => ({ name: player.name, distance: Math.hypot(player.position.x - local.position.x, player.position.z - local.position.z) }))
-  throw new Error(`Remote pet did not approach within 4.8m: ${JSON.stringify({ remotePets, remotePlayers, remoteSessions: state.remoteSessions })}`)
+  const peerState = await pageB.evaluate(() => {
+    const peer = window.__virtualPetWorldScene?.debugState()
+    const localPeer = peer?.players.find(player => player.local)
+    return peer && localPeer ? {
+      localPlayerId: peer.localPlayerId,
+      remoteSessions: peer.remoteSessions,
+      localPosition: localPeer.position,
+      zoneId: localPeer.zoneId,
+      players: peer.players.map(player => ({ name: player.name, remote: player.remote, zoneId: player.zoneId, position: player.position })),
+    } : null
+  }).catch(() => null)
+  throw new Error(`Remote pet did not approach within 4.8m: ${JSON.stringify({ remotePets, remotePlayers, remoteSessions: state.remoteSessions, peerState })}`)
 }
 await capture(pageA, '04-play-garden.png')
 const interactionView = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())

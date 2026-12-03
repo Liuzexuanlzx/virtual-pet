@@ -1112,7 +1112,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
   centers.push(V3(x, trunkHeight + 0.42 * scale, z))
 
   const leafIndex = (tone + variant) % build.leafBuckets.length
-  const cardCount = 10 + variant * 2
+  const cardCount = 7 + variant * 2
   const canopyBottoms: number[] = []
   centers.forEach((center, centerIndex) => {
     const clusterRadius = (0.58 + random(centerIndex + 171) * 0.26) * scale
