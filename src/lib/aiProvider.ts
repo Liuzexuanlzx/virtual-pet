@@ -124,7 +124,9 @@ export interface PetContextSnapshot {
 }
 
 const CONFIG_KEY = 'virtual-pet-ai-config-v1'
+const API_KEY_SESSION = 'virtual-pet-ai-key-v1'
 const CHAT_KEY = 'virtual-pet-ai-chat-v1'
+const DIRECT_ALLOWED_HOSTS = ['api.deepseek.com', 'api.openai.com']
 const CONFIG_EVENT = 'virtual-pet:ai-config'
 const CHAT_EVENT = 'virtual-pet:ai-chat'
 export const CARE_EVENT = 'virtual-pet:care-event'
@@ -176,7 +178,16 @@ export function normalizeAiConfig(raw: Partial<AiCompanionConfig> | null | undef
 export function readAiConfig(): AiCompanionConfig {
   try {
     const raw = localStorage.getItem(CONFIG_KEY)
-    return raw ? normalizeAiConfig(JSON.parse(raw) as Partial<AiCompanionConfig>) : defaultAiConfig()
+    const parsed = raw ? JSON.parse(raw) as Partial<AiCompanionConfig> : null
+    const legacyKey = typeof parsed?.apiKey === 'string' ? parsed.apiKey.trim() : ''
+    const sessionKey = sessionStorage.getItem(API_KEY_SESSION)?.trim() || ''
+    if (legacyKey) {
+      sessionStorage.setItem(API_KEY_SESSION, legacyKey)
+      const persisted = { ...(parsed || {}) }
+      delete persisted.apiKey
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(persisted))
+    }
+    return normalizeAiConfig({ ...parsed, apiKey: legacyKey || sessionKey })
   } catch {
     return defaultAiConfig()
   }
@@ -185,12 +196,28 @@ export function readAiConfig(): AiCompanionConfig {
 export function writeAiConfig(next: AiCompanionConfig): AiCompanionConfig {
   const normalized = normalizeAiConfig(next)
   try {
-    localStorage.setItem(CONFIG_KEY, JSON.stringify(normalized))
+    const { apiKey, ...persisted } = normalized
+    localStorage.setItem(CONFIG_KEY, JSON.stringify(persisted))
+    if (apiKey) sessionStorage.setItem(API_KEY_SESSION, apiKey)
+    else sessionStorage.removeItem(API_KEY_SESSION)
     window.dispatchEvent(new Event(CONFIG_EVENT))
   } catch {
     // Best-effort storage in hardened browser environments.
   }
   return normalized
+}
+
+function configuredDirectHosts() {
+  const configured = String(import.meta.env.VITE_AI_ALLOWED_HOSTS || '')
+    .split(',')
+    .map(host => host.trim().toLowerCase())
+    .filter(Boolean)
+  return new Set(configured.length ? configured : DIRECT_ALLOWED_HOSTS)
+}
+
+function directHostAllowed(hostname: string) {
+  const localAllowed = import.meta.env.VITE_AI_ALLOW_LOCAL === 'true'
+  return configuredDirectHosts().has(hostname) || (localAllowed && ['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname))
 }
 
 export function subscribeAiConfig(listener: (config: AiCompanionConfig) => void): () => void {
@@ -395,6 +422,12 @@ export function parseSmartApiInput(rawInput: string, current: AiCompanionConfig)
 export function resolveDirectEndpoint(provider: AiProviderId, rawBaseUrl: string): string {
   const fallback = AI_PROVIDER_PRESETS[provider].baseUrl
   const parsed = new URL((rawBaseUrl || fallback).trim())
+  const hostname = parsed.hostname.toLowerCase()
+  if (!directHostAllowed(hostname)) throw new Error('This AI endpoint is not in the browser allowlist.')
+  const localHttp = import.meta.env.VITE_AI_ALLOW_LOCAL === 'true' && parsed.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '::1', '[::1]'].includes(hostname)
+  if (parsed.protocol !== 'https:' && !localHttp) throw new Error('AI endpoints must use HTTPS.')
+  if (parsed.username || parsed.password) throw new Error('AI endpoints cannot include embedded credentials.')
   let pathname = parsed.pathname.replace(/\/+$/, '')
   if (pathname.endsWith('/chat/completions')) return `${parsed.origin}${pathname}`
   if (!pathname) pathname = provider === 'deepseek' ? '/chat/completions' : '/v1/chat/completions'

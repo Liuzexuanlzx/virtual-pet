@@ -96,7 +96,7 @@ export default function AiSwitchCard({
       lastTestOk: null,
       lastTestNote: '',
     }, false)
-    toast('API key cleared from this browser.')
+    toast('API key cleared from this tab.')
   }
 
   const currentPreset = AI_PROVIDER_PRESETS[config.provider]
@@ -188,7 +188,7 @@ export default function AiSwitchCard({
               type="button"
               onClick={clearKey}
               className="neu-btn-ghost h-9 px-3.5 text-[11.5px] text-rose-600"
-              aria-label="Clear saved API key"
+              aria-label="Clear API key"
             >
               <Trash2 size={13} /> Clear
             </button>
@@ -204,7 +204,7 @@ export default function AiSwitchCard({
               <ClipboardPaste size={14} className="ui-accent-text" />
               Paste API key or CC-Switch JSON
             </span>
-            <span className="text-[10.5px] font-normal text-muted-foreground">Auto-detects &amp; saves immediately</span>
+            <span className="text-[10.5px] font-normal text-muted-foreground">Auto-detects &amp; keeps the key for this tab</span>
           </span>
           <textarea
             rows={2}

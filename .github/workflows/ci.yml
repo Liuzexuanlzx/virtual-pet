@@ -122,6 +122,7 @@ jobs:
           APP_URL=http://127.0.0.1:3016 npm run smoke:mouths
           APP_URL=http://127.0.0.1:3016 npm run smoke:ui-nav
           APP_URL=http://127.0.0.1:3016 npm run smoke:home-controls
+          APP_URL=http://127.0.0.1:3016 npm run smoke:ai-provider
           APP_URL=http://127.0.0.1:3016 npm run smoke:room-theme
 
   season-smoke:

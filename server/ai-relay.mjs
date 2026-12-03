@@ -1,6 +1,8 @@
 const DEFAULT_TIMEOUT_MS = 28_000
 const MAX_BODY_BYTES = 128_000
 const MAX_MESSAGES = 20
+const DEFAULT_ALLOWED_HOSTS = ['api.deepseek.com', 'api.openai.com']
+const relayRateBuckets = new Map()
 
 const PROVIDER_DEFAULTS = {
   deepseek: {
@@ -76,12 +78,65 @@ function readJsonBody(request, maxBytes = MAX_BODY_BYTES) {
   })
 }
 
-function sendJson(response, statusCode, payload) {
+function sendJson(response, statusCode, payload, extraHeaders = {}) {
   response.writeHead(statusCode, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    ...extraHeaders,
   })
   response.end(JSON.stringify(payload))
+}
+
+function isLoopbackHost(hostname) {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1' || hostname === '[::1]'
+}
+
+function allowedRelayHosts(env) {
+  const configured = String(env.AI_RELAY_ALLOWED_HOSTS || '')
+    .split(',')
+    .map(host => host.trim().toLowerCase())
+    .filter(Boolean)
+  return new Set(configured.length ? configured : DEFAULT_ALLOWED_HOSTS)
+}
+
+export function validateRelayBaseUrl(provider, rawBaseUrl, env = process.env) {
+  const raw = String(rawBaseUrl || '').trim()
+  if (raw) {
+    const rawUrl = new URL(raw)
+    if (rawUrl.username || rawUrl.password) throw new Error('AI relay URLs cannot include embedded credentials.')
+  }
+  const endpoint = resolveChatCompletionsEndpoint(provider, rawBaseUrl)
+  const parsed = new URL(endpoint)
+  const hostname = parsed.hostname.toLowerCase()
+  const allowLocal = env.AI_RELAY_ALLOW_LOCAL === 'true'
+  const allowHttp = env.AI_RELAY_ALLOW_HTTP === 'true'
+  if (parsed.username || parsed.password) throw new Error('AI relay URLs cannot include embedded credentials.')
+  if (!allowedRelayHosts(env).has(hostname) && !(allowLocal && isLoopbackHost(hostname))) {
+    throw Object.assign(new Error('This AI endpoint is not in the relay allowlist.'), { statusCode: 400, code: 'endpoint-not-allowed' })
+  }
+  const secure = parsed.protocol === 'https:'
+  const localHttp = allowHttp && parsed.protocol === 'http:' && isLoopbackHost(hostname)
+  if (!secure && !localHttp) {
+    throw Object.assign(new Error('AI relay endpoints must use HTTPS.'), { statusCode: 400, code: 'insecure-endpoint' })
+  }
+  return endpoint
+}
+
+function relayRateLimit(request, env = process.env) {
+  const maximum = Number(env.AI_RELAY_RATE_LIMIT || 30)
+  if (!Number.isFinite(maximum) || maximum <= 0) return { allowed: true, retryAfter: 0 }
+  const windowMs = 60_000
+  const key = request.socket?.remoteAddress || 'unknown'
+  const now = Date.now()
+  const bucket = relayRateBuckets.get(key)
+  if (!bucket || now - bucket.startedAt >= windowMs) {
+    relayRateBuckets.set(key, { startedAt: now, count: 1 })
+    return { allowed: true, retryAfter: 0 }
+  }
+  bucket.count += 1
+  if (bucket.count <= maximum) return { allowed: true, retryAfter: 0 }
+  return { allowed: false, retryAfter: Math.max(1, Math.ceil((windowMs - (now - bucket.startedAt)) / 1000)) }
 }
 
 function sanitizeMessages(rawMessages) {
@@ -103,7 +158,7 @@ function sanitizeMessages(rawMessages) {
 }
 
 async function callUpstreamCompletion({ provider, apiKey, baseUrl, model, messages, temperature, maxTokens }) {
-  const endpoint = resolveChatCompletionsEndpoint(provider, baseUrl)
+  const endpoint = validateRelayBaseUrl(provider, baseUrl)
   const resolvedModel = String(model || (PROVIDER_DEFAULTS[provider] || PROVIDER_DEFAULTS.deepseek).defaultModel).trim()
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), DEFAULT_TIMEOUT_MS)
@@ -213,6 +268,12 @@ export async function handleAiHttp(request, response, pathname) {
 
   if (pathname !== '/api/ai/chat' && pathname !== '/api/ai/test') {
     return false
+  }
+
+  const limit = relayRateLimit(request)
+  if (!limit.allowed) {
+    sendJson(response, 429, { ok: false, code: 'rate-limited', message: 'Too many AI relay requests. Try again shortly.' }, { 'retry-after': String(limit.retryAfter) })
+    return true
   }
 
   try {
