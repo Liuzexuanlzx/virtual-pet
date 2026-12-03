@@ -346,7 +346,7 @@ export class RoomScene {
   private floorTone = 0
   private cameraDistance = 5.6
   private camera: THREE.PerspectiveCamera
-  private clock = new THREE.Clock()
+  private clock = new THREE.Timer()
   private raf = 0
   private disposed = false
 
@@ -468,6 +468,7 @@ export class RoomScene {
 
   constructor(canvas: HTMLCanvasElement, options: RoomSceneOptions = {}) {
     this.canvas = canvas
+    this.clock.connect(document)
     this.roomTheme = normalizeTheme(options.theme)
     this.wallColor = normalizeWallColor(options.wallColor)
     this.floorTone = normalizeFloorTone(options.floorTone)
@@ -475,7 +476,7 @@ export class RoomScene {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 2))
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.2
@@ -805,8 +806,9 @@ export class RoomScene {
   private loop() {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
+    this.clock.update()
     const dt = Math.min(this.clock.getDelta(), 0.05)
-    const t = this.clock.elapsedTime
+    const t = this.clock.getElapsed()
     const targetRest = this.sleeping ? 1 : 0
     this.restProgress = this.reduced ? targetRest : THREE.MathUtils.damp(this.restProgress, targetRest, 5, dt)
     if (Math.abs(this.restProgress - targetRest) < .001) this.restProgress = targetRest
@@ -1002,6 +1004,7 @@ export class RoomScene {
   dispose() {
     this.disposed = true
     cancelAnimationFrame(this.raf)
+    this.clock.dispose()
     this.setFeeding(null)
     if (this.rig) disposeRig(this.rig.root)
     disposeRig(this.furniture)

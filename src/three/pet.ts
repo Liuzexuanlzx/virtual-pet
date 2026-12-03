@@ -918,7 +918,7 @@ export class PetScene {
   private scene = new THREE.Scene()
   private camera: THREE.PerspectiveCamera
   private rig: Rig | null = null
-  private clock = new THREE.Clock()
+  private clock = new THREE.Timer()
   private raf = 0
   private disposed = false
 
@@ -949,6 +949,7 @@ export class PetScene {
 
   constructor(canvas: HTMLCanvasElement, interactive = true, groundShadow = true) {
     this.canvas = canvas
+    this.clock.connect(document)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     // The standalone preview uses a textured contact shadow. Its meshes
@@ -1021,7 +1022,7 @@ export class PetScene {
       cancelAnimationFrame(this.raf)
       this.raf = 0
     } else if (!this.raf) {
-      this.clock.getDelta()
+      this.clock.update()
       this.raf = requestAnimationFrame(this.loop)
     }
   }
@@ -1038,7 +1039,7 @@ export class PetScene {
   private showReaction(part: Exclude<PetPreview, 'play'>, alternate: boolean) {
     if (part === 'body' && !alternate && !this.reduced) this.anim.hopT = 0
     const seconds = part === 'welcome' ? 1.5 : part === 'hold' || part === 'relax' ? 1.4 : 0.7
-    this.reaction = { part, alternate, until: this.clock.elapsedTime + seconds }
+    this.reaction = { part, alternate, until: this.clock.getElapsed() + seconds }
   }
 
   private reactToGesture(part: PetGesture) {
@@ -1137,8 +1138,9 @@ export class PetScene {
   private loop() {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
+    this.clock.update()
     const dt = Math.min(this.clock.getDelta(), 0.05)
-    const t = this.clock.elapsedTime
+    const t = this.clock.getElapsed()
     const rig = this.rig
     if (rig) {
       if (this.onPetGesture) rig.root.position.y = 0
@@ -1195,6 +1197,7 @@ export class PetScene {
     window.clearTimeout(this.holdTimer)
     window.clearTimeout(this.holdStageTimer)
     cancelAnimationFrame(this.raf)
+    this.clock.dispose()
     if (this.rig) disposeRig(this.rig.root)
     this.renderer.dispose()
   }

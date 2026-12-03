@@ -438,7 +438,7 @@ export class WorldScene {
   private sharpenPass: ShaderPass
   private scene = new THREE.Scene()
   private camera: THREE.PerspectiveCamera
-  private clock = new THREE.Clock()
+  private clock = new THREE.Timer()
   private raf = 0
   private disposed = false
   private environment: WorldEnvironment
@@ -564,6 +564,7 @@ export class WorldScene {
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
+    this.clock.connect(document)
     this.options = options
     this.localPlayerId = options.sessionId
     this.localPetId = `pet-${options.sessionId}`
@@ -2912,9 +2913,9 @@ export class WorldScene {
       pet.locator.visible = false
       return
     }
-    const pulse = 1 + Math.sin(this.clock.elapsedTime * 5.4) * 0.06
+    const pulse = 1 + Math.sin(this.clock.getElapsed() * 5.4) * 0.06
     pet.locator.visible = true
-    pet.locator.position.y = 1.72 + Math.sin(this.clock.elapsedTime * 2.7) * 0.06
+    pet.locator.position.y = 1.72 + Math.sin(this.clock.getElapsed() * 2.7) * 0.06
     pet.locator.scale.set(1.9 * pulse, 0.48 * pulse, 1)
     const material = pet.locator.material as THREE.SpriteMaterial
     material.opacity = THREE.MathUtils.clamp((pet.locatorUntil - nowMs) / 700, 0, 1)
@@ -3257,7 +3258,7 @@ export class WorldScene {
     const multiplier = entity.action === 'run' ? 13 : 8
     if (!entity.botMotion && (moving || speed > 0.08)) entity.walkPhase += dt * multiplier
     const stride = moving ? Math.sin(entity.walkPhase) * 0.48 : 0
-    const bob = moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : Math.sin(this.clock.elapsedTime * 1.4 + entity.lookPhase) * 0.006
+    const bob = moving ? Math.abs(Math.sin(entity.walkPhase * 2)) * 0.025 : Math.sin(this.clock.getElapsed() * 1.4 + entity.lookPhase) * 0.006
     const movingParticleSpeed = entity.action === 'run' ? 170 : 280
     if (moving && entity.group.position.y < 0.08 && localDistance < 30 && now > entity.footstepAt) {
       entity.footstepAt = now + movingParticleSpeed
@@ -3276,13 +3277,13 @@ export class WorldScene {
     }
     const speaking = this.speech.has(entity.id)
     const gazeTarget = this.playerGazeTarget(entity)
-    let gazeYaw = Math.sin(this.clock.elapsedTime * 0.48 + entity.lookPhase) * 0.12
+    let gazeYaw = Math.sin(this.clock.getElapsed() * 0.48 + entity.lookPhase) * 0.12
     if (gazeTarget) {
       const desired = Math.atan2(gazeTarget.x - entity.group.position.x, gazeTarget.z - entity.group.position.z) - entity.group.rotation.y
       const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
       gazeYaw = THREE.MathUtils.clamp(wrapped, -0.52, 0.52)
     }
-    const blink = ((this.clock.elapsedTime + entity.lookPhase) % 4.2) > 4.04
+    const blink = ((this.clock.getElapsed() + entity.lookPhase) % 4.2) > 4.04
     const height = Math.max(0, entity.group.position.y)
     entity.shadow.position.y = 0.015 - height
     entity.shadow.scale.setScalar(1 + Math.min(0.35, height * 0.12))
@@ -3324,7 +3325,7 @@ export class WorldScene {
           moving,
           running: entity.action === 'run',
           walkPhase: entity.walkPhase,
-          elapsed: this.clock.elapsedTime,
+          elapsed: this.clock.getElapsed(),
           phaseOffset: entity.lookPhase,
         })
         entity.animationDebt = 0
@@ -3348,8 +3349,8 @@ export class WorldScene {
       leg.lower.rotation.x = moving ? Math.max(0, -phase) * 0.72 : 0
     }
     entity.avatar.torso.position.y = 0.88 + bob
-    entity.avatar.torso.rotation.z = Math.sin(this.clock.elapsedTime * 0.75 + entity.lookPhase) * 0.014
-    entity.avatar.body.scale.y = 1 + Math.sin(this.clock.elapsedTime * 1.7 + entity.lookPhase) * 0.006
+    entity.avatar.torso.rotation.z = Math.sin(this.clock.getElapsed() * 0.75 + entity.lookPhase) * 0.014
+    entity.avatar.body.scale.y = 1 + Math.sin(this.clock.getElapsed() * 1.7 + entity.lookPhase) * 0.006
     entity.avatar.head.position.y = 1.67 + bob * 0.6
 
     for (let i = 0; i < 2; i++) {
@@ -3374,7 +3375,7 @@ export class WorldScene {
       rightArm.upper.rotation.x = -0.08
       rightArm.upper.rotation.z = -2.18
       rightArm.lower.rotation.x = -0.18
-      if (localDistance < 22 && Math.sin(this.clock.elapsedTime * 9) > 0.92) this.spawnSparkles(entity.group.position.clone().add(new THREE.Vector3(-0.38, 1.8, 0)), '#f2d685', 1)
+      if (localDistance < 22 && Math.sin(this.clock.getElapsed() * 9) > 0.92) this.spawnSparkles(entity.group.position.clone().add(new THREE.Vector3(-0.38, 1.8, 0)), '#f2d685', 1)
     } else if (isPetting) {
       rightArm.upper.rotation.x = -0.72
       rightArm.upper.rotation.z = -0.78
@@ -3399,9 +3400,9 @@ export class WorldScene {
     }
 
     entity.avatar.head.rotation.y = angleLerp(entity.avatar.head.rotation.y, gazeYaw, frameRateAlpha(5, dt))
-    entity.avatar.head.rotation.x = speaking ? Math.sin(this.clock.elapsedTime * 7.5) * 0.03 : Math.sin(this.clock.elapsedTime * 0.8 + entity.lookPhase) * 0.015
+    entity.avatar.head.rotation.x = speaking ? Math.sin(this.clock.getElapsed() * 7.5) * 0.03 : Math.sin(this.clock.getElapsed() * 0.8 + entity.lookPhase) * 0.015
     entity.avatar.eyes.forEach(eye => { eye.scale.y = blink ? 0.12 : 1 })
-    entity.avatar.mouth.scale.y = speaking ? 0.5 + Math.abs(Math.sin(this.clock.elapsedTime * 11)) * 1.5 : 0.5
+    entity.avatar.mouth.scale.y = speaking ? 0.5 + Math.abs(Math.sin(this.clock.getElapsed() * 11)) * 1.5 : 0.5
   }
 
   private petGazeTarget(pet: PetEntity) {
@@ -3532,7 +3533,7 @@ export class WorldScene {
             pet.action = ownerDistance > 2.6 ? 'run' : 'walk'
           }
         } else if (firstPerson) {
-          const orbit = Math.sin(this.clock.elapsedTime * 0.42 + hashId(pet.id) * 0.001) * 0.14
+          const orbit = Math.sin(this.clock.getElapsed() * 0.42 + hashId(pet.id) * 0.001) * 0.14
           const forward = pet.wellbeing.sleeping
             ? FIRST_PERSON_PET_FORWARD - 1.0
             : FIRST_PERSON_PET_FORWARD + orbit - (this.localRunning ? 0.28 : 0)
@@ -3640,7 +3641,7 @@ export class WorldScene {
       tickWorldPetRig(
         pet.rig,
         pet.anim,
-        this.clock.elapsedTime,
+        this.clock.getElapsed(),
         dt,
         pet.mood,
         this.reduced,
@@ -3666,8 +3667,8 @@ export class WorldScene {
         this.spawnDust(foot, pet.custom.color, 1)
       }
       const auraMaterial = pet.aura.material as THREE.MeshBasicMaterial
-      auraMaterial.opacity = 0.08 + Math.sin(this.clock.elapsedTime * 2.2 + pet.wanderAt * 0.0002) * 0.035 + (pet.mood === 'excited' ? 0.035 : 0)
-      const auraScale = 1 + Math.sin(this.clock.elapsedTime * 2.5 + pet.wanderAt * 0.0002) * 0.04
+      auraMaterial.opacity = 0.08 + Math.sin(this.clock.getElapsed() * 2.2 + pet.wanderAt * 0.0002) * 0.035 + (pet.mood === 'excited' ? 0.035 : 0)
+      const auraScale = 1 + Math.sin(this.clock.getElapsed() * 2.5 + pet.wanderAt * 0.0002) * 0.04
       pet.aura.scale.setScalar(auraScale)
       if (nowMs > pet.moodParticleAt && petDistance < 14) {
         pet.moodParticleAt = nowMs + 4300 + Math.random() * 4200
@@ -3784,25 +3785,25 @@ export class WorldScene {
         this.shadowRefreshDirty = false
       }
     }
-    const gust = this.windStrength * (0.78 + Math.sin(this.clock.elapsedTime * 0.31) * 0.12 + Math.sin(this.clock.elapsedTime * 1.13) * 0.08)
+    const gust = this.windStrength * (0.78 + Math.sin(this.clock.getElapsed() * 0.31) * 0.12 + Math.sin(this.clock.getElapsed() * 1.13) * 0.08)
     for (const uniforms of this.environment.windUniforms) {
-      uniforms.time.value = this.clock.elapsedTime
+      uniforms.time.value = this.clock.getElapsed()
       uniforms.strength.value = gust
     }
-    this.environment.waterBump.offset.x = this.clock.elapsedTime * 0.012
-    this.environment.waterBump.offset.y = this.clock.elapsedTime * 0.021
+    this.environment.waterBump.offset.x = this.clock.getElapsed() * 0.012
+    this.environment.waterBump.offset.y = this.clock.getElapsed() * 0.021
     const waterMaterial = this.environment.water.material as THREE.MeshStandardMaterial
-    waterMaterial.bumpScale = 0.062 + Math.sin(this.clock.elapsedTime * 1.1) * 0.018
-    waterMaterial.roughness = 0.22 + Math.sin(this.clock.elapsedTime * 0.31) * 0.04
-    this.environment.winterWater.bumpScale = 0.075 + Math.sin(this.clock.elapsedTime * 1.24) * 0.018
-    this.environment.sakuraWater.bumpScale = 0.06 + Math.sin(this.clock.elapsedTime * 1.36) * 0.014
+    waterMaterial.bumpScale = 0.062 + Math.sin(this.clock.getElapsed() * 1.1) * 0.018
+    waterMaterial.roughness = 0.22 + Math.sin(this.clock.getElapsed() * 0.31) * 0.04
+    this.environment.winterWater.bumpScale = 0.075 + Math.sin(this.clock.getElapsed() * 1.24) * 0.018
+    this.environment.sakuraWater.bumpScale = 0.06 + Math.sin(this.clock.getElapsed() * 1.36) * 0.014
     const localPlayerPosition = localPlayer?.group.position
     if (localPlayerPosition && Math.hypot(localPlayerPosition.x + 66, localPlayerPosition.z + 64) < 32) {
       const steamPositions = this.environment.winterSteam.geometry.getAttribute('position') as THREE.BufferAttribute
       for (let index = 0; index < steamPositions.count; index++) {
         let y = steamPositions.getY(index) + dt * (0.12 + index % 5 * 0.018)
-        let x = steamPositions.getX(index) + Math.sin(this.clock.elapsedTime * 0.7 + index) * dt * 0.045
-        let z = steamPositions.getZ(index) + Math.cos(this.clock.elapsedTime * 0.55 + index * 1.3) * dt * 0.03
+        let x = steamPositions.getX(index) + Math.sin(this.clock.getElapsed() * 0.7 + index) * dt * 0.045
+        let z = steamPositions.getZ(index) + Math.cos(this.clock.getElapsed() * 0.55 + index * 1.3) * dt * 0.03
         if (y > 2.3) {
           y = 0.2 + Math.random() * 0.2
           x = -63.2 + (Math.random() - 0.5) * 2.4
@@ -3815,8 +3816,8 @@ export class WorldScene {
       const snowPositions = this.environment.winterSnow.geometry.getAttribute('position') as THREE.BufferAttribute
       for (let index = 0; index < snowPositions.count; index++) {
         let y = snowPositions.getY(index) - dt * (0.55 + index % 4 * 0.08)
-        let x = snowPositions.getX(index) + Math.sin(this.clock.elapsedTime * 0.8 + index * 0.9) * dt * 0.08
-        let z = snowPositions.getZ(index) + Math.cos(this.clock.elapsedTime * 0.62 + index * 1.1) * dt * 0.05
+        let x = snowPositions.getX(index) + Math.sin(this.clock.getElapsed() * 0.8 + index * 0.9) * dt * 0.08
+        let z = snowPositions.getZ(index) + Math.cos(this.clock.getElapsed() * 0.62 + index * 1.1) * dt * 0.05
         if (y < 0.18) {
           y = 5.4 + Math.random() * 1.4
           x = -66 + (Math.random() - 0.5) * 14
@@ -3830,8 +3831,8 @@ export class WorldScene {
       const sakuraPositions = this.environment.sakuraPetals.geometry.getAttribute('position') as THREE.BufferAttribute
       for (let index = 0; index < sakuraPositions.count; index++) {
         let y = sakuraPositions.getY(index) - dt * (0.28 + index % 5 * 0.04)
-        let x = sakuraPositions.getX(index) + Math.sin(this.clock.elapsedTime * 0.9 + index * 0.8) * dt * 0.1
-        let z = sakuraPositions.getZ(index) + Math.cos(this.clock.elapsedTime * 0.72 + index * 1.2) * dt * 0.055
+        let x = sakuraPositions.getX(index) + Math.sin(this.clock.getElapsed() * 0.9 + index * 0.8) * dt * 0.1
+        let z = sakuraPositions.getZ(index) + Math.cos(this.clock.getElapsed() * 0.72 + index * 1.2) * dt * 0.055
         if (y < 0.12) {
           y = 4.8 + Math.random() * 1.8
           x = 64 + (Math.random() - 0.5) * 13
@@ -3844,22 +3845,22 @@ export class WorldScene {
     for (const foam of this.environment.shoreFoam) {
       const phase = foam.userData.phase as number
       const material = foam.material as THREE.MeshBasicMaterial
-      material.opacity = 0.14 + (Math.sin(this.clock.elapsedTime * 1.35 + phase) * 0.5 + 0.5) * 0.12
-      foam.scale.setScalar(1 + Math.sin(this.clock.elapsedTime * 0.9 + phase) * 0.006)
+      material.opacity = 0.14 + (Math.sin(this.clock.getElapsed() * 1.35 + phase) * 0.5 + 0.5) * 0.12
+      foam.scale.setScalar(1 + Math.sin(this.clock.getElapsed() * 0.9 + phase) * 0.006)
     }
     for (const ripple of this.environment.waterRipples) {
-      const phase = ((this.clock.elapsedTime * 0.22 + (ripple.userData.phase as number)) % 1 + 1) % 1
+      const phase = ((this.clock.getElapsed() * 0.22 + (ripple.userData.phase as number)) % 1 + 1) % 1
       ripple.scale.setScalar(0.45 + phase * 2.8)
       ;(ripple.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.16
     }
-    this.environment.waterfallMaterial.uniforms.uTime.value = this.clock.elapsedTime
+    this.environment.waterfallMaterial.uniforms.uTime.value = this.clock.getElapsed()
     const mist = this.environment.waterfallMist
     const mistPositions = mist.geometry.getAttribute('position') as THREE.BufferAttribute
     for (let i = 0; i < mistPositions.count; i++) {
       const drift = (i % 7 - 3) * 0.008
       let y = mistPositions.getY(i) + dt * (0.1 + (i % 5) * 0.018)
-      let x = mistPositions.getX(i) + Math.sin(this.clock.elapsedTime * 0.9 + i * 1.7) * dt * 0.035 + drift * dt
-      let z = mistPositions.getZ(i) + Math.cos(this.clock.elapsedTime * 0.7 + i * 1.3) * dt * 0.02
+      let x = mistPositions.getX(i) + Math.sin(this.clock.getElapsed() * 0.9 + i * 1.7) * dt * 0.035 + drift * dt
+      let z = mistPositions.getZ(i) + Math.cos(this.clock.getElapsed() * 0.7 + i * 1.3) * dt * 0.02
       if (y > 1.8) {
         y = 0.12 + (i % 4) * 0.035
         x = 23.4 + (Math.random() - 0.5) * 2.45
@@ -3869,7 +3870,7 @@ export class WorldScene {
     }
     mistPositions.needsUpdate = true
     const mistMaterial = mist.material as THREE.PointsMaterial
-    mistMaterial.opacity = 0.2 + Math.sin(this.clock.elapsedTime * 1.35) * 0.035
+    mistMaterial.opacity = 0.2 + Math.sin(this.clock.getElapsed() * 1.35) * 0.035
     if (this.environment.rain.visible) {
       const positions = this.environment.rain.geometry.getAttribute('position') as THREE.BufferAttribute
       const player = localPlayer?.group.position
@@ -3899,38 +3900,38 @@ export class WorldScene {
         splashes.setY(i, y)
       }
       splashes.needsUpdate = true
-      const flash = Math.max(0, Math.sin(this.clock.elapsedTime * 0.47) - 0.985) * 118
+      const flash = Math.max(0, Math.sin(this.clock.getElapsed() * 0.47) - 0.985) * 118
       this.environment.lightning.intensity = flash
       const rainMaterial = this.environment.rain.material as THREE.PointsMaterial
-      rainMaterial.opacity = 0.38 + Math.sin(this.clock.elapsedTime * 1.7) * 0.08
+      rainMaterial.opacity = 0.38 + Math.sin(this.clock.getElapsed() * 1.7) * 0.08
     } else {
       this.environment.lightning.intensity = 0
     }
     if (this.environment.fireflies.visible) {
       this.environment.fireflies.rotation.y += dt * 0.08
       const material = this.environment.fireflies.material as THREE.PointsMaterial
-      material.opacity = 0.55 + Math.sin(this.clock.elapsedTime * 2) * 0.2
+      material.opacity = 0.55 + Math.sin(this.clock.getElapsed() * 2) * 0.2
     }
     this.environment.poiRings.forEach((ring, id) => {
-      ring.scale.setScalar(id === 'fetch-field' ? 1 + Math.sin(this.clock.elapsedTime * 2) * 0.08 : 1)
+      ring.scale.setScalar(id === 'fetch-field' ? 1 + Math.sin(this.clock.getElapsed() * 2) * 0.08 : 1)
     })
     for (const cloud of this.environment.clouds) {
       const phase = cloud.userData.phase as number
       const homeX = cloud.userData.homeX as number
-      cloud.position.x = homeX + Math.sin(this.clock.elapsedTime * (0.035 + this.windStrength * 0.022) + phase) * 5.5
-      cloud.position.y += Math.sin(this.clock.elapsedTime * 0.22 + phase) * 0.0008
+      cloud.position.x = homeX + Math.sin(this.clock.getElapsed() * (0.035 + this.windStrength * 0.022) + phase) * 5.5
+      cloud.position.y += Math.sin(this.clock.getElapsed() * 0.22 + phase) * 0.0008
     }
     for (const butterfly of this.environment.butterflies) {
       const phase = butterfly.userData.phase as number
       const homeX = butterfly.userData.homeX as number
       const homeZ = butterfly.userData.homeZ as number
-      butterfly.position.x = homeX + Math.sin(this.clock.elapsedTime * 0.55 + phase) * 1.4
-      butterfly.position.z = homeZ + Math.cos(this.clock.elapsedTime * 0.42 + phase * 1.4) * 0.9
-      butterfly.position.y = 0.92 + Math.sin(this.clock.elapsedTime * 1.8 + phase) * 0.24
-      butterfly.rotation.y = this.clock.elapsedTime * 0.35 + phase
+      butterfly.position.x = homeX + Math.sin(this.clock.getElapsed() * 0.55 + phase) * 1.4
+      butterfly.position.z = homeZ + Math.cos(this.clock.getElapsed() * 0.42 + phase * 1.4) * 0.9
+      butterfly.position.y = 0.92 + Math.sin(this.clock.getElapsed() * 1.8 + phase) * 0.24
+      butterfly.rotation.y = this.clock.getElapsed() * 0.35 + phase
       const left = butterfly.userData.leftWing as THREE.Mesh
       const right = butterfly.userData.rightWing as THREE.Mesh
-      const flap = Math.sin(this.clock.elapsedTime * 13 + phase) * 0.7
+      const flap = Math.sin(this.clock.getElapsed() * 13 + phase) * 0.7
       left.rotation.z = flap
       right.rotation.z = -flap
     }
@@ -3977,7 +3978,7 @@ export class WorldScene {
       const seated = !!player.seatedSeat
       this.walkBobPhase += seated ? 0 : dt * (this.localRunning ? 13 : this.localMoving ? 7.8 : 1.5)
       const stride = seated ? 0 : this.localRunning ? 1.5 : this.localMoving ? 1 : 0.12
-      const bobY = Math.sin(this.walkBobPhase * 2) * 0.028 * stride + Math.sin(this.clock.elapsedTime * 1.25) * 0.0025
+      const bobY = Math.sin(this.walkBobPhase * 2) * 0.028 * stride + Math.sin(this.clock.getElapsed() * 1.25) * 0.0025
       const bobX = Math.sin(this.walkBobPhase) * 0.018 * stride
       const yaw = player.group.rotation.y
       const sinYaw = Math.sin(yaw)
@@ -3996,7 +3997,7 @@ export class WorldScene {
         moving: this.localMoving,
         running: this.localRunning,
         walkPhase: player.walkPhase,
-        elapsed: this.clock.elapsedTime,
+        elapsed: this.clock.getElapsed(),
         reduced: this.reduced,
       })
       return
@@ -4021,7 +4022,7 @@ export class WorldScene {
       moving: this.localMoving,
       running: this.localRunning,
       walkPhase: player.walkPhase,
-      elapsed: this.clock.elapsedTime,
+      elapsed: this.clock.getElapsed(),
       reduced: this.reduced,
     })
   }
@@ -4071,9 +4072,9 @@ export class WorldScene {
     this.selectionRing.visible = true
     this.selectionRing.position.set(entity.group.position.x, 0.09, entity.group.position.z)
     const scale = this.isPet(entity) ? 0.72 : 0.9
-    this.selectionRing.scale.setScalar(scale + Math.sin(this.clock.elapsedTime * 3) * 0.04)
+    this.selectionRing.scale.setScalar(scale + Math.sin(this.clock.getElapsed() * 3) * 0.04)
     const material = this.selectionRing.material as THREE.MeshBasicMaterial
-    material.opacity = 0.68 + Math.sin(this.clock.elapsedTime * 3) * 0.2
+    material.opacity = 0.68 + Math.sin(this.clock.getElapsed() * 3) * 0.2
   }
 
   private updateLabels() {
@@ -4111,7 +4112,7 @@ export class WorldScene {
       } else {
         const material = speech.sprite.material as THREE.SpriteMaterial
         material.opacity = Math.min(1, Math.max(0, (speech.until - now) / 550))
-        speech.sprite.position.y += Math.sin(this.clock.elapsedTime * 3) * 0.0008
+        speech.sprite.position.y += Math.sin(this.clock.getElapsed() * 3) * 0.0008
       }
     }
   }
@@ -4208,6 +4209,7 @@ export class WorldScene {
   private loop = () => {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
+    this.clock.update()
     const rawDt = this.clock.getDelta()
     const dt = Math.min(0.05, rawDt)
     // Hidden tabs keep their last authoritative snapshot, but must not compete
@@ -4327,6 +4329,7 @@ export class WorldScene {
   dispose() {
     this.disposed = true
     cancelAnimationFrame(this.raf)
+    this.clock.dispose()
     this.canvas.removeEventListener('pointerdown', this.onPointerDown)
     this.canvas.removeEventListener('pointermove', this.onPointerMove)
     this.canvas.removeEventListener('pointerup', this.onPointerUp)
