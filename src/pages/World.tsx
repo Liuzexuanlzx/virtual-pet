@@ -23,6 +23,7 @@ import {
   MessageCircle,
   Moon,
   Music2,
+  Palette,
   PawPrint,
   Play,
   Send,
@@ -40,12 +41,20 @@ import PetCanvas from '../components/PetCanvas'
 import WorldCanvas, { type WorldCanvasHandle } from '../components/WorldCanvas'
 import WorldMap, { WorldMiniMap } from '../components/WorldMap'
 import MeadowTrailCard from '../components/MeadowTrailCard'
+import ZoneInteractionHud from '../components/ZoneInteractionHud'
+import {
+  interactiveZoneSpec,
+  type InteractiveZoneId,
+  type ZoneInteractionSpec,
+  type ZoneStoryChoice,
+  type ZoneStoryEffect,
+} from '../world/zoneInteractions'
 import { usePet } from '../lib/store'
 import { createUuid } from '../lib/uuid'
 import { useAuth } from '../lib/auth'
 import { profileStorage } from '../lib/profile-storage'
 import { submitPlayerReport } from '../lib/api'
-import type { Memory, PetCustom } from '../types/pet'
+import { UI_THEMES, type Memory, type PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
 import { useMeadowTrail, type MeadowTrailState } from '../world/meadowTrail'
@@ -238,6 +247,16 @@ export default function World() {
   const [photoMode, setPhotoMode] = useState(false)
   const [petPanelOpen, setPetPanelOpen] = useState(false)
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
+  const [zonePropsOpen, setZonePropsOpen] = useState<Record<InteractiveZoneId, boolean>>({
+    'spring-art-studio': false,
+    'jacaranda-station': false,
+    'autumn-maple-island': true,
+    'winter-hot-spring': false,
+    'sakura-waterside-room': false,
+  })
+  const [zoneStoryZone, setZoneStoryZone] = useState('')
+  const [zoneStorySpotId, setZoneStorySpotId] = useState('')
+  const [zoneStoryNodeId, setZoneStoryNodeId] = useState('')
   const worldRef = useRef<WorldCanvasHandle>(null)
   const snapshotRef = useRef(snapshot)
   const blockedRef = useRef(blockedNames)
@@ -687,6 +706,13 @@ export default function World() {
         worldRef.current?.releasePointerLock()
         worldRef.current?.toggleNearestSeat()
       }
+      if (event.key.toLowerCase() === 'f') {
+        const spec = interactiveZoneSpec(snapshotRef.current.zoneId)
+        if (spec) {
+          worldRef.current?.releasePointerLock()
+          setZoneStoryZone(current => current === spec.zoneId ? '' : spec.zoneId)
+        }
+      }
       if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(event.code)) {
         const action = ({
           Digit1: 'wave',
@@ -706,6 +732,7 @@ export default function World() {
         setPhotoMode(false)
         setEmoteOpen(false)
         setPetPanelOpen(false)
+        setZoneStoryZone('')
         setSelected(null)
       }
     }
@@ -1040,6 +1067,62 @@ export default function World() {
     toast('World reset to the plaza.')
   }
 
+  const activeZoneSpec = interactiveZoneSpec(snapshot.zoneId)
+  const zoneStoryOpen = !!activeZoneSpec && zoneStoryZone === activeZoneSpec.zoneId
+  const effectiveSpotId = activeZoneSpec
+    ? (activeZoneSpec.spots.some(spot => spot.id === zoneStorySpotId) ? zoneStorySpotId : activeZoneSpec.spots[0].id)
+    : ''
+  const effectiveNodeId = activeZoneSpec
+    ? (zoneStoryNodeId && activeZoneSpec.nodes[zoneStoryNodeId]
+        ? zoneStoryNodeId
+        : (activeZoneSpec.spots.find(spot => spot.id === effectiveSpotId) ?? activeZoneSpec.spots[0]).entryNode)
+    : ''
+
+  function toggleZoneProp(zoneId: InteractiveZoneId, open?: boolean) {
+    worldRef.current?.releasePointerLock()
+    const next = worldRef.current?.setZonePropOpen(zoneId, open) ?? !zonePropsOpen[zoneId]
+    setZonePropsOpen(current => ({ ...current, [zoneId]: next }))
+  }
+
+  function triggerZoneBurst(zoneId: InteractiveZoneId) {
+    worldRef.current?.releasePointerLock()
+    audioRef.current?.playCue('throw', state.custom.species)
+    worldRef.current?.triggerZoneBurst(zoneId)
+  }
+
+  function runStoryEffects(zoneId: InteractiveZoneId, effects?: ZoneStoryEffect[]) {
+    if (!effects?.length) return
+    for (const effect of effects) {
+      if (effect.kind === 'toggle-prop') toggleZoneProp(zoneId, effect.open)
+      else if (effect.kind === 'burst') triggerZoneBurst(zoneId)
+      else if (effect.kind === 'weather') changeWeather(effect.weather)
+      else if (effect.kind === 'emote') worldRef.current?.triggerEmote(effect.action)
+    }
+  }
+
+  function selectStorySpot(spec: ZoneInteractionSpec, nextSpotId: string) {
+    const spot = spec.spots.find(candidate => candidate.id === nextSpotId)
+    if (!spot) return
+    setZoneStorySpotId(spot.id)
+    setZoneStoryNodeId(spot.entryNode)
+    worldRef.current?.speak(selectedPetId, spot.speech, 4200)
+    const entry = spec.nodes[spot.entryNode]
+    if (entry?.petAction) worldRef.current?.triggerEmote(entry.petAction)
+  }
+
+  function chooseStoryBranch(choice: ZoneStoryChoice) {
+    if (!activeZoneSpec) return
+    runStoryEffects(activeZoneSpec.zoneId, choice.effects)
+    setZoneStoryNodeId(choice.next)
+  }
+
+  function advanceStoryNode(nextId: string) {
+    if (!activeZoneSpec) return
+    setZoneStoryNodeId(nextId)
+    const node = activeZoneSpec.nodes[nextId]
+    if (node?.petAction) worldRef.current?.triggerEmote(node.petAction)
+  }
+
   function savePhoto() {
     const data = worldRef.current?.capture4k() ?? worldRef.current?.capture()
     if (!data) return
@@ -1095,10 +1178,10 @@ export default function World() {
       />
       {(snapshot.nearbySeat || snapshot.seatedSeat) && !photoMode && (
         <div className="absolute bottom-[172px] left-1/2 z-30 -translate-x-1/2 md:bottom-[76px]">
-          <button type="button" className="flex items-center gap-2 rounded-full border border-white/55 bg-[#173d34]/88 px-4 py-2.5 text-[11px] font-semibold text-white shadow-xl backdrop-blur transition hover:bg-[#214f43]"
+          <button type="button" className="ui-gradient-cta flex items-center gap-2 rounded-full border border-white/65 px-4 py-2.5 text-[11px] font-semibold transition hover:brightness-105"
             onClick={() => { audioRef.current?.playCue('seat'); worldRef.current?.releasePointerLock(); worldRef.current?.toggleNearestSeat() }}>
             {snapshot.seatedSeat ? 'Stand up' : `Sit on ${snapshot.nearbySeat?.label.toLowerCase() ?? 'seat'}`}
-            <kbd className="rounded-md border border-white/25 bg-white/10 px-1.5 py-0.5 text-[9px] text-white/75">E</kbd>
+            <kbd className="rounded-md border border-white/35 bg-white/20 px-1.5 py-0.5 text-[9px] text-white">E</kbd>
           </button>
         </div>
       )}
@@ -1122,70 +1205,104 @@ export default function World() {
 
       {!photoMode && (
         <>
-          <header className="world-header pointer-events-none absolute inset-x-0 top-0 z-30 flex items-start justify-between gap-2 p-4 md:gap-3 md:p-6">
-            <div className="pointer-events-auto flex items-center gap-2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/90 p-2 pr-3 shadow-[0_14px_38px_-15px_rgba(15,49,40,.55)] backdrop-blur-xl md:gap-3 md:p-2.5 md:pr-4">
-              <button className="grid h-11 w-11 place-items-center rounded-2xl bg-[#204d43] text-white transition hover:bg-[#173c34]" onClick={() => nav('/')} title="Return to Home" aria-label="Return to Home">
-                <ArrowLeft size={18} />
+          <header className="world-header pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 p-4 md:gap-3">
+            {/* Top-Left Anchor: Brand + Live Zone */}
+            <div className="ui-hud-panel pointer-events-auto flex min-w-0 items-center gap-2.5 rounded-full p-1.5 pr-4">
+              <button className="ui-gradient-cta grid h-10 w-10 shrink-0 place-items-center rounded-full transition hover:brightness-105" onClick={() => nav('/')} title="Return to Home" aria-label="Return to Home">
+                <ArrowLeft size={17} />
               </button>
               <div className="min-w-0">
-                <p className="hidden text-[9px] font-semibold uppercase tracking-[0.23em] text-[#758179] sm:block">Virtual Pet · one shared world</p>
-                <div className="mt-0.5 flex items-center gap-2">
-                  <h1 className="font-display truncate text-[19px] italic leading-none md:text-[21px]">Sunny Meadow</h1>
-                  <span className="flex items-center gap-1 rounded-full bg-[#e7ecdf] px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#426252]" title={transportLabel}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#4d9760]' : transport === 'broadcast' ? 'bg-[#c39a55]' : transport === 'auth-required' ? 'bg-[#b16d3f]' : 'animate-pulse bg-[#9b8a70]'}`} /> {transport === 'websocket' ? 'server' : transport === 'reconnecting' ? 'syncing' : transport === 'broadcast' ? 'local' : transport === 'auth-required' ? 'sign in' : 'linking'}
+                <div className="flex items-center gap-2">
+                  <h1 className="font-display truncate text-[16px] leading-none text-foreground md:text-[17px]">Sunny Meadow</h1>
+                  <span className="ui-accent-pill flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.14em]" title={transportLabel}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#14b8a6]' : transport === 'broadcast' ? 'bg-primary' : transport === 'auth-required' ? 'bg-[#f59e0b]' : 'animate-pulse bg-[#94a3b8]'}`} /> {transport === 'websocket' ? 'server' : transport === 'reconnecting' ? 'syncing' : transport === 'broadcast' ? 'local' : transport === 'auth-required' ? 'sign in' : 'linking'}
                   </span>
                 </div>
+                <p className="mt-1 flex items-center gap-1.5 truncate text-[10px] font-medium text-muted-foreground">
+                  <Crosshair size={10} className="ui-accent-text shrink-0" />
+                  <span className="truncate font-semibold text-foreground/85">{currentZone.name}</span>
+                  <span>·</span>
+                  <span className="truncate">{WEATHER_LABELS[weather]}</span>
+                </p>
               </div>
             </div>
 
-            <div className="pointer-events-auto flex max-w-[48vw] flex-col items-end gap-2 md:max-w-none md:flex-row md:flex-wrap md:items-center">
-              {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="rounded-full border border-[#b16d3f]/40 bg-[#fff4e2]/95 px-3 py-2 text-[10px] font-semibold text-[#7b4325] shadow-sm" data-testid="world-sign-in">Sign in to join</button>}
-              <div className="hidden items-center gap-2 md:flex">
-                <div className="hidden items-center gap-2 rounded-full border border-white/50 bg-[#fbf7ed]/85 px-3 py-2 text-[10px] text-[#40574f] shadow-sm backdrop-blur-lg sm:flex" title={transportLabel}>
-                  <Users size={13} /> {onlineCount} online
-                  <span className="text-[#a4aca6]">·</span>
-                  <span>{transport === 'websocket' ? 'WS' : transport === 'reconnecting' ? 'Retry' : transport === 'broadcast' ? 'Local' : transport === 'auth-required' ? 'Sign in' : '…'}</span>
-                  <span className="text-[#a4aca6]">·</span>
+            {/* Top-Center Anchor (Desktop): Companion Vitals Capsule */}
+            <div className="ui-hud-panel pointer-events-none hidden items-center gap-2.5 rounded-full px-4 py-2.5 text-[10px] text-foreground/85 xl:flex">
+              <span className="flex items-center gap-1.5 font-semibold"><Heart size={12} className="ui-accent-2-text" /> {wellbeing.mood === 'sleepy' ? 'Sleepy' : wellbeing.mood === 'excited' ? 'Excited' : 'Happy'}</span>
+              <span className="h-3 w-px bg-border" />
+              <span>Fullness <strong>{wellbeing.fullness}%</strong></span>
+              <span className="h-3 w-px bg-border" />
+              <span>Energy <strong>{wellbeing.energy}%</strong></span>
+              <span className="h-3 w-px bg-border" />
+              <span className={`flex items-center gap-1 ${snapshot.petMode === 'exploring' ? 'ui-accent-2-text font-semibold' : ''}`} data-testid="world-pet-mode"><PawPrint size={12} className="ui-accent-text" /> {PET_TRAVEL_LABELS[snapshot.petMode]}</span>
+              <span className="h-3 w-px bg-border" />
+              <span className="ui-accent-text flex items-center gap-1 font-semibold"><Compass size={12} /> {discovered.length}/{WORLD_ZONES.length} notes</span>
+            </div>
+
+            {/* Top-Right Anchor: Unified Control Capsule */}
+            <div className="pointer-events-auto flex items-center gap-2">
+              {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="ui-hud-panel ui-accent-2-text rounded-full px-3 py-2 text-[10px] font-semibold" data-testid="world-sign-in">Sign in to join</button>}
+              <div className="ui-hud-panel hidden items-center gap-1 rounded-full p-1.5 md:flex">
+                <div className="hidden items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-1.5 text-[10px] font-semibold text-foreground/85 lg:flex" title={transportLabel}>
+                  <Users size={12} className="ui-accent-text" /> <span>{onlineCount} online</span>
+                  <span className="text-muted-foreground/60">·</span>
                   <span>{Math.round(snapshot.fps)} fps</span>
                 </div>
-                <button className="world-icon-button" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
-                  <WeatherIcon size={17} />
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
+                  <WeatherIcon size={16} />
                 </button>
-                <button className={`world-icon-button ${viewMode === 'first' ? '!bg-[#204d43] !text-white' : ''}`} onClick={toggleView} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
-                  <Eye size={17} />
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${viewMode === 'first' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={toggleView} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
+                  <Eye size={16} />
                 </button>
-                <button className="world-icon-button" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
-                  {state.quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
+                  {state.quiet ? <VolumeX size={16} /> : <Volume2 size={16} />}
                 </button>
-                <button className={`world-icon-button ${emoteOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
-                  <Music2 size={17} />
+                <button
+                  className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95"
+                  onClick={() => {
+                    const currentId = state.uiTheme || 'mochi-clay'
+                    const idx = UI_THEMES.findIndex(theme => theme.id === currentId)
+                    const next = UI_THEMES[(idx + 1) % UI_THEMES.length]
+                    update(current => { current.uiTheme = next.id; return current })
+                    toast(`Switched UI skin to ${next.label}.`)
+                  }}
+                  title={`Switch UI skin (${(UI_THEMES.find(theme => theme.id === (state.uiTheme || 'mochi-clay')) ?? UI_THEMES[1]).label})`}
+                  aria-label="Switch UI skin"
+                  data-testid="world-theme-button"
+                >
+                  <Palette size={16} />
                 </button>
-                <button className={`world-icon-button ${petPanelOpen || snapshot.petMode === 'exploring' ? '!bg-[#204d43] !text-white' : ''}`} onClick={openPetPanel} title="Pet adventure controls (P)" aria-label="Pet adventure controls" data-testid="world-pet-button">
-                  <PawPrint size={17} />
+                <span className="mx-0.5 h-4 w-px bg-border/80" />
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${emoteOpen ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
+                  <Music2 size={16} />
                 </button>
-                <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)">
-                  <MapIcon size={17} />
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${petPanelOpen || snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={openPetPanel} title="Pet adventure controls (P)" aria-label="Pet adventure controls" data-testid="world-pet-button">
+                  <PawPrint size={16} />
                 </button>
-                <button className={`world-icon-button ${chatOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }} title="Chat (C)">
-                  <MessageCircle size={17} />
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)">
+                  <MapIcon size={16} />
                 </button>
-                <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode">
-                  <Camera size={17} />
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${chatOpen ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }} title="Chat (C)">
+                  <MessageCircle size={16} />
                 </button>
-                <button className="world-icon-button" onClick={() => { worldRef.current?.releasePointerLock(); setHelpOpen(open => !open) }} title="Help">
-                  <HelpCircle size={17} />
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode">
+                  <Camera size={16} />
                 </button>
-                <button className="world-icon-button hidden sm:grid" onClick={() => { worldRef.current?.releasePointerLock(); setDebugOpen(open => !open) }} title="Debug tools">
-                  <Settings2 size={17} />
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setHelpOpen(open => !open) }} title="Help">
+                  <HelpCircle size={16} />
+                </button>
+                <button className="hidden h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95 sm:grid" onClick={() => { worldRef.current?.releasePointerLock(); setDebugOpen(open => !open) }} title="Debug tools">
+                  <Settings2 size={16} />
                 </button>
               </div>
-              <button className={`world-icon-button md:hidden ${mobileToolsOpen ? '!bg-[#204d43] !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setMobileToolsOpen(open => !open) }} aria-label="Open world tools" aria-expanded={mobileToolsOpen} data-testid="world-mobile-tools-button">
+              <button className={`world-icon-button md:hidden ${mobileToolsOpen ? 'ui-gradient-cta !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setMobileToolsOpen(open => !open) }} aria-label="Open world tools" aria-expanded={mobileToolsOpen} data-testid="world-mobile-tools-button">
                 <Ellipsis size={18} />
               </button>
             </div>
           </header>
 
-          {coach.activeStep && !coach.skipped && (
+          {coach.activeStep && !coach.skipped && !zoneStoryOpen && (
             <WorldCoach
               step={coach.activeStep}
               completedCount={coach.completed.length}
@@ -1228,27 +1345,16 @@ export default function World() {
             </>
           )}
 
-          <div className="pointer-events-none absolute left-1/2 top-[142px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 md:top-[91px]">
-            <div className="flex items-center gap-2 rounded-full border border-white/45 bg-[#183e35]/76 px-4 py-2 text-[10px] text-white shadow-lg backdrop-blur-md">
-              <Crosshair size={12} className="text-[#f2ce83]" />
-              <span className="sm:hidden">{onlineCount} online ·</span>
-              <span className="font-semibold">{currentZone.name}</span>
-              <span className="text-white/45">·</span>
-              <span className="text-white/75">{WEATHER_LABELS[weather]}</span>
-            </div>
-          </div>
-
-          <div className="pointer-events-none absolute left-1/2 top-[184px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 md:top-[132px]">
-            <div className="flex items-center gap-3 rounded-full border border-white/45 bg-[#fbf7ed]/88 px-4 py-2 text-[10px] text-[#40564e] shadow-lg backdrop-blur">
-              <span className="flex items-center gap-1.5 font-semibold"><Heart size={12} className="text-[#bd7569]" /> {wellbeing.mood === 'sleepy' ? 'Sleepy' : wellbeing.mood === 'excited' ? 'Excited' : 'Happy'}</span>
-              <span className="h-3 w-px bg-[#c9c2b5]" />
+          {/* Compact mobile/tablet vitals bar when top-center capsule is hidden */}
+          <div className="pointer-events-none absolute left-1/2 top-[84px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 xl:hidden">
+            <div className="ui-hud-panel flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-[10px] text-foreground/85">
+              <span className="flex items-center gap-1 font-semibold"><Heart size={11} className="ui-accent-2-text" /> {wellbeing.mood === 'sleepy' ? 'Sleepy' : wellbeing.mood === 'excited' ? 'Excited' : 'Happy'}</span>
+              <span className="h-3 w-px bg-border" />
               <span>Fullness <strong>{wellbeing.fullness}%</strong></span>
-              <span className="h-3 w-px bg-[#c9c2b5]" />
+              <span className="h-3 w-px bg-border" />
               <span>Energy <strong>{wellbeing.energy}%</strong></span>
-              <span className="hidden h-3 w-px bg-[#c9c2b5] sm:block" />
-              <span className={`hidden items-center gap-1 sm:flex ${snapshot.petMode === 'exploring' ? 'font-semibold text-[#9a6635]' : ''}`} data-testid="world-pet-mode"><PawPrint size={12} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</span>
-              <span className="hidden h-3 w-px bg-[#c9c2b5] sm:block" />
-              <span className="hidden items-center gap-1 sm:flex text-[#60766b]"><Compass size={12} /> {discovered.length}/{WORLD_ZONES.length} notes</span>
+              <span className="hidden h-3 w-px bg-border sm:block" />
+              <span className={`hidden items-center gap-1 sm:flex ${snapshot.petMode === 'exploring' ? 'ui-accent-2-text font-semibold' : ''}`}>{PET_TRAVEL_LABELS[snapshot.petMode]}</span>
             </div>
           </div>
 
@@ -1259,17 +1365,17 @@ export default function World() {
             onRestart={walkTrailAgain}
           />
 
-          <div className="pointer-events-none absolute bottom-5 left-5 z-20 hidden flex-col items-start gap-3 md:flex">
+          <div className="pointer-events-none absolute bottom-6 left-6 z-20 hidden w-[288px] flex-col items-start gap-2.5 md:flex">
             <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => setMapOpen(true)} />
-            <div className="rounded-2xl border border-white/35 bg-[#183e35]/80 px-3.5 py-2.5 text-[10px] text-white/80 shadow-lg backdrop-blur">
-              <span className="font-semibold text-white">WASD</span> walk · <span className="font-semibold text-white">Shift</span> run · <span className="font-semibold text-white">Space</span> jump · <span className="font-semibold text-white">P</span> pet adventure · <span className="font-semibold text-white">V</span> view · <span className="font-semibold text-white">Esc</span> release
+            <div className="ui-hud-panel w-full rounded-2xl px-3.5 py-2 text-[9.5px] text-muted-foreground">
+              <span className="font-semibold text-foreground">WASD</span> walk · <span className="font-semibold text-foreground">Shift</span> run · <span className="font-semibold text-foreground">Space</span> jump · <span className="font-semibold text-foreground">V</span> view · <span className="font-semibold text-foreground">P</span> pet
             </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 hidden -translate-x-1/2 md:block">
-            <div className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/35 bg-[#fbf7ed]/84 p-1.5 shadow-lg backdrop-blur-xl">
-              <button className={`world-bottom-button ${snapshot.petMode === 'exploring' ? 'bg-[#f1dfbd] text-[#805328]' : ''}`} onClick={openPetPanel} data-testid="world-bottom-pet"><PawPrint size={15} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</button>
-              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }} data-testid="world-nearby-button"><Users size={15} /> Nearby <span className="rounded-full bg-[#dce7d8] px-1.5 py-0.5 text-[9px] text-[#3f6556]">{nearbyEntities.length}</span></button>
+          <div className="pointer-events-none absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 md:block">
+            <div className="ui-hud-panel pointer-events-auto flex items-center gap-1 rounded-full p-1.5">
+              <button className={`world-bottom-button ${snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : ''}`} onClick={openPetPanel} data-testid="world-bottom-pet"><PawPrint size={15} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</button>
+              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }} data-testid="world-nearby-button"><Users size={15} /> Nearby <span className="ui-accent-pill rounded-full px-1.5 py-0.5 text-[9px]">{nearbyEntities.length}</span></button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }}><MessageCircle size={15} /> Chat</button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }}><MapIcon size={15} /> Map</button>
             </div>
@@ -1285,6 +1391,38 @@ export default function World() {
               </button>
             ) : null}
           </div>
+
+          <ZoneInteractionHud
+            zoneId={snapshot.zoneId}
+            petName={state.custom.name}
+            weather={weather}
+            propOpen={activeZoneSpec ? zonePropsOpen[activeZoneSpec.zoneId] : false}
+            storyOpen={zoneStoryOpen}
+            spotId={effectiveSpotId}
+            nodeId={effectiveNodeId}
+            hideQuickJump={
+              snapshot.zoneId === 'play' || activity.active || mapOpen || chatOpen || nearbyOpen ||
+              helpOpen || debugOpen || petPanelOpen || !!selected
+            }
+            onToggleProp={zoneId => toggleZoneProp(zoneId)}
+            onBurst={triggerZoneBurst}
+            onWeather={changeWeather}
+            onToggleStory={open => {
+              worldRef.current?.releasePointerLock()
+              if (!activeZoneSpec) return
+              setZoneStoryZone(current => {
+                const nextOpen = open ?? current !== activeZoneSpec.zoneId
+                return nextOpen ? activeZoneSpec.zoneId : ''
+              })
+            }}
+            onSelectSpot={selectStorySpot}
+            onChoose={chooseStoryBranch}
+            onAdvance={advanceStoryNode}
+            onJumpScene={poiId => {
+              worldRef.current?.releasePointerLock()
+              worldRef.current?.teleportToPoi(poiId)
+            }}
+          />
 
           {petPanelOpen && (
             <PetAdventurePanel
@@ -1459,85 +1597,74 @@ function EntryScreen({
   onHome: () => void
 }) {
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-[#173d34] text-[#f8f2e6]">
-      <div className="absolute inset-0 overflow-hidden bg-[radial-gradient(120%_85%_at_72%_18%,#f1dcae_0%,#aac6a6_38%,#4f7865_72%,#173d34_100%)]" aria-hidden="true">
-        <div className="absolute -right-[8%] top-[12%] h-[42vw] w-[42vw] rounded-full bg-[#fff0ba]/25 blur-3xl" />
-        <div className="absolute left-[8%] top-[18%] h-24 w-[42%] rounded-[50%] bg-white/20 blur-2xl" />
-        <div className="absolute bottom-0 left-0 right-0 h-[38%] bg-[linear-gradient(180deg,rgba(77,119,91,0),#315e50_78%)]" />
-      </div>
-      <div className="absolute inset-0 bg-[linear-gradient(110deg,rgba(18,52,44,.97)_0%,rgba(18,52,44,.84)_46%,rgba(18,52,44,.24)_100%)]" />
+    <div className="relative min-h-dvh overflow-hidden text-foreground" style={{ background: 'var(--ui-bg)' }}>
       <div className="relative mx-auto grid min-h-dvh max-w-[1280px] items-center gap-10 px-6 py-12 lg:grid-cols-[1.05fr_.95fr] lg:px-12">
         <div className="max-w-[560px]">
-          <button className="mb-8 flex w-fit items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-white/65 transition hover:text-white" onClick={onHome}>
+          <button className="neu-btn-ghost mb-8 flex h-9 w-fit items-center gap-2 px-4 text-[11px]" onClick={onHome}>
             <ArrowLeft size={14} /> Back to your quiet room
           </button>
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] uppercase tracking-[0.18em] backdrop-blur">
+          <span className="ui-accent-text neu-inset inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]">
             <Globe2 size={13} /> One shared world · live prototype
           </span>
-          <h1 className="font-display mt-6 text-[54px] leading-[0.95] tracking-[-0.04em] md:text-[76px]">Virtual Pet<br /><em className="text-[#f0c57d]">Sunny Meadow.</em></h1>
-          <p className="mt-6 max-w-[480px] text-[14px] leading-relaxed text-white/72">
+          <h1 className="font-display mt-6 text-[50px] leading-[0.98] tracking-[-0.04em] text-foreground md:text-[68px]">Virtual Pet<br /><span className="ui-accent-text">Sunny Meadow.</span></h1>
+          <p className="mt-5 max-w-[480px] text-[14px] leading-relaxed text-muted-foreground">
             Step into the meadow in first person, keep your companion at your side, meet other players and their pets, and share the same public social space.
           </p>
-          <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-2.5">
+          <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-3">
             <EntryStat value="1" label="shared world" />
             <EntryStat value={String(WORLD_ZONES.length)} label="garden zones" />
             <EntryStat value={String(BOT_PLAYERS.length)} label="resident pairs" />
           </div>
-          <div className="mt-3 max-w-[500px] rounded-[20px] border border-white/20 bg-[#f8f2e6]/10 px-4 py-3 text-[10.5px] text-white/75 backdrop-blur">
+          <div className="neu-card mt-4 max-w-[500px] rounded-[24px] p-4 text-[11px] text-muted-foreground">
             <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold uppercase tracking-[0.18em] text-white/45">State carried from Home</span>
-              <span className={wellbeing.readiness >= 55 ? 'text-[#f0c57d]' : 'text-[#f0a58d]'}>{wellbeing.readiness}% ready · {discoveredCount}/{WORLD_ZONES.length} notes</span>
+              <span className="font-semibold uppercase tracking-[0.18em]">State carried from Home</span>
+              <span className={wellbeing.readiness >= 55 ? 'ui-accent-text font-semibold' : 'ui-accent-2-text font-semibold'}>{wellbeing.readiness}% ready · {discoveredCount}/{WORLD_ZONES.length} notes</span>
             </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <span className="rounded-xl bg-white/8 px-2.5 py-2"><span className="block text-[8px] uppercase tracking-[0.16em] text-white/35">Fullness</span><strong className="text-[13px] text-white/90">{wellbeing.fullness}%</strong></span>
-              <span className="rounded-xl bg-white/8 px-2.5 py-2"><span className="block text-[8px] uppercase tracking-[0.16em] text-white/35">Energy</span><strong className="text-[13px] text-white/90">{wellbeing.energy}%</strong></span>
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              <span className="neu-inset rounded-xl px-3 py-2"><span className="block text-[8.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Fullness</span><strong className="text-[14px] text-foreground">{wellbeing.fullness}%</strong></span>
+              <span className="neu-inset rounded-xl px-3 py-2"><span className="block text-[8.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Energy</span><strong className="text-[14px] text-foreground">{wellbeing.energy}%</strong></span>
             </div>
-            <p className="mt-2 leading-relaxed text-white/55">
+            <p className="mt-2.5 leading-relaxed">
               {wellbeing.canFetch ? 'Your companion is ready for play and fetch.' : 'Your companion may need food or rest before active play.'}
-              {nextZoneName && <span className="mt-1 block text-[#f0c57d]/75">Next blank page: {nextZoneName}</span>}
+              {nextZoneName && <span className="ui-accent-text mt-1 block font-medium">Next blank page: {nextZoneName}</span>}
             </p>
           </div>
-          <div className="mt-8 rounded-[24px] border border-white/20 bg-[#f8f2e6] p-3 text-[#1d443a] shadow-2xl sm:flex sm:items-center sm:gap-3">
-            <label className="flex-1 px-3 py-2">
-              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-[#78837b]">Your meadow name</span>
+          <div className="neu-card mt-7 rounded-[26px] p-3 text-foreground sm:flex sm:items-center sm:gap-3">
+            <label className="neu-inset flex-1 rounded-[18px] px-4 py-2">
+              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Your meadow name</span>
               <input
                 value={name}
                 maxLength={18}
                 onChange={event => onName(event.target.value)}
                 onKeyDown={event => { if (event.key === 'Enter') onEnter() }}
-                className="mt-1 w-full bg-transparent text-[17px] font-semibold outline-none placeholder:text-[#a8aea6]"
+                className="mt-0.5 w-full bg-transparent text-[16px] font-semibold outline-none placeholder:text-muted-foreground/60"
                 placeholder="Choose a nickname"
                 aria-label="Your meadow name"
               />
             </label>
-            <button className="mt-2 flex w-full items-center justify-center gap-2 rounded-[18px] bg-[#204d43] px-5 py-3.5 text-[12px] font-semibold text-white transition hover:bg-[#163b33] active:scale-[.99] sm:mt-0 sm:w-auto" onClick={onEnter}>
+            <button className="neu-btn-primary mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-[18px] px-5 text-[12.5px] sm:mt-0 sm:w-auto" onClick={onEnter}>
               Enter the meadow <ArrowUpRight size={15} />
             </button>
           </div>
-          <p className="mt-3 text-[10.5px] leading-relaxed text-white/50">
-            <strong className="text-white/72">Guest preview: no account or password required.</strong> Your pet, outfit and care state stay in this browser. Run <strong className="text-white/72">npm run dev:world</strong> for server-synced multiplayer; the browser fallback keeps the demo usable without it.
+          <p className="mt-3.5 text-[10.5px] leading-relaxed text-muted-foreground">
+            <strong className="text-foreground">Guest preview: no account or password required.</strong> Your pet, outfit and care state stay in this browser. Run <strong className="text-foreground">npm run dev:world</strong> for server-synced multiplayer; the browser fallback keeps the demo usable without it.
           </p>
         </div>
 
         <div className="relative mx-auto hidden w-full max-w-[500px] lg:block">
-          <div className="absolute -left-8 top-16 h-44 w-44 rounded-full bg-[#f3c973]/20 blur-3xl" />
-          <div className="absolute -right-4 bottom-8 h-56 w-56 rounded-full bg-[#8fc7ae]/20 blur-3xl" />
-          <div className="relative overflow-hidden rounded-[38px] border border-white/25 bg-[#f8f1e4]/15 p-4 shadow-[0_35px_100px_-25px_rgba(0,0,0,.7)] backdrop-blur-xl">
-            <div className="relative aspect-[4/4.4] overflow-hidden rounded-[30px] bg-[#f6e8d2]">
-              <div className="absolute inset-x-0 top-0 h-[58%] bg-[linear-gradient(180deg,#bad4c1,#dce6cf)]" />
-              <div className="absolute inset-x-0 bottom-0 h-[42%] bg-[#c6b78e]" />
-              <div className="absolute left-1/2 top-[40%] h-24 w-24 -translate-x-1/2 rounded-full bg-[#fff2c0]/40 blur-2xl" />
+          <div className="neu-card relative overflow-hidden rounded-[36px] p-4">
+            <div className="neu-inset relative aspect-[4/4.4] overflow-hidden rounded-[28px] bg-[radial-gradient(100%_90%_at_50%_20%,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.45)_65%,rgba(255,255,255,0.18)_100%)]">
               <div className="absolute inset-x-5 bottom-4 top-7"><PetCanvas custom={custom} mood="excited" mode="spin" className="h-full w-full" groundShadow={false} /></div>
-              <div className="absolute left-5 top-5 rounded-full bg-[#fbf7ed]/85 px-3 py-1.5 text-[10px] font-semibold text-[#355447] shadow-sm">{custom.name} is ready</div>
-              <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl border border-white/45 bg-[#fbf7ed]/80 px-3.5 py-3 backdrop-blur">
-                <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Outfit + care synced</p><p className="mt-0.5 text-[13px] font-semibold text-[#213f36]">{custom.species} · {custom.accessory === 'None' ? 'no accessory' : custom.accessory}</p></div>
-                <PawPrint size={21} className="text-[#5f786b]" />
+              <div className="ui-accent-text neu-card absolute left-5 top-5 rounded-full px-3.5 py-1.5 text-[10px] font-semibold">{custom.name} is ready</div>
+              <div className="neu-card absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl px-4 py-3">
+                <div><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Outfit + care synced</p><p className="mt-0.5 text-[13px] font-semibold text-foreground">{custom.species} · {custom.accessory === 'None' ? 'no accessory' : custom.accessory}</p></div>
+                <PawPrint size={21} className="ui-accent-2-text" />
               </div>
             </div>
           </div>
-          <div className="absolute -bottom-5 right-7 rounded-2xl border border-white/20 bg-[#204d43]/85 px-4 py-3 shadow-xl backdrop-blur">
-            <p className="text-[9px] uppercase tracking-[0.18em] text-white/50">A meadow note</p>
-            <p className="mt-1 max-w-[220px] text-[11px] leading-relaxed text-white/80">Companions have their own social battery. Some prefer a quiet hello before play.</p>
+          <div className="neu-card mt-4 rounded-2xl px-4 py-3">
+            <p className="ui-accent-text text-[9px] font-semibold uppercase tracking-[0.18em]">A meadow note</p>
+            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Companions have their own social battery. Some prefer a quiet hello before play.</p>
           </div>
         </div>
       </div>
@@ -1547,9 +1674,9 @@ function EntryScreen({
 
 function EntryStat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-2xl border border-white/15 bg-white/8 px-3 py-3 backdrop-blur">
-      <strong className="font-display block text-[24px] italic text-[#f0c57d]">{value}</strong>
-      <span className="mt-0.5 block text-[9px] uppercase tracking-[0.15em] text-white/50">{label}</span>
+    <div className="neu-card rounded-2xl px-3.5 py-3">
+      <strong className="ui-accent-text font-display block text-[24px]">{value}</strong>
+      <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">{label}</span>
     </div>
   )
 }
@@ -2017,32 +2144,32 @@ function WorldCoach({
   const Icon = step.id === 'move' ? Footprints : step.id === 'camera' ? Eye : step.id === 'map' ? MapIcon : Hand
   return (
     <aside
-      className="absolute bottom-[182px] left-1/2 z-20 w-[min(390px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/94 p-3.5 text-[#24483f] shadow-[0_20px_55px_-20px_rgba(12,42,34,.7)] backdrop-blur-xl md:bottom-[84px]"
+      className="ui-hud-panel absolute bottom-[182px] left-1/2 z-20 w-[min(320px,calc(100%-32px))] -translate-x-1/2 p-3.5 text-foreground md:bottom-auto md:left-auto md:right-6 md:top-[92px] md:w-[288px] md:translate-x-0"
       aria-label="World controls tour"
       aria-live="polite"
       data-testid="world-coach"
       data-step={step.id}
     >
-      <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-2xl bg-[#e5eadc] text-[#315c4e]"><Icon size={17} /></span>
+      <div className="flex items-start gap-2.5">
+        <span className="ui-gradient-sec grid h-9 w-9 shrink-0 place-items-center rounded-2xl"><Icon size={16} /></span>
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#7a887f]">Controls tour · {completedCount + 1}/{WORLD_COACH_STEPS.length}</p>
-              <h2 className="font-display mt-0.5 text-[18px] italic leading-tight">{step.title}</h2>
+              <p className="ui-accent-text text-[8.5px] font-semibold uppercase tracking-[0.2em]">Controls tour · {completedCount + 1}/{WORLD_COACH_STEPS.length}</p>
+              <h2 className="font-display mt-0.5 text-[16px] leading-tight">{step.title}</h2>
             </div>
-            <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#718078] transition hover:bg-[#e8e3d7] hover:text-[#315c4e]" onClick={onSkip} aria-label="Skip controls tour" title="Skip controls tour"><X size={13} /></button>
+            <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground" onClick={onSkip} aria-label="Skip controls tour" title="Skip controls tour"><X size={13} /></button>
           </div>
-          <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#607168]">{step.body}</p>
-          <div className="mt-2.5 flex items-center justify-between gap-3">
+          <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted-foreground">{step.body}</p>
+          <div className="mt-2.5 flex items-center justify-between gap-2">
             <div className="flex items-center gap-1" aria-hidden="true">
               {WORLD_COACH_STEPS.map((candidate, index) => (
-                <span key={candidate.id} className={`h-1.5 rounded-full transition-all ${index === completedCount ? 'w-4 bg-[#3e6d5c]' : index < completedCount ? 'w-1.5 bg-[#91aa98]' : 'w-1.5 bg-[#d6d8ce]'}`} />
+                <span key={candidate.id} className={`h-1.5 rounded-full transition-all ${index === completedCount ? 'ui-bar-1 w-4' : index < completedCount ? 'ui-bar-2 w-1.5' : 'ui-track w-1.5'}`} />
               ))}
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" className="px-1 text-[9.5px] font-semibold text-[#7c887f] hover:text-[#405f53]" onClick={onSkip}>Skip tour</button>
-              <button type="button" className="rounded-full bg-[#214d43] px-3.5 py-2 text-[10px] font-semibold text-white transition hover:bg-[#173b34] active:scale-[.98]" onClick={onDismiss}>{step.action}</button>
+              <button type="button" className="px-1 text-[9.5px] font-semibold text-muted-foreground hover:text-foreground" onClick={onSkip}>Skip tour</button>
+              <button type="button" className="ui-gradient-cta rounded-full px-3.5 py-1.5 text-[10px] font-semibold transition hover:brightness-105 active:scale-[.98]" onClick={onDismiss}>{step.action}</button>
             </div>
           </div>
         </div>

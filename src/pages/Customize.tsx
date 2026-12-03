@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
+import { useTranslation } from '../lib/i18n'
 import { useNavigate } from 'react-router'
 import { ArrowDown, ArrowUpDown, Check, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { HexColorPicker } from 'react-colorful'
@@ -9,9 +10,18 @@ import NamedPresets from '../components/NamedPresets'
 import { savePreset } from '../lib/presets'
 import { usePet } from '../lib/store'
 import { darken, defaultPartColor, isValidHex, paletteFrom } from '../lib/color'
-import { ACCESSORY_DEFAULT_COLOR, accessoryPositionFor, PART_LABELS, PRESET_COLORS, SPECIES_DEFAULT_COLOR, SPECIES_PARTS, TRAITS, traitLabel, type Accessory, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
+import { ACCESSORY_DEFAULT_COLOR, accessoryPositionFor, PART_LABELS, PRESET_COLORS, SPECIES_DEFAULT_COLOR, speciesLabel, SPECIES_PARTS, TRAITS, traitLabel, type Accessory, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SPECIES_LIST } from '../three/pet'
+import {
+  PERSONA_PRESETS,
+  emitPetCareEvent,
+  readAiConfig,
+  subscribeAiConfig,
+  writeAiConfig,
+  type AiCompanionConfig,
+  type PersonaPresetId,
+} from '@/lib/aiProvider'
 
 const ACCESSORIES: Exclude<Accessory, 'None'>[] = ['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip']
 
@@ -30,7 +40,25 @@ export default function Customize() {
   const [dyePart, setDyePart] = useState<PartId | null>(null)
   const [slot, setSlot] = useState<'c1' | 'c2'>('c1')
   const [previewZoom, setPreviewZoom] = useState(1)
+  const [aiConfig, setAiConfig] = useState<AiCompanionConfig>(readAiConfig)
+  useEffect(() => subscribeAiConfig(setAiConfig), [])
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(state.custom), [draft, state.custom])
+  const discardedRef = useRef(false)
+  const draftRef = useRef(draft)
+  const dirtyRef = useRef(dirty)
+  const saveCustomRef = useRef(saveCustom)
+  useEffect(() => {
+    draftRef.current = draft
+    dirtyRef.current = dirty
+    saveCustomRef.current = saveCustom
+  }, [draft, dirty, saveCustom])
+  // Auto-commit edits when navigating away via the sidebar unless the user explicitly clicked Discard
+  useEffect(() => () => {
+    const trimmed = draftRef.current.name.trim()
+    if (!discardedRef.current && dirtyRef.current && trimmed) {
+      saveCustomRef.current({ ...draftRef.current, name: trimmed })
+    }
+  }, [])
 
   // the color currently being edited (whole-pet base, or one slot of one part)
   const partColor = (p: PartId): PartColor => draft.parts?.[p] ?? defaultPartColor(paletteFrom(draft.color), p)
@@ -103,36 +131,43 @@ export default function Customize() {
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div>
           <p className="kicker mb-3">{tr("A companion, your way")}</p>
           <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">{tr("Make it feel")}<br />{tr("like you.")}</h1>
           <p className="mt-3 text-[13.5px] text-muted-foreground">{tr("Try things on. Nothing changes until you save.")}</p>
         </div>
-        <span className={`rounded-full border px-4 py-2 text-[11px] ${dirty ? 'border-clay/40 bg-clay-soft text-clay' : 'border-border bg-card text-muted-foreground'}`}>
-          {dirty ? '● Unsaved changes' : 'Saved profile · ready to explore'}
-        </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className={`rounded-full px-4 py-2 text-[11px] font-semibold ${dirty ? 'ui-accent-pill' : 'neu-inset text-muted-foreground'}`}>
+            {dirty ? tr('● Unsaved changes') : tr('Saved profile · ready to explore')}
+          </span>
+          {dirty && (
+            <button type="button" className="btn-ink" onClick={save}>
+              {tr('Apply to My room')} <Check size={14} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
         {/* ——— live preview ——— */}
         <aside className="card-soft self-start p-6 text-center lg:sticky lg:top-24">
           <p className="kicker">{tr("Your little companion")}</p>
-          <div className={`relative mt-4 h-[280px] overflow-hidden rounded-2xl bg-[radial-gradient(100%_90%_at_50%_20%,#ffffff_0%,#f0f0ed_70%,#e6e6e2_100%)] ${draft.accessory !== 'None' ? 'cursor-grab active:cursor-grabbing' : ''}`}>
+          <div className={`neu-inset relative mt-4 h-[280px] overflow-hidden rounded-[22px] bg-[radial-gradient(100%_90%_at_50%_20%,#ffffff_0%,#edf2fb_75%,#e4eaf6_100%)] ${draft.accessory !== 'None' ? 'cursor-grab active:cursor-grabbing' : ''}`}>
             <PetCanvas custom={draft} mode={draft.accessory !== 'None' ? 'accessory' : 'spin'} cameraZoom={previewZoom} onCameraZoomChange={setPreviewZoom}
               onAccessoryMove={pos => set('accessoryPos', pos)} className="absolute inset-0" />
-            <div className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full border border-white/70 bg-white/85 p-1 shadow-sm backdrop-blur">
-              <button type="button" aria-label="Zoom out" title="Zoom out" className="grid h-7 w-7 place-items-center rounded-full text-neutral-600 hover:bg-neutral-100"
+            <div className="neu-card absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full p-1">
+              <button type="button" aria-label="Zoom out" title="Zoom out" className="grid h-7 w-7 place-items-center rounded-full text-foreground/75 hover:bg-white/80 hover:text-[#5E8BFF]"
                 onClick={() => setPreviewZoom(z => Math.max(0.65, z / 1.15))}><ZoomOut size={14} /></button>
-              <span className="min-w-[38px] text-[10px] tabular-nums text-neutral-600">{Math.round(previewZoom * 100)}%</span>
-              <button type="button" aria-label="Zoom in" title="Zoom in" className="grid h-7 w-7 place-items-center rounded-full text-neutral-600 hover:bg-neutral-100"
+              <span className="min-w-[38px] text-[10px] font-semibold tabular-nums text-foreground/80">{Math.round(previewZoom * 100)}%</span>
+              <button type="button" aria-label="Zoom in" title="Zoom in" className="grid h-7 w-7 place-items-center rounded-full text-foreground/75 hover:bg-white/80 hover:text-[#5E8BFF]"
                 onClick={() => setPreviewZoom(z => Math.min(2, z * 1.15))}><ZoomIn size={14} /></button>
-              <button type="button" aria-label="Reset zoom" title="Reset zoom" className="grid h-7 w-7 place-items-center rounded-full text-neutral-600 hover:bg-neutral-100"
+              <button type="button" aria-label="Reset zoom" title="Reset zoom" className="grid h-7 w-7 place-items-center rounded-full text-foreground/75 hover:bg-white/80 hover:text-[#5E8BFF]"
                 onClick={() => setPreviewZoom(1)}><RotateCcw size={12} /></button>
             </div>
             {draft.accessory !== 'None' && (
-              <span className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-neutral-900/75 px-3 py-1 text-[10px] tracking-wide text-white backdrop-blur">
+              <span className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#26314D]/80 px-3 py-1 text-[10px] font-medium tracking-wide text-white">
                 Drag to place the {draft.accessory.toLowerCase()}
               </span>
             )}
@@ -147,18 +182,38 @@ export default function Customize() {
                 onChange={event => set('accessoryPos', { ...draft.accessoryPos, y: event.target.valueAsNumber })} />
             </label>
           </div>}
-          <h2 className="font-display mt-5 text-[26px] italic">{draft.name || 'Momo'}</h2>
-          <p className="mt-1 text-[12px] text-muted-foreground">{draft.species} · {draft.pronouns}</p>
-          <div className="mx-auto mt-4 flex w-fit items-center gap-2 rounded-full border border-border px-3 py-1.5 text-[11px] text-muted-foreground">
-            <span className="h-4 w-4 rounded-full border border-black/10" style={{ background: draft.color }} />
+          <h2 className="font-display mt-5 text-[24px]">{draft.name || 'Momo'}</h2>
+          <p className="mt-1 text-[12px] text-muted-foreground">{speciesLabel(draft.species)} · {draft.pronouns}</p>
+          <div className="neu-inset mx-auto mt-4 flex w-fit items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-medium text-muted-foreground">
+            <span className="h-4 w-4 rounded-full border border-white/80 shadow-sm" style={{ background: draft.color }} />
             {draft.color.toUpperCase()} · {Math.round(draft.size * 100)}%
           </div>
-          <p className="mt-5 rounded-xl bg-secondary/60 p-3 text-[10.5px] leading-relaxed text-muted-foreground">
+          <p className="neu-inset mt-5 rounded-2xl p-3 text-[10.5px] leading-relaxed text-muted-foreground">
             A new look, the same friendship.<br />Your care and memories stay with you.
           </p>
-          {previous && (
-            <button className="btn-ghost mt-4 w-full" onClick={undo}><Undo2 size={14} /> {tr("Undo last saved look")}</button>
-          )}
+          <div className="mt-4 flex flex-col gap-2">
+            {dirty && (
+              <button type="button" className="btn-ink w-full" onClick={save}>
+                {tr('Save to My room')} <Check size={14} />
+              </button>
+            )}
+            <button type="button" className="btn-ghost w-full" onClick={() => {
+              if (dirty) {
+                if (!draft.name.trim()) {
+                  setNameError('Give your companion a name before saving.')
+                  nameInputRef.current?.focus()
+                  return
+                }
+                save()
+              }
+              nav('/')
+            }}>
+              {dirty ? tr('Save & open My room →') : tr('Open My room →')}
+            </button>
+            {previous && (
+              <button className="btn-ghost w-full" onClick={undo}><Undo2 size={14} /> {tr('Undo last saved look')}</button>
+            )}
+          </div>
         </aside>
 
         {/* ——— editor ——— */}
@@ -166,31 +221,31 @@ export default function Customize() {
           {/* species + name */}
           <div>
             <h3 className="text-[14px] font-semibold">{tr("Choose your companion")}</h3>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("There is more than one way to belong.")}</p>
+            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("Cats, mice, puppies and bunnies — all sculpted in one soft fluffy mochi style.")}</p>
             <div className="grid grid-cols-3 gap-3 xl:grid-cols-7">
               {SPECIES_LIST.map(sp => (
                 <button key={sp} aria-pressed={draft.species === sp}
-                  className={`relative rounded-2xl border p-3 pb-2.5 text-[12px] transition-all duration-150 ${draft.species === sp ? 'border-primary bg-secondary/70 shadow-inner' : 'border-border bg-card hover:border-neutral-400'}`}
+                  className={`relative rounded-2xl p-3 pb-2.5 text-[12px] font-medium transition-all duration-150 ${draft.species === sp ? 'neu-inset ui-accent-text ring-2 ring-primary/45' : 'neu-card hover:-translate-y-0.5'}`}
                   onClick={() => { setDyePart(null); setDraft(d => ({ ...d, species: sp as Species, color: SPECIES_DEFAULT_COLOR[sp as Species], parts: {}, accessoryPos: d.accessory === 'None' ? d.accessoryPos : accessoryPositionFor(sp as Species, d.accessory) })) }}>
-                  {draft.species === sp && <Check size={13} className="absolute right-2.5 top-2.5" />}
-                  <div className="relative mx-auto h-[92px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#fafafa_0%,#e6e6e2_100%)]">
-                    <img src={`/thumbs/${sp}.png`} alt={sp} className="h-full w-full object-cover" loading="lazy" />
+                  {draft.species === sp && <Check size={13} className="ui-accent-text absolute right-2.5 top-2.5" />}
+                  <div className="relative mx-auto h-[92px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#ffffff_0%,#e7edf8_100%)]">
+                    <img src={`/thumbs/${sp}.png`} alt={speciesLabel(sp)} className="h-full w-full object-cover" loading="lazy" />
                   </div>
-                  <span className="mt-1.5 block">{sp}</span>
+                  <span className="mt-1.5 block">{speciesLabel(sp)}</span>
                 </button>
               ))}
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="flex flex-col gap-1.5 text-[12px] font-medium">
+              <label className="flex flex-col gap-1.5 text-[12px] font-semibold">
                 Companion name
                 <input ref={nameInputRef} value={draft.name} maxLength={20} autoComplete="off" aria-invalid={!!nameError} aria-describedby={nameError ? 'companion-name-error' : undefined}
-                  className="h-11 rounded-xl border border-input bg-card px-3.5 text-[13.5px] outline-none transition-colors focus:border-neutral-500 focus:ring-2 focus:ring-neutral-200"
+                  className="neu-inset h-11 rounded-2xl px-3.5 text-[13.5px] outline-none transition focus:ring-2 focus:ring-[#5E8BFF]/35"
                   onChange={e => set('name', e.target.value)} />
               </label>
-              <label className="flex flex-col gap-1.5 text-[12px] font-medium">
+              <label className="flex flex-col gap-1.5 text-[12px] font-semibold">
                 Pronouns
                 <select value={draft.pronouns}
-                  className="h-11 rounded-xl border border-input bg-card px-3.5 text-[13.5px] outline-none transition-colors focus:border-neutral-500"
+                  className="neu-inset h-11 rounded-2xl px-3.5 text-[13.5px] outline-none transition focus:ring-2 focus:ring-[#5E8BFF]/35"
                   onChange={e => set('pronouns', e.target.value as PetCustom['pronouns'])}>
                   {['they / them', 'she / her', 'he / him', 'use name only'].map(p => <option key={p}>{p}</option>)}
                 </select>
@@ -200,19 +255,19 @@ export default function Customize() {
           </div>
 
           {/* color & part dye */}
-          <div className="mt-8 border-t border-border/70 pt-8">
+          <div className="mt-8 border-t border-white/75 pt-8">
             <h3 className="text-[14px] font-semibold">{tr("Color, part by part")}</h3>
             <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("Set a base tone for the whole companion, or dye any part on its own — solid, top-to-bottom or left-to-right.")}</p>
 
-            <div className="mb-4 flex flex-wrap gap-1.5">
-              <button className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] transition-colors ${!dyePart ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold transition-all ${!dyePart ? 'ui-gradient-cta' : 'neu-card text-muted-foreground hover:text-foreground'}`}
                 onClick={() => setDyePart(null)} aria-pressed={!dyePart}>
-                <span className="h-3 w-3 rounded-full border border-black/10" style={{ background: draft.color }} /> Whole
+                <span className="h-3 w-3 rounded-full border border-white/80" style={{ background: draft.color }} /> Whole
               </button>
               {SPECIES_PARTS[draft.species].map(p => (
-                <button key={p} className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11.5px] transition-colors ${dyePart === p ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}
+                <button key={p} className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[11.5px] font-semibold transition-all ${dyePart === p ? 'ui-gradient-cta' : 'neu-card text-muted-foreground hover:text-foreground'}`}
                   onClick={() => setDyePart(p)} aria-pressed={dyePart === p}>
-                  <span className="h-3 w-3 rounded-full border border-black/10" style={{ background: `linear-gradient(135deg, ${partColor(p).c1}, ${partColor(p).c2})` }} />
+                  <span className="h-3 w-3 rounded-full border border-white/80" style={{ background: `linear-gradient(135deg, ${partColor(p).c1}, ${partColor(p).c2})` }} />
                   {PART_LABELS[p]}{draft.parts?.[p] ? ' ●' : ''}
                 </button>
               ))}
@@ -225,10 +280,10 @@ export default function Customize() {
                     <div className="grid grid-cols-4 gap-2.5 sm:grid-cols-8 md:grid-cols-4 xl:grid-cols-8">
                       {PRESET_COLORS.map(c => (
                         <button key={c.name} aria-pressed={draft.color === c.hex} title={c.name}
-                          className={`group flex flex-col items-center gap-1.5 rounded-xl border p-2.5 transition-all duration-150 ${draft.color === c.hex ? 'border-primary bg-secondary/70' : 'border-border hover:border-neutral-400'}`}
+                          className={`group flex flex-col items-center gap-1.5 rounded-2xl p-2.5 transition-all duration-150 ${draft.color === c.hex ? 'neu-inset ring-2 ring-[#5E8BFF]/45' : 'neu-card hover:-translate-y-0.5'}`}
                           onClick={() => applyColor(c.hex)}>
-                          <span className="h-7 w-7 rounded-full border border-black/10 shadow-inner transition-transform duration-150 group-hover:scale-110" style={{ background: c.hex }} />
-                          <span className="text-[10px] text-muted-foreground">{c.name}</span>
+                          <span className="h-7 w-7 rounded-full border border-white/80 shadow-sm transition-transform duration-150 group-hover:scale-110" style={{ background: c.hex }} />
+                          <span className="text-[10px] font-medium text-muted-foreground">{c.name}</span>
                         </button>
                       ))}
                     </div>
@@ -242,7 +297,7 @@ export default function Customize() {
                       {([['solid', 'Solid', Check], ['vertical', 'Top → bottom', ArrowUpDown], ['horizontal', 'Left → right', ArrowDown]] as const).map(([m, label, Icon]) => (
                         <button key={m} onClick={() => setMode(m)}
                           aria-pressed={partColor(dyePart).mode === m}
-                          className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-[11.5px] transition-colors ${partColor(dyePart).mode === m ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card text-muted-foreground hover:border-neutral-400'}`}>
+                          className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-[11.5px] font-semibold transition-all ${partColor(dyePart).mode === m ? 'ui-gradient-cta' : 'neu-card text-muted-foreground hover:text-foreground'}`}>
                           <Icon size={12} className={m === 'horizontal' ? '-rotate-90' : ''} /> {label}
                         </button>
                       ))}
@@ -252,10 +307,10 @@ export default function Customize() {
                         if (s === 'c2' && partColor(dyePart).mode === 'solid') return null
                         const label = partColor(dyePart).mode === 'vertical' ? (s === 'c1' ? 'Top' : 'Bottom') : partColor(dyePart).mode === 'horizontal' ? (s === 'c1' ? 'Left' : 'Right') : 'Color'
                         return (
-                          <button key={s} onClick={() => setSlot(s)}
+                          <button key={s} onClick={() => { setSlot(s); setHexInput(partColor(dyePart)[s]) }}
                             aria-pressed={slot === s}
-                            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11.5px] transition-colors ${slot === s ? 'border-primary bg-secondary/70' : 'border-border hover:border-neutral-400'}`}>
-                            <span className="h-6 w-6 rounded-full border border-black/10 shadow-inner" style={{ background: partColor(dyePart)[s] }} />
+                            className={`flex items-center gap-2 rounded-2xl px-3.5 py-2 text-[11.5px] font-semibold transition-all ${slot === s ? 'neu-inset ring-2 ring-primary/40 text-foreground' : 'neu-card text-muted-foreground'}`}>
+                            <span className="h-6 w-6 rounded-full border border-white/80 shadow-sm" style={{ background: partColor(dyePart)[s] }} />
                             {label} <span className="font-mono text-[10px] uppercase text-muted-foreground">{partColor(dyePart)[s]}</span>
                           </button>
                         )
@@ -276,7 +331,8 @@ export default function Customize() {
                   <input value={hexInput} spellCheck={false} aria-label="Color hex value"
                     className="h-11 w-36 rounded-xl border border-input bg-card px-3.5 font-mono text-[13px] uppercase outline-none transition-colors focus:border-neutral-500"
                     onChange={e => {
-                      const v = e.target.value.startsWith('#') ? e.target.value : '#' + e.target.value
+                      const raw = e.target.value.trim()
+                      const v = !raw ? '' : '#' + raw.replace(/^#+/, '')
                       setHexInput(v)
                       if (isValidHex(v)) applyColor(v.toLowerCase())
                     }} />
@@ -310,14 +366,11 @@ export default function Customize() {
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               {ACCESSORIES.map(a => (
                 <button key={a} aria-pressed={draft.accessory === a}
-                  className={`relative rounded-2xl border p-2.5 pb-2 text-[11px] transition-all duration-150 ${draft.accessory === a ? 'border-primary bg-secondary/70 shadow-inner' : 'border-border bg-card hover:border-neutral-400'}`}
+                  className={`relative rounded-2xl p-2.5 pb-2 text-[11px] font-medium transition-all duration-150 ${draft.accessory === a ? 'neu-inset ui-accent-text ring-2 ring-primary/45' : 'neu-card hover:-translate-y-0.5'}`}
                   onClick={() => pickAccessory(a)}>
-                  {draft.accessory === a && <Check size={12} className="absolute right-2 top-2" />}
-                  <div className="relative mx-auto h-[72px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#fafafa_0%,#e6e6e2_100%)]" aria-hidden="true">
-                    <span className="absolute bottom-2 left-1/2 h-7 w-12 -translate-x-1/2 rounded-[45%] shadow-inner" style={{ background: draft.color }} />
-                    <span className="absolute left-1/2 top-2 -translate-x-1/2 rounded-full border border-white/80 bg-white/80 px-2 py-1 text-[9px] font-semibold text-neutral-600 shadow-sm">{a}</span>
-                    <span className="absolute left-[28%] top-8 h-2 w-2 rounded-full bg-neutral-800" />
-                    <span className="absolute right-[28%] top-8 h-2 w-2 rounded-full bg-neutral-800" />
+                  {draft.accessory === a && <Check size={12} className="ui-accent-text absolute right-2 top-2" />}
+                  <div className="relative mx-auto h-[72px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#ffffff_0%,#e7edf8_100%)]" aria-hidden="true">
+                    <img src={`/thumbs/acc-${a.toLowerCase().replace(/\s+/g, '-')}.png`} alt="" className="h-full w-full object-cover" loading="lazy" />
                   </div>
                   <span className="mt-1 block">{a}</span>
                 </button>
@@ -371,12 +424,63 @@ export default function Customize() {
                 <div className="mt-1.5 flex justify-between text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground"><span>{t.low}</span><span>{t.high}</span></div>
               </fieldset>
             ))}
+
+            {/* AI speaking voice flavor paired directly with the pet personality sliders */}
+            <div className="mt-7 rounded-2xl border border-white/65 bg-white/35 p-4">
+              <p className="text-[12.5px] font-semibold text-foreground">Cottage speaking style (AI voice)</p>
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Your four personality sliders above always shape how {draft.name.trim() || state.custom.name} talks. Pick an optional voice flavor below.
+              </p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                {(Object.keys(PERSONA_PRESETS) as PersonaPresetId[]).map(id => {
+                  const preset = PERSONA_PRESETS[id]
+                  const active = aiConfig.personaId === id
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      data-testid={`ai-persona-${id}`}
+                      onClick={() => {
+                        const saved = writeAiConfig({ ...aiConfig, personaId: id })
+                        setAiConfig(saved)
+                        emitPetCareEvent('persona')
+                        toast.success(`Voice style set to ${preset.label}.`)
+                      }}
+                      className={`rounded-2xl p-2.5 text-left transition-all ${
+                        active
+                          ? 'neu-inset ring-2 ring-primary/45'
+                          : 'neu-card hover:-translate-y-0.5'
+                      }`}
+                    >
+                      <span className="block text-[11.5px] font-semibold text-foreground">{preset.label}</span>
+                      <span className="ui-accent-text mt-0.5 block text-[9.5px] font-medium">{preset.badge}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              {aiConfig.personaId === 'custom' && (
+                <label className="mt-3 block">
+                  <span className="text-[11px] font-semibold text-foreground">Custom personality note (any language supported)</span>
+                  <textarea
+                    rows={2}
+                    maxLength={600}
+                    value={aiConfig.customPersona}
+                    placeholder="Example: A shy sleepy cloud-cat who loves strawberry milk and always reminds me to drink water..."
+                    onChange={event => setAiConfig(writeAiConfig({ ...aiConfig, customPersona: event.target.value }))}
+                    onBlur={() => emitPetCareEvent('persona')}
+                    className="mt-1.5 w-full rounded-2xl border border-white/80 bg-white/80 px-3.5 py-2.5 text-[12px] text-foreground outline-none focus:border-primary/60 focus:ring-2 focus:ring-primary/25"
+                    data-testid="ai-custom-persona"
+                  />
+                </label>
+              )}
+            </div>
           </div>
 
           <div className="mt-9 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-6">
             <p className="text-[11px] text-muted-foreground">{tr("Your preview is yours to change.")}</p>
             <div className="flex gap-2.5">
-              <CancelButton dirty={dirty} onDiscard={() => { setCustomDraft(null); nav('/') }} />
+              <CancelButton dirty={dirty} onDiscard={() => { discardedRef.current = true; setCustomDraft(null); nav('/') }} />
               <button className="btn-ink" onClick={save}>{tr("Save companion")} <Check size={15} /></button>
             </div>
           </div>
@@ -412,4 +516,3 @@ function CancelButton({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => v
     </>
   )
 }
-import { useTranslation } from '../lib/i18n'

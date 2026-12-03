@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { mergeStaticChildren } from './mergeStaticChildren'
 import { WORLD_BOUNDS, WORLD_POIS, type SeatInfo } from '../world/worldData'
+import type { InteractiveZoneId } from '../world/zoneInteractions'
 import { getWorldTextures, TEXTURE_SIZE, type WorldTextures } from './worldTextures'
 import { getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
 
@@ -1261,6 +1262,7 @@ function addLeafCardInstances(root: THREE.Group, build: WorldBuildContext) {
     alphaToCoverage &&= build.leafMaterials[index].alphaToCoverage
     leaves.castShadow = false
     leaves.receiveShadow = false
+    leaves.frustumCulled = false
     leaves.computeBoundingSphere()
     root.add(leaves)
   })
@@ -1556,8 +1558,34 @@ function makeRock(
   return rock
 }
 
+export interface WorldInteractiveProps {
+  springDoorPivot: THREE.Group | null
+  jacarandaTramDoors: THREE.Group[]
+  autumnLanternGlow: THREE.MeshStandardMaterial | null
+  autumnLanternLights: THREE.PointLight[]
+  winterShojiDoors: THREE.Group[]
+  winterGlowMaterial: THREE.MeshStandardMaterial | null
+  sakuraShojiDoors: THREE.Group[]
+  sakuraGlowMaterial: THREE.MeshStandardMaterial | null
+}
+
+export interface WorldZoneChunk {
+  zoneId: InteractiveZoneId
+  group: THREE.Group
+  staticShell: THREE.Group
+  center: [number, number]
+}
+
 export interface WorldEnvironment {
   root: THREE.Group
+  zoneChunks: Record<InteractiveZoneId, WorldZoneChunk>
+  surfaceTextures: {
+    wood: THREE.Texture
+    stone: THREE.Texture
+    path: THREE.Texture
+    bark: THREE.Texture
+    grass: THREE.Texture
+  }
   sun: THREE.DirectionalLight
   hemi: THREE.HemisphereLight
   rim: THREE.DirectionalLight
@@ -1602,6 +1630,7 @@ export interface WorldEnvironment {
   textureResolution: number
   shadowMapSize: number
   windUniforms: WindUniforms[]
+  interactiveProps: WorldInteractiveProps
 }
 
 interface SpringStudioAudit {
@@ -1675,6 +1704,49 @@ function hasDynamicAncestor(object: THREE.Object3D) {
   return false
 }
 
+function hasDynamicOrExternalAncestor(object: THREE.Object3D) {
+  let current: THREE.Object3D | null = object
+  while (current) {
+    if (current.userData.keepDynamic || current.userData.externalReplacement) return true
+    current = current.parent
+  }
+  return false
+}
+
+function packZoneChunk(
+  zoneId: InteractiveZoneId,
+  zoneGroup: THREE.Group,
+  center: [number, number],
+  skipMerge = false,
+  dynamicMaterials?: Set<THREE.Material>,
+): WorldZoneChunk {
+  zoneGroup.name = `zone-chunk-${zoneId}`
+  zoneGroup.updateMatrixWorld(true)
+  const staticShell = new THREE.Group()
+  staticShell.name = `zone-static-shell-${zoneId}`
+  const staticMeshes: THREE.Mesh[] = []
+  zoneGroup.traverse(object => {
+    if (!(object instanceof THREE.Mesh) || object instanceof THREE.InstancedMesh) return
+    if (Array.isArray(object.material) || object.material.transparent || object.material.opacity < 1) return
+    if (object.material.userData.waterDepthLayer) return
+    if (dynamicMaterials?.has(object.material)) {
+      object.userData.keepDynamic = true
+      return
+    }
+    if (hasDynamicOrExternalAncestor(object)) return
+    staticMeshes.push(object)
+  })
+  for (const mesh of staticMeshes) staticShell.attach(mesh)
+  if (!skipMerge) {
+    simplifyStaticEnvironmentMaterials(zoneGroup)
+    simplifyStaticEnvironmentMaterials(staticShell)
+    mergeStaticWorldGeometry(staticShell)
+  }
+  zoneGroup.add(staticShell)
+  zoneGroup.userData.keepDynamic = true
+  return { zoneId, group: zoneGroup, staticShell, center }
+}
+
 function simplifyStaticEnvironmentMaterials(root: THREE.Group) {
   const replacements = new Map<THREE.Material, THREE.Material>()
   const simplify = (material: THREE.Material) => {
@@ -1716,6 +1788,8 @@ function simplifyStaticEnvironmentMaterials(root: THREE.Group) {
       fog: source.fog,
     })
     simplified.name = source.name
+    if (source.userData.surfaceSlot) simplified.userData.surfaceSlot = source.userData.surfaceSlot
+    if (source.userData.surfaceDetail) simplified.userData.surfaceDetail = source.userData.surfaceDetail
     replacements.set(material, simplified)
     return simplified
   }
@@ -2024,6 +2098,7 @@ interface SpringStudioMaterials {
   shoreFoamMeshes: THREE.Mesh[]
   waterRipples: THREE.Mesh[]
   lampLights: THREE.PointLight[]
+  interactive?: WorldInteractiveProps
 }
 
 function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials): SpringStudioAudit {
@@ -2084,13 +2159,19 @@ function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials
   addBox(studio, materials.stone, -1.55, 0.22, 1.15, 1.55, 0.18, 0.68)
   addBox(studio, materials.stone, -1.55, 0.11, 1.42, 1.25, 0.12, 0.5)
   addBox(studio, roseTrim, -1.55, 1.28, 1.145, 0.98, 2.28, 0.08)
-  const doorGlass = addMesh(studio, new THREE.PlaneGeometry(0.73, 1.87), glass, V3(-1.55, 1.23, 1.19))
+  const springDoorPivot = new THREE.Group()
+  springDoorPivot.name = 'spring-studio-door-pivot'
+  springDoorPivot.userData.keepDynamic = true
+  springDoorPivot.position.set(-1.98, 0, 1.19)
+  studio.add(springDoorPivot)
+  const doorGlass = addMesh(springDoorPivot, new THREE.PlaneGeometry(0.73, 1.87), glass, V3(0.43, 1.23, 0))
   doorGlass.castShadow = false
   doorGlass.receiveShadow = false
-  addBox(studio, materials.wood, -1.55, 1.23, 1.23, 0.06, 1.88, 0.05)
-  for (const y of [0.55, 1.15, 1.75]) addBox(studio, roseTrim, -1.55, y, 1.23, 0.8, 0.035, 0.035)
-  for (const x of [-1.98, -1.78, -1.32, -1.12]) addBox(studio, roseTrim, x, 1.27, 1.23, 0.035, 1.95, 0.035)
-  addCylinder(studio, brass, -1.18, 1.18, 1.27, 0.035, 0.035, 0.1, 10).rotation.x = Math.PI / 2
+  addBox(springDoorPivot, materials.wood, 0.43, 1.23, 0.04, 0.06, 1.88, 0.05)
+  for (const y of [0.55, 1.15, 1.75]) addBox(springDoorPivot, roseTrim, 0.43, y, 0.04, 0.8, 0.035, 0.035)
+  for (const x of [0, 0.2, 0.66, 0.86]) addBox(springDoorPivot, roseTrim, x, 1.27, 0.04, 0.035, 1.95, 0.035)
+  addCylinder(springDoorPivot, brass, 0.8, 1.18, 0.08, 0.035, 0.035, 0.1, 10).rotation.x = Math.PI / 2
+  if (materials.interactive) materials.interactive.springDoorPivot = springDoorPivot
   addMesh(studio, new THREE.CircleGeometry(0.48, 22, 0, Math.PI), wallWarm, V3(-1.55, 2.55, 1.19))
   addBox(studio, trim, -1.55, 3.04, 1.18, 1.2, 0.12, 0.12)
   addBox(studio, materials.wood, -2.55, 2.17, 1.18, 1.05, 1.25, 0.07)
@@ -2192,7 +2273,8 @@ function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials
   addBeamBetween(easel, materials.wood, V3(0, 0.02, 0.32), V3(0, 1.62, 0.03), 0.035, 7)
   addBox(easel, materials.wood, 0, 0.82, 0.05, 1.05, 0.09, 0.18)
   addBox(easel, materials.wood, 0, 1.34, -0.01, 1.2, 0.9, 0.07)
-  addMesh(easel, new THREE.PlaneGeometry(1.08, 0.78), painting, V3(0, 1.34, 0.04))
+  const easelCanvas = addMesh(easel, new THREE.PlaneGeometry(1.08, 0.78), painting, V3(0, 1.34, 0.04))
+  easelCanvas.userData.keepDynamic = true
   addCylinder(easel, materials.wood, 0.55, 1.04, 0.18, 0.16, 0.18, 0.06, 12)
   registerCollider(-61.2, 29.8, 0.68, 'structure', 0.76, 1.9)
 
@@ -2284,6 +2366,7 @@ interface AutumnMapleMaterials {
   wood: THREE.Material
   lampLights: THREE.PointLight[]
   waterRipples: THREE.Mesh[]
+  interactive?: WorldInteractiveProps
 }
 
 function makeHexRoof(
@@ -2469,6 +2552,8 @@ function makeAutumnMapleIsland(root: THREE.Group, materials: AutumnMapleMaterial
   const red = withSurfaceDetail(standardMaterial('#8f332a', 0.82), 'wood', [3, 3], 0.09, 301)
   const roof = withSurfaceDetail(standardMaterial('#33484a', 0.76), 'stone', [4, 4], 0.1, 303)
   const glow = new THREE.MeshStandardMaterial({ color: '#ffe1a1', emissive: '#ff9e3d', emissiveIntensity: 0.7, roughness: 0.35 })
+  glow.userData.preservePbr = true
+  if (materials.interactive) materials.interactive.autumnLanternGlow = glow
   const water = new THREE.MeshStandardMaterial({
     color: '#40585d',
     roughness: 0.16,
@@ -2517,6 +2602,9 @@ function makeAutumnMapleIsland(root: THREE.Group, materials: AutumnMapleMaterial
   makeHexPavilion(root, -63.3, -21.6, 0.7, 1, { marble, red, roof, glow, lampLights: materials.lampLights })
   addPalaceLantern(root, -58.4, 1.02, -25.45, 0.72, glow, red, materials.lampLights)
   addPalaceLantern(root, -58.4, 1.02, -22.95, 0.72, glow, red, materials.lampLights)
+  if (materials.interactive) {
+    materials.interactive.autumnLanternLights.push(...materials.lampLights.slice(lanternCountBefore))
+  }
 
   let mapleTrees = 0
   for (const [x, z, scale] of [
@@ -2621,6 +2709,7 @@ interface WinterHotSpringMaterials {
   path: THREE.Material
   wood: THREE.Material
   lampLights: THREE.PointLight[]
+  interactive?: WorldInteractiveProps
 }
 
 interface WinterHotSpringResult {
@@ -2770,8 +2859,25 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
   addBox(house, build.stoneMaterial, 0, 0.11, 0, 4.6, 0.22, 3.8)
   addBox(house, build.woodMaterial, 0, 1.45, 0, 4.1, 2.5, 3.1)
   addBox(house, warmGlow, 0, 1.35, 1.57, 2.8, 1.55, 0.06)
-  for (const x of [-1.15, -0.38, 0.38, 1.15]) addBox(house, build.woodMaterial, x, 1.35, 1.62, 0.065, 1.64, 0.05)
-  for (const y of [0.82, 1.36, 1.9]) addBox(house, build.woodMaterial, 0, y, 1.62, 2.8, 0.055, 0.05)
+  if (materials.interactive) {
+    warmGlow.userData.preservePbr = true
+    materials.interactive.winterGlowMaterial = warmGlow
+  }
+  const winterLeftShoji = new THREE.Group()
+  winterLeftShoji.name = 'winter-shoji-left'
+  winterLeftShoji.userData.keepDynamic = true
+  const winterRightShoji = new THREE.Group()
+  winterRightShoji.name = 'winter-shoji-right'
+  winterRightShoji.userData.keepDynamic = true
+  house.add(winterLeftShoji, winterRightShoji)
+  for (const [panel, x] of [[winterLeftShoji, -1.15], [winterLeftShoji, -0.38], [winterRightShoji, 0.38], [winterRightShoji, 1.15]] as const) {
+    addBox(panel, build.woodMaterial, x, 1.35, 1.62, 0.065, 1.64, 0.05)
+  }
+  for (const y of [0.82, 1.36, 1.9]) {
+    addBox(winterLeftShoji, build.woodMaterial, -0.7, y, 1.62, 1.4, 0.055, 0.05)
+    addBox(winterRightShoji, build.woodMaterial, 0.7, y, 1.62, 1.4, 0.055, 0.05)
+  }
+  if (materials.interactive) materials.interactive.winterShojiDoors.push(winterLeftShoji, winterRightShoji)
   for (const side of [-1, 1]) {
     const roofPanel = addMesh(house, new THREE.BoxGeometry(4.55, 0.14, 2.1), roof, V3(0, 3.08, side * 0.77), undefined, new THREE.Euler(-side * 0.52, 0, 0))
     roofPanel.castShadow = true
@@ -2895,6 +3001,7 @@ interface SakuraWatersideMaterials {
   path: THREE.Material
   wood: THREE.Material
   lampLights: THREE.PointLight[]
+  interactive?: WorldInteractiveProps
 }
 
 interface SakuraWatersideResult {
@@ -2934,7 +3041,9 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
     emissiveIntensity: 0.1,
     side: THREE.DoubleSide,
   })
-  const warm = flatMaterial('#ffe0b5')
+  const warm = new THREE.MeshStandardMaterial({ color: '#ffe0b5', emissive: '#ffbd68', emissiveIntensity: 0.45, roughness: 0.4 })
+  warm.userData.preservePbr = true
+  if (materials.interactive) materials.interactive.sakuraGlowMaterial = warm
   const blossomMaterial = new THREE.MeshBasicMaterial({
     color: '#ffffff',
   })
@@ -2987,6 +3096,8 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   blossoms.name = 'sakura-instanced-blossoms'
   blossoms.castShadow = false
   blossoms.receiveShadow = false
+  blossoms.frustumCulled = false
+  blossoms.computeBoundingSphere()
   if (blossoms.instanceColor) blossoms.instanceColor.needsUpdate = true
   root.add(blossoms)
 
@@ -2998,8 +3109,21 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   addBox(house, materials.wood, 0, 3.16, 1.91, 5.92, 0.72, 0.16)
   addBox(house, materials.wood, 0, 2.87, 2.0, 6.08, 0.16, 0.24)
   addBox(house, warm, 0, 1.4, 1.92, 3.8, 1.7, 0.06)
-  for (const x of [-1.9, -0.95, 0, 0.95, 1.9]) addBox(house, materials.wood, x, 1.4, 1.97, 0.065, 1.75, 0.05)
-  for (const y of [0.58, 1.16, 1.74, 2.25]) addBox(house, materials.wood, 0, y, 1.97, 3.86, 0.055, 0.05)
+  const sakuraLeftShoji = new THREE.Group()
+  sakuraLeftShoji.name = 'sakura-shoji-left'
+  sakuraLeftShoji.userData.keepDynamic = true
+  const sakuraRightShoji = new THREE.Group()
+  sakuraRightShoji.name = 'sakura-shoji-right'
+  sakuraRightShoji.userData.keepDynamic = true
+  house.add(sakuraLeftShoji, sakuraRightShoji)
+  for (const [panel, x] of [[sakuraLeftShoji, -1.9], [sakuraLeftShoji, -0.95], [sakuraLeftShoji, 0], [sakuraRightShoji, 0.95], [sakuraRightShoji, 1.9]] as const) {
+    addBox(panel, materials.wood, x, 1.4, 1.97, 0.065, 1.75, 0.05)
+  }
+  for (const y of [0.58, 1.16, 1.74, 2.25]) {
+    addBox(sakuraLeftShoji, materials.wood, -0.95, y, 1.97, 1.95, 0.055, 0.05)
+    addBox(sakuraRightShoji, materials.wood, 0.95, y, 1.97, 1.95, 0.055, 0.05)
+  }
+  if (materials.interactive) materials.interactive.sakuraShojiDoors.push(sakuraLeftShoji, sakuraRightShoji)
   for (const side of [-1, 1]) {
     const roofPanel = addMesh(house, new THREE.BoxGeometry(6.6, 0.15, 2.55), roof, V3(0, 3.08, side * 0.93), undefined, new THREE.Euler(-side * 0.48, 0, 0))
     roofPanel.castShadow = true
@@ -3122,24 +3246,25 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   }
 }
 
-export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
+export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMerge?: boolean }): WorldEnvironment {
+  const skipZoneMerge = Boolean(options?.skipZoneMerge)
   const root = new THREE.Group()
   root.name = 'world-environment'
   scene.add(root)
 
   const textures = getWorldTextures()
   const windUniforms: WindUniforms[] = []
-  const leafMaterials = ['#d9e7bb', '#c8dda8', '#e7dfb4'].map((color, index) => {
+  const leafMaterials = ['#b7db8a', '#9ecc76', '#c8e094'].map((color, index) => {
     const material = new THREE.MeshStandardMaterial({
       map: textures.leaves,
       color,
-      roughness: 0.92,
-      alphaTest: 0.28,
+      roughness: 0.88,
+      alphaTest: 0.24,
       alphaToCoverage: false,
       side: THREE.DoubleSide,
       transparent: false,
       emissive: '#344c2c',
-      emissiveIntensity: 0.16,
+      emissiveIntensity: 0.2,
     })
     withSurfaceDetail(material, 'granular', [3, 3], 0.16, 75 + index)
     addFoliageWind(material, 0.022, windUniforms)
@@ -3205,10 +3330,15 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     roughness: 1,
   })
   grass.userData.surfaceDetail = 'granular'
+  grass.userData.surfaceSlot = 'grass'
   path.userData.surfaceDetail = 'granular'
+  path.userData.surfaceSlot = 'path'
   stone.userData.surfaceDetail = 'stone'
+  stone.userData.surfaceSlot = 'stone'
   wood.userData.surfaceDetail = 'wood'
+  wood.userData.surfaceSlot = 'wood'
   barkMaterial.userData.surfaceDetail = 'bark'
+  barkMaterial.userData.surfaceSlot = 'bark'
   const fountainStone = stone
   const darkLeaf = standardMaterial('#547b5d', 0.95)
   const pink = standardMaterial('#d2a69c', 0.9)
@@ -3260,9 +3390,9 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms: {
-      topColor: { value: new THREE.Color('#89b8bd') },
-      horizonColor: { value: new THREE.Color('#e3ead4') },
-      sunColor: { value: new THREE.Color('#fff1c5') },
+      topColor: { value: new THREE.Color('#6ca8c4') },
+      horizonColor: { value: new THREE.Color('#eef2dd') },
+      sunColor: { value: new THREE.Color('#fff2c6') },
     },
     vertexShader: `
       uniform vec3 topColor;
@@ -3271,9 +3401,16 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
       varying vec3 vSkyColor;
       void main() {
         vec3 direction = normalize(position);
-        float blend = smoothstep(-0.08, 0.72, direction.y);
-        float glow = pow(max(0.0, dot(direction, normalize(vec3(-0.45, 0.35, 0.6)))), 12.0);
-        vSkyColor = mix(horizonColor, topColor, blend) + sunColor * glow * 0.22;
+        float h = clamp(direction.y, 0.0, 1.0);
+        float blend = smoothstep(-0.04, 0.68, direction.y);
+        vec3 midSky = mix(horizonColor, topColor, 0.42);
+        vec3 baseSky = mix(horizonColor, midSky, smoothstep(0.0, 0.24, h));
+        baseSky = mix(baseSky, topColor, smoothstep(0.18, 0.78, h));
+        vec3 sunDir = normalize(vec3(-0.42, 0.32, 0.62));
+        float sunDot = max(0.0, dot(direction, sunDir));
+        float halo = pow(sunDot, 7.0) * 0.24 + pow(sunDot, 48.0) * 0.42;
+        float warmBand = exp(-abs(direction.y - 0.03) * 14.0) * 0.14;
+        vSkyColor = mix(baseSky, mix(horizonColor, topColor, blend), 0.2) + sunColor * (halo + warmBand);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
@@ -3327,77 +3464,260 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   addPathRibbon(root, path, [[24, -58], [40, -62], [56, -64], [67, -64]], 3.2)
   addGroundDensity(root)
 
-  // Welcome plaza.
-  addCircle(root, stone, 0, 0.035, 6.5, 6.3, 64)
-  addCircle(root, flatMaterial('#ead9be', 0.7), 0, 0.047, 6.5, 5.5, 64)
-  for (let i = 0; i < 14; i++) {
-    const angle = (i / 14) * Math.PI * 2
-    addCylinder(root, stone, Math.cos(angle) * 5.9, 0.11, 6.5 + Math.sin(angle) * 5.9, 0.16, 0.22, 0.22, 10)
-  }
-
-  // Central fountain and meeting ring.
-  addCircle(root, fountainStone, 0, 0.055, 0, 2.8, 64)
-  addCylinder(root, fountainStone, 0, 0.22, 0, 2.76, 2.82, 0.36, 64)
+  // Welcome plaza with warm stone medallion paving & lantern bollards.
+  addCircle(root, stone, 0, 0.035, 6.5, 6.5, 64)
+  addCircle(root, flatMaterial('#ede0c8', 0.78), 0, 0.046, 6.5, 5.65, 64)
   addMesh(
     root,
-    new THREE.CylinderGeometry(2.2, 2.2, 0.26, 64, 1, true),
+    new THREE.RingGeometry(4.65, 4.95, 64),
+    flatMaterial('#d9c4a2', 0.72),
+    V3(0, 0.05, 6.5),
+    undefined,
+    new THREE.Euler(-Math.PI / 2, 0, 0),
+  ).castShadow = false
+  addMesh(
+    root,
+    new THREE.RingGeometry(2.92, 3.25, 64),
+    flatMaterial('#e2d2b5', 0.7),
+    V3(0, 0.052, 0),
+    undefined,
+    new THREE.Euler(-Math.PI / 2, 0, 0),
+  ).castShadow = false
+  const plazaLanternGlow = new THREE.MeshStandardMaterial({
+    color: '#fff6d8',
+    emissive: '#ffd584',
+    emissiveIntensity: 0.95,
+    roughness: 0.25,
+  })
+  const plazaBrass = standardMaterial('#cfa862', 0.42, 0.45)
+  const plazaBlossomPink = standardMaterial('#f0a8b4', 0.88)
+  const plazaBlossomCream = standardMaterial('#f9e7b8', 0.88)
+  const plazaVineLeaf = standardMaterial('#628a54', 0.88)
+
+  for (let i = 0; i < 12; i++) {
+    const angle = (i / 12) * Math.PI * 2 + Math.PI / 12
+    const bx = Math.cos(angle) * 6.05
+    const bz = 6.5 + Math.sin(angle) * 6.05
+    // Keep the north/south walking lanes completely clear
+    if (Math.abs(bx) < 2.2) continue
+    addCylinder(root, stone, bx, 0.22, bz, 0.14, 0.19, 0.44, 10)
+    addCylinder(root, plazaBrass, bx, 0.47, bz, 0.16, 0.14, 0.06, 10)
+    addCylinder(root, plazaLanternGlow, bx, 0.57, bz, 0.1, 0.11, 0.16, 10).castShadow = false
+    addMesh(root, new THREE.ConeGeometry(0.17, 0.13, 8), plazaBrass, V3(bx, 0.71, bz))
+  }
+
+  // Storybook floral pergola archways framing the main paths radiating from the central fountain.
+  const addFloralPergolaArch = (ax: number, az: number, yaw: number) => {
+    const archGroup = new THREE.Group()
+    archGroup.position.set(ax, 0, az)
+    archGroup.rotation.y = yaw
+    const span = 2.35 // 4.7m total clear width for effortless walking
+    const postH = 2.75
+    const archR = span
+    for (const side of [-1, 1]) {
+      const px = side * span
+      // Stone plinth base + twin timber posts + trellis bars
+      addBox(archGroup, stone, px, 0.22, 0, 0.52, 0.44, 0.72)
+      addBox(archGroup, wood, px, postH / 2 + 0.2, -0.22, 0.16, postH, 0.16)
+      addBox(archGroup, wood, px, postH / 2 + 0.2, 0.22, 0.16, postH, 0.16)
+      for (let rung = 0; rung < 4; rung++) {
+        addBox(archGroup, wood, px, 0.75 + rung * 0.55, 0, 0.08, 0.07, 0.44)
+      }
+      // Lush climbing ivy & pastel blooms around the pillar base
+      for (let c = 0; c < 4; c++) {
+        const ly = 0.7 + c * 0.58
+        addMesh(
+          archGroup,
+          new THREE.DodecahedronGeometry(0.24, 1),
+          plazaVineLeaf,
+          V3(px + side * 0.08, ly, (c % 2 ? 1 : -1) * 0.18),
+          V3(1.1, 0.9, 1.2),
+        )
+        addMesh(
+          archGroup,
+          new THREE.SphereGeometry(0.085, 8, 6),
+          c % 2 ? plazaBlossomPink : plazaBlossomCream,
+          V3(px - side * 0.06, ly + 0.08, (c % 2 ? -1 : 1) * 0.22),
+        )
+      }
+    }
+    // Dual curved wooden arch ribs + cross-rafters overhead
+    for (const rz of [-0.22, 0.22]) {
+      const archCurve = new THREE.CatmullRomCurve3([
+        V3(-span, postH + 0.18, rz),
+        V3(-span * 0.72, postH + 1.12, rz),
+        V3(0, postH + 1.48, rz),
+        V3(span * 0.72, postH + 1.12, rz),
+        V3(span, postH + 0.18, rz),
+      ])
+      addMesh(archGroup, new THREE.TubeGeometry(archCurve, 20, 0.085, 8, false), wood, V3(0, 0, 0))
+    }
+    for (let i = 0; i < 9; i++) {
+      const t = i / 8
+      const theta = Math.PI * (1 - t)
+      const rx = Math.cos(theta) * archR * 0.96
+      const ry = postH + 0.22 + Math.sin(theta) * 1.32
+      addBox(archGroup, wood, rx, ry, 0, 0.09, 0.07, 0.78, 0)
+      if (i > 0 && i < 8) {
+        addMesh(
+          archGroup,
+          new THREE.DodecahedronGeometry(0.26, 1),
+          plazaVineLeaf,
+          V3(rx, ry + 0.14, (i % 2 ? 0.24 : -0.24)),
+          V3(1.2, 0.75, 1.1),
+        )
+        addMesh(
+          archGroup,
+          new THREE.SphereGeometry(0.09, 8, 6),
+          i % 2 ? plazaBlossomPink : plazaBlossomCream,
+          V3(rx, ry + 0.22, (i % 2 ? -0.2 : 0.2)),
+        )
+      }
+    }
+    // Hanging warm fairy lantern bulbs draped along the inner arch
+    for (let i = 1; i <= 5; i++) {
+      const t = i / 6
+      const theta = Math.PI * (1 - t)
+      const lx = Math.cos(theta) * (archR * 0.86)
+      const ly = postH + 0.08 + Math.sin(theta) * 1.12
+      const bulb = addMesh(archGroup, new THREE.SphereGeometry(0.075, 10, 8), plazaLanternGlow, V3(lx, ly, 0))
+      bulb.castShadow = false
+    }
+    root.add(archGroup)
+  }
+
+  addFloralPergolaArch(0, -8.8, 0)
+  addFloralPergolaArch(-8.8, -0.4, Math.PI / 2)
+  addFloralPergolaArch(8.8, -0.4, Math.PI / 2)
+
+  // Sculpted central fountain with stepped plinth, urn finials, lotus pool & silky water arcs.
+  addCylinder(root, stone, 0, 0.055, 0, 3.08, 3.16, 0.11, 32)
+  addCircle(root, fountainStone, 0, 0.112, 0, 2.86, 64)
+  addCylinder(root, fountainStone, 0, 0.27, 0, 2.74, 2.82, 0.34, 64)
+  addMesh(
+    root,
+    new THREE.TorusGeometry(2.74, 0.075, 10, 48),
     fountainStone,
-    V3(0, 0.3, 0),
+    V3(0, 0.44, 0),
+    undefined,
+    new THREE.Euler(Math.PI / 2, 0, 0),
   )
   addMesh(
     root,
-    new THREE.RingGeometry(2.18, 2.76, 64),
+    new THREE.CylinderGeometry(2.24, 2.24, 0.28, 64, 1, true),
     fountainStone,
-    V3(0, 0.405, 0),
+    V3(0, 0.31, 0),
+  )
+  addMesh(
+    root,
+    new THREE.RingGeometry(2.22, 2.74, 64),
+    fountainStone,
+    V3(0, 0.445, 0),
     undefined,
     new THREE.Euler(-Math.PI / 2, 0, 0),
   )
-  addCircle(root, waterMat, 0, 0.41, 0, 2.17, 64)
-  shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 0, 0.418, 0, 2.15, 0.3))
+  // 8 decorative carved stone urn finials with brass spouts around the outer fountain coping
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8
+    const ux = Math.cos(a) * 2.52
+    const uz = Math.sin(a) * 2.52
+    addCylinder(root, fountainStone, ux, 0.54, uz, 0.13, 0.16, 0.18, 12)
+    addMesh(root, new THREE.SphereGeometry(0.11, 12, 8), fountainStone, V3(ux, 0.68, uz), V3(1, 0.82, 1))
+    addMesh(root, new THREE.SphereGeometry(0.05, 10, 8), plazaBrass, V3(ux, 0.78, uz))
+  }
+  addCircle(root, waterMat, 0, 0.448, 0, 2.22, 64)
+  shoreFoam.push(addShoreFoamRing(root, shoreFoamMaterial, 0, 0.452, 0, 2.18, 0.28))
+  // Floating lily pads & pastel lotus blooms inside the fountain pool
+  for (const [lx, lz, lr, hasFlower] of [
+    [1.38, 0.62, 0.22, true],
+    [1.62, 0.32, 0.16, false],
+    [-1.44, -0.58, 0.21, true],
+    [-1.18, -0.92, 0.15, false],
+    [0.52, -1.52, 0.19, true],
+    [-0.78, 1.38, 0.18, false],
+  ] as const) {
+    const pad = addCircle(root, plazaVineLeaf, lx, 0.458, lz, lr, 18)
+    pad.castShadow = false
+    if (hasFlower) {
+      addMesh(root, new THREE.SphereGeometry(0.075, 10, 8), plazaBlossomPink, V3(lx, 0.495, lz), V3(1.15, 0.72, 1.15))
+      addMesh(root, new THREE.SphereGeometry(0.036, 8, 6), plazaBlossomCream, V3(lx, 0.535, lz))
+    }
+  }
+
   registerCollider(0, 0, 2.72, 'water')
   const pedestal = [
-    new THREE.Vector2(0.72, 0.2),
+    new THREE.Vector2(0.84, 0.12),
+    new THREE.Vector2(0.76, 0.26),
     new THREE.Vector2(0.54, 0.42),
-    new THREE.Vector2(0.34, 0.62),
-    new THREE.Vector2(0.3, 0.82),
-    new THREE.Vector2(0.45, 1.01),
-    new THREE.Vector2(0.72, 1.11),
+    new THREE.Vector2(0.36, 0.62),
+    new THREE.Vector2(0.31, 0.84),
+    new THREE.Vector2(0.46, 1.02),
+    new THREE.Vector2(0.74, 1.12),
   ]
   addMesh(root, new THREE.LatheGeometry(pedestal, 48), fountainStone, V3(0, 0.34, 0))
   const upperBowl = [
-    new THREE.Vector2(0.12, 1.08),
-    new THREE.Vector2(0.42, 1.1),
-    new THREE.Vector2(0.72, 1.18),
-    new THREE.Vector2(0.78, 1.25),
-    new THREE.Vector2(0.66, 1.29),
-    new THREE.Vector2(0.48, 1.27),
+    new THREE.Vector2(0.14, 1.08),
+    new THREE.Vector2(0.46, 1.11),
+    new THREE.Vector2(0.76, 1.2),
+    new THREE.Vector2(0.86, 1.28),
+    new THREE.Vector2(0.74, 1.34),
+    new THREE.Vector2(0.56, 1.3),
   ]
   addMesh(root, new THREE.LatheGeometry(upperBowl, 48), fountainStone, V3(0, 0.12, 0))
-  addCircle(root, waterMat, 0, 1.415, 0, 0.58, 48)
-  addMesh(root, new THREE.TorusGeometry(0.76, 0.07, 10, 48), fountainStone, V3(0, 1.39, 0), undefined, new THREE.Euler(Math.PI / 2, 0, 0))
+  addCircle(root, waterMat, 0, 1.44, 0, 0.66, 48)
+  addMesh(
+    root,
+    new THREE.TorusGeometry(0.83, 0.068, 12, 48),
+    fountainStone,
+    V3(0, 1.42, 0),
+    undefined,
+    new THREE.Euler(Math.PI / 2, 0, 0),
+  )
+  // Upper sculpted lotus finial spire
+  addCylinder(root, fountainStone, 0, 1.72, 0, 0.11, 0.22, 0.56, 20)
+  addMesh(root, new THREE.SphereGeometry(0.16, 16, 12), fountainStone, V3(0, 1.98, 0), V3(1, 0.72, 1))
+  addCylinder(root, plazaBrass, 0, 2.15, 0, 0.055, 0.085, 0.24, 16)
+
+  // Soft translucent multi-tier water streams & mist crown (smooth 24-segment arcs)
   const fountainStreamMaterial = new THREE.MeshBasicMaterial({
-    color: '#c8eff3',
+    color: '#d4f6fa',
     transparent: true,
-    opacity: 0.5,
+    opacity: 0.36,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   })
   const water = addMesh(
     root,
-    new THREE.CylinderGeometry(0.014, 0.055, 0.92, 18, 5, true),
+    new THREE.CylinderGeometry(0.025, 0.065, 0.52, 20, 6, true),
     fountainStreamMaterial,
-    V3(0, 1.86, 0),
+    V3(0, 2.48, 0),
   )
   water.castShadow = false
   const jetGeometries: THREE.BufferGeometry[] = []
-  for (let jetIndex = 0; jetIndex < 10; jetIndex++) {
-    const angle = jetIndex * Math.PI * 2 / 10 + 0.12
-    const reach = 0.92 + (jetIndex % 3) * 0.08
-    const start = V3(0, 2.28, 0)
-    const peak = V3(Math.cos(angle) * reach * 0.46, 2.5 + (jetIndex % 2) * 0.06, Math.sin(angle) * reach * 0.46)
-    const end = V3(Math.cos(angle) * reach, 1.43, Math.sin(angle) * reach)
-    const curve = new THREE.CatmullRomCurve3([start, peak, end])
-    jetGeometries.push(new THREE.TubeGeometry(curve, 10, 0.012, 4, false))
+  // Upper crown arcs spilling into upper bowl
+  for (let jetIndex = 0; jetIndex < 8; jetIndex++) {
+    const angle = (jetIndex * Math.PI * 2) / 8 + 0.18
+    const reach = 0.58 + (jetIndex % 2) * 0.05
+    const curve = new THREE.CatmullRomCurve3([
+      V3(0, 2.62, 0),
+      V3(Math.cos(angle) * reach * 0.42, 2.82, Math.sin(angle) * reach * 0.42),
+      V3(Math.cos(angle) * reach * 0.82, 2.15, Math.sin(angle) * reach * 0.82),
+      V3(Math.cos(angle) * reach, 1.44, Math.sin(angle) * reach),
+    ])
+    jetGeometries.push(new THREE.TubeGeometry(curve, 22, 0.014, 6, false))
+  }
+  // Lower cascading arcs spilling gracefully from upper bowl rim into main pool
+  for (let jetIndex = 0; jetIndex < 8; jetIndex++) {
+    const angle = (jetIndex * Math.PI * 2) / 8 + Math.PI / 8
+    const startR = 0.82
+    const endR = 1.56
+    const curve = new THREE.CatmullRomCurve3([
+      V3(Math.cos(angle) * startR, 1.41, Math.sin(angle) * startR),
+      V3(Math.cos(angle) * 1.18, 1.36, Math.sin(angle) * 1.18),
+      V3(Math.cos(angle) * 1.45, 0.94, Math.sin(angle) * 1.45),
+      V3(Math.cos(angle) * endR, 0.42, Math.sin(angle) * endR),
+    ])
+    jetGeometries.push(new THREE.TubeGeometry(curve, 20, 0.016, 6, false))
   }
   const fountainJetsGeometry = mergeGeometries(jetGeometries, false)
   jetGeometries.forEach(geometry => geometry.dispose())
@@ -3407,12 +3727,17 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     jets.receiveShadow = false
     root.add(jets)
   }
-  for (const [radius, opacity] of [[0.72, 0.16], [1.05, 0.1]] as const) {
+  // Soft splash ripple rings on both lower water surface and upper basin
+  for (const [radius, y, opacity] of [
+    [1.48, 0.456, 0.26],
+    [1.68, 0.456, 0.16],
+    [0.52, 1.448, 0.22],
+  ] as const) {
     addMesh(
       root,
-      new THREE.RingGeometry(radius, radius + 0.035, 48),
-      new THREE.MeshBasicMaterial({ color: '#e3fbfb', transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }),
-      V3(0, 0.086, 0),
+      new THREE.RingGeometry(radius, radius + 0.045, 48),
+      new THREE.MeshBasicMaterial({ color: '#e6fcfc', transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }),
+      V3(0, y, 0),
       undefined,
       new THREE.Euler(-Math.PI / 2, 0, 0),
     ).castShadow = false
@@ -3625,10 +3950,21 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
 
   const lampLights: THREE.PointLight[] = []
   const signs: THREE.Sprite[] = []
+  const interactiveProps: WorldInteractiveProps = {
+    springDoorPivot: null,
+    jacarandaTramDoors: [],
+    autumnLanternGlow: null,
+    autumnLanternLights: [],
+    winterShojiDoors: [],
+    winterGlowMaterial: null,
+    sakuraShojiDoors: [],
+    sakuraGlowMaterial: null,
+  }
 
   // Jacaranda Station: a blossom-lined stop with a platform, tram and canopy.
-  addCircle(root, flatMaterial('#d8cde8', 0.28), 64, 0.014, 36, 8.1, 64)
-  addPathRibbon(root, path, [[45, 35], [50, 34.6], [55, 35.1], [60, 35.8]], 3.2)
+  const jacarandaGroup = new THREE.Group()
+  addCircle(jacarandaGroup, flatMaterial('#d8cde8', 0.28), 64, 0.014, 36, 8.1, 64)
+  addPathRibbon(jacarandaGroup, path, [[45, 35], [50, 34.6], [55, 35.1], [60, 35.8]], 3.2)
   const jacarandaA = standardMaterial('#7868b7', 0.93)
   const jacarandaB = standardMaterial('#9b86cf', 0.9)
   const stationCream = standardMaterial('#f3e9d7', 0.9)
@@ -3636,43 +3972,52 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   const stationMetal = standardMaterial('#49545b', 0.58, 0.18)
   const stationGlass = new THREE.MeshStandardMaterial({ color: '#d9e7e2', roughness: 0.28, metalness: 0.05, emissive: '#8eb9ba', emissiveIntensity: 0.06 })
   const platformZ = 36
-  addBox(root, stone, 64, 0.14, platformZ, 10.2, 0.28, 3.8)
+  addBox(jacarandaGroup, stone, 64, 0.14, platformZ, 10.2, 0.28, 3.8)
   registerWalkableSurface('jacaranda-platform', 'platform', 64, platformZ, 10.2, 3.8, 0, 0.29)
-  addBox(root, stationCream, 64, 0.31, platformZ - 1.72, 10.2, 0.08, 0.18)
-  addBox(root, stationPurple, 64, 0.31, platformZ + 1.72, 10.2, 0.08, 0.18)
+  addBox(jacarandaGroup, stationCream, 64, 0.31, platformZ - 1.72, 10.2, 0.08, 0.18)
+  addBox(jacarandaGroup, stationPurple, 64, 0.31, platformZ + 1.72, 10.2, 0.08, 0.18)
   for (const x of [59.4, 63.4, 67.4, 70.2]) {
-    addBox(root, stationMetal, x, 0.18, 39.05, 0.14, 0.36, 0.14)
-    addBox(root, stationMetal, x, 0.18, 40.35, 0.14, 0.36, 0.14)
+    addBox(jacarandaGroup, stationMetal, x, 0.18, 39.05, 0.14, 0.36, 0.14)
+    addBox(jacarandaGroup, stationMetal, x, 0.18, 40.35, 0.14, 0.36, 0.14)
   }
-  for (const z of [39.1, 40.3]) addBox(root, stationMetal, 64, 0.35, z, 18, 0.08, 0.08)
-  for (let x = 56; x <= 72; x += 1.2) addBox(root, wood, x, 0.2, 39.7, 0.16, 0.08, 2.1)
-  addBox(root, stationPurple, 64, 1.28, 40.45, 8.4, 2.3, 2.15)
-  const trainRoof = addMesh(root, new THREE.CylinderGeometry(1.18, 1.18, 8.5, 16, 1, false, 0, Math.PI), stationCream, V3(64, 2.36, 40.45), V3(1, 1, 1), new THREE.Euler(0, 0, Math.PI / 2))
+  for (const z of [39.1, 40.3]) addBox(jacarandaGroup, stationMetal, 64, 0.35, z, 18, 0.08, 0.08)
+  for (let x = 56; x <= 72; x += 1.2) addBox(jacarandaGroup, wood, x, 0.2, 39.7, 0.16, 0.08, 2.1)
+  addBox(jacarandaGroup, stationPurple, 64, 1.28, 40.45, 8.4, 2.3, 2.15)
+  const trainRoof = addMesh(jacarandaGroup, new THREE.CylinderGeometry(1.18, 1.18, 8.5, 16, 1, false, 0, Math.PI), stationCream, V3(64, 2.36, 40.45), V3(1, 1, 1), new THREE.Euler(0, 0, Math.PI / 2))
   trainRoof.castShadow = true
   for (const x of [60.6, 62.3, 65.7, 67.4]) {
-    addBox(root, stationGlass, x, 1.68, 39.32, 1.15, 0.62, 0.03)
-    addBox(root, stationPurple, x, 1.02, 39.31, 1.34, 0.1, 0.08)
+    addBox(jacarandaGroup, stationGlass, x, 1.68, 39.32, 1.15, 0.62, 0.03)
+    addBox(jacarandaGroup, stationPurple, x, 1.02, 39.31, 1.34, 0.1, 0.08)
   }
   for (const x of [58.5, 69.5]) {
-    addBox(root, stationPurple, x, 0.86, 39.3, 0.7, 1.35, 0.06)
-    addBox(root, gold, x, 0.98, 39.25, 0.08, 0.08, 0.05)
+    const tramDoor = new THREE.Group()
+    tramDoor.name = `jacaranda-tram-door-${x}`
+    tramDoor.userData.keepDynamic = true
+    tramDoor.position.set(x, 0, 0)
+    addBox(tramDoor, stationPurple, 0, 0.86, 39.3, 0.7, 1.35, 0.06)
+    addBox(tramDoor, gold, 0, 0.98, 39.25, 0.08, 0.08, 0.05)
+    jacarandaGroup.add(tramDoor)
+    interactiveProps.jacarandaTramDoors.push(tramDoor)
   }
   registerCollider(64, 40.45, 3.5, 'structure', 4.1, 2.7)
-  addBox(root, stationPurple, 64, 3.0, platformZ - 0.25, 10.4, 0.18, 3.0)
-  for (const x of [59.2, 63.2, 67.2, 70.0]) addCylinder(root, stationMetal, x, 1.52, platformZ - 0.3, 0.055, 0.055, 2.8, 8)
-  for (const x of [60.5, 67.5]) makeBench(root, x, 34.4, Math.PI)
-  makeBench(root, 64, 34.2, Math.PI, true)
+  addBox(jacarandaGroup, stationPurple, 64, 3.0, platformZ - 0.25, 10.4, 0.18, 3.0)
+  for (const x of [59.2, 63.2, 67.2, 70.0]) addCylinder(jacarandaGroup, stationMetal, x, 1.52, platformZ - 0.3, 0.055, 0.055, 2.8, 8)
+  for (const x of [60.5, 67.5]) makeBench(jacarandaGroup, x, 34.4, Math.PI)
+  makeBench(jacarandaGroup, 64, 34.2, Math.PI, true)
   for (const [x, z, scale] of [[54.8, 38.0, 1.05], [71.8, 32.4, 1.1], [54.8, 43.8, 0.95], [72.2, 42.1, 1.0]] as const) {
-    makeJacarandaTree(root, x, z, scale, jacarandaA, jacarandaB)
+    makeJacarandaTree(jacarandaGroup, x, z, scale, jacarandaA, jacarandaB)
   }
   for (const [x, z] of [[59.5, 33.3], [68.5, 33.3]]) {
-    addCylinder(root, wood, x, 0.34, z, 0.24, 0.2, 0.68, 12)
-    addMesh(root, new THREE.SphereGeometry(0.38, 14, 10), jacarandaB, V3(x, 0.78, z), V3(1, 0.75, 1)).castShadow = true
+    addCylinder(jacarandaGroup, wood, x, 0.34, z, 0.24, 0.2, 0.68, 12)
+    addMesh(jacarandaGroup, new THREE.SphereGeometry(0.38, 14, 10), jacarandaB, V3(x, 0.78, z), V3(1, 0.75, 1)).castShadow = true
   }
-  lampLights.push(makeLamp(root, 64, 36.6))
-  signs.push(makeSign(root, 'JACARANDA STATION', 56.7, 34.0, Math.PI / 2))
+  lampLights.push(makeLamp(jacarandaGroup, 64, 36.6))
+  signs.push(makeSign(jacarandaGroup, 'JACARANDA STATION', 56.7, 34.0, Math.PI / 2))
+  const jacarandaChunk = packZoneChunk('jacaranda-station', jacarandaGroup, [64, 34], skipZoneMerge)
+  root.add(jacarandaGroup)
 
-  const springStudio = makeSpringArtStudio(root, {
+  const springGroup = new THREE.Group()
+  const springStudio = makeSpringArtStudio(springGroup, {
     path,
     stone,
     wood,
@@ -3681,26 +4026,55 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     shoreFoamMeshes: shoreFoam,
     waterRipples,
     lampLights,
+    interactive: interactiveProps,
   })
+  const springChunk = packZoneChunk('spring-art-studio', springGroup, [-64, 34], skipZoneMerge)
+  root.add(springGroup)
 
-  const autumnMaple = makeAutumnMapleIsland(root, {
+  const autumnGroup = new THREE.Group()
+  const autumnMaple = makeAutumnMapleIsland(autumnGroup, {
     path,
     wood,
     lampLights,
     waterRipples,
+    interactive: interactiveProps,
   })
+  const autumnDynamic = new Set<THREE.Material>()
+  if (interactiveProps.autumnLanternGlow) autumnDynamic.add(interactiveProps.autumnLanternGlow)
+  const autumnChunk = packZoneChunk('autumn-maple-island', autumnGroup, [-64, -26], skipZoneMerge, autumnDynamic)
+  root.add(autumnGroup)
 
-  const winterHotSpring = makeWinterHotSpring(root, {
+  const winterGroup = new THREE.Group()
+  const winterHotSpring = makeWinterHotSpring(winterGroup, {
     path,
     wood,
     lampLights,
+    interactive: interactiveProps,
   })
+  const winterDynamic = new Set<THREE.Material>()
+  if (interactiveProps.winterGlowMaterial) winterDynamic.add(interactiveProps.winterGlowMaterial)
+  const winterChunk = packZoneChunk('winter-hot-spring', winterGroup, [-66, -64], skipZoneMerge, winterDynamic)
+  root.add(winterGroup)
 
-  const sakuraWaterside = makeSakuraWatersideRoom(root, {
+  const sakuraGroup = new THREE.Group()
+  const sakuraWaterside = makeSakuraWatersideRoom(sakuraGroup, {
     path,
     wood,
     lampLights,
+    interactive: interactiveProps,
   })
+  const sakuraDynamic = new Set<THREE.Material>()
+  if (interactiveProps.sakuraGlowMaterial) sakuraDynamic.add(interactiveProps.sakuraGlowMaterial)
+  const sakuraChunk = packZoneChunk('sakura-waterside-room', sakuraGroup, [64, -28], skipZoneMerge, sakuraDynamic)
+  root.add(sakuraGroup)
+
+  const zoneChunks: Record<InteractiveZoneId, WorldZoneChunk> = {
+    'spring-art-studio': springChunk,
+    'jacaranda-station': jacarandaChunk,
+    'autumn-maple-island': autumnChunk,
+    'winter-hot-spring': winterChunk,
+    'sakura-waterside-room': sakuraChunk,
+  }
 
   // Moon Lake: a broad lake, timber dock and lantern reflections.
   addCircle(root, waterMat, 0, 0.055, -43, 10.2, 96)
@@ -4272,28 +4646,94 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   lightning.position.set(-18, 32, -12)
   scene.add(lightning)
 
-  // Faint backdrop hills keep the horizon from feeling like an empty plane.
-  for (const [x, z, scale, color] of [
-    [-84, -56, 15.5, '#8eaa85'], [-34, -82, 17.2, '#9ab58e'], [24, -86, 16.2, '#87a57f'], [82, -54, 15.4, '#8eaa85'],
-    [-91, 10, 15.2, '#9ab48a'], [91, 14, 15.4, '#8eaa85'], [-89, 82, 15.8, '#8faa86'], [82, 92, 16.1, '#91ad87'], [0, 96, 16.5, '#8fa88a'],
-    [-48, 92, 11.8, '#a4ba94'], [84, -91, 12.2, '#9ab28c'], [91, 43, 12.5, '#9eb691'],
-  ] as const) {
+  // Two atmospheric rings of sculpted distant foothills & alpine peaks framing the meadow valley.
+  const innerHillMatA = standardMaterial('#8aa982', 1)
+  const innerHillMatB = standardMaterial('#96b289', 1)
+  for (let i = 0; i < 18; i++) {
+    const angle = (i / 18) * Math.PI * 2 + 0.14
+    const dist = 92 + (i % 3) * 8
+    const radius = 18 + (i % 4) * 4.5
     const hill = addMesh(
       root,
-      new THREE.SphereGeometry(scale, 20, 12),
-      standardMaterial(color, 1),
-      V3(x, -scale * 0.45, z),
-      V3(1, 0.55, 1),
+      new THREE.ConeGeometry(radius * 1.35, radius * 1.15, 7),
+      i % 2 === 0 ? innerHillMatA : innerHillMatB,
+      V3(Math.cos(angle) * dist, radius * 0.34, Math.sin(angle) * dist),
+      V3(1.4, 1, 1.1),
+      new THREE.Euler(0, angle + i * 0.7, 0),
     )
     hill.castShadow = false
     hill.receiveShadow = false
   }
+  // Far misty mountain range ring (Sky: Children of the Light style atmospheric depth)
+  const farPeakMat = standardMaterial('#88a8a8', 1)
+  const farPeakLightMat = standardMaterial('#99b7b2', 1)
+  const snowCapMat = standardMaterial('#e9efe6', 0.96)
+  for (let i = 0; i < 20; i++) {
+    const angle = (i / 20) * Math.PI * 2 + 0.05
+    const dist = 136 + (i % 3) * 10
+    const height = 28 + (i % 5) * 6.5
+    const width = 26 + (i % 4) * 5
+    const px = Math.cos(angle) * dist
+    const pz = Math.sin(angle) * dist
+    const peak = addMesh(
+      root,
+      new THREE.ConeGeometry(width, height, 6),
+      i % 2 === 0 ? farPeakMat : farPeakLightMat,
+      V3(px, height * 0.44, pz),
+      V3(1.25, 1, 0.95),
+      new THREE.Euler(0, angle + i * 1.1, 0),
+    )
+    peak.castShadow = false
+    peak.receiveShadow = false
+    if (height >= 40) {
+      const cap = addMesh(
+        root,
+        new THREE.ConeGeometry(width * 0.31, height * 0.31, 6),
+        snowCapMat,
+        V3(px, height * 0.8, pz),
+        V3(1.25, 1, 0.95),
+        new THREE.Euler(0, angle + i * 1.1, 0),
+      )
+      cap.castShadow = false
+      cap.receiveShadow = false
+    }
+  }
+
+  // Two distant hilltop storybook landmarks on the far horizon ridges (purely visual).
+  const landmarkWall = standardMaterial('#f4ede0', 0.92)
+  const landmarkRoof = standardMaterial('#c97a63', 0.88)
+  const landmarkTimber = standardMaterial('#8b6242', 0.88)
+  // 1) North-West hilltop windmill
+  const millGroup = new THREE.Group()
+  millGroup.position.set(-78, 9.5, -76)
+  millGroup.rotation.y = Math.PI / 4
+  addCylinder(millGroup, landmarkWall, 0, 5.2, 0, 1.9, 2.8, 10.4, 12).castShadow = false
+  addMesh(millGroup, new THREE.ConeGeometry(2.35, 3.2, 12), landmarkRoof, V3(0, 11.8, 0)).castShadow = false
+  for (let b = 0; b < 4; b++) {
+    const sail = addBox(millGroup, landmarkTimber, 0, 9.4, 2.25, 0.36, 7.6, 0.14)
+    sail.rotation.z = (b * Math.PI) / 2 + 0.35
+    sail.castShadow = false
+  }
+  root.add(millGroup)
+
+  // 2) North-East sunlit lookout bell tower
+  const towerGroup = new THREE.Group()
+  towerGroup.position.set(74, 8.5, -82)
+  addBox(towerGroup, landmarkWall, 0, 5.5, 0, 3.2, 11, 3.2).castShadow = false
+  addBox(towerGroup, landmarkRoof, 0, 11.4, 0, 3.8, 0.6, 3.8).castShadow = false
+  addMesh(towerGroup, new THREE.ConeGeometry(2.7, 4.4, 4), landmarkRoof, V3(0, 15.6, 0), undefined, new THREE.Euler(0, Math.PI / 4, 0)).castShadow = false
+  const beacon = addMesh(towerGroup, new THREE.SphereGeometry(0.65, 10, 8), plazaLanternGlow, V3(0, 12.6, 0))
+  beacon.castShadow = false
+  root.add(towerGroup)
 
   const clouds: THREE.Group[] = []
   for (const [x, y, z, scale, phase] of [
-    [-62, 24, -20, 1.9, 0.1], [8, 28, -64, 2.2, 1.2], [66, 23, 6, 1.8, 2.4],
-    [-12, 28, 65, 2.0, 3.2], [62, 25, -42, 1.8, 4.7], [-68, 26, 32, 2.0, 5.4],
-    [28, 27, 17, 1.7, 6.1], [-30, 30, -31, 1.8, 2.8],
+    [-62, 24, -20, 2.1, 0.1], [8, 28, -64, 2.5, 1.2], [66, 23, 6, 2.0, 2.4],
+    [-12, 28, 65, 2.2, 3.2], [62, 25, -42, 2.0, 4.7], [-68, 26, 32, 2.2, 5.4],
+    [28, 27, 17, 1.9, 6.1], [-30, 30, -31, 2.0, 2.8],
+    [-44, 34, -82, 3.1, 0.8], [46, 36, -86, 3.3, 1.9], [-88, 32, -52, 2.9, 3.5],
+    [92, 33, -46, 2.8, 4.2], [-84, 34, 62, 3.0, 5.1], [84, 35, 68, 3.1, 6.4],
+    [0, 38, -104, 3.6, 2.1], [-14, 34, 96, 3.0, 0.5],
   ] as const) clouds.push(makeCloud(root, x, y, z, scale, phase))
 
   const butterflyColors = ['#f1c76f', '#d987a2', '#8ac4ca', '#e5a36b', '#c0a6d7']
@@ -4321,6 +4761,14 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
   activeBuild = null
   return {
     root,
+    zoneChunks,
+    surfaceTextures: {
+      wood: textures.wood,
+      stone: textures.stone,
+      path: textures.path,
+      bark: textures.bark,
+      grass: textures.grass,
+    },
     sun,
     hemi,
     rim,
@@ -4360,6 +4808,7 @@ export function buildWorldEnvironment(scene: THREE.Scene): WorldEnvironment {
     textureResolution: TEXTURE_SIZE,
     shadowMapSize: sun.shadow.mapSize.x,
     windUniforms: build.windUniforms,
+    interactiveProps,
   }
 }
 

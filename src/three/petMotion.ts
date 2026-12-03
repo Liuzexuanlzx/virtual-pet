@@ -25,6 +25,18 @@ export const PET_MOTION_PROFILES: Record<Species, PetMotionProfile> = {
   Wisp: { style: 'hover', speedMultiplier: 1.0, gaitRate: 2.7, bobHeight: 0.038, swayAmount: 0.022, leanAmount: 0.04, floatHeight: 0.12, turnRate: 6.5, tailRate: 2.7 },
   Axolotl: { style: 'wriggle', speedMultiplier: 0.98, gaitRate: 6.2, bobHeight: 0.022, swayAmount: 0.072, leanAmount: 0.06, floatHeight: 0, turnRate: 9, tailRate: 6.8 },
   Bitsy: { style: 'scurry', speedMultiplier: 1.24, gaitRate: 12.2, bobHeight: 0.026, swayAmount: 0.018, leanAmount: 0.038, floatHeight: 0, turnRate: 16, tailRate: 9.2 },
+  MochiOrange: { style: 'prowl', speedMultiplier: 1.04, gaitRate: 7.4, bobHeight: 0.044, swayAmount: 0.042, leanAmount: 0.045, floatHeight: 0, turnRate: 13.5, tailRate: 6.2 },
+  MochiCalico: { style: 'prowl', speedMultiplier: 1.02, gaitRate: 7.2, bobHeight: 0.046, swayAmount: 0.044, leanAmount: 0.045, floatHeight: 0, turnRate: 13.5, tailRate: 6.4 },
+  MochiCocoa: { style: 'waddle', speedMultiplier: 0.96, gaitRate: 6.2, bobHeight: 0.042, swayAmount: 0.048, leanAmount: 0.036, floatHeight: 0, turnRate: 11.5, tailRate: 5.0 },
+  MochiCheeseMouse: { style: 'scurry', speedMultiplier: 1.14, gaitRate: 10.6, bobHeight: 0.036, swayAmount: 0.032, leanAmount: 0.04, floatHeight: 0, turnRate: 15, tailRate: 8.4 },
+  MochiSilverMouse: { style: 'scurry', speedMultiplier: 1.14, gaitRate: 10.6, bobHeight: 0.036, swayAmount: 0.032, leanAmount: 0.04, floatHeight: 0, turnRate: 15, tailRate: 8.4 },
+  MochiBerryMouse: { style: 'scurry', speedMultiplier: 1.12, gaitRate: 10.2, bobHeight: 0.038, swayAmount: 0.034, leanAmount: 0.04, floatHeight: 0, turnRate: 14.5, tailRate: 8.2 },
+  MochiSamoyed: { style: 'trot', speedMultiplier: 1.06, gaitRate: 8.2, bobHeight: 0.052, swayAmount: 0.046, leanAmount: 0.042, floatHeight: 0, turnRate: 12.5, tailRate: 6.8 },
+  MochiCorgi: { style: 'trot', speedMultiplier: 1.08, gaitRate: 8.8, bobHeight: 0.048, swayAmount: 0.048, leanAmount: 0.044, floatHeight: 0, turnRate: 13.5, tailRate: 7.4 },
+  MochiCocoaPup: { style: 'waddle', speedMultiplier: 0.98, gaitRate: 6.8, bobHeight: 0.044, swayAmount: 0.050, leanAmount: 0.038, floatHeight: 0, turnRate: 11.5, tailRate: 5.8 },
+  MochiLopBunny: { style: 'hop', speedMultiplier: 1.16, gaitRate: 8.8, bobHeight: 0.092, swayAmount: 0.024, leanAmount: 0.045, floatHeight: 0, turnRate: 12.5, tailRate: 7.6 },
+  MochiSnowBunny: { style: 'hop', speedMultiplier: 1.18, gaitRate: 9.2, bobHeight: 0.098, swayAmount: 0.022, leanAmount: 0.048, floatHeight: 0, turnRate: 13, tailRate: 8.0 },
+  MochiCreamBunny: { style: 'hop', speedMultiplier: 1.14, gaitRate: 8.4, bobHeight: 0.088, swayAmount: 0.026, leanAmount: 0.044, floatHeight: 0, turnRate: 12, tailRate: 7.2 },
 }
 
 export const PET_ACTION_LIBRARY = [

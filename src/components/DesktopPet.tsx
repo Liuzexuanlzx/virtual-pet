@@ -6,6 +6,7 @@ import { usePet } from '../lib/store'
 import type { PetGesture, PetPreview } from '../three/pet'
 import { completedMeal, isHungry } from '../lib/hunger'
 import { derivePetWellbeing } from '../world/petWellbeing'
+import { readPetChatHistory, subscribePetChat, type PetChatMessage } from '../lib/aiProvider'
 
 const PLACEMENT_KEY = 'virtual-pet-desktop-placement'
 const DEFAULT_WIDTH = 268
@@ -80,6 +81,10 @@ export default function DesktopPet() {
   const napTimer = useRef<number | undefined>(undefined)
   const wellbeing = derivePetWellbeing(state)
   const { name } = state.custom
+  const [chatHistory, setChatHistory] = useState<PetChatMessage[]>(readPetChatHistory)
+
+  useEffect(() => subscribePetChat(setChatHistory), [])
+  const latestPetLine = [...chatHistory].reverse().find(item => item.role === 'pet')
 
   const maxWidth = Math.max(1, Math.min(MAX_WIDTH, viewport.width - EDGE * 2))
   const minWidth = Math.min(MIN_WIDTH, maxWidth)
@@ -215,34 +220,34 @@ export default function DesktopPet() {
   }
 
   return (
-    <div ref={panel} className="fixed z-40 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-[1.4rem] border border-border/80 bg-card/95 shadow-[0_24px_64px_-20px_rgba(0,0,0,0.35)] backdrop-blur"
+    <div ref={panel} className="neu-card fixed z-40 max-h-[calc(100dvh-16px)] overflow-y-auto"
       style={{ left: x, top: y, width }} role="dialog" aria-label="Desktop companion">
-      <div className="flex cursor-grab touch-none items-center justify-between border-b border-border/60 bg-secondary/60 px-3.5 py-2 active:cursor-grabbing"
+      <div className="ui-shell-header flex cursor-grab touch-none items-center justify-between border-b border-white/75 px-3.5 py-2.5 active:cursor-grabbing"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null }}>
-        <span className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.2em] text-muted-foreground"><GripHorizontal size={13} /> On your desktop</span>
-        <button className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-neutral-200 hover:text-foreground" aria-label="Close desktop companion" onClick={() => setDesktop(false)}>
+        <span className="ui-accent-text flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]"><GripHorizontal size={13} /> On your desktop</span>
+        <button className="grid h-6 w-6 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-white/80 hover:text-foreground" aria-label="Close desktop companion" onClick={() => setDesktop(false)}>
           <X size={13} />
         </button>
       </div>
-      <div className="relative bg-[radial-gradient(100%_90%_at_50%_25%,#ffffff_0%,#efefec_75%,#e5e5e1_100%)]" style={{ aspectRatio: '268 / 190' }}>
+      <div className="relative h-[190px] bg-[radial-gradient(100%_90%_at_50%_25%,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.45)_75%,rgba(255,255,255,0.2)_100%)]">
         <PetCanvas custom={state.custom} mood={napping || state.sleeping ? 'sleepy' : wellbeing.mood} reduced={state.motion || state.quiet} mode="pet" onPet={play} onPetGesture={reactToPet} preview={preview}
           className="absolute inset-0 cursor-pointer" label={`Pet ${state.custom.name}`} />
         {hearts.map(id => (
-          <span key={id} className="pointer-events-none absolute left-1/2 top-[14%] z-10 -translate-x-1/2 animate-[heartup_1.2s_ease-out_both] text-clay">
+          <span key={id} className="ui-accent-2-text pointer-events-none absolute left-1/2 top-[14%] z-10 -translate-x-1/2 animate-[heartup_1.2s_ease-out_both]">
             <Heart size={22} fill="currentColor" strokeWidth={0} />
           </span>
         ))}
       </div>
-      <label className="flex items-center gap-3 border-t border-border/60 px-3.5 py-2 text-[11px] text-muted-foreground">
+      <label className="flex items-center gap-3 border-t border-white/75 px-3.5 py-2 text-[11px] text-muted-foreground">
         Size
-        <input type="range" className="min-w-0 flex-1 accent-clay" min={minWidth} max={maxWidth} value={Math.round(width)}
+        <input type="range" className="min-w-0 flex-1 accent-[#5E8BFF]" min={minWidth} max={maxWidth} value={Math.round(width)}
           aria-label="Desktop companion size" onChange={event => resizePanel(Number(event.target.value))} />
       </label>
       <div className="space-y-2 px-3.5 pb-2">
         {activityNote && <p className="text-[11px] leading-snug text-muted-foreground" role="status">{activityNote}</p>}
         <label className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
           Initiative
-          <select className="min-w-0 rounded border border-border bg-card px-1.5 py-1 text-foreground" value={frequency} onChange={event => {
+          <select className="min-w-0 rounded-xl border border-white/80 bg-white/75 px-1.5 py-1 text-foreground" value={frequency} onChange={event => {
             const next = event.target.value as ActivityFrequency
             setFrequency(next)
             saveActivity({ frequency: next })
@@ -253,7 +258,7 @@ export default function DesktopPet() {
           </select>
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <select className="min-w-0 rounded border border-border bg-card px-1.5 py-1 text-[11px]" aria-label="Action to preview" value={previewChoice}
+          <select className="min-w-0 rounded-xl border border-white/80 bg-white/75 px-1.5 py-1 text-[11px]" aria-label="Action to preview" value={previewChoice}
             onChange={event => setPreviewChoice(event.target.value as PreviewChoice)}>
             {Object.entries(PREVIEWS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
@@ -264,13 +269,19 @@ export default function DesktopPet() {
             }}>Preview {PREVIEWS[previewChoice].toLowerCase()}</button>
         </div>
       </div>
-      <div className="flex items-center gap-2 border-t border-border/60 px-3 py-2.5">
-        <span className="mr-auto min-w-0 truncate font-display text-[14px] italic">{state.custom.name}</span>
-        <button className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-[11px] font-medium text-primary-foreground transition-all hover:bg-neutral-700 active:scale-95 disabled:opacity-40"
+      {latestPetLine && (
+        <p className="border-t border-white/70 bg-white/70 px-3.5 py-2 text-[11px] leading-snug text-foreground/85">
+          <span className="ui-accent-text font-semibold">{state.custom.name}: </span>
+          {latestPetLine.text}
+        </p>
+      )}
+      <div className="flex items-center gap-2 border-t border-white/75 px-3 py-2.5">
+        <span className="mr-auto min-w-0 truncate font-display text-[14px] text-foreground">{state.custom.name}</span>
+        <button className="neu-btn-primary h-8 px-3.5 text-[11px]"
           disabled={state.fullness >= 80 || state.sleeping || napping} onClick={giveFood}>
           <Apple size={12} /> Feed
         </button>
-        <button className="inline-flex h-8 items-center gap-1.5 rounded-full bg-clay px-3.5 text-[11px] font-medium text-white transition-all hover:bg-[#b55f3c] active:scale-95 disabled:opacity-40" disabled={!wellbeing.canPlay || napping} onClick={play}>
+        <button className="ui-gradient-alt inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-semibold transition-all hover:brightness-105 active:scale-95 disabled:opacity-40" disabled={!wellbeing.canPlay || napping} onClick={play}>
           <Heart size={12} /> Play
         </button>
       </div>

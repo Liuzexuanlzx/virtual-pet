@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { buildPetRig, createRigAnim, disposeRig, layoutAccessoryOn, tickRig, type Mood, type Rig, type RigAnim } from './pet'
 import type { DecorItem, DecorType, PetCustom, RoomTheme } from '../types/pet'
-import { foodSprite, type FoodType } from './feeding'
-import { prepareMouth, setMouthOpening } from './mouth'
+import { createMealStage, type FoodType, type MealRig } from './feeding'
 import { applyRestPose } from './rest'
 import { buildCozyRoom } from './cozyRoom'
 import { buildDesktopRoom, normalizeFloorTone, normalizeWallColor } from './desktopRoom'
+import { buildPitturaCottage } from './pitturaCottage'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -31,6 +31,16 @@ export function isRoomDecorPositionFree(items: readonly DecorItem[], item: Decor
   })
 }
 
+function normalizeTheme(theme?: RoomTheme): RoomTheme {
+  return theme === 'studio' || theme === 'cottage' ? theme : 'cozy'
+}
+
+function themeBackground(theme: RoomTheme): string {
+  if (theme === 'cottage') return '#eae6dc'
+  if (theme === 'studio') return '#ded8cf'
+  return '#f4e7cf'
+}
+
 export interface RoomSceneOptions {
   theme?: RoomTheme
   wallColor?: string
@@ -51,19 +61,64 @@ function canvasTexture(draw: (g: CanvasRenderingContext2D, s: number) => void, s
 }
 
 const floorTexture = () => canvasTexture((g, s) => {
-  g.fillStyle = '#ead4ae'; g.fillRect(0, 0, s, s)
-  for (let y = 0; y < s; y += 64) {
-    g.fillStyle = '#d4b88f'; g.fillRect(0, y, s, 2)
-    for (let x = (y / 64) % 2 ? 90 : 30; x < s; x += 170) { g.fillRect(x, y, 2, 64) }
-    g.strokeStyle = '#ddc39e'; g.lineWidth = 1
-    for(let i=0;i<4;i++) { g.beginPath(); g.moveTo(0,y+12+i*12); g.bezierCurveTo(150,y+7+i*12,330,y+18+i*12,s,y+12+i*12); g.stroke() }
+  const plankShades = ['#ebd5b0', '#e6cd9f', '#eedab8', '#e3c79b']
+  for (let row = 0; row < s / 64; row++) {
+    const y = row * 64
+    const offset = row % 2 ? 96 : 32
+    let x = -offset
+    let col = 0
+    while (x < s) {
+      const w = 172
+      g.fillStyle = plankShades[(row * 3 + col) % plankShades.length]
+      g.fillRect(Math.max(0, x), y, Math.min(w, s - Math.max(0, x)), 64)
+      // Subtle wood grain waves
+      g.strokeStyle = 'rgba(176, 134, 86, 0.22)'
+      g.lineWidth = 1.2
+      for (let i = 0; i < 4; i++) {
+        g.beginPath()
+        g.moveTo(Math.max(0, x), y + 12 + i * 13)
+        g.bezierCurveTo(x + 56, y + 7 + i * 13, x + 118, y + 18 + i * 13, x + w, y + 12 + i * 13)
+        g.stroke()
+      }
+      g.fillStyle = '#cfa97c'
+      g.fillRect(x, y, 2, 64)
+      x += w
+      col++
+    }
+    g.fillStyle = '#cba477'
+    g.fillRect(0, y, s, 2)
   }
 }, 512)
 
 const rugTexture = () => canvasTexture((g, s) => {
-  g.fillStyle = '#eee4cf'; g.fillRect(0, 0, s, s)
-  for (const [r, w, c] of [[110, 5, '#d9c9a9'], [82, 4, '#d9c9a9'], [52, 3.4, '#cbb894']] as const) {
-    g.beginPath(); g.arc(s / 2, s / 2, r, 0, Math.PI * 2); g.lineWidth = w; g.strokeStyle = c; g.stroke()
+  const cx = s / 2
+  const cy = s / 2
+  g.fillStyle = '#f2e8d4'
+  g.fillRect(0, 0, s, s)
+  const rings: Array<[number, number, string]> = [
+    [116, 12, '#e3d2b4'],
+    [98, 6, '#f6eedc'],
+    [84, 9, '#d8c2a0'],
+    [66, 5, '#e8d7bc'],
+    [50, 7, '#cfa893'],
+    [32, 4, '#e6d5b8'],
+  ]
+  for (const [r, w, c] of rings) {
+    g.beginPath()
+    g.arc(cx, cy, r, 0, Math.PI * 2)
+    g.lineWidth = w
+    g.strokeStyle = c
+    g.stroke()
+  }
+  // Delicate stitched radial lines for braided yarn feel
+  g.strokeStyle = 'rgba(179, 148, 114, 0.25)'
+  g.lineWidth = 1.5
+  for (let i = 0; i < 36; i++) {
+    const a = (i / 36) * Math.PI * 2
+    g.beginPath()
+    g.moveTo(cx + Math.cos(a) * 26, cy + Math.sin(a) * 26)
+    g.lineTo(cx + Math.cos(a) * 120, cy + Math.sin(a) * 120)
+    g.stroke()
   }
 })
 
@@ -120,19 +175,58 @@ function buildFurniture(type: DecorType, withLight: boolean): THREE.Group {
   }
   switch (type) {
     case 'rug': {
-      const rug = add(new THREE.CylinderGeometry(0.66, 0.66, 0.025, 48), new THREE.MeshStandardMaterial({ map: rugTexture(), roughness: 0.95 }), [0, 0.013, 0])
+      const rug = add(
+        new THREE.CylinderGeometry(0.68, 0.69, 0.024, 56),
+        new THREE.MeshStandardMaterial({ map: rugTexture(), roughness: 0.96 }),
+        [0, 0.012, 0],
+      )
       rug.castShadow = false
+      // Woven border piping & delicate fringe tassels around the edge
+      const piping = add(
+        new THREE.TorusGeometry(0.675, 0.014, 8, 56),
+        mat('#d8c4a4', 0.95),
+        [0, 0.015, 0],
+        [1, 1, 1],
+        [Math.PI / 2, 0, 0],
+      )
+      piping.castShadow = false
+      const tasselMat = mat('#eee2c8', 0.95)
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2
+        const t = add(
+          new THREE.BoxGeometry(0.055, 0.01, 0.018),
+          tasselMat,
+          [Math.cos(a) * 0.71, 0.006, Math.sin(a) * 0.71],
+          [1, 1, 1],
+          [0, -a, 0],
+        )
+        t.castShadow = false
+      }
       break
     }
     case 'plant': {
-      add(new THREE.CylinderGeometry(0.1, 0.078, 0.15, 24), mat('#c96f4a'), [0, 0.075, 0])
-      add(new THREE.CylinderGeometry(0.088, 0.088, 0.02, 24), mat('#8a5a40'), [0, 0.15, 0])
-      add(new THREE.CylinderGeometry(0.012, 0.014, 0.3, 8), mat('#7d9168'), [0, 0.28, 0])
-      const leaf = mat('#8fa377')
-      add(new THREE.SphereGeometry(0.09, 16, 12), leaf, [0, 0.46, 0], [1, 1.15, 1])
-      add(new THREE.SphereGeometry(0.07, 14, 10), leaf, [-0.08, 0.38, 0.03])
-      add(new THREE.SphereGeometry(0.065, 14, 10), leaf, [0.08, 0.36, -0.02])
-      add(new THREE.SphereGeometry(0.05, 12, 10), mat('#7d9168'), [0.03, 0.55, 0.02])
+      // Fluted terracotta pot with rolled lip & pebbles
+      const potMat = mat('#cf7a56', 0.86)
+      add(new THREE.CylinderGeometry(0.115, 0.082, 0.17, 24), potMat, [0, 0.085, 0])
+      add(new THREE.TorusGeometry(0.112, 0.018, 10, 26), potMat, [0, 0.165, 0], [1, 1, 1], [Math.PI / 2, 0, 0])
+      add(new THREE.CylinderGeometry(0.1, 0.1, 0.018, 22), mat('#6c4e38', 0.96), [0, 0.162, 0])
+      // Natural wooden stem + multi-tiered arched botanical leaves
+      add(new THREE.CylinderGeometry(0.013, 0.018, 0.34, 10), mat('#6e825a'), [0, 0.31, 0])
+      const leafDark = mat('#6f8e5d', 0.86)
+      const leafLight = mat('#8da974', 0.86)
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + (i % 3) * 0.25
+        const tier = i % 3
+        const radius = 0.065 + tier * 0.036
+        const height = 0.33 + tier * 0.085
+        add(
+          new THREE.SphereGeometry(0.066 - tier * 0.006, 14, 10),
+          tier % 2 === 0 ? leafDark : leafLight,
+          [Math.cos(a) * radius, height, Math.sin(a) * radius],
+          [0.72, 1.5, 0.34],
+          [0, -a, -0.45 - tier * 0.18],
+        )
+      }
       break
     }
     case 'lamp': {
@@ -150,9 +244,25 @@ function buildFurniture(type: DecorType, withLight: boolean): THREE.Group {
       break
     }
     case 'bed': {
-      add(new THREE.TorusGeometry(0.3, 0.1, 16, 40), mat('#c96f4a'), [0, 0.07, 0], [1, 1, 1], [Math.PI / 2, 0, 0])
-      const inner = add(new THREE.CylinderGeometry(0.27, 0.27, 0.07, 32), mat('#e9b298', 0.95), [0, 0.05, 0])
+      // Quilted scalloped plush pet nest with tufted inner pillow & mini cream cushion
+      const outerMat = mat('#d68466', 0.92)
+      const innerMat = mat('#f5dfd0', 0.96)
+      add(new THREE.TorusGeometry(0.31, 0.095, 18, 44), outerMat, [0, 0.085, 0], [1, 1, 0.92], [Math.PI / 2, 0, 0])
+      // Soft bolster tufting bumps around the rim
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2
+        add(
+          new THREE.SphereGeometry(0.085, 14, 10),
+          outerMat,
+          [Math.cos(a) * 0.31, 0.105, Math.sin(a) * 0.31],
+          [1.15, 0.72, 1.15],
+        )
+      }
+      const inner = add(new THREE.SphereGeometry(0.29, 24, 14), innerMat, [0, 0.06, 0], [1, 0.24, 1])
       inner.castShadow = false
+      // Tiny cozy bolster pillow tucked on the back rim
+      add(new THREE.SphereGeometry(0.11, 16, 12), mat('#f4c7a9', 0.94), [-0.15, 0.15, -0.18], [1.3, 0.58, 0.8], [0.2, 0.5, 0])
+      add(new THREE.SphereGeometry(0.022, 10, 8), mat('#dfba72', 0.5, 0.3), [-0.15, 0.195, -0.18])
       break
     }
     case 'shelf': {
@@ -164,16 +274,40 @@ function buildFurniture(type: DecorType, withLight: boolean): THREE.Group {
       break
     }
     case 'window': {
-      add(new THREE.BoxGeometry(0.68, 0.78, 0.05), mat('#e8e4d8', 0.8), [0, 0, 0])
-      const sky = add(new THREE.PlaneGeometry(0.58, 0.68), new THREE.MeshBasicMaterial({ map: skyTexture() }), [0, 0, 0.028])
+      // Sculpted cottage window with sash frame, deep wooden sill, windowsill flowerbox & pleated curtains
+      const frameMat = mat('#f5efe2', 0.82)
+      const woodMat = mat('#ba8a5e', 0.82)
+      const goldMat = mat('#dfba72', 0.45, 0.35)
+      add(new THREE.BoxGeometry(0.74, 0.84, 0.055), frameMat, [0, 0, 0])
+      const sky = add(new THREE.PlaneGeometry(0.62, 0.72), new THREE.MeshBasicMaterial({ map: skyTexture() }), [0, 0, 0.03])
       sky.castShadow = false
-      add(new THREE.BoxGeometry(0.03, 0.68, 0.055), mat('#e8e4d8', 0.8), [0, 0, 0.004])
-      add(new THREE.BoxGeometry(0.58, 0.03, 0.055), mat('#e8e4d8', 0.8), [0, 0, 0.004])
-      add(new THREE.BoxGeometry(.88,.045,.18),mat('#bd9166'),[0,-.41,.05])
-      add(new THREE.BoxGeometry(.96,.025,.025),mat('#bd9166'),[0,.45,.07])
-      for (const side of [-1,1]) {
-        for(let i=0;i<4;i++) add(new THREE.CylinderGeometry(.032,.04,.79,10),mat(i%2?'#d8a997':'#e5bdac'),[side*(.35+i*.035),.015,.065])
-        add(new THREE.BoxGeometry(.16,.035,.085),mat('#dfbb77'),[side*.4,-.13,.09])
+      // Inner muntin grid
+      add(new THREE.BoxGeometry(0.032, 0.72, 0.06), frameMat, [0, 0, 0.006])
+      add(new THREE.BoxGeometry(0.62, 0.032, 0.06), frameMat, [0, 0.04, 0.006])
+      // Deep cottage sill + subtle corbels
+      add(new THREE.BoxGeometry(0.94, 0.052, 0.21), woodMat, [0, -0.43, 0.065])
+      for (const sx of [-0.34, 0.34]) add(new THREE.BoxGeometry(0.05, 0.07, 0.12), woodMat, [sx, -0.49, 0.05])
+      // Tiny windowsill flower pot with pastel blooms
+      add(new THREE.CylinderGeometry(0.055, 0.042, 0.08, 16), mat('#d48c70', 0.88), [0.16, -0.365, 0.11])
+      add(new THREE.SphereGeometry(0.048, 12, 10), mat('#789a66', 0.88), [0.16, -0.31, 0.11], [1.2, 0.85, 1])
+      for (const [fx, fy, c] of [[0.13, -0.285, '#f6b8b0'], [0.18, -0.278, '#fde3a7'], [0.16, -0.295, '#ffffff']] as const) {
+        add(new THREE.SphereGeometry(0.018, 10, 8), mat(c, 0.85), [fx, fy, 0.13])
+      }
+      // Wooden curtain rod with round brass finials
+      add(new THREE.CylinderGeometry(0.015, 0.015, 1.06, 12), woodMat, [0, 0.47, 0.08], [1, 1, 1], [0, 0, Math.PI / 2])
+      for (const side of [-1, 1]) {
+        add(new THREE.SphereGeometry(0.032, 12, 10), goldMat, [side * 0.55, 0.47, 0.08])
+        // Softly pleated fabric curtain drapes
+        for (let i = 0; i < 4; i++) {
+          const cx = side * (0.35 + i * 0.042)
+          add(
+            new THREE.CylinderGeometry(0.028, 0.044, 0.84, 12),
+            mat(i % 2 ? '#e3b4a2' : '#f0cab9', 0.94),
+            [cx, 0.03, 0.072 + (i % 2) * 0.012],
+          )
+        }
+        // Golden tie-back sash
+        add(new THREE.BoxGeometry(0.18, 0.034, 0.095), goldMat, [side * 0.42, -0.11, 0.092])
       }
       break
     }
@@ -217,19 +351,29 @@ export class RoomScene {
   private disposed = false
 
   private rig: Rig | null = null
+  private rigBaseScale = 1
   private anim: RigAnim = createRigAnim()
   private mood: Mood = 'happy'
   private reduced = false
-  private food: THREE.Sprite | null = null
+  private meal: MealRig | null = null
   private feedingTime = 0
   private sleeping = false
   private restProgress = 0
   private petPose = new THREE.Group()
   private restBase = new THREE.Group()
   private restBounds = new THREE.Box3()
+  private roamPos = new THREE.Vector2(0.3, 0.45)
+  private roamTarget = new THREE.Vector2(0.3, 0.45)
+  private roamYaw = 0
+  private roamWait = 1.6
+  private roamWalkPhase = 0
+  private roamMoving = false
+  private roamWaddle = 0
   private roomLights = new Map<THREE.Light, number>()
   private lightsDirty = true
   private lastLightRestProgress = -1
+  private hemiLight: THREE.HemisphereLight
+  private keyLight: THREE.DirectionalLight
 
   setSleeping(sleeping: boolean) {
     this.sleeping = sleeping
@@ -257,23 +401,30 @@ export class RoomScene {
   }
 
   setFeeding(type: FoodType | null) {
-    if (this.food) {
-      this.food.removeFromParent()
-      this.food.material.map?.dispose()
-      this.food.material.dispose()
-      this.food = null
+    if (this.meal) {
+      this.meal.group.removeFromParent()
+      this.meal.dispose()
+      this.meal = null
     }
     if (this.rig) {
-      setMouthOpening(this.rig, 0)
       this.rig.body.rotation.x = 0
       this.rig.head.rotation.x = 0
-      this.rig.root.position.y = 0
+      this.rig.root.position.set(0, 0, 0)
+      this.rig.root.rotation.x = 0
+      this.rig.root.scale.setScalar(this.rigBaseScale)
+      this.rig.eyes.forEach(eye => { eye.scale.y = 1 })
     }
     this.feedingTime = 0
     if (type && this.rig) {
       this.anim.hopT = -1
-      this.food = foodSprite(type)
-      this.rig.root.add(this.food)
+      const depth = this.rig.frame?.depth ?? 1
+      const dist = Math.max(0.84, depth * 0.74) * this.rigBaseScale
+      const rotY = this.rig.root.rotation.y
+      const meal = createMealStage(type, 0)
+      meal.group.position.set(Math.sin(rotY) * dist, 0, Math.cos(rotY) * dist)
+      meal.group.rotation.y = rotY
+      this.petPose.add(meal.group)
+      this.meal = meal
     }
   }
 
@@ -317,7 +468,7 @@ export class RoomScene {
 
   constructor(canvas: HTMLCanvasElement, options: RoomSceneOptions = {}) {
     this.canvas = canvas
-    this.roomTheme = options.theme === 'studio' ? 'studio' : 'cozy'
+    this.roomTheme = normalizeTheme(options.theme)
     this.wallColor = normalizeWallColor(options.wallColor)
     this.floorTone = normalizeFloorTone(options.floorTone)
     const automationQuality = navigator.webdriver === true
@@ -328,13 +479,15 @@ export class RoomScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.2
-    this.scene.background = new THREE.Color(this.roomTheme === 'studio' ? '#ded8cf' : '#f4e7cf')
+    this.scene.background = new THREE.Color(themeBackground(this.roomTheme))
 
     this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 60)
 
     const hemi = new THREE.HemisphereLight(0xfff4dc, 0xc4c9aa, 1.65)
+    this.hemiLight = hemi
     this.scene.add(hemi)
     const key = new THREE.DirectionalLight(0xfff6e8, 1.8)
+    this.keyLight = key
     key.position.set(3.2, 4.6, 3.4)
     key.castShadow = true
     key.shadow.mapSize.set(automationQuality ? 1024 : 2048, automationQuality ? 1024 : 2048)
@@ -345,6 +498,7 @@ export class RoomScene {
     const rim = new THREE.DirectionalLight(0xe8ecf2, 0.5)
     rim.position.set(-3, 2.4, -1)
     this.scene.add(rim)
+    this.applyThemeLighting()
 
     this.buildShell()
 
@@ -370,6 +524,12 @@ export class RoomScene {
 
   private buildShell() {
     this.scene.add(this.shell)
+    if (this.roomTheme === 'cottage') {
+      // Keep the full high-precision PBR RoundedBoxGeometry diorama rather than swapping to the 4%-decimated baked shell.
+      const cottage = buildPitturaCottage(ROOM.backZ, ROOM.leftX, this.wallColor, this.floorTone)
+      this.shell.add(cottage)
+      return
+    }
     if (this.roomTheme === 'studio') {
       this.shell.add(buildDesktopRoom(ROOM.backZ, ROOM.leftX, this.wallColor, this.floorTone))
       return
@@ -423,19 +583,34 @@ export class RoomScene {
     }
   }
 
+  private applyThemeLighting() {
+    if (this.roomTheme === 'cottage') {
+      this.renderer.toneMappingExposure = 1.08
+      this.hemiLight.intensity = 1.18
+      this.keyLight.intensity = 1.55
+    } else {
+      this.renderer.toneMappingExposure = 1.2
+      this.hemiLight.intensity = 1.65
+      this.keyLight.intensity = 1.8
+    }
+    this.roomLights.clear()
+    this.lightsDirty = true
+  }
+
   setTheme(theme: RoomTheme, wallColor: string, floorTone: number) {
+    const nextTheme = normalizeTheme(theme)
     const nextWall = normalizeWallColor(wallColor)
     const nextFloor = normalizeFloorTone(floorTone)
-    if (theme === this.roomTheme && nextWall === this.wallColor && nextFloor === this.floorTone) return
-    this.roomTheme = theme
+    if (nextTheme === this.roomTheme && nextWall === this.wallColor && nextFloor === this.floorTone) return
+    this.roomTheme = nextTheme
     this.wallColor = nextWall
     this.floorTone = nextFloor
-    this.scene.background = new THREE.Color(theme === 'studio' ? '#ded8cf' : '#f4e7cf')
+    this.scene.background = new THREE.Color(themeBackground(nextTheme))
     this.scene.remove(this.shell)
     disposeRig(this.shell)
     this.shell = new THREE.Group()
     this.buildShell()
-    this.lightsDirty = true
+    this.applyThemeLighting()
   }
 
   private updateCamera() {
@@ -458,10 +633,10 @@ export class RoomScene {
     this.restBase.clear()
     this.rig = buildPetRig(custom)
     this.rig.root.userData.onLoadError = onLoadError
-    prepareMouth(this.rig)
+    this.rigBaseScale = custom.size ?? 1
     this.rig.root.position.set(0, 0, 0)
     this.rig.root.rotation.y = (this.rig.defaultRotationY ?? 0.12) - 0.27
-    this.rig.root.userData.accessoryPos = prevPos ?? custom.accessoryPos
+    this.rig.root.userData.accessoryPos = custom.accessoryPos ?? prevPos
     layoutAccessoryOn(this.rig, this.rig.root.userData.accessoryPos)
     this.petPose.add(this.rig.root)
     this.rig.root.userData.onFrame = () => this.captureRestBounds()
@@ -637,34 +812,159 @@ export class RoomScene {
     if (Math.abs(this.restProgress - targetRest) < .001) this.restProgress = targetRest
     if (this.rig) {
       tickRig(this.rig, this.anim, t, dt, this.sleeping ? 'sleepy' : this.mood, this.reduced || this.restProgress > 0)
-      if (this.restProgress > 0) this.rig.root.position.y = 0
-      if (!this.restBounds.isEmpty()) applyRestPose(this.petPose, this.restBounds, this.rig.species!, this.restProgress)
-      if (this.rig.species === 'Chubby') this.petPose.position.y += .08 * this.restProgress
+      if (this.restProgress > 0) {
+        this.rig.root.position.y = 0
+        const eyeScaleY = Math.max(0.08, 1 - this.restProgress * 0.92)
+        this.rig.eyes.forEach(eye => { eye.scale.y = eyeScaleY })
+      }
+
+      // Autonomous cottage roaming & playful hopping when awake and idle
+      let walkBounceY = 0
+      if (this.sleeping || this.restProgress > 0) {
+        this.roamMoving = false
+        this.roamPos.x = THREE.MathUtils.damp(this.roamPos.x, 0.3, 4.5, dt)
+        this.roamPos.y = THREE.MathUtils.damp(this.roamPos.y, 0.45, 4.5, dt)
+        this.roamYaw = THREE.MathUtils.damp(this.roamYaw, 0, 5, dt)
+        this.roamWaddle = THREE.MathUtils.damp(this.roamWaddle, 0, 8, dt)
+      } else if (!this.reduced && !this.meal && !this.decorating) {
+        if (this.roamMoving) {
+          const dx = this.roamTarget.x - this.roamPos.x
+          const dz = this.roamTarget.y - this.roamPos.y
+          const dist = Math.hypot(dx, dz)
+          if (dist < 0.06) {
+            this.roamMoving = false
+            this.roamWait = 1.6 + Math.random() * 2.2
+          } else {
+            const step = Math.min(dist, 0.62 * dt)
+            this.roamPos.x += (dx / dist) * step
+            this.roamPos.y += (dz / dist) * step
+            const desiredYaw = Math.atan2(dx, dz)
+            const diff = Math.atan2(Math.sin(desiredYaw - this.roamYaw), Math.cos(desiredYaw - this.roamYaw))
+            this.roamYaw += diff * Math.min(1, dt * 6.5)
+            this.roamWalkPhase += dt * 11.5
+            walkBounceY = Math.abs(Math.sin(this.roamWalkPhase)) * 0.095
+            this.roamWaddle = Math.sin(this.roamWalkPhase) * 0.075
+          }
+        } else {
+          this.roamWaddle = THREE.MathUtils.damp(this.roamWaddle, 0, 8, dt)
+          const diff = Math.atan2(Math.sin(-this.roamYaw), Math.cos(-this.roamYaw))
+          this.roamYaw += diff * Math.min(1, dt * 1.6)
+          this.roamWait -= dt
+          if (this.roamWait <= 0) {
+            if (Math.random() < 0.3) {
+              this.anim.hopT = 0
+              this.roamWait = 1.4 + Math.random() * 1.6
+            } else {
+              let nx = 0.3
+              let nz = 0.45
+              for (let tries = 0; tries < 6; tries++) {
+                nx = -1.1 + Math.random() * 2.25
+                nz = -0.45 + Math.random() * 1.35
+                if (Math.hypot(nx - this.roamPos.x, nz - this.roamPos.y) > 0.45) break
+              }
+              this.roamTarget.set(nx, nz)
+              this.roamMoving = true
+            }
+          }
+        }
+      } else {
+        this.roamWaddle = THREE.MathUtils.damp(this.roamWaddle, 0, 8, dt)
+      }
+
+      if (!this.restBounds.isEmpty()) {
+        applyRestPose(this.petPose, this.restBounds, this.rig.species!, this.restProgress)
+        if (this.restProgress > 0.05 && !this.reduced) {
+          // Gentle slow sleeping breath pulse on vertical squish
+          const breath = Math.sin(t * 1.6) * 0.024 * this.restProgress
+          this.petPose.scale.y += breath
+        }
+      }
+      this.petPose.position.x = this.roamPos.x
+      this.petPose.position.z = this.roamPos.y
+      this.petPose.position.y += walkBounceY
+      this.petPose.rotation.y = this.roamYaw
+      this.petPose.rotation.z += this.roamWaddle
     }
     this.updateLighting()
-    if (this.food && this.rig) {
+    const cottageRoot = this.shell.children[0]
+    if (cottageRoot && !this.reduced) {
+      const halos = cottageRoot.userData.cottageHalos as THREE.Object3D[] | undefined
+      if (halos?.length) {
+        halos.forEach((h, idx) => { h.rotation.z = t * (idx === 0 ? 0.55 : -0.45) })
+      }
+      const pendulum = cottageRoot.userData.cottagePendulum as THREE.Object3D | undefined
+      if (pendulum) pendulum.rotation.z = Math.sin(t * 2.1) * 0.14
+    }
+    if (this.meal && this.rig) {
       this.feedingTime += dt
       const elapsed = this.feedingTime
-      const height = this.rig.frame?.height ?? 1.6
-      const depth = this.rig.frame?.depth ?? 1
-      const approach = Math.min(1, elapsed / 0.65)
-      const chew = Math.sin(Math.max(0, elapsed - 0.65) * 17)
       const motion = this.reduced ? 0 : 1
-      setMouthOpening(this.rig, this.reduced || elapsed < 0.65 ? 1 : 0.10 + (chew + 1) * 0.45)
-      // Feeding animates only the mouth; keep the companion still.
-      this.rig.body.rotation.set(0, 0, 0)
-      this.rig.head.rotation.set(0, 0, 0)
-      this.rig.root.position.y = 0
-      const mouth = this.rig.feedingMouth
-      this.food.position.copy(mouth?.position ?? V3(0, height * 0.65, depth * 0.45))
-      this.food.position.y -= (1 - approach) * height * 0.25
-      const forward = V3(0, 0, 1).applyQuaternion(mouth?.quaternion ?? new THREE.Quaternion())
-      this.food.position.addScaledVector(forward, 0.11 + (1 - approach) * 0.2)
-      const consumed = Math.min(1, Math.max(0, (elapsed - 0.9) / 1.95))
-      const size = height * 0.34 * (1 - consumed * 0.85)
-      this.food.scale.setScalar(size)
-      this.food.material.opacity = Math.min(1, elapsed * 5) * (1 - consumed)
-      this.food.material.rotation = chew * 0.08 * motion
+      const rotY = this.rig.root.rotation.y
+      const popIn = Math.min(1, elapsed / 0.28)
+      const fadeOut = elapsed > 2.65 ? Math.max(0, 1 - (elapsed - 2.65) / 0.35) : 1
+      const bowlScale = (popIn < 1 ? (1 - Math.pow(1 - popIn, 3)) : 1) * fadeOut
+      this.meal.group.scale.setScalar(Math.max(0.001, bowlScale))
+
+      // 3 stepped bites during 0.55s .. 2.25s
+      const eatProgress = Math.min(1, Math.max(0, (elapsed - 0.55) / 1.7))
+      const biteScale = Math.max(0, 1 - Math.floor(eatProgress * 3.2) * 0.31)
+      this.meal.foodPivot.scale.setScalar(Math.max(0.001, biteScale))
+      this.meal.foodPivot.visible = eatProgress < 0.96
+
+      if (elapsed < 0.55) {
+        // Stage 1: excited anticipation hop
+        const hop = Math.sin((elapsed / 0.55) * Math.PI) * 0.14 * motion
+        this.rig.root.position.set(0, hop, 0)
+        this.rig.root.rotation.x = 0
+        this.rig.root.scale.setScalar(this.rigBaseScale)
+        if (this.rig.tail) this.rig.tail.rotation.y = Math.sin(elapsed * 18) * 0.48 * motion
+      } else if (elapsed < 2.25) {
+        // Stage 2: lean gently forward toward the bowl and munch happily
+        const into = Math.min(1, (elapsed - 0.55) / 0.22)
+        const outOf = Math.min(1, (2.25 - elapsed) / 0.22)
+        const lean = Math.sin(Math.min(into, outOf) * Math.PI * 0.5)
+        const munch = Math.sin((elapsed - 0.55) * 16)
+        const nudge = lean * 0.10 * motion
+        this.rig.root.position.set(Math.sin(rotY) * nudge, Math.abs(munch) * 0.025 * lean * motion, Math.cos(rotY) * nudge)
+        this.rig.root.rotation.x = lean * 0.21 * motion
+        const sx = 1 + munch * 0.032 * lean * motion
+        const sy = 1 - munch * 0.042 * lean * motion
+        this.rig.root.scale.set(this.rigBaseScale * sx, this.rigBaseScale * sy, this.rigBaseScale * sx)
+        if (this.rig.tail) this.rig.tail.rotation.y = Math.sin(elapsed * 20) * 0.52 * motion
+        this.rig.eyes.forEach(eye => { eye.scale.y = 1 - 0.72 * lean })
+      } else {
+        // Stage 3: satisfied happy bounce
+        const fin = Math.min(1, (elapsed - 2.25) / 0.75)
+        const bounce = Math.abs(Math.sin(fin * Math.PI * 2)) * (1 - fin) * 0.14 * motion
+        this.rig.root.position.set(0, bounce, 0)
+        this.rig.root.rotation.x = 0
+        this.rig.root.scale.setScalar(this.rigBaseScale)
+        if (this.rig.tail) this.rig.tail.rotation.y = Math.sin(elapsed * 14) * 0.42 * motion
+        this.rig.eyes.forEach(eye => { eye.scale.y = 1 })
+      }
+
+      // Animated crumbs while munching and floating hearts at finish
+      for (const sp of this.meal.sparks) {
+        const matSpark = sp.mesh.material as THREE.MeshBasicMaterial
+        if (!sp.isHeart) {
+          const active = elapsed >= 0.6 && elapsed < 2.35 && motion > 0
+          sp.mesh.visible = active
+          if (active) {
+            const p = ((elapsed - 0.6) * sp.speed + sp.phase) % 1
+            sp.mesh.position.set(sp.baseX * (1 + p * 0.8), 0.14 + Math.sin(p * Math.PI) * 0.22, sp.baseZ * (1 + p * 0.8))
+            matSpark.opacity = Math.sin(p * Math.PI) * 0.9
+          }
+        } else {
+          const active = elapsed >= 2.05
+          sp.mesh.visible = active
+          if (active) {
+            const p = Math.min(1, (elapsed - 2.05) * sp.speed)
+            sp.mesh.position.set(sp.baseX * (1 + p * 0.4), 0.32 + p * 0.52, sp.baseZ)
+            sp.mesh.rotation.y = elapsed * 2.5
+            matSpark.opacity = Math.sin(p * Math.PI) * 0.95
+          }
+        }
+      }
     }
     this.azimuth += (this.azimuthTarget - this.azimuth) * 0.06
     this.updateCamera()
