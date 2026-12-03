@@ -454,7 +454,7 @@ export class WorldScene {
   private effects: SpriteEffect[] = []
   private windLeaves: WindLeaf[] = []
   private nextWindGustAt = performance.now() + 7000
-  private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' = 'idle'
+  private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' | 'skipped-software-renderer' = 'idle'
   private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0, heroTree: 0, seatingSet: 0, groundFern: 0 }
   private externalLods: ExternalHeroTreeLod[] = []
   private detailedPlayerIds = new Set<string>()
