@@ -76,7 +76,7 @@ export class FileAuthStore {
     try {
       this.data = normalizeData(JSON.parse(await readFile(this.filePath, 'utf8')))
     } catch (error) {
-      if (error?.code !== 'ENOENT') throw new Error(`Cannot read auth store: ${error.message}`)
+      if (error?.code !== 'ENOENT') throw new Error(`Cannot read auth store: ${error.message}`, { cause: error })
     }
   }
 

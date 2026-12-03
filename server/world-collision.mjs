@@ -11,7 +11,7 @@ function readManifest() {
     return JSON.parse(readFileSync(manifestPath, 'utf8'))
   } catch (error) {
     if (error?.code === 'ENOENT') return null
-    throw new Error(`Cannot read server world collision map: ${error.message}`)
+    throw new Error(`Cannot read server world collision map: ${error.message}`, { cause: error })
   }
 }
 

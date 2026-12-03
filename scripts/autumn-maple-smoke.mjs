@@ -29,10 +29,10 @@ async function enter(name) {
 async function travelToIsland(page) {
   const mapButton = page.getByTitle('Open map (M)')
   await mapButton.waitFor({ state: 'visible', timeout: testTimeout(60000) })
-  await mapButton.evaluate(button => button.click())
+  await mapButton.click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible', timeout: testTimeout(10000) })
-  await page.getByRole('button', { name: 'Set destination to Autumn Maple Island' }).evaluate(button => button.click())
-  await page.getByRole('button', { name: 'Demo travel' }).evaluate(button => button.click())
+  await page.getByRole('button', { name: 'Set destination to Autumn Maple Island' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
+  await page.getByRole('button', { name: 'Demo travel' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.waitForFunction(
     () => window.__virtualPetWorldScene.debugState().players.find(player => player.local)?.zoneId === 'autumn-maple-island',
     null,
@@ -50,7 +50,7 @@ try {
   for (let attempt = 0; attempt < 4; attempt++) {
     const title = await weatherButton.getAttribute('title')
     if (title?.includes('Clear afternoon')) break
-    await weatherButton.evaluate(button => button.click())
+    await weatherButton.click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
     await page.waitForTimeout(120)
   }
   await page.waitForTimeout(700)

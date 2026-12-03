@@ -68,7 +68,7 @@ try {
       visibility: document.visibilityState,
       body: document.body.innerText.slice(0, 400),
     }))
-    throw new Error(`${error.message} Seat persistence diagnostic: ${JSON.stringify(diagnostic)}`)
+    throw new Error(`${error.message} Seat persistence diagnostic: ${JSON.stringify(diagnostic)}`, { cause: error })
   }
 
   const before = await page.evaluate(() => {

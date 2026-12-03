@@ -29,12 +29,6 @@ export default function Memories() {
     (!query || [memory.note, memory.friend, memory.petName, memory.activity].some(value => value.toLocaleLowerCase().includes(query)))).reverse()
   const editing = state.memories.find(m => m.id === editId)
 
-  useEffect(() => {
-    const want = (loc.state as { diaryFor?: string } | null)?.diaryFor
-    if (want) { openFor(want); nav('.', { replace: true, state: null }) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   const openFor = (id: string) => {
     const m = state.memories.find(x => x.id === id)
     if (!m) return
@@ -45,6 +39,12 @@ export default function Memories() {
     setErr('')
     setEditId(id)
   }
+
+  useEffect(() => {
+    const want = (loc.state as { diaryFor?: string } | null)?.diaryFor
+    if (want) { openFor(want); nav('.', { replace: true, state: null }) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const save = () => {
     if (!note.trim()) { setErr('Add a short note, or choose Keep for later.'); return }

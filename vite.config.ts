@@ -5,7 +5,6 @@ import { copyFile, cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/p
 import path from "path"
 import react from "@vitejs/plugin-react"
 import { defineConfig, type Plugin } from "vite"
-import { inspectAttr } from 'kimi-plugin-inspect-react'
 
 const worldTarget = (() => {
   const configured = process.env.VITE_WORLD_SERVER_URL || 'ws://127.0.0.1:8787/world'
@@ -27,8 +26,8 @@ const sceneArchiveFiles = new Map([
   ['sakura-waterside-room.html', 'outputs/two_pets_place_1_sakura.html'],
 ])
 
-const sceneVendorRoot = path.resolve(__dirname, 'node_modules/three160')
-const gsapVendorRoot = path.resolve(__dirname, 'node_modules/gsap')
+const sceneVendorRoot = path.resolve(import.meta.dirname, 'node_modules/three160')
+const gsapVendorRoot = path.resolve(import.meta.dirname, 'node_modules/gsap')
 const sceneAddonDirectories = ['controls', 'environments', 'geometries', 'loaders', 'objects', 'postprocessing', 'shaders', 'utils']
 
 function localizeSceneHtml(html: string, runtimeBase: string) {
@@ -94,7 +93,7 @@ function serveSceneArchivePlugin(): Plugin {
         response.setHeader('content-type', 'text/html; charset=utf-8')
         response.setHeader('cache-control', 'no-store')
         try {
-          response.end(localizeSceneHtml(await readFile(path.resolve(__dirname, source), 'utf8'), '/scene-vendor'))
+          response.end(localizeSceneHtml(await readFile(path.resolve(import.meta.dirname, source), 'utf8'), '/scene-vendor'))
         } catch {
           response.statusCode = 500
           response.end('Could not load scene prototype')
@@ -109,11 +108,11 @@ function copySceneArchivePlugin(): Plugin {
     name: 'copy-pittura-scene-archive',
     apply: 'build',
     async closeBundle() {
-      const output = path.resolve(__dirname, 'dist/pittura')
+      const output = path.resolve(import.meta.dirname, 'dist/pittura')
       await mkdir(output, { recursive: true })
-      await cp(path.resolve(__dirname, 'outputs/pittura'), output, { recursive: true, force: true })
-      await copyFile(path.resolve(__dirname, 'outputs/snow-night-hot-spring.html'), path.join(output, 'winter-hot-spring.html'))
-      await copyFile(path.resolve(__dirname, 'outputs/two_pets_place_1_sakura.html'), path.join(output, 'sakura-waterside-room.html'))
+      await cp(path.resolve(import.meta.dirname, 'outputs/pittura'), output, { recursive: true, force: true })
+      await copyFile(path.resolve(import.meta.dirname, 'outputs/snow-night-hot-spring.html'), path.join(output, 'winter-hot-spring.html'))
+      await copyFile(path.resolve(import.meta.dirname, 'outputs/two_pets_place_1_sakura.html'), path.join(output, 'sakura-waterside-room.html'))
       const vendorOutput = path.join(output, 'vendor')
       await rm(vendorOutput, { recursive: true, force: true })
       await mkdir(path.join(vendorOutput, 'three', 'build'), { recursive: true })
@@ -136,7 +135,7 @@ function copySceneArchivePlugin(): Plugin {
 // cache-bust 5: refresh imported companions, dye zones and thumbnails
 export default defineConfig({
   base: './',
-  plugins: [serveSceneArchivePlugin(), copySceneArchivePlugin(), inspectAttr(), react(), {
+  plugins: [serveSceneArchivePlugin(), copySceneArchivePlugin(), react(), {
     name: 'virtual-pet-offline',
     apply: 'build',
     generateBundle(_, bundle) {
@@ -176,7 +175,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
 });

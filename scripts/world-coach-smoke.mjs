@@ -36,7 +36,7 @@ async function enterWorld() {
     await page.locator('canvas').first().waitFor({ state: 'attached', timeout: testTimeout(30_000) })
   } catch (error) {
     const body = (await page.locator('body').innerText().catch(() => '')).slice(0, 1200)
-    throw new Error(`World did not become ready. Body: ${body}\nBrowser errors: ${browserErrors.join('\n') || 'none'}\n${error.message}`)
+    throw new Error(`World did not become ready. Body: ${body}\nBrowser errors: ${browserErrors.join('\n') || 'none'}\n${error.message}`, { cause: error })
   }
 }
 
@@ -48,7 +48,7 @@ async function waitForCoachStep(step) {
     }, step, { timeout: testTimeout(30_000), polling: 100 })
   } catch (error) {
     const body = (await page.locator('body').innerText().catch(() => '')).slice(0, 1200)
-    throw new Error(`Controls tour did not reach ${step}. Body: ${body}\nBrowser errors: ${browserErrors.join('\n') || 'none'}\n${error.message}`)
+    throw new Error(`Controls tour did not reach ${step}. Body: ${body}\nBrowser errors: ${browserErrors.join('\n') || 'none'}\n${error.message}`, { cause: error })
   }
 }
 

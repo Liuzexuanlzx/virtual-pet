@@ -10,7 +10,7 @@ let cachedZones: string[] = EMPTY_ZONES
 
 function readStoredZones(): string[] {
   if (typeof window === 'undefined') return EMPTY_ZONES
-  let raw = ''
+  let raw: string
   try {
     raw = profileStorage().getItem(STORAGE_KEY) ?? ''
   } catch {

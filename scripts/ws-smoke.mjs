@@ -69,7 +69,7 @@ try {
     a: { sessions: stateA.remoteSessions, local: stateA.players.find(player => player.local), all: stateA.players.map(player => player.id) },
     b: { sessions: stateB.remoteSessions, local: stateB.players.find(player => player.local), all: stateB.players.map(player => player.id) },
     health: { clients: health.clients, players: health.players, telemetry: health.telemetry },
-  })}`)
+  })}`, { cause: error })
 }
 await pageA.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
 await pageA.getByRole('button', { name: 'World', exact: true }).click()

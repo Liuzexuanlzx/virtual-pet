@@ -231,7 +231,7 @@ export function useWorldPresence(
     const connect = async () => {
       if (stopped || !url) return
       setTransport(reconnectAttempt > 0 ? 'reconnecting' : 'connecting')
-      let ticket: { ticket: string; sessionId: string } | null = null
+      let ticket: { ticket: string; sessionId: string } | null
       try {
         ticket = await connectionRef.current.ticketProvider?.() || null
       } catch {
