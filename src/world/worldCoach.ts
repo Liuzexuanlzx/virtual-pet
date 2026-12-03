@@ -33,7 +33,7 @@ function normalizeState(value: unknown): WorldCoachState {
 
 function readWorldCoachState(): WorldCoachState {
   if (typeof window === 'undefined') return EMPTY_STATE
-  let raw = ''
+  let raw: string
   try {
     raw = localStorage.getItem(WORLD_COACH_KEY) ?? ''
   } catch {

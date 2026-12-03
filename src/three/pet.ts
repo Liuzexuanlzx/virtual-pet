@@ -754,7 +754,7 @@ export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig
   }
 
   // ——— tail ———
-  let tail: THREE.Group | null = null
+  let tail: THREE.Group
   if (custom.species === 'Fox') {
     // big fluffy tail curling up at the side, dark tip
     tail = new THREE.Group()

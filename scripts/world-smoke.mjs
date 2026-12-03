@@ -56,7 +56,7 @@ async function enter(page, name) {
     await nameInput.waitFor({ state: 'visible', timeout: testTimeout(30000) })
   } catch (error) {
     await page.screenshot({ path: path.join(outputDir, `entry-timeout-${name}.png`), timeout: testTimeout(10000) }).catch(() => undefined)
-    throw new Error(`Entry screen timeout for ${name}: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 500)}: ${error.message}`)
+    throw new Error(`Entry screen timeout for ${name}: ${(await page.locator('body').innerText().catch(() => '')).slice(0, 500)}: ${error.message}`, { cause: error })
   }
   await nameInput.fill(name)
   await page.getByRole('button', { name: /Enter the meadow/i }).click({ timeout: testTimeout(20000), noWaitAfter: true })

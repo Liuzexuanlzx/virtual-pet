@@ -55,7 +55,7 @@ export function normalizeMeadowTrailState(raw: unknown): MeadowTrailState {
 
 export function readMeadowTrailState(): MeadowTrailState {
   if (typeof window === 'undefined') return DEFAULT_TRAIL
-  let raw = ''
+  let raw: string
   try {
     raw = profileStorage().getItem(WORLD_MEADOW_TRAIL_KEY) ?? ''
   } catch {

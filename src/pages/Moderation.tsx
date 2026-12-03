@@ -43,6 +43,7 @@ export default function Moderation() {
   const [busy, setBusy] = useState('')
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [durations, setDurations] = useState<Record<string, number>>({})
+  const [now, setNow] = useState(() => Date.now())
 
   const load = useCallback(async () => {
     if (!user?.moderator) {
@@ -67,6 +68,11 @@ export default function Moderation() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const runAction = async (report: SafetyReport, action: 'resolve' | 'dismiss' | 'reopen' | 'mute' | 'kick' | 'ban') => {
     const key = `${report.id}:${action}`
@@ -227,7 +233,7 @@ export default function Moderation() {
         ) : (
           <ul className="mt-4 grid gap-2 md:grid-cols-2" aria-label="Moderation sanctions">
             {sanctions.map(sanction => {
-              const active = !sanction.revokedAt && (!sanction.expiresAt || sanction.expiresAt > Date.now())
+              const active = !sanction.revokedAt && (!sanction.expiresAt || sanction.expiresAt > now)
               return (
                 <li key={sanction.id} className="rounded-2xl border border-border bg-white/60 px-4 py-3">
                   <div className="flex items-start justify-between gap-2">
