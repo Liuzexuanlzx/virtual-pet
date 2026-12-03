@@ -4,7 +4,9 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { darken, hexToHsl, hslToHex, lighten, resolvePart } from '../lib/color'
 import { getSurfaceNormalTexture } from './surfaceDetail'
 import { petMotionFor } from './petMotion'
-import type { AccessoryPos, PartColor, PartId, PetCustom, Species } from '../types/pet'
+import { buildMochiPetModel, isMochiSpecies } from './mochiPets'
+import { buildRichAccessoryRig } from './accessories'
+import { CUSTOMIZE_SPECIES, type AccessoryPos, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
 export type PetGesture = 'head' | 'body' | 'tail' | 'hold' | 'relax'
@@ -121,56 +123,8 @@ const ACCENT: Partial<Record<Species, {
   Rabbit: { eyeL: '#2b2b30', eyeR: '#2b2b30', eyeStyle: 'round', innerEar: null, darkTip: null, mouth: '#5a4c46', fringe: null, fringeColor: null, fluff: false, freckles: false, cheekStripes: false, whiskers: false, stitches: false, brows: null },
 }
 
-const ACCESSORY_COLORS: Record<string, string> = {
-  'Knit hat': '#57575e', Bow: '#c96f4a', 'Round glasses': '#2e2e33', 'Soft scarf': '#7d9168', 'Star clip': '#d9a94a', 'Red scarf': '#d4604e',
-}
-
 function buildAccessoryRig(type: PetCustom['accessory'], a: THREE.Group, add: AddFn, color?: string) {
-  const col = color ?? ACCESSORY_COLORS[type] ?? '#c96f4a'
-  if (type === 'Knit hat') {
-    const hatMat = mat(col, 0.95)
-    const brimMat = mat(darken(col, 16), 0.95)
-    add(new THREE.TorusGeometry(0.36, 0.075, 18, 48), brimMat, a, [0, 0, 0])
-    const dome = add(new THREE.SphereGeometry(0.36, 40, 28, 0, Math.PI * 2, 0, Math.PI * 0.52), hatMat, a, [0, 0, -0.02], [1, 1, 0.9])
-    dome.rotation.x = Math.PI / 2
-    add(new THREE.SphereGeometry(0.1, 24, 18), mat('#ece9e4', 1), a, [0, 0, 0.36])
-  } else if (type === 'Bow') {
-    const bowMat = mat(col, 0.8)
-    add(new THREE.SphereGeometry(0.075, 20, 14), bowMat, a, [0, 0.02, 0.05], [1, 0.85, 0.7])
-    const l = add(new THREE.SphereGeometry(0.13, 24, 16), bowMat, a, [-0.16, 0.05, 0], [1.2, 0.62, 0.42])
-    l.rotation.z = 0.42
-    const r = add(new THREE.SphereGeometry(0.13, 24, 16), bowMat, a, [0.16, 0.05, 0], [1.2, 0.62, 0.42])
-    r.rotation.z = -0.42
-    const t1 = add(new THREE.ConeGeometry(0.045, 0.12, 12), bowMat, a, [-0.05, -0.1, 0], [1, 1, 0.6])
-    t1.rotation.z = 2.9
-    const t2 = add(new THREE.ConeGeometry(0.045, 0.12, 12), bowMat, a, [0.05, -0.1, 0], [1, 1, 0.6])
-    t2.rotation.z = -2.9
-  } else if (type === 'Round glasses') {
-    const gMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.6 })
-    add(new THREE.TorusGeometry(0.14, 0.02, 12, 40), gMat, a, [-0.17, 0, 0.03])
-    add(new THREE.TorusGeometry(0.14, 0.02, 12, 40), gMat, a, [0.17, 0, 0.03])
-    add(new THREE.CylinderGeometry(0.018, 0.018, 0.09, 8), gMat, a, [0, 0.01, 0.03], [1, 1, 1], [0, 0, Math.PI / 2])
-  } else if (type === 'Soft scarf' || type === 'Red scarf') {
-    // a wrap band around the neck with two hanging ends
-    const scarfMat = mat(col, 0.95)
-    const band = add(new THREE.TorusGeometry(0.2, 0.075, 14, 40), scarfMat, a, [0, 0, -0.05], [1, 1, 1], [Math.PI / 2 - 0.1, 0, 0])
-    band.castShadow = true
-    const s1 = add(new THREE.CapsuleGeometry(0.06, 0.22, 8, 14), scarfMat, a, [-0.08, -0.18, 0.1], [1, 1, 0.8])
-    s1.rotation.z = 0.4
-    const s2 = add(new THREE.CapsuleGeometry(0.055, 0.16, 8, 14), scarfMat, a, [0.09, -0.15, 0.1], [1, 1, 0.8])
-    s2.rotation.z = -0.3
-  } else if (type === 'Star clip') {
-    const shape = new THREE.Shape()
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? 0.13 : 0.055
-      const ang = (i / 10) * Math.PI * 2 - Math.PI / 2
-      const x = Math.cos(ang) * r, y = Math.sin(ang) * r
-      if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y)
-    }
-    shape.closePath()
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.045, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2 })
-    add(geo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.35 }), a, [0, 0, 0])
-  }
+  buildRichAccessoryRig(type, a, add, color)
 }
 
 /** chubby blob approximation for accessory placement (sitting cat, ~1.12 tall) */
@@ -472,6 +426,45 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec, options: PetRigOptions): 
 }
 
 export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig {
+  if (isMochiSpecies(custom.species)) {
+    const root = new THREE.Group()
+    root.scale.setScalar(custom.size ?? 1)
+    const inner = new THREE.Group()
+    root.add(inner)
+    const built = buildMochiPetModel(custom.species, custom, Boolean(options.forWorld))
+    inner.add(built.sculptRoot)
+    const accessoryAnchor = new THREE.Group()
+    root.add(accessoryAnchor)
+    buildAccessoryRig(custom.accessory, accessoryAnchor, addMesh, custom.accessoryColor)
+    const rig: Rig = {
+      root,
+      body: inner,
+      head: new THREE.Group(),
+      eyes: built.eyes,
+      tail: built.tailPivot,
+      ears: built.ears,
+      accessoryAnchor,
+      accessoryType: custom.accessory,
+      species: custom.species,
+      closedMouth: built.closedMouth,
+      chubby: true,
+      frame: built.frame,
+      defaultRotationY: 0.12,
+    }
+    root.userData.onTick = (t: number, calm: number, anim: RigAnim) => {
+      for (const u of built.furUniforms) {
+        u.uTime.value = t
+        u.uSwayLocal.value.set(-anim.pointer.x * 0.015 * calm, -0.008 * calm, -Math.sin(t * 1.4) * 0.006 * calm)
+      }
+      built.ears.forEach((ear, idx) => {
+        const baseZ = (ear.userData.baseRotZ as number | undefined) ?? ear.rotation.z
+        const sign = idx === 0 ? -1 : 1
+        ear.rotation.z = baseZ + sign * Math.sin(t * 2.4 + idx * 0.6) * 0.045 * calm
+      })
+    }
+    root.rotation.y = rig.defaultRotationY!
+    return rig
+  }
   const glb = GLB_SPECIES[custom.species]
   if (glb) return buildGlbRig(custom, glb, options)
   const A = ACCENT[custom.species]!
@@ -847,6 +840,7 @@ export function tickRig(rig: Rig, anim: RigAnim, t: number, dt: number, mood: Mo
 
   const lean = anim.pointer.x * 0.05
   rig.root.rotation.z += (lean * -1 - rig.root.rotation.z) * 0.05
+  ;(rig.root.userData.onTick as ((time: number, c: number, a: RigAnim) => void) | undefined)?.(t, calm, anim)
 }
 
 export function tickWorldPetRig(
@@ -1206,4 +1200,4 @@ export class PetScene {
   }
 }
 
-export const SPECIES_LIST: Species[] = ['Fox', 'Bear', 'Rabbit', 'Chubby', 'Calico', 'Bunny', 'Boo', 'Wisp', 'Axolotl', 'Bitsy']
+export const SPECIES_LIST: Species[] = CUSTOMIZE_SPECIES

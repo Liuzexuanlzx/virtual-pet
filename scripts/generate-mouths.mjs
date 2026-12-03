@@ -26,13 +26,24 @@ const { buildPetRig, GLB_SPECIES } = await import(`${pathToFileURL(path.resolve(
 await MeshoptDecoder.ready
 const gltfLoader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
-const colors = { Fox: '#ebab63', Bear: '#b08872', Rabbit: '#e6e2dc', Chubby: '#f5f2ec', Calico: '#ffffff', Boo: '#eceae6', Wisp: '#d2e7ce', Bunny: '#fdf1da', Axolotl: '#ff9ed4', Bitsy: '#e8e4de' }
+const colors = {
+  Fox: '#ebab63', Bear: '#b08872', Rabbit: '#e6e2dc', Chubby: '#f5f2ec', Calico: '#ffffff',
+  Boo: '#eceae6', Wisp: '#d2e7ce', Bunny: '#fdf1da', Axolotl: '#ff9ed4', Bitsy: '#e8e4de',
+  MochiOrange: '#ffffff', MochiCalico: '#ffffff', MochiCocoa: '#ffffff',
+  MochiCheeseMouse: '#ffffff', MochiSilverMouse: '#ffffff', MochiBerryMouse: '#ffffff',
+  MochiSamoyed: '#ffffff', MochiCorgi: '#ffffff', MochiCocoaPup: '#ffffff',
+  MochiLopBunny: '#ffffff', MochiSnowBunny: '#ffffff', MochiCreamBunny: '#ffffff',
+}
 // In normalized model coordinates; each face has its own proportions and direction.
 const faces = {
   Fox: [0.80, 0.09, 0.085, 0], Bear: [0.80, 0.085, 0.08, 0], Rabbit: [0.79, 0.065, 0.075, 0],
   Chubby: [0.65, 0.10, 0.075, 0], Calico: [0.63, 0.14, 0.085, 0],
   Boo: [0.65, 0.09, 0.13, 0], Wisp: [0.60, 0.075, 0.085, -Math.PI / 2],
   Bunny: [0.85, 0.065, 0.075, 0], Axolotl: [0.38, 0.12, 0.07, 0], Bitsy: [0.14, 0.065, 0.045, 0],
+  MochiOrange: [0.22, 0.065, 0.065, 0], MochiCalico: [0.22, 0.065, 0.065, 0], MochiCocoa: [0.22, 0.065, 0.065, 0],
+  MochiCheeseMouse: [0.22, 0.065, 0.065, 0], MochiSilverMouse: [0.22, 0.065, 0.065, 0], MochiBerryMouse: [0.22, 0.065, 0.065, 0],
+  MochiSamoyed: [0.22, 0.065, 0.065, 0], MochiCorgi: [0.22, 0.065, 0.065, 0], MochiCocoaPup: [0.22, 0.065, 0.065, 0],
+  MochiLopBunny: [0.22, 0.065, 0.065, 0], MochiSnowBunny: [0.22, 0.065, 0.065, 0], MochiCreamBunny: [0.22, 0.065, 0.065, 0],
 }
 await fs.mkdir('public/models/open-mouth', { recursive: true })
 for (const [species, color] of Object.entries(colors)) {
@@ -67,11 +78,11 @@ for (const [species, color] of Object.entries(colors)) {
   mouth.name = 'FeedingMouth'
   mouth.position.copy(point).addScaledVector(direction, 0.012)
   mouth.rotation.y = angle
-  const cavity = new T.Mesh(new T.SphereGeometry(1, 40, 24), new T.MeshStandardMaterial({color: '#321721', roughness: 0.85}))
+  const cavity = new T.Mesh(new T.SphereGeometry(1, 20, 14), new T.MeshStandardMaterial({color: '#321721', roughness: 0.85}))
   cavity.name = 'MouthCavity'
   cavity.scale.set(rx, ry, 0.024)
   mouth.add(cavity)
-  const tongue = new T.Mesh(new T.SphereGeometry(1, 32, 20), new T.MeshStandardMaterial({color: '#ed8595', roughness: 0.7}))
+  const tongue = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshStandardMaterial({color: '#ed8595', roughness: 0.7}))
   tongue.name = 'Tongue'
   tongue.position.set(0, -ry * 0.42, 0.022)
   tongue.scale.set(rx * 0.64, ry * 0.34, 0.009)

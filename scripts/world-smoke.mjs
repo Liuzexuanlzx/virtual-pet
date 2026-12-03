@@ -672,7 +672,7 @@ const petLinkAudit = await pageA.evaluate(async speciesList => {
   }
   scene.setPetCustom(original)
   return results
-}, ['Fox', 'Bear', 'Rabbit', 'Chubby', 'Calico', 'Bunny', 'Boo', 'Wisp', 'Axolotl', 'Bitsy'])
+}, ['Fox', 'Bear', 'Rabbit', 'Chubby', 'Calico', 'Bunny', 'Boo', 'Wisp', 'Axolotl', 'Bitsy', 'MochiOrange', 'MochiCalico', 'MochiCocoa', 'MochiCheeseMouse', 'MochiSilverMouse', 'MochiBerryMouse', 'MochiSamoyed', 'MochiCorgi', 'MochiCocoaPup', 'MochiLopBunny', 'MochiSnowBunny', 'MochiCreamBunny'])
 const failedPetLinks = petLinkAudit.filter(result => !result.matched || result.visualSpecies !== result.species)
 if (failedPetLinks.length) throw new Error(`Home-to-World pet identity failed: ${JSON.stringify(failedPetLinks)}`)
 const motionStyles = [...new Set(petLinkAudit.map(result => result.motionStyle))]

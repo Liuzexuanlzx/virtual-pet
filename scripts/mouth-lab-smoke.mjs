@@ -18,7 +18,7 @@ try {
   await page.getByTestId('model-lab').waitFor({ state: 'visible', timeout: testTimeout(20000) })
 
   const speciesButtons = page.locator('[data-testid^="mouth-species-"]')
-  if (await speciesButtons.count() !== 10) throw new Error(`Expected ten mouth asset selectors, got ${await speciesButtons.count()}.`)
+  if (await speciesButtons.count() !== 22) throw new Error(`Expected twenty-two mouth asset selectors, got ${await speciesButtons.count()}.`)
   await page.waitForFunction(() => document.querySelector('[data-testid="mouth-preview"]')?.getAttribute('data-status') === 'ready', null, { timeout: testTimeout(30000) })
 
   const canvasCount = await page.locator('canvas').count()

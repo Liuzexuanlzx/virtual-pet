@@ -17,9 +17,9 @@ try {
   await page.evaluate(() => localStorage.clear())
   await page.reload({ waitUntil: 'networkidle' })
 
-  await page.getByRole('button', { name: /Fox/ }).first().click()
+  await page.getByRole('button', { name: /Cheese Mouse/ }).first().click()
   await page.getByRole('button', { name: 'Clay', exact: true }).click()
-  await page.getByRole('button', { name: 'Head', exact: true }).click()
+  await page.getByRole('button', { name: 'Ears', exact: true }).click()
   await page.getByRole('button', { name: 'Top → bottom', exact: true }).click()
   await page.getByRole('button', { name: /^Bottom/ }).click()
   await page.getByLabel('Color hex value').fill('#a8c77b')
@@ -36,7 +36,7 @@ try {
   const nameFocused = await nameInput.evaluate(element => document.activeElement === element)
   if (!nameFocused) throw new Error('Companion name did not receive focus after validation failed.')
 
-  await nameInput.fill('QA Fox')
+  await nameInput.fill('QA Mouse')
   await page.getByLabel('Energy').evaluate(element => {
     element.value = '82'
     element.dispatchEvent(new Event('input', { bubbles: true }))
@@ -46,8 +46,8 @@ try {
   await page.getByText(/Saved profile/).waitFor({ state: 'visible' })
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').custom)
-  if (saved.name !== 'QA Fox' || saved.species !== 'Fox' || saved.accessory !== 'Knit hat') throw new Error(`Customize save lost identity fields: ${JSON.stringify(saved)}`)
-  if (saved.parts?.head?.mode !== 'vertical' || saved.parts?.head?.c2 !== '#a8c77b') throw new Error(`Per-part gradient was not saved: ${JSON.stringify(saved.parts?.head)}`)
+  if (saved.name !== 'QA Mouse' || saved.species !== 'MochiCheeseMouse' || saved.accessory !== 'Knit hat') throw new Error(`Customize save lost identity fields: ${JSON.stringify(saved)}`)
+  if (saved.parts?.ears?.mode !== 'vertical' || saved.parts?.ears?.c2 !== '#a8c77b') throw new Error(`Per-part gradient was not saved: ${JSON.stringify(saved.parts?.ears)}`)
 
   await nameInput.fill('Unsaved Fox')
   await page.getByRole('button', { name: /Cancel/i }).click()
@@ -59,7 +59,7 @@ try {
   await page.getByRole('button', { name: /Save companion/i }).click()
   await page.getByRole('button', { name: /Undo last saved look/i }).click()
   const undoneName = await page.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').custom?.name)
-  if (undoneName !== 'QA Fox') throw new Error(`Undo last saved look failed: ${undoneName}`)
+  if (undoneName !== 'QA Mouse') throw new Error(`Undo last saved look failed: ${undoneName}`)
 
   await page.evaluate(() => {
     const state = JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}')
@@ -102,7 +102,7 @@ try {
   if (!(await retentionCard.getByTestId('retention-keepsakes').getByText('First hello').isVisible())) throw new Error('First-week keepsake reward is missing.')
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
-  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.head.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, blockedPlayersManaged: true, retentionCard: true, preferences }, null, 2))
+  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.ears.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, blockedPlayersManaged: true, retentionCard: true, preferences }, null, 2))
 } finally {
   await browser.close()
 }

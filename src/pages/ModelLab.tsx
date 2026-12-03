@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { usePet } from '../lib/store'
 import { createGLTFLoader } from '../three/gltfLoader'
-import { SPECIES_DEFAULT_COLOR, type Species } from '../types/pet'
+import { SPECIES_DEFAULT_COLOR, speciesLabel, type Species } from '../types/pet'
 
 const SPECIES = Object.keys(SPECIES_DEFAULT_COLOR) as Species[]
 const MOUTH_ROTATION_Y: Record<Species, number> = {
@@ -19,6 +19,18 @@ const MOUTH_ROTATION_Y: Record<Species, number> = {
   Bunny: 0.12,
   Axolotl: 0.12,
   Bitsy: 0.12,
+  MochiOrange: 0.12,
+  MochiCalico: 0.12,
+  MochiCocoa: 0.12,
+  MochiCheeseMouse: 0.12,
+  MochiSilverMouse: 0.12,
+  MochiBerryMouse: 0.12,
+  MochiSamoyed: 0.12,
+  MochiCorgi: 0.12,
+  MochiCocoaPup: 0.12,
+  MochiLopBunny: 0.12,
+  MochiSnowBunny: 0.12,
+  MochiCreamBunny: 0.12,
 }
 
 const ASSET_AREAS = [
@@ -96,7 +108,7 @@ export default function ModelLab() {
                 onClick={() => setSpecies(item)}
               >
                 <span className="h-3 w-3 shrink-0 rounded-full border border-black/10" style={{ background: SPECIES_DEFAULT_COLOR[item] }} />
-                {item}
+                {speciesLabel(item)}
               </button>
             ))}
           </div>

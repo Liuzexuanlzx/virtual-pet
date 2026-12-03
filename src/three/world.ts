@@ -27,6 +27,7 @@ import {
   type WorldSnapshot,
   type WorldViewMode,
 } from '../world/worldData'
+import type { InteractiveZoneId } from '../world/zoneInteractions'
 import { buildPetRig, createRigAnim, disposeRig, tickWorldPetRig, type Rig, type RigAnim } from './pet'
 import {
   buildWorldEnvironment,
@@ -47,6 +48,7 @@ import { AnimatedWorldRig, loadAnimatedPlayer, type PetMicroAction } from './wor
 import { wellbeingForCustom } from '../world/petWellbeing'
 import { FirstPersonView } from './firstPersonView'
 import { auditSurfaceMaterials } from './surfaceDetail'
+import { swapStaticShellWithBakedGlb } from './bakedScenes'
 import { CollisionGrid } from './collision'
 import { NavigationGrid } from './navigation'
 import { petMotionFor, PET_ACTION_LIBRARY } from './petMotion'
@@ -495,6 +497,20 @@ export class WorldScene {
   private localMoving = false
   private localRunning = false
   private localStrafe = 0
+  private zonePropOpen: Record<InteractiveZoneId, boolean> = {
+    'spring-art-studio': false,
+    'jacaranda-station': false,
+    'autumn-maple-island': true,
+    'winter-hot-spring': false,
+    'sakura-waterside-room': false,
+  }
+  private zonePropProgress: Record<InteractiveZoneId, number> = {
+    'spring-art-studio': 0,
+    'jacaranda-station': 0,
+    'autumn-maple-island': 1,
+    'winter-hot-spring': 0,
+    'sakura-waterside-room': 0,
+  }
   private walkBobPhase = 0
   private pointerId: number | null = null
   private pointerMoved = 0
@@ -521,20 +537,28 @@ export class WorldScene {
   private smoothedFps = 60
   private frameTimeMs = 16.7
   private lastResolutionChange = 0
-  private lightFrustum = new THREE.Frustum()
-  private lightProjection = new THREE.Matrix4()
+  private lastLightAnchor = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, Number.POSITIVE_INFINITY)
   private staticPointLights: Array<{ light: THREE.PointLight; bounds: THREE.Sphere }> = []
+  private readonly camRight = new THREE.Vector3()
+  private readonly camForward = new THREE.Vector3()
+  private readonly camEye = new THREE.Vector3()
+  private readonly camTarget = new THREE.Vector3()
+  private readonly camDesired = new THREE.Vector3()
+  private readonly camOffset = new THREE.Vector3()
   private shadowMapSize = 1024
   private lastShadowRefresh = 0
+  private lastShadowAnchor = new THREE.Vector3(Number.POSITIVE_INFINITY, 0, Number.POSITIVE_INFINITY)
+  private shadowRefreshDirty = true
   private viewWidth = 1
   private viewHeight = 1
   private windStrength = 0.45
   private currentWeather: WeatherMode = 'day'
   private environmentProbe: THREE.WebGLCubeRenderTarget | null = null
   private environmentProbeCamera: THREE.CubeCamera | null = null
-  private environmentProbeDirty = false
+  private environmentProbeDirty = true
   private environmentProbeBakes = 0
-  private lastEnvironmentProbeBake = 0
+  private lastEnvironmentProbeBake = -5000
+  private frameCounter = 0
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
@@ -588,6 +612,7 @@ export class WorldScene {
     if (this.qualityMode === 'performance' || this.mobileDevice) this.environment.sun.shadow.mapSize.set(512, 512)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
     this.navigationGrid = new NavigationGrid(this.environment.colliders, this.environment.surfaces)
+    this.loadBakedZoneScenes()
     this.loadExternalProps()
 
     this.composer = new EffectComposer(this.renderer)
@@ -599,8 +624,8 @@ export class WorldScene {
     this.sharpenPass = new ShaderPass(CrispShader)
     this.sharpenPass.uniforms.amount.value = this.reduced ? 0.1 : 0.24
     this.composer.addPass(this.sharpenPass)
-    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
-    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
+    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode === 'detail'
+    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode === 'detail'
 
     this.selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(0.58, 0.74, 40),
@@ -626,9 +651,46 @@ export class WorldScene {
     this.createBots()
     this.bindEvents()
     this.setWeather('day')
-    this.bakeEnvironmentProbe()
+    this.updatePointLights(true)
+    this.environmentProbeDirty = true
     Object.defineProperty(window, '__virtualPetWorldScene', { value: this, configurable: true })
     this.loop()
+  }
+
+  private prewarmTextures(root: THREE.Object3D) {
+    const seen = new Set<THREE.Texture>()
+    root.traverse(object => {
+      if (!(object instanceof THREE.Mesh)) return
+      const materials = Array.isArray(object.material) ? object.material : [object.material]
+      for (const mat of materials) {
+        if (!mat) continue
+        const std = mat as THREE.MeshStandardMaterial
+        for (const tex of [std.map, std.normalMap, std.roughnessMap, std.bumpMap, std.emissiveMap, std.aoMap]) {
+          if (tex && !seen.has(tex)) {
+            seen.add(tex)
+            this.renderer.initTexture(tex)
+          }
+        }
+      }
+    })
+  }
+
+  private prewarmShaders(target: THREE.Object3D) {
+    if (navigator.webdriver) return
+    void this.renderer.compileAsync(target, this.camera).catch(() => undefined)
+  }
+
+  private loadBakedZoneScenes() {
+    for (const [zoneId, chunk] of Object.entries(this.environment.zoneChunks)) {
+      void swapStaticShellWithBakedGlb(
+        chunk.staticShell,
+        `/baked-scenes/world/${zoneId}.glb`,
+        this.environment.surfaceTextures,
+        () => this.disposed,
+      ).then(swapped => {
+        if (swapped && !this.disposed) this.prewarmShaders(chunk.group)
+      })
+    }
   }
 
   private createLocalPlayer() {
@@ -682,6 +744,12 @@ export class WorldScene {
         }
       }
       this.updateHeroTreeLodLighting()
+      if (!navigator.webdriver) {
+        for (const template of Object.values(templates)) {
+          if (template instanceof THREE.Object3D) this.prewarmTextures(template)
+        }
+        this.prewarmShaders(this.environment.root)
+      }
       this.externalPropsStatus = 'loaded'
     }).catch(error => {
       this.externalPropsStatus = 'failed'
@@ -1240,7 +1308,7 @@ export class WorldScene {
   setReduced(reduced: boolean) {
     this.reduced = reduced
     this.bloom.strength = reduced ? 0.05 : 0.16
-    this.bloom.enabled = !reduced && !this.qualityReduced && this.qualityMode !== 'performance'
+    this.bloom.enabled = !reduced && !this.qualityReduced && this.qualityMode === 'detail'
   }
 
   private applyViewMode() {
@@ -1642,6 +1710,14 @@ export class WorldScene {
     }
   }
 
+  private renderFrame() {
+    if (this.bloom.enabled || this.sharpenPass.enabled) {
+      this.composer.render()
+    } else {
+      this.renderer.render(this.scene, this.camera)
+    }
+  }
+
   capture(width = this.viewWidth, height = this.viewHeight) {
     const renderWidth = Math.max(1, Math.round(width))
     const renderHeight = Math.max(1, Math.round(height))
@@ -1651,8 +1727,8 @@ export class WorldScene {
     this.composer.setSize(renderWidth, renderHeight)
     this.camera.aspect = renderWidth / renderHeight
     this.camera.updateProjectionMatrix()
-    this.updatePointLights()
-    this.composer.render()
+    this.updatePointLights(true)
+    this.renderFrame()
     const image = this.canvas.toDataURL('image/png')
     const pixelRatio = this.qualityCeiling * this.resolutionScale
     this.renderer.setPixelRatio(pixelRatio)
@@ -1661,8 +1737,8 @@ export class WorldScene {
     this.composer.setSize(this.viewWidth, this.viewHeight)
     this.camera.aspect = this.viewWidth / this.viewHeight
     this.camera.updateProjectionMatrix()
-    this.updatePointLights()
-    this.composer.render()
+    this.updatePointLights(true)
+    this.renderFrame()
     return image
   }
 
@@ -1768,6 +1844,7 @@ export class WorldScene {
   setWeather(weather: WeatherMode) {
     if (weather !== this.currentWeather) this.environmentProbeDirty = true
     this.currentWeather = weather
+    this.shadowRefreshDirty = true
     this.renderer.shadowMap.needsUpdate = true
     const daytime = weather === 'day' || weather === 'sunset'
     const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
@@ -1871,6 +1948,9 @@ export class WorldScene {
       pet.action = 'idle'
       pet.busyUntil = 0
     }
+    this.shadowRefreshDirty = true
+    this.updateZoneChunkVisibility()
+    this.updatePointLights(true)
   }
 
   recallPet() {
@@ -2030,6 +2110,48 @@ export class WorldScene {
     if (this.selectedId === target.id) this.setSelected(target.id)
   }
 
+  setZonePropOpen(zoneId: InteractiveZoneId, open?: boolean) {
+    const next = open ?? !this.zonePropOpen[zoneId]
+    this.zonePropOpen[zoneId] = next
+    const player = this.players.get(this.localPlayerId)
+    if (player) {
+      player.action = 'point'
+      player.actionUntil = Date.now() + 900
+      const sparklePos = player.group.position.clone().add(new THREE.Vector3(0, 1.1, 0))
+      this.spawnSparkles(sparklePos, next ? '#f5cf7a' : '#b7d4c8', 6)
+    }
+    if (this.reduced) this.zonePropProgress[zoneId] = next ? 1 : 0
+    return next
+  }
+
+  triggerZoneBurst(zoneId: InteractiveZoneId) {
+    const player = this.players.get(this.localPlayerId)
+    const pet = this.pets.get(this.localPetId)
+    const now = Date.now()
+    if (player) {
+      player.action = 'throw'
+      player.actionUntil = now + 1050
+    }
+    if (pet && !pet.wellbeing.sleeping) {
+      pet.action = 'cheer'
+      pet.busyUntil = now + 2200
+      pet.mood = 'excited'
+    }
+    this.spawnWindGust(26, zoneId)
+    if (player) {
+      const origin = player.group.position.clone().add(new THREE.Vector3(0, 1.1, 0))
+      const color = zoneId === 'jacaranda-station'
+        ? '#b49be8'
+        : zoneId === 'autumn-maple-island'
+          ? '#e87842'
+          : zoneId === 'winter-hot-spring'
+            ? '#dceeff'
+            : '#f3aec4'
+      this.spawnSparkles(origin, color, 10)
+      this.spawnHearts(origin, 3)
+    }
+  }
+
   triggerEmote(action: EmoteAction) {
     const player = this.players.get(this.localPlayerId)
     const pet = this.pets.get(this.localPetId)
@@ -2126,18 +2248,20 @@ export class WorldScene {
     }
   }
 
-  private spawnWindGust(count = 18) {
+  private spawnWindGust(count = 18, zoneOverride?: string) {
     const origin = this.players.get(this.localPlayerId)?.group.position ?? this.camera.position
-    const currentZoneId = zoneAt(plain(origin)).id
+    const currentZoneId = zoneOverride ?? zoneAt(plain(origin)).id
     const palette = currentZoneId === 'spring-art-studio'
       ? ['#f7b7c8', '#ee91aa', '#ffd9e2', '#d97d98', '#f4c4b4']
-      : currentZoneId === 'autumn-maple-island'
-        ? ['#9b1c14', '#c9361d', '#e45a22', '#f08a32', '#7c120f']
-        : currentZoneId === 'winter-hot-spring'
-          ? ['#f7fbff', '#dce9f7', '#c9dced', '#ffffff', '#b9cfe4']
-          : currentZoneId === 'sakura-waterside-room'
-            ? ['#fff1f5', '#f7bdd0', '#ee9bb7', '#ffe0e8', '#f4c7d4']
-            : ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
+      : currentZoneId === 'jacaranda-station'
+        ? ['#9f8be6', '#b7a4f0', '#7e6bc2', '#dfd2ff', '#c9b4f5']
+        : currentZoneId === 'autumn-maple-island'
+          ? ['#9b1c14', '#c9361d', '#e45a22', '#f08a32', '#7c120f']
+          : currentZoneId === 'winter-hot-spring'
+            ? ['#f7fbff', '#dce9f7', '#c9dced', '#ffffff', '#b9cfe4']
+            : currentZoneId === 'sakura-waterside-room'
+              ? ['#fff1f5', '#f7bdd0', '#ee9bb7', '#ffe0e8', '#f4c7d4']
+              : ['#7f9f5f', '#a4b765', '#c0a45f', '#77925a', '#b7835f']
     const available = Math.max(0, 42 - this.windLeaves.length)
     const spawnCount = Math.min(count, available)
     for (let index = 0; index < spawnCount; index++) {
@@ -3575,6 +3699,42 @@ export class WorldScene {
     this.effects = this.effects.filter(effect => effect.life <= effect.ttl)
   }
 
+  private updateInteractiveProps(dt: number) {
+    const props = this.environment.interactiveProps
+    const speed = this.reduced ? 1 : 1 - Math.pow(0.002, dt)
+    for (const key of Object.keys(this.zonePropOpen) as InteractiveZoneId[]) {
+      const target = this.zonePropOpen[key] ? 1 : 0
+      this.zonePropProgress[key] += (target - this.zonePropProgress[key]) * speed
+      if (Math.abs(target - this.zonePropProgress[key]) < 0.002) this.zonePropProgress[key] = target
+    }
+    const springP = this.zonePropProgress['spring-art-studio']
+    if (props.springDoorPivot) props.springDoorPivot.rotation.y = -Math.PI * 0.48 * springP
+
+    const jacP = this.zonePropProgress['jacaranda-station']
+    if (props.jacarandaTramDoors.length >= 2) {
+      props.jacarandaTramDoors[0].position.x = 58.5 + 0.68 * jacP
+      props.jacarandaTramDoors[1].position.x = 69.5 - 0.68 * jacP
+    }
+
+    const autP = this.zonePropProgress['autumn-maple-island']
+    if (props.autumnLanternGlow) props.autumnLanternGlow.emissiveIntensity = 0.22 + autP * 1.25
+    for (const light of props.autumnLanternLights) light.intensity = 0.22 + autP * 1.45
+
+    const winP = this.zonePropProgress['winter-hot-spring']
+    if (props.winterShojiDoors.length >= 2) {
+      props.winterShojiDoors[0].position.x = -0.68 * winP
+      props.winterShojiDoors[1].position.x = 0.68 * winP
+    }
+    if (props.winterGlowMaterial) props.winterGlowMaterial.emissiveIntensity = 0.58 + winP * 0.8
+
+    const sakP = this.zonePropProgress['sakura-waterside-room']
+    if (props.sakuraShojiDoors.length >= 2) {
+      props.sakuraShojiDoors[0].position.x = -0.82 * sakP
+      props.sakuraShojiDoors[1].position.x = 0.82 * sakP
+    }
+    if (props.sakuraGlowMaterial) props.sakuraGlowMaterial.emissiveIntensity = 0.42 + sakP * 0.92
+  }
+
   private updateEnvironment(dt: number) {
     const now = performance.now()
     if (now >= this.nextWindGustAt) {
@@ -3583,16 +3743,19 @@ export class WorldScene {
     }
     const localPlayer = this.players.get(this.localPlayerId)
     if (localPlayer) {
-      this.environment.sun.position.set(
-        localPlayer.group.position.x - 26,
-        34,
-        localPlayer.group.position.z + 21,
-      )
-      this.environment.sun.target.position.set(localPlayer.group.position.x, 0, localPlayer.group.position.z)
-      this.environment.sun.target.updateMatrixWorld()
-      if (now - this.lastShadowRefresh >= 320) {
+      const movedFar = localPlayer.group.position.distanceTo(this.lastShadowAnchor) > 2.5
+      if (this.shadowRefreshDirty || (movedFar && now - this.lastShadowRefresh >= 750)) {
+        this.lastShadowAnchor.copy(localPlayer.group.position)
+        this.environment.sun.position.set(
+          localPlayer.group.position.x - 26,
+          34,
+          localPlayer.group.position.z + 21,
+        )
+        this.environment.sun.target.position.set(localPlayer.group.position.x, 0, localPlayer.group.position.z)
+        this.environment.sun.target.updateMatrixWorld()
         this.renderer.shadowMap.needsUpdate = true
         this.lastShadowRefresh = now
+        this.shadowRefreshDirty = false
       }
     }
     const gust = this.windStrength * (0.78 + Math.sin(this.clock.elapsedTime * 0.31) * 0.12 + Math.sin(this.clock.elapsedTime * 1.13) * 0.08)
@@ -3790,12 +3953,16 @@ export class WorldScene {
       const stride = seated ? 0 : this.localRunning ? 1.5 : this.localMoving ? 1 : 0.12
       const bobY = Math.sin(this.walkBobPhase * 2) * 0.028 * stride + Math.sin(this.clock.elapsedTime * 1.25) * 0.0025
       const bobX = Math.sin(this.walkBobPhase) * 0.018 * stride
-      const right = new THREE.Vector3(Math.cos(player.group.rotation.y), 0, -Math.sin(player.group.rotation.y))
-      const eye = player.group.position.clone()
-        .add(new THREE.Vector3(0, (seated ? 0.9 : 1.64) + bobY, 0))
-        .addScaledVector(right, bobX)
-      eye.addScaledVector(new THREE.Vector3(Math.sin(player.group.rotation.y), 0, Math.cos(player.group.rotation.y)), 0.04)
-      this.camera.position.lerp(eye, Math.min(1, dt * 18))
+      const yaw = player.group.rotation.y
+      const sinYaw = Math.sin(yaw)
+      const cosYaw = Math.cos(yaw)
+      this.camRight.set(cosYaw, 0, -sinYaw)
+      this.camForward.set(sinYaw, 0, cosYaw)
+      this.camEye.copy(player.group.position)
+      this.camEye.y += (seated ? 0.9 : 1.64) + bobY
+      this.camEye.addScaledVector(this.camRight, bobX)
+      this.camEye.addScaledVector(this.camForward, 0.04)
+      this.camera.position.lerp(this.camEye, Math.min(1, dt * 18))
       const roll = -this.localStrafe * (this.localRunning ? 0.026 : 0.014) + Math.sin(this.walkBobPhase) * 0.003 * stride
       this.camera.rotation.set(this.lookPitch, this.cameraYaw, roll, 'YXZ')
       this.firstPersonView.update(dt, {
@@ -3809,18 +3976,20 @@ export class WorldScene {
       return
     }
 
-    const target = player.group.position.clone().add(new THREE.Vector3(0, player.seatedSeat ? 0.78 : 1.25, 0))
+    this.camTarget.copy(player.group.position)
+    this.camTarget.y += player.seatedSeat ? 0.78 : 1.25
     const horizontal = Math.cos(this.cameraPitch) * this.cameraDistance
-    const desired = target.clone().add(new THREE.Vector3(
+    this.camOffset.set(
       Math.sin(this.cameraYaw) * horizontal,
       Math.sin(this.cameraPitch) * this.cameraDistance,
       Math.cos(this.cameraYaw) * horizontal,
-    ))
-    const safeT = this.cameraOcclusionDistance(target, desired)
-    const cameraTarget = target.clone().lerp(desired, safeT)
+    )
+    this.camDesired.copy(this.camTarget).add(this.camOffset)
+    const safeT = this.cameraOcclusionDistance(this.camTarget, this.camDesired)
+    this.camEye.copy(this.camTarget).lerp(this.camDesired, safeT)
     const alpha = this.reduced ? 1 : Math.min(1, dt * 8)
-    this.camera.position.lerp(cameraTarget, alpha)
-    this.camera.lookAt(target)
+    this.camera.position.lerp(this.camEye, alpha)
+    this.camera.lookAt(this.camTarget)
     this.firstPersonView.update(dt, {
       action: player.action,
       moving: this.localMoving,
@@ -3981,24 +4150,32 @@ export class WorldScene {
     if (this.selectedId) this.setSelected(this.selectedId)
   }
 
-  private updatePointLights() {
-    this.camera.updateMatrixWorld()
-    this.lightProjection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse)
-    this.lightFrustum.setFromProjectionMatrix(this.lightProjection)
-    let visible = 0
-    for (const { light, bounds } of this.staticPointLights) {
-      light.visible = this.lightFrustum.intersectsSphere(bounds)
-      if (light.visible) visible++
+  private updateZoneChunkVisibility() {
+    const camX = this.camera.position.x
+    const camZ = this.camera.position.z
+    const activeZone = this.players.get(this.localPlayerId)?.zoneId
+    for (const chunk of Object.values(this.environment.zoneChunks)) {
+      const dist = Math.hypot(chunk.center[0] - camX, chunk.center[1] - camZ)
+      chunk.group.visible = chunk.zoneId === activeZone || dist < 96
     }
-    // Pad with out-of-view lights to reuse shader programs as the camera turns.
-    const lightAlignment = this.qualityReduced ? 1 : 4
-    let padding = Math.ceil(visible / lightAlignment) * lightAlignment - visible
-    for (const { light } of this.staticPointLights) {
-      if (padding === 0) break
-      if (!light.visible) {
-        light.visible = true
-        padding--
-      }
+  }
+
+  private updatePointLights(force = false) {
+    if (!force && this.camera.position.distanceTo(this.lastLightAnchor) < 1.8) return
+    this.lastLightAnchor.copy(this.camera.position)
+    // Keep a constant number of active PointLights so turning the camera never changes
+    // NUM_POINT_LIGHTS or triggers GLSL shader recompilation stalls.
+    const fixedLimit = Math.min(4, this.staticPointLights.length)
+    const ranked = this.staticPointLights
+      .map((entry, index) => ({
+        index,
+        distSq: this.camera.position.distanceToSquared(entry.bounds.center),
+      }))
+      .sort((a, b) => a.distSq - b.distSq)
+    const active = new Set<number>()
+    for (let i = 0; i < fixedLimit; i++) active.add(ranked[i].index)
+    for (let i = 0; i < this.staticPointLights.length; i++) {
+      this.staticPointLights[i].light.visible = active.has(i)
     }
   }
 
@@ -4021,18 +4198,19 @@ export class WorldScene {
       this.fpsFrames = 0
       this.fpsStartedAt = now
       this.smoothedFps = THREE.MathUtils.damp(this.smoothedFps, this.fps, 2.4, 1)
-      if (document.visibilityState === 'visible' && !navigator.webdriver && now - this.lastResolutionChange > 1400) {
+      if (document.visibilityState === 'visible' && !navigator.webdriver && now - this.lastResolutionChange > 3600) {
         const minScale = this.qualityMode === 'performance' ? 0.5 : this.qualityMode === 'detail' ? 0.72 : 0.58
         const maxScale = this.qualityMode === 'performance' ? 0.82 : 1
-        if (this.smoothedFps < 43 && this.resolutionScale > minScale) {
-          this.setResolutionScale(this.resolutionScale - (this.smoothedFps < 32 ? 0.16 : 0.09))
-        } else if (this.smoothedFps < 57 && this.resolutionScale > minScale) {
+        if (this.smoothedFps < 38 && this.resolutionScale > minScale) {
+          this.setResolutionScale(this.resolutionScale - (this.smoothedFps < 28 ? 0.14 : 0.08))
+        } else if (this.smoothedFps < 50 && this.resolutionScale > minScale) {
           this.setResolutionScale(this.resolutionScale - 0.05)
-        } else if (this.smoothedFps > 59.8 && this.resolutionScale < maxScale) {
+        } else if (this.smoothedFps > 59.5 && this.resolutionScale < maxScale) {
           this.setResolutionScale(this.resolutionScale + 0.04)
         }
       }
     }
+    this.frameCounter += 1
     this.updateLocalPlayer(dt)
     this.refreshDetailBudgets()
     for (const player of this.players.values()) {
@@ -4044,16 +4222,18 @@ export class WorldScene {
     this.updateBall()
     this.updateEffects(dt)
     this.updateWindLeaves(dt)
+    this.updateInteractiveProps(dt)
     this.updateEnvironment(dt)
+    this.updateZoneChunkVisibility()
     this.updateExternalLods(this.players.get(this.localPlayerId)?.group.position ?? this.camera.position)
-    if (this.environmentProbeDirty && now - this.lastEnvironmentProbeBake > 1200) this.bakeEnvironmentProbe()
+    if (this.environmentProbeDirty && this.frameCounter >= 2 && now - this.lastEnvironmentProbeBake > 1200) this.bakeEnvironmentProbe()
     this.updateCamera(dt)
     this.updatePointLights()
     this.updateFirstPersonVisibility()
     this.updateSelectionRing()
     this.updateLabels()
     this.emitSnapshot(now)
-    this.composer.render()
+    this.renderFrame()
   }
 
   private bakeEnvironmentProbe() {
@@ -4070,8 +4250,7 @@ export class WorldScene {
     if (!this.environmentProbeCamera || !this.environmentProbe) return
     const previous = this.scene.environment
     this.scene.environment = null
-    // A reflection probe sees all six directions, independently of the player camera.
-    for (const { light } of this.staticPointLights) light.visible = true
+    this.updatePointLights(true)
     this.environmentProbeCamera.update(this.renderer, this.scene)
     this.scene.environment = this.environmentProbe.texture
     this.scene.environmentIntensity = 0.34
@@ -4093,8 +4272,8 @@ export class WorldScene {
     this.renderer.setSize(this.viewWidth, this.viewHeight, false)
     this.composer.setSize(this.viewWidth, this.viewHeight)
     this.qualityReduced = this.mobileDevice || this.qualityMode === 'performance' || next < 0.86
-    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
-    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
+    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode === 'detail'
+    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode === 'detail'
     const shadowSize = this.qualityMode === 'performance' || this.mobileDevice ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.78 ? 512 : 1024
     if (shadowSize !== this.shadowMapSize) {
       this.shadowMapSize = shadowSize

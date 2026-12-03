@@ -4,34 +4,154 @@
 
 @layer base {
   :root {
-    --background: 60 3% 96.5%;
-    --foreground: 0 0% 9.5%;
-    --card: 0 0% 99.5%;
-    --card-foreground: 0 0% 9.5%;
-    --popover: 0 0% 99.5%;
-    --popover-foreground: 0 0% 9.5%;
-    --primary: 0 0% 9.5%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 93.5%;
-    --secondary-foreground: 0 0% 12%;
-    --muted: 0 0% 94%;
-    --muted-foreground: 0 0% 42%;
-    --accent: 0 0% 93.5%;
-    --accent-foreground: 0 0% 12%;
-    --destructive: 0 55% 42%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 88.5%;
-    --input: 0 0% 85%;
-    --ring: 0 0% 28%;
-    --radius: 1.125rem;
-    --sidebar-background: 0 0% 98.5%;
-    --sidebar-foreground: 0 0% 30%;
-    --sidebar-primary: 0 0% 9.5%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 0 0% 93.5%;
-    --sidebar-accent-foreground: 0 0% 12%;
-    --sidebar-border: 0 0% 89%;
-    --sidebar-ring: 0 0% 28%;
+    --background: 222 44% 95%;
+    --foreground: 223 34% 22%;
+    --card: 222 45% 96%;
+    --card-foreground: 223 34% 22%;
+    --popover: 222 45% 97%;
+    --popover-foreground: 223 34% 22%;
+    --primary: 224 100% 68%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 222 36% 91%;
+    --secondary-foreground: 223 30% 25%;
+    --muted: 222 32% 92%;
+    --muted-foreground: 222 14% 46%;
+    --accent: 256 96% 65%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 70% 54%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 35% 89%;
+    --input: 222 32% 88%;
+    --ring: 224 100% 68%;
+    --radius: 1.25rem;
+    --sidebar-background: 222 44% 96%;
+    --sidebar-foreground: 222 18% 38%;
+    --sidebar-primary: 224 100% 68%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 222 38% 92%;
+    --sidebar-accent-foreground: 223 34% 22%;
+    --sidebar-border: 220 35% 90%;
+    --sidebar-ring: 224 100% 68%;
+
+    --ui-bg: radial-gradient(circle at 12% 8%, #F7F9FE 0%, #EEF2FA 46%, #E5ECF7 100%);
+    --ui-header-bg: #EEF2FA;
+    --ui-rail-bg: rgba(239, 243, 250, 0.96);
+    --ui-surface: linear-gradient(145deg, #F6F8FD 0%, #EBF0F9 100%);
+    --ui-surface-hover: linear-gradient(145deg, #FFFFFF 0%, #EEF3FC 100%);
+    --ui-inset: #E9EEF7;
+    --ui-dialog-bg: #EEF2FA;
+    --ui-hud-bg: rgba(242, 245, 252, 0.95);
+    --ui-shadow-dark: rgba(163, 177, 198, 0.34);
+    --ui-shadow-light: rgba(255, 255, 255, 0.92);
+    --ui-card-inner: inset 0 0 0 transparent;
+    --ui-card-radius: 24px;
+    --ui-cta-gradient: linear-gradient(135deg, #5E8BFF 0%, #7D53FC 100%);
+    --ui-cta-secondary: linear-gradient(135deg, #5EE6EB 0%, #5E8BFF 100%);
+    --ui-cta-violet: linear-gradient(135deg, #A78BFA 0%, #C084FC 100%);
+    --ui-cta-shadow: rgba(94, 139, 255, 0.58);
+    --ui-accent: #5E8BFF;
+    --ui-accent-2: #7D53FC;
+    --ui-accent-soft: #EEF2FF;
+    --ui-track: #DCE3F1;
+    --ui-bar-1: linear-gradient(90deg, #5E8BFF 0%, #5EE6EB 100%);
+    --ui-bar-2: linear-gradient(90deg, #5EE6EB 0%, #7D53FC 100%);
+    --ui-bar-3: linear-gradient(90deg, #A78BFA 0%, #C084FC 100%);
+    --ui-selection-bg: #5E8BFF;
+    --ui-focus-ring: rgba(94, 139, 255, 0.55);
+  }
+
+  :root[data-ui-theme="mochi-clay"] {
+    --background: 24 55% 96%;
+    --foreground: 18 28% 24%;
+    --card: 24 65% 98%;
+    --card-foreground: 18 28% 24%;
+    --popover: 24 65% 98%;
+    --popover-foreground: 18 28% 24%;
+    --primary: 8 88% 68%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 22 44% 92%;
+    --secondary-foreground: 18 24% 28%;
+    --muted: 22 36% 92%;
+    --muted-foreground: 18 14% 46%;
+    --accent: 332 82% 68%;
+    --accent-foreground: 0 0% 100%;
+    --border: 22 42% 90%;
+    --input: 22 36% 89%;
+    --ring: 8 88% 68%;
+    --radius: 1.5rem;
+
+    --ui-bg: radial-gradient(circle at 12% 8%, #FFFDFB 0%, #FAF0E9 48%, #F4E6DD 100%);
+    --ui-header-bg: #FAF0E9;
+    --ui-rail-bg: rgba(255, 248, 243, 0.97);
+    --ui-surface: linear-gradient(145deg, #FFFDFB 0%, #F9EBE3 100%);
+    --ui-surface-hover: linear-gradient(145deg, #FFFFFF 0%, #FCF0E8 100%);
+    --ui-inset: #F4E5DC;
+    --ui-dialog-bg: #FAF1EB;
+    --ui-hud-bg: rgba(255, 248, 243, 0.96);
+    --ui-shadow-dark: rgba(212, 166, 144, 0.34);
+    --ui-shadow-light: rgba(255, 255, 255, 0.96);
+    --ui-card-inner: inset 0 3px 8px rgba(255, 255, 255, 0.92), inset 0 -5px 12px rgba(232, 189, 168, 0.28);
+    --ui-card-radius: 28px;
+    --ui-cta-gradient: linear-gradient(135deg, #FF8E72 0%, #F472B6 100%);
+    --ui-cta-secondary: linear-gradient(135deg, #FFB88C 0%, #FF8E72 100%);
+    --ui-cta-violet: linear-gradient(135deg, #F9A8D4 0%, #C084FC 100%);
+    --ui-cta-shadow: rgba(244, 114, 182, 0.48);
+    --ui-accent: #EC6A64;
+    --ui-accent-2: #DB5B9B;
+    --ui-accent-soft: #FFF0EB;
+    --ui-track: #EEDBD0;
+    --ui-bar-1: linear-gradient(90deg, #FF8E72 0%, #F9A8D4 100%);
+    --ui-bar-2: linear-gradient(90deg, #FFB88C 0%, #F472B6 100%);
+    --ui-bar-3: linear-gradient(90deg, #F472B6 0%, #C084FC 100%);
+    --ui-selection-bg: #FF8E72;
+    --ui-focus-ring: rgba(255, 142, 114, 0.52);
+  }
+
+  :root[data-ui-theme="meadow-cream"] {
+    --background: 80 28% 94%;
+    --foreground: 152 32% 20%;
+    --card: 75 35% 97%;
+    --card-foreground: 152 32% 20%;
+    --popover: 75 35% 97%;
+    --popover-foreground: 152 32% 20%;
+    --primary: 150 38% 44%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 82 26% 89%;
+    --secondary-foreground: 152 28% 24%;
+    --muted: 82 22% 90%;
+    --muted-foreground: 150 12% 43%;
+    --accent: 118 32% 54%;
+    --accent-foreground: 0 0% 100%;
+    --border: 84 24% 86%;
+    --input: 84 22% 85%;
+    --ring: 150 38% 44%;
+    --radius: 1.25rem;
+
+    --ui-bg: radial-gradient(circle at 12% 8%, #FCFBF5 0%, #F2F4EA 48%, #E6ECE0 100%);
+    --ui-header-bg: #F2F4EA;
+    --ui-rail-bg: rgba(246, 248, 240, 0.96);
+    --ui-surface: linear-gradient(145deg, #FCFBF6 0%, #ECF1E5 100%);
+    --ui-surface-hover: linear-gradient(145deg, #FFFFFF 0%, #F2F6EB 100%);
+    --ui-inset: #E6ECDE;
+    --ui-dialog-bg: #F2F4EA;
+    --ui-hud-bg: rgba(247, 249, 242, 0.95);
+    --ui-shadow-dark: rgba(146, 166, 138, 0.30);
+    --ui-shadow-light: rgba(255, 255, 255, 0.94);
+    --ui-card-inner: inset 0 1px 4px rgba(255, 255, 255, 0.85);
+    --ui-card-radius: 22px;
+    --ui-cta-gradient: linear-gradient(135deg, #4F9D7A 0%, #78B87E 100%);
+    --ui-cta-secondary: linear-gradient(135deg, #78B87E 0%, #A3C982 100%);
+    --ui-cta-violet: linear-gradient(135deg, #96C291 0%, #569B7B 100%);
+    --ui-cta-shadow: rgba(79, 157, 122, 0.45);
+    --ui-accent: #3F8866;
+    --ui-accent-2: #5E9E6E;
+    --ui-accent-soft: #EBF4EC;
+    --ui-track: #DAE3D3;
+    --ui-bar-1: linear-gradient(90deg, #4F9D7A 0%, #98C984 100%);
+    --ui-bar-2: linear-gradient(90deg, #78B87E 0%, #4F9D7A 100%);
+    --ui-bar-3: linear-gradient(90deg, #A3C982 0%, #569B7B 100%);
+    --ui-selection-bg: #4F9D7A;
+    --ui-focus-ring: rgba(79, 157, 122, 0.52);
   }
 }
 
@@ -40,59 +160,167 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply text-foreground antialiased transition-colors duration-300;
+    font-family: 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--ui-bg);
+    min-height: 100dvh;
     font-feature-settings: 'ss01', 'cv11';
   }
   ::selection {
-    background: hsl(0 0% 9.5%);
-    color: hsl(0 0% 98%);
+    background: var(--ui-selection-bg);
+    color: #FFFFFF;
   }
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 3px solid hsl(var(--ring));
-    outline-offset: 3px;
+    outline: 3px solid var(--ui-focus-ring);
+    outline-offset: 2px;
   }
 }
 
 @layer components {
   .font-display {
-    font-family: Georgia, 'Times New Roman', 'Songti SC', serif;
-    letter-spacing: -0.025em;
+    font-family: 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.03em;
   }
   .kicker {
-    @apply text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground;
+    @apply text-[10.5px] font-semibold uppercase tracking-[0.2em] text-muted-foreground;
   }
   .hairline {
-    @apply border border-border/80;
+    @apply border border-white/80;
   }
+  .neu-card,
   .card-soft {
-    @apply rounded-[1.25rem] border border-border/70 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.03),0_16px_48px_-24px_rgba(0,0,0,0.12)];
+    border-radius: var(--ui-card-radius);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    background: var(--ui-surface);
+    box-shadow: 9px 9px 20px var(--ui-shadow-dark), -8px -8px 20px var(--ui-shadow-light), var(--ui-card-inner);
   }
+  .neu-inset {
+    border-radius: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.62);
+    background: var(--ui-inset);
+    box-shadow: inset 4px 4px 9px var(--ui-shadow-dark), inset -4px -4px 9px var(--ui-shadow-light);
+  }
+  .ui-gradient-cta {
+    background: var(--ui-cta-gradient);
+    color: #FFFFFF;
+    box-shadow: 0 8px 18px -6px var(--ui-cta-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .ui-gradient-sec {
+    background: var(--ui-cta-secondary);
+    color: #FFFFFF;
+    box-shadow: 0 8px 18px -6px var(--ui-cta-shadow);
+  }
+  .ui-gradient-alt {
+    background: var(--ui-cta-violet);
+    color: #FFFFFF;
+    box-shadow: 0 8px 18px -6px var(--ui-cta-shadow);
+  }
+  .ui-accent-text {
+    color: var(--ui-accent);
+  }
+  .ui-accent-2-text {
+    color: var(--ui-accent-2);
+  }
+  .ui-accent-pill {
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent);
+  }
+  .ui-shell-header {
+    background: var(--ui-header-bg);
+  }
+  .ui-shell-rail {
+    background: var(--ui-rail-bg);
+    box-shadow: 8px 8px 20px var(--ui-shadow-dark), -6px -6px 16px var(--ui-shadow-light), var(--ui-card-inner);
+  }
+  .ui-hud-panel {
+    border-radius: var(--ui-card-radius);
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    background: var(--ui-hud-bg);
+    box-shadow: 8px 8px 20px rgba(32, 45, 78, 0.2), -4px -4px 12px rgba(255, 255, 255, 0.65), var(--ui-card-inner);
+  }
+  .ui-track {
+    background: var(--ui-track);
+  }
+  .ui-bar-1 {
+    background: var(--ui-bar-1);
+  }
+  .ui-bar-2 {
+    background: var(--ui-bar-2);
+  }
+  .ui-bar-3 {
+    background: var(--ui-bar-3);
+  }
+  .neu-btn-primary,
   .btn-ink {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-[13px] font-medium text-primary-foreground transition-all duration-200 hover:bg-neutral-700 hover:shadow-[0_8px_24px_-8px_rgba(0,0,0,0.4)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-[13px] font-semibold text-white transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45;
+    background: var(--ui-cta-gradient);
+    box-shadow: 0 10px 22px -8px var(--ui-cta-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   }
+  .neu-btn-primary:hover,
+  .btn-ink:hover {
+    filter: brightness(1.05);
+    box-shadow: 0 14px 26px -8px var(--ui-cta-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  .neu-btn-ghost,
   .btn-ghost {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full border border-border bg-card px-6 text-[13px] font-medium text-foreground transition-all duration-200 hover:border-neutral-400 hover:bg-secondary active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-full px-6 text-[13px] font-semibold text-foreground transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-45;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    background: var(--ui-surface);
+    box-shadow: 5px 5px 12px var(--ui-shadow-dark), -5px -5px 12px var(--ui-shadow-light), var(--ui-card-inner);
+  }
+  .neu-btn-ghost:hover,
+  .btn-ghost:hover {
+    background: var(--ui-surface-hover);
+    color: var(--ui-accent);
   }
   .icon-btn {
-    @apply inline-grid h-10 w-10 place-items-center rounded-full border border-border bg-card text-muted-foreground transition-all duration-200 hover:border-neutral-400 hover:text-foreground active:scale-95;
+    @apply inline-grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition-all duration-200 active:scale-95;
+    border: 1px solid rgba(255, 255, 255, 0.88);
+    background: var(--ui-surface);
+    box-shadow: 4px 4px 10px var(--ui-shadow-dark), -4px -4px 10px var(--ui-shadow-light);
+  }
+  .icon-btn:hover {
+    color: var(--ui-accent);
   }
   .seg-pill {
-    @apply cursor-pointer rounded-full border border-border bg-card px-3 py-2 text-center text-[11px] text-muted-foreground transition-all duration-150 hover:border-neutral-400 has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:text-primary-foreground;
+    @apply cursor-pointer rounded-full px-3 py-2 text-center text-[11px] font-semibold text-muted-foreground transition-all duration-150 has-[:checked]:text-white;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    background: var(--ui-surface);
+    box-shadow: 3px 3px 8px var(--ui-shadow-dark), -3px -3px 8px var(--ui-shadow-light);
+  }
+  .seg-pill:has(:checked) {
+    background: var(--ui-cta-gradient);
+    box-shadow: 0 8px 18px -6px var(--ui-cta-shadow);
   }
   .world-icon-button {
-    @apply inline-grid h-10 w-10 place-items-center rounded-full border border-white/55 bg-[#fbf7ed]/85 text-[#385148] shadow-sm backdrop-blur transition hover:bg-white active:scale-95;
+    @apply inline-grid h-10 w-10 place-items-center rounded-full border border-white/85 text-foreground transition active:scale-95;
+    background: var(--ui-hud-bg);
+    box-shadow: 4px 4px 10px rgba(82, 99, 136, 0.2), -3px -3px 8px rgba(255, 255, 255, 0.85);
+  }
+  .world-icon-button:hover {
+    color: var(--ui-accent);
   }
   .world-bottom-button {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-medium text-[#41584f] transition hover:bg-white/75;
+    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[10.5px] font-semibold text-foreground/85 transition hover:bg-white/85;
+  }
+  .world-bottom-button:hover {
+    color: var(--ui-accent);
   }
   .selection-action {
-    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#ddd5c7] bg-white/70 px-2 py-2 text-[10px] font-medium text-[#435950] transition hover:border-[#b9ad9d] hover:bg-white disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-2xl border border-white/85 px-2.5 py-2 text-[10.5px] font-semibold text-foreground transition disabled:cursor-not-allowed disabled:opacity-40;
+    background: var(--ui-hud-bg);
+    box-shadow: 3px 3px 8px var(--ui-shadow-dark), -3px -3px 8px var(--ui-shadow-light);
+  }
+  .selection-action:hover {
+    color: var(--ui-accent);
   }
   .chat-tab {
-    @apply rounded-full px-2.5 py-1 text-[9px] text-[#7b877f] transition hover:bg-[#ece6da] hover:text-[#41584f];
+    @apply rounded-full px-2.5 py-1 text-[9.5px] font-semibold text-muted-foreground transition hover:bg-white/75 hover:text-foreground;
   }
   .chat-tab.active {
-    @apply bg-[#214d43] text-white hover:bg-[#214d43] hover:text-white;
+    background: var(--ui-cta-gradient);
+    color: #FFFFFF;
   }
 }
 
@@ -120,9 +348,10 @@
 .trait-range {
   -webkit-appearance: none;
   appearance: none;
-  height: 8px;
+  height: 9px;
   border-radius: 999px;
-  background: linear-gradient(to right, var(--accent, #171717) 0%, var(--accent, #171717) var(--fill, 50%), #e3e2de var(--fill, 50%), #e3e2de 100%);
+  background: linear-gradient(to right, var(--accent, #5E8BFF) 0%, var(--accent, #5E8BFF) var(--fill, 50%), #DCE3F1 var(--fill, 50%), #DCE3F1 100%);
+  box-shadow: inset 2px 2px 4px rgba(163, 177, 198, 0.35), inset -2px -2px 4px rgba(255, 255, 255, 0.7);
   outline-offset: 4px;
   cursor: grab;
 }
@@ -134,8 +363,8 @@
   height: 22px;
   border-radius: 999px;
   background: #fff;
-  border: 2.5px solid var(--accent, #171717);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  border: 2.5px solid var(--accent, #5E8BFF);
+  box-shadow: 0 3px 10px rgba(94, 139, 255, 0.35);
   transition: transform 0.15s ease;
 }
 .trait-range::-webkit-slider-thumb:hover { transform: scale(1.12); }
@@ -144,8 +373,8 @@
   height: 20px;
   border-radius: 999px;
   background: #fff;
-  border: 2.5px solid var(--accent, #171717);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  border: 2.5px solid var(--accent, #5E8BFF);
+  box-shadow: 0 3px 10px rgba(94, 139, 255, 0.35);
 }
 
 @keyframes heartup {

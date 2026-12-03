@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Ban, Download, Gauge, Keyboard, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { useTranslation } from '../lib/i18n'
+import { Ban, Check, Download, Gauge, Keyboard, Palette, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
+import { UI_THEMES } from '../types/pet'
 import { readBlockedPlayers, removeBlockedPlayer, subscribeBlockedPlayers } from '../world/blockedPlayers'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
@@ -11,6 +13,7 @@ import { useAuth } from '../lib/auth'
 import { useCarePreferences, writeCarePreferences } from '../lib/care-preferences'
 import { FOODS } from '../types/pet'
 import { endTrial, startTrial, trialMode } from '../lib/profile-storage'
+import AiSwitchCard from '@/components/AiSwitchCard'
 
 export default function SettingsPage() {
   const tr = useTranslation()
@@ -58,11 +61,11 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <p className="kicker mb-3">{tr("At your own pace")}</p>
-        <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">{tr("A little space for")}<br />{tr("your preferences.")}</h1>
-        <p className="mt-3 text-[13.5px] text-muted-foreground">{tr("Make your companion fit your day.")}</p>
+    <div className="space-y-5">
+      <div className="px-1">
+        <p className="kicker mb-2">{tr("At your own pace")}</p>
+        <h1 className="font-display text-[22px] leading-tight md:text-[25px]">{tr("A little space for")} {tr("your preferences.")}</h1>
+        <p className="mt-0.5 text-[12px] text-muted-foreground">{tr("Manage your account, interface skin, AI companion bridge and local save.")}</p>
       </div>
 
       {!trialMode && <AccountPanel />}
@@ -126,26 +129,85 @@ export default function SettingsPage() {
         </a>
       )}
 
+      <section className="card-soft p-7" aria-labelledby="ui-skin-title" data-testid="ui-skin-settings">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <span className="ui-gradient-cta grid h-11 w-11 shrink-0 place-items-center rounded-2xl">
+              <Palette size={19} />
+            </span>
+            <div>
+              <p className="kicker">Visual atmosphere</p>
+              <h2 id="ui-skin-title" className="font-display mt-1 text-[22px]">Interface skin</h2>
+              <p className="mt-1 max-w-[680px] text-[11.5px] leading-relaxed text-muted-foreground">
+                Switch the entire companion app, cottage overlays, and Shared Meadow HUD anytime to match your mood.
+              </p>
+            </div>
+          </div>
+          <span className="neu-inset rounded-full px-3.5 py-1.5 text-[10px] font-semibold text-foreground">
+            {(UI_THEMES.find(theme => theme.id === (state.uiTheme || 'mochi-clay')) ?? UI_THEMES[1]).label}
+          </span>
+        </div>
+
+        <div className="mt-5 grid gap-3 md:grid-cols-3" role="group" aria-label="Interface skin presets">
+          {UI_THEMES.map(theme => {
+            const active = (state.uiTheme || 'mochi-clay') === theme.id
+            return (
+              <button
+                key={theme.id}
+                type="button"
+                aria-pressed={active}
+                data-testid={`ui-theme-${theme.id}`}
+                onClick={() => {
+                  update(s => { s.uiTheme = theme.id; return s })
+                  toast.success(`Switched UI skin to ${theme.label}.`)
+                }}
+                className={`rounded-2xl p-4 text-left transition-all ${
+                  active
+                    ? 'neu-inset ring-2 ring-primary/50'
+                    : 'neu-card hover:-translate-y-0.5'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    {theme.swatches.map(color => (
+                      <span key={color} className="h-4 w-4 rounded-full border border-white shadow-sm" style={{ background: color }} />
+                    ))}
+                  </div>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/75 px-2.5 py-0.5 text-[9.5px] font-semibold text-foreground/80">
+                    {active && <Check size={11} className="ui-accent-text" />}
+                    {theme.badge}
+                  </span>
+                </div>
+                <strong className="mt-3 block text-[13.5px] font-semibold text-foreground">{theme.label}</strong>
+                <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{theme.tagline}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      <AiSwitchCard />
+
       <section className="card-soft p-7" aria-labelledby="blocked-players-title" data-testid="blocked-players-settings">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-start gap-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f1e4e0] text-[#965b4d]"><Ban size={19} /></span>
+            <span className="ui-gradient-alt grid h-11 w-11 shrink-0 place-items-center rounded-2xl"><Ban size={19} /></span>
             <div>
               <p className="kicker">Safety and visibility</p>
-              <h2 id="blocked-players-title" className="font-display mt-1 text-[24px] italic">People hidden in the meadow.</h2>
+              <h2 id="blocked-players-title" className="font-display mt-1 text-[22px]">People hidden in the meadow.</h2>
               <p className="mt-1 max-w-[680px] text-[11.5px] leading-relaxed text-muted-foreground">
                 Blocked identities are hidden locally from the world, nearby lists and chat. Reports remain separate review evidence; unblocking does not withdraw a report.
               </p>
             </div>
           </div>
-          <span className="rounded-full border border-border bg-card px-3 py-1.5 text-[10px] font-semibold text-muted-foreground">{blockedPlayers.length} blocked</span>
+          <span className="neu-inset rounded-full px-3.5 py-1.5 text-[10px] font-semibold text-muted-foreground">{blockedPlayers.length} blocked</span>
         </div>
         {blockedPlayers.length === 0 ? (
-          <p className="mt-5 rounded-2xl border border-dashed border-border bg-secondary/25 px-4 py-4 text-[11.5px] text-muted-foreground">No one is blocked on this device.</p>
+          <p className="neu-inset mt-5 rounded-2xl px-4 py-4 text-[11.5px] text-muted-foreground">No one is blocked on this device.</p>
         ) : (
-          <ul className="mt-5 grid gap-2 sm:grid-cols-2" aria-label="Blocked players">
+          <ul className="mt-5 grid gap-2.5 sm:grid-cols-2" aria-label="Blocked players">
             {blockedPlayers.map(name => (
-              <li key={name} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-white/55 px-4 py-3">
+              <li key={name} className="neu-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
                 <span className="min-w-0 truncate text-[12px] font-semibold text-foreground">{name}</span>
                 <button type="button" className="btn-ghost h-9 shrink-0 px-3 text-[10px]" onClick={() => unblockPlayer(name)} aria-label={`Unblock ${name}`} data-testid={`unblock-${name}`}>Unblock</button>
               </li>
@@ -154,27 +216,27 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="card-soft p-7">
-          <h2 className="font-display text-[24px] italic">{tr("Comfort comes first.")}</h2>
+      <div className="grid gap-5 md:grid-cols-2 md:items-stretch">
+        <section className="card-soft flex flex-col justify-between p-6 md:p-7">
+          <h2 className="font-display text-[22px]">{tr("Comfort comes first.")}</h2>
           {([
             ['quiet', 'Quiet mode', 'Mute world ambience, footsteps and interaction sounds while softening idle motion.'],
             ['motion', 'Reduce motion', 'Turn off breathing, tail and activity animations. Your device preference is also respected.'],
             ['colorSafe', 'Color-safe cues', 'Adds shape, outline and label cues so status does not rely on color alone.'],
           ] as const).map(([key, title, sub]) => (
-            <div key={key} className="mt-5 flex items-center justify-between gap-4 border-b border-border/60 pb-5 last:border-0">
+            <div key={key} className="mt-5 flex items-center justify-between gap-4 border-b border-white/75 pb-5 last:border-0">
               <span>
                 <h3 className="text-[13.5px] font-semibold">{title}</h3>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{sub}</p>
               </span>
               <Switch checked={state[key]} onCheckedChange={v => { update(s => { s[key] = v; return s }); toast('Comfort preference saved.') }}
-                className="data-[state=checked]:bg-neutral-800" aria-label={title} />
+                aria-label={title} />
             </div>
           ))}
-          <div className="mt-5 border-b border-border/60 pb-5">
-            <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><Gauge size={15} /> {tr("World quality")}</h3>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">Choose how the shared meadow balances sharpness, effects and frame rate.</p>
-            <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label={tr("World quality")}>
+          <div className="mt-5 border-b border-white/75 pb-5">
+            <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><Gauge size={15} className="ui-accent-text" /> {tr("World quality")}</h3>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{tr("Choose how the shared meadow balances sharpness, effects and frame rate.")}</p>
+            <div className="mt-3 grid grid-cols-3 gap-2.5" role="group" aria-label={tr("World quality")}>
               {([
                 ['auto', 'Auto', 'Adapts live'],
                 ['detail', 'Detail', 'Sharper'],
@@ -182,9 +244,9 @@ export default function SettingsPage() {
               ] as const).map(([value, title, detail]) => (
                 <button key={value} type="button" aria-pressed={state.renderQuality === value}
                   onClick={() => { update(s => { s.renderQuality = value; return s }); toast(`${title} quality selected for the shared meadow.`) }}
-                  className={`rounded-2xl border px-2 py-3 text-center transition ${state.renderQuality === value ? 'border-neutral-800 bg-primary text-primary-foreground' : 'border-border bg-card text-foreground hover:border-neutral-400'}`}>
+                  className={`rounded-2xl px-2 py-3 text-center transition ${state.renderQuality === value ? 'ui-gradient-cta' : 'neu-card text-foreground hover:-translate-y-0.5'}`}>
                   <span className="block text-[11.5px] font-semibold">{title}</span>
-                  <span className={`mt-1 block text-[9px] ${state.renderQuality === value ? 'text-white/60' : 'text-muted-foreground'}`}>{detail}</span>
+                  <span className={`mt-1 block text-[9px] ${state.renderQuality === value ? 'text-white/80' : 'text-muted-foreground'}`}>{detail}</span>
                 </button>
               ))}
             </div>
@@ -194,12 +256,12 @@ export default function SettingsPage() {
               <h3 className="text-[13.5px] font-semibold">{tr("Keyboard access")}</h3>
               <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{tr("Tab to move, Enter or Space to choose, Escape to close a dialog.")}</p>
             </span>
-            <Keyboard size={20} strokeWidth={1.5} className="shrink-0 text-muted-foreground" />
+            <Keyboard size={20} strokeWidth={1.6} className="ui-accent-text shrink-0" />
           </div>
         </section>
 
-        <section className="card-soft p-7">
-          <h2 className="font-display text-[24px] italic">{tr("Your little corner.")}</h2>
+        <section className="card-soft flex flex-col justify-between p-6 md:p-7">
+          <h2 className="font-display text-[22px]">{tr("Your little corner.")}</h2>
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
             Your companion remains available as a browser guest save. When you sign in, the same companion, room, memories and meadow progress are mirrored to a versioned cloud save and can be restored on another device.
             The WebSocket server is used when available, with a same-browser fallback for local demos.
@@ -269,4 +331,3 @@ export default function SettingsPage() {
     </div>
   )
 }
-import { useTranslation } from '../lib/i18n'

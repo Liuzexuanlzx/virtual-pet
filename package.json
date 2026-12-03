@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "assets:build": "blender --background --factory-startup --python scripts/blender/generate_player_assets.py && blender --background --factory-startup --python scripts/blender/generate_pet_assets.py && npm run assets:optimize",
+    "assets:bake-scenes": "node scripts/bake-baked-scenes.mjs",
     "assets:mouths": "node scripts/generate-mouths.mjs",
     "assets:optimize": "node scripts/optimize-models.mjs",
     "assets:external": "node scripts/fetch-external-assets.mjs && npm run assets:hero-lod && npm run assets:optimize",
