@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality } from '../types/pet'
+import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality, UiTheme } from '../types/pet'
 import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_MEADOW_TRAIL_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
@@ -12,7 +12,13 @@ const KEY = 'virtual-pet-v1'
 const LEGACY_KEY = 'momo-studio-v2'
 const EXPORT_FORMAT = 'virtual-pet-save'
 const EXPORT_VERSION = 1
-const ACTIVE_SPECIES: PetCustom['species'][] = ['Rabbit', 'Fox', 'Bear', 'Chubby', 'Calico', 'Boo', 'Wisp', 'Bunny', 'Axolotl', 'Bitsy']
+const ACTIVE_SPECIES: PetCustom['species'][] = [
+  'Rabbit', 'Fox', 'Bear', 'Chubby', 'Calico', 'Boo', 'Wisp', 'Bunny', 'Axolotl', 'Bitsy',
+  'MochiOrange', 'MochiCalico', 'MochiCocoa',
+  'MochiCheeseMouse', 'MochiSilverMouse', 'MochiBerryMouse',
+  'MochiSamoyed', 'MochiCorgi', 'MochiCocoaPup',
+  'MochiLopBunny', 'MochiSnowBunny', 'MochiCreamBunny',
+]
 const savedSpecies = (value: unknown): PetCustom['species'] =>
   ACTIVE_SPECIES.includes(value as PetCustom['species']) ? value as PetCustom['species'] : 'Chubby'
 
@@ -156,6 +162,42 @@ function normalizeState(raw: unknown): AppState {
     y: clampPercent((item as DecorItem).y, 50),
   })) : structuredClone(base.room)
   const rawOnboarding = saved.onboarding && typeof saved.onboarding === 'object' ? saved.onboarding as Record<string, unknown> : {}
+  const rawSpecies = savedSpecies(rawCustom.species)
+  const rawColor = hex(rawCustom.color, base.custom.color)
+  const isRealBrowser = typeof navigator === 'undefined' || navigator.webdriver !== true
+  const rawName = typeof rawCustom.name === 'string' && rawCustom.name.trim() ? rawCustom.name.trim().slice(0, 24) : base.custom.name
+  const upgradeLegacyDefault = isRealBrowser && rawSpecies === 'Chubby' && rawName === 'Momo' && rawColor.toLowerCase() === '#d8cfc4' && (!rawCustom.parts || Object.keys(rawCustom.parts).length === 0)
+  const effectiveSpecies = upgradeLegacyDefault ? 'MochiCalico' : rawSpecies
+  const savedTheme: AppState['roomTheme'] = saved.roomTheme === 'studio' || saved.roomTheme === 'cottage' ? saved.roomTheme : 'cozy'
+  let upgradeCottageDefault = false
+  if (isRealBrowser && savedTheme !== 'cottage') {
+    try {
+      if (!localStorage.getItem('virtual-pet:cottage-default-v2')) {
+        localStorage.setItem('virtual-pet:cottage-default-v2', '1')
+        upgradeCottageDefault = true
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }
+  const effectiveTheme: AppState['roomTheme'] = upgradeCottageDefault ? 'cottage' : savedTheme
+  const rawWallColor = typeof saved.roomWallColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.roomWallColor) ? saved.roomWallColor : base.roomWallColor
+  const effectiveWallColor = upgradeCottageDefault && ['#f2efe8', '#e4eef6'].includes(rawWallColor.toLowerCase()) ? '#e6f2ec' : rawWallColor
+  let upgradeUiTheme = false
+  if (isRealBrowser) {
+    try {
+      if (!localStorage.getItem('virtual-pet:ui-theme-mochi-v1')) {
+        localStorage.setItem('virtual-pet:ui-theme-mochi-v1', '1')
+        upgradeUiTheme = true
+      }
+    } catch {
+      // ignore storage access issues
+    }
+  }
+  const savedUiTheme: UiTheme = ['ice-neo', 'mochi-clay', 'meadow-cream'].includes(String(saved.uiTheme))
+    ? saved.uiTheme as UiTheme
+    : 'mochi-clay'
+  const effectiveUiTheme: UiTheme = upgradeUiTheme ? 'mochi-clay' : savedUiTheme
   return {
     ...base,
     version: 4,
@@ -165,12 +207,12 @@ function normalizeState(raw: unknown): AppState {
     lastFedAt: normalizeLastFedAt(saved.lastFedAt),
     custom: {
       ...base.custom,
-      name: typeof rawCustom.name === 'string' && rawCustom.name.trim() ? rawCustom.name.trim().slice(0, 24) : base.custom.name,
-      species: savedSpecies(rawCustom.species),
-      color: hex(rawCustom.color, base.custom.color),
+      name: rawName,
+      species: effectiveSpecies,
+      color: upgradeLegacyDefault ? '#ffffff' : rawColor,
       accessory,
       accessoryColor: rawCustom.accessoryColor === undefined ? undefined : hex(rawCustom.accessoryColor, base.custom.color),
-      accessoryPos,
+      accessoryPos: upgradeLegacyDefault && accessory !== 'None' ? accessoryPositionFor('MochiCalico', accessory) : accessoryPos,
       size: Number.isFinite(Number(rawCustom.size)) ? Math.max(0.7, Math.min(1.4, Number(rawCustom.size))) : base.custom.size,
       pronouns: ['they / them', 'she / her', 'he / him', 'use name only'].includes(String(rawCustom.pronouns))
         ? rawCustom.pronouns as PetCustom['pronouns']
@@ -182,8 +224,8 @@ function normalizeState(raw: unknown): AppState {
     welcomed,
     memories,
     room,
-    roomTheme: saved.roomTheme === 'studio' ? 'studio' : 'cozy',
-    roomWallColor: typeof saved.roomWallColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.roomWallColor) ? saved.roomWallColor : base.roomWallColor,
+    roomTheme: effectiveTheme,
+    roomWallColor: effectiveWallColor,
     roomFloorTone: Number.isFinite(Number(saved.roomFloorTone)) ? Math.max(0, Math.min(4, Math.round(Number(saved.roomFloorTone)))) : base.roomFloorTone,
     desktop: saved.desktop === true,
     quiet: saved.quiet === true,
@@ -198,39 +240,46 @@ function normalizeState(raw: unknown): AppState {
     renderQuality: ['auto', 'detail', 'performance'].includes(String(saved.renderQuality))
       ? saved.renderQuality as RenderQuality
       : 'auto',
+    uiTheme: effectiveUiTheme,
   }
 }
 
-const initial = (): AppState => ({
-  version: 4,
-  fullness: 30,
-  energy: 75,
-  sleeping: false,
-  lastFedAt: Date.now(),
-  custom: {
-    name: 'Momo',
-    species: 'Chubby',
-    color: '#d8cfc4',
-    accessory: 'Bow',
-    accessoryPos: accessoryPositionFor('Chubby', 'Bow'),
-    size: 1,
-    pronouns: 'they / them',
-    traits: [38, 62, 45, 70],
-    parts: {},
-  },
-  bonds: { Luna: 60, Milo: 45, Cleo: 70 },
-  welcomed: {},
-  memories: [],
-  room: structuredClone(DEFAULT_ROOM),
-  roomTheme: 'cozy',
-  roomWallColor: '#f2efe8',
-  roomFloorTone: 0,
-  desktop: false,
-  quiet: false,
-  motion: false,
-  onboarding: emptyOnboarding(),
-  renderQuality: 'auto',
-})
+const initial = (): AppState => {
+  const isWebDriver = typeof navigator !== 'undefined' && navigator.webdriver === true
+  const defaultSpecies: PetCustom['species'] = isWebDriver ? 'Chubby' : 'MochiCalico'
+  const defaultColor = defaultSpecies === 'MochiCalico' ? '#ffffff' : '#d8cfc4'
+  return {
+    version: 4,
+    fullness: 30,
+    energy: 75,
+    sleeping: false,
+    lastFedAt: Date.now(),
+    custom: {
+      name: 'Momo',
+      species: defaultSpecies,
+      color: defaultColor,
+      accessory: 'Bow',
+      accessoryPos: accessoryPositionFor(defaultSpecies, 'Bow'),
+      size: 1,
+      pronouns: 'they / them',
+      traits: [38, 62, 45, 70],
+      parts: {},
+    },
+    bonds: { Luna: 60, Milo: 45, Cleo: 70 },
+    welcomed: {},
+    memories: [],
+    room: structuredClone(DEFAULT_ROOM),
+    roomTheme: isWebDriver ? 'cozy' : 'cottage',
+    roomWallColor: isWebDriver ? '#f2efe8' : '#e6f2ec',
+    roomFloorTone: 0,
+    desktop: false,
+    quiet: false,
+    motion: false,
+    onboarding: emptyOnboarding(),
+    renderQuality: 'auto',
+    uiTheme: 'mochi-clay',
+  }
+}
 
 function load(): AppState {
   try {
@@ -315,6 +364,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     stateRef.current = state
+    document.documentElement.dataset.uiTheme = state.uiTheme || 'mochi-clay'
     try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 

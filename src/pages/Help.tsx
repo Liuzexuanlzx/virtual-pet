@@ -53,11 +53,10 @@ const CONTROL_GROUPS = [
 export default function Help() {
   const nav = useNavigate()
   return (
-    <div className="space-y-8">
-      <div>
-        <p className="kicker mb-3">A friendly way in</p>
-        <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">A few things<br />to know.</h1>
-        <p className="mt-3 text-[13.5px] text-muted-foreground">Three little journeys, with room to explore.</p>
+    <div className="space-y-5">
+      <div className="px-1">
+        <h1 className="font-display text-[22px] leading-tight md:text-[25px]">Help &amp; controls guide</h1>
+        <p className="mt-0.5 text-[12px] text-muted-foreground">Three little journeys, keyboard shortcuts and touch controls.</p>
       </div>
       <div className="grid gap-5 md:grid-cols-2">
         <List title="Your three little journeys" items={JOURNEYS} />
@@ -69,21 +68,21 @@ export default function Help() {
       </div>
       <section id="controls" className="card-soft p-7" aria-labelledby="controls-title" data-testid="shortcut-guide">
         <div className="flex items-start gap-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#e7ecdf] text-[#3f6556]"><Keyboard size={20} /></span>
+          <span className="ui-gradient-sec grid h-11 w-11 shrink-0 place-items-center rounded-2xl"><Keyboard size={20} /></span>
           <div>
             <p className="kicker">Recognition over recall</p>
-            <h2 id="controls-title" className="font-display mt-1 text-[25px] italic">Controls, in one place.</h2>
+            <h2 id="controls-title" className="font-display mt-1 text-[22px]">Controls, in one place.</h2>
             <p className="mt-1 max-w-[700px] text-[11.5px] leading-relaxed text-muted-foreground">Use this reference whenever a control is not obvious. Shortcuts never replace the visible buttons and touch controls.</p>
           </div>
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-3">
           {CONTROL_GROUPS.map(group => (
-            <section key={group.title} className="rounded-2xl border border-border/70 bg-white/55 p-4" aria-labelledby={`controls-${group.title.replace(/\s+/g, '-').toLowerCase()}`}>
+            <section key={group.title} className="neu-inset rounded-2xl p-4" aria-labelledby={`controls-${group.title.replace(/\s+/g, '-').toLowerCase()}`}>
               <h3 id={`controls-${group.title.replace(/\s+/g, '-').toLowerCase()}`} className="text-[12px] font-semibold">{group.title}</h3>
               <dl className="mt-3 space-y-3">
                 {group.items.map(([keys, description]) => (
                   <div key={keys}>
-                    <dt><kbd className="rounded-md border border-border bg-secondary px-2 py-1 font-mono text-[9.5px] text-foreground">{keys}</kbd></dt>
+                    <dt><kbd className="ui-accent-text rounded-md border border-white/85 bg-white/85 px-2 py-1 font-mono text-[9.5px] font-semibold shadow-sm">{keys}</kbd></dt>
                     <dd className="mt-1 text-[10.5px] leading-relaxed text-muted-foreground">{description}</dd>
                   </div>
                 ))}
@@ -94,10 +93,10 @@ export default function Help() {
       </section>
       <section className="card-soft flex flex-col gap-4 p-7 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-4">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#e8efe5] text-[#31574b]"><Boxes size={20} /></span>
+          <span className="ui-gradient-alt grid h-11 w-11 shrink-0 place-items-center rounded-2xl"><Boxes size={20} /></span>
           <div>
             <p className="kicker">Behind the scenes</p>
-            <h2 className="font-display mt-1 text-[24px] italic">Visit the visual Scene Lab.</h2>
+            <h2 className="font-display mt-1 text-[22px]">Visit the visual Scene Lab.</h2>
             <p className="mt-1 max-w-[580px] text-[11.5px] leading-relaxed text-muted-foreground">
               Compare the high-detail standalone room and seasonal world prototypes before they are promoted into the playable Home or meadow.
             </p>

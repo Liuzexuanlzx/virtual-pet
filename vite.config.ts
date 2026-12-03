@@ -54,14 +54,16 @@ function serveSceneArchivePlugin(): Plugin {
         const pathname = decodeURIComponent((request.url || '').split('?')[0])
         if (pathname.startsWith('/scene-vendor/')) {
           const relative = pathname.slice('/scene-vendor/'.length)
+          const threeBuildRoot = path.join(sceneVendorRoot, 'build')
+          const threeJsmRoot = path.join(sceneVendorRoot, 'examples', 'jsm')
           const candidates = [
-            [path.join(sceneVendorRoot, 'build'), relative.replace(/^three\/build\//, '')],
-            [path.join(sceneVendorRoot, 'examples/jsm'), relative.replace(/^three\/examples\/jsm\//, '')],
+            [threeBuildRoot, relative.replace(/^three\/build\//, '')],
+            [threeJsmRoot, relative.replace(/^three\/examples\/jsm\//, '')],
             [gsapVendorRoot, relative.replace(/^gsap\//, '')],
           ]
           const match = candidates.find(([root, suffix]) => (
-            (relative.startsWith('three/build/') && root.endsWith('/build')) ||
-            (relative.startsWith('three/examples/jsm/') && root.endsWith('/examples/jsm')) ||
+            (relative.startsWith('three/build/') && root === threeBuildRoot) ||
+            (relative.startsWith('three/examples/jsm/') && root === threeJsmRoot) ||
             (relative.startsWith('gsap/') && root === gsapVendorRoot)
           ) && suffix && path.resolve(root, suffix).startsWith(`${path.resolve(root)}${path.sep}`))
           if (!match) {

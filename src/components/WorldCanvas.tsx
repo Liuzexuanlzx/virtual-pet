@@ -12,6 +12,7 @@ import type {
   WorldSnapshot,
   WorldViewMode,
 } from '../world/worldData'
+import type { InteractiveZoneId } from '../world/zoneInteractions'
 
 export interface WorldCanvasHandle {
   teleportToPoi: (poiId: string) => void
@@ -22,6 +23,8 @@ export interface WorldCanvasHandle {
   locatePet: () => { distance: number; direction: string; zoneId: string } | null
   triggerInteraction: (interaction: InteractionEvent) => void
   triggerEmote: (action: EmoteAction) => void
+  setZonePropOpen: (zoneId: InteractiveZoneId, open?: boolean) => boolean
+  triggerZoneBurst: (zoneId: InteractiveZoneId) => void
   releasePointerLock: () => void
   requestJump: () => boolean
   throwBall: () => void
@@ -147,6 +150,8 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     locatePet: () => sceneRef.current?.locatePet() ?? null,
     triggerInteraction: interaction => sceneRef.current?.triggerInteraction(interaction),
     triggerEmote: action => sceneRef.current?.triggerEmote(action),
+    setZonePropOpen: (zoneId, open) => sceneRef.current?.setZonePropOpen(zoneId, open) ?? false,
+    triggerZoneBurst: zoneId => sceneRef.current?.triggerZoneBurst(zoneId),
     releasePointerLock: () => sceneRef.current?.releasePointerLock(),
     requestJump: () => sceneRef.current?.requestJump() ?? false,
     throwBall: () => sceneRef.current?.throwBall(),

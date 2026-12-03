@@ -3,6 +3,7 @@ import { createServer } from 'node:http'
 import { WebSocketServer, WebSocket } from 'ws'
 import { createAuthService } from './auth-service.mjs'
 import { createAuthStore } from './auth-store.mjs'
+import { handleAiHttp } from './ai-relay.mjs'
 
 const authStore = await createAuthStore({
   dataDir: process.env.AUTH_DATA_DIR || 'server-data',
@@ -244,6 +245,7 @@ const httpServer = createServer((request, response) => {
 
 async function routeHttp(request, response) {
   const url = new URL(request.url || '/', `http://${request.headers.host || 'localhost'}`)
+  if (await handleAiHttp(request, response, url.pathname)) return
   if (await authService.handleHttp(request, response, url.pathname, url)) return
   if (url.pathname === '/health') {
     response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })

@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { BookOpen, CircleHelp, Globe2, Home, Monitor, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
-import { Toaster } from 'sonner'
+import { toast, Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
+import { UI_THEMES } from './types/pet'
 import { AuthProvider, useAuth } from './lib/auth'
 import DesktopPet from './components/DesktopPet'
 import Care from './pages/Care'
@@ -56,72 +57,100 @@ function RouteAnnouncer() {
 function Shell() {
   const { state, update, setDesktop } = usePet()
   const { user } = useAuth()
+  const activeUiTheme = UI_THEMES.find(theme => theme.id === (state.uiTheme || 'mochi-clay')) ?? UI_THEMES[1]
+  const cycleUiTheme = () => {
+    const idx = UI_THEMES.findIndex(theme => theme.id === activeUiTheme.id)
+    const next = UI_THEMES[(idx + 1) % UI_THEMES.length]
+    update(s => { s.uiTheme = next.id; return s })
+    toast(`Switched UI skin to ${next.label}.`)
+  }
   return (
-    <div className="flex min-h-dvh bg-background">
-      <a href="#main-content" className="sr-only z-[100] rounded-full bg-primary px-4 py-3 text-[12px] font-semibold text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+    <div className="flex min-h-dvh">
+      <a href="#main-content" className="ui-gradient-cta sr-only z-[100] rounded-full px-4 py-3 text-[12px] font-semibold focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Skip to main content
       </a>
-      {/* ——— slim monochrome rail ——— */}
-      <aside className="fixed bottom-0 z-20 flex h-16 w-full flex-row items-center justify-around border-t border-border/70 bg-card/90 px-2 backdrop-blur md:sticky md:top-0 md:h-dvh md:w-[104px] md:flex-col md:justify-start md:border-r md:border-t-0 md:px-3 md:py-8">
-        <NavLink to="/" className="group mb-0 hidden flex-col items-center gap-1.5 md:flex" aria-label="Virtual Pet home">
-          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground transition-transform duration-200 group-hover:scale-105">
-            <PawPrint size={19} strokeWidth={1.8} />
+      {/* ——— floating themed rail ——— */}
+      <aside className="ui-shell-rail fixed bottom-2 left-2 right-2 z-20 flex h-16 flex-row items-center justify-around rounded-[24px] border border-white/85 px-2 md:sticky md:top-4 md:my-4 md:ml-4 md:h-[calc(100dvh-2rem)] md:w-[116px] md:flex-col md:justify-start md:rounded-[28px] md:px-3 md:py-6">
+        <NavLink to="/" className="group mb-0 hidden flex-col items-center gap-2 md:flex" aria-label="Virtual Pet home">
+          <span className="ui-gradient-sec grid h-12 w-12 place-items-center rounded-2xl transition-transform duration-200 group-hover:scale-105">
+            <PawPrint size={20} strokeWidth={1.9} />
           </span>
-          <span className="font-display whitespace-nowrap text-[13px] italic tracking-tight">virtual pet.</span>
+          <span className="font-display whitespace-nowrap text-[13px] tracking-tight text-foreground">virtual pet.</span>
         </NavLink>
-        <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-14 md:flex-col md:gap-2" aria-label="Main navigation">
+        <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-10 md:flex-col md:gap-2.5" aria-label="Main navigation">
           {NAV.map(({ to, icon: Icon, label }) => (
             <NavLink key={to} to={to} end={to === '/'} aria-label={label}
               className={({ isActive }) =>
-                `flex min-h-14 min-w-[52px] flex-col items-center justify-center gap-1 rounded-2xl px-2.5 py-1.5 text-[10px] tracking-wide transition-all duration-200 ${
-                  isActive ? 'bg-primary text-primary-foreground shadow-[0_6px_16px_-6px_rgba(0,0,0,0.45)]' : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                `flex min-h-12 min-w-[56px] flex-col items-center justify-center gap-1 rounded-2xl px-2.5 py-2 text-[10px] font-semibold tracking-wide transition-all duration-200 md:w-full ${
+                  isActive
+                    ? 'ui-gradient-cta'
+                    : 'text-muted-foreground hover:bg-white/65 hover:text-foreground'
                 }`
               }>
-              <Icon size={19} strokeWidth={1.7} />
+              <Icon size={18} strokeWidth={1.8} />
               <span className="block max-w-[72px] text-center text-[10px] leading-[1.05] md:max-w-none">{label}</span>
             </NavLink>
           ))}
         </nav>
-        <div className="mt-auto hidden flex-col gap-2 md:flex">
-          <NavLink to="/help" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label="Guide">
-            <CircleHelp size={17} strokeWidth={1.7} />
+        <div className="mt-auto hidden w-full flex-col items-center gap-2.5 md:flex">
+          <NavLink to="/help" className={({ isActive }) => `icon-btn ${isActive ? 'ui-accent-text ring-2 ring-primary/40' : ''}`} aria-label="Guide">
+            <CircleHelp size={17} strokeWidth={1.8} />
           </NavLink>
-          <NavLink to="/settings" className={({ isActive }) => `icon-btn ${isActive ? 'border-primary text-foreground' : ''}`} aria-label="Preferences">
-            <Settings size={17} strokeWidth={1.7} />
+          <NavLink to="/settings" className={({ isActive }) => `icon-btn ${isActive ? 'ui-accent-text ring-2 ring-primary/40' : ''}`} aria-label="Preferences">
+            <Settings size={17} strokeWidth={1.8} />
+          </NavLink>
+          <NavLink to="/settings" className="neu-inset mt-2 flex w-full items-center gap-2 rounded-2xl p-2 text-left transition hover:ring-1 hover:ring-primary/35">
+            <span className="ui-gradient-alt grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full text-[12px] font-bold">
+              {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : (state.custom.name || 'V').slice(0, 1).toUpperCase()}
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-[10.5px] font-semibold text-foreground">{state.custom.name}</span>
+              <span className="block truncate text-[9px] text-muted-foreground">{user ? 'Cloud' : 'Guest'}</span>
+            </span>
           </NavLink>
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 pb-16 md:pb-0">
-        <header className="sticky top-0 z-10 flex h-[72px] items-center justify-between border-b border-border/60 bg-background/85 px-5 backdrop-blur-md md:px-10">
-          <p className="min-w-0 truncate text-[12px] text-muted-foreground">
-            <span className="hidden sm:inline">Your quiet corner <span className="mx-2 text-border">/</span></span>
-            <span className="font-display text-[14px] italic text-foreground sm:hidden">{state.custom.name}{state.custom.name.endsWith('s') ? '’' : '’s'} corner</span>
-            <span className="hidden font-display text-[15px] italic text-foreground sm:inline">{state.custom.name}</span>
-          </p>
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-2 text-[11px] tracking-wide text-muted-foreground sm:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-neutral-800" /> A little company, out in the world
-            </span>
-            <button className={`icon-btn hidden sm:inline-grid ${state.desktop ? 'border-clay text-clay' : ''}`} aria-pressed={state.desktop}
-              aria-label={state.desktop ? 'Hide desktop companion' : 'Keep on desktop'} title="Keep on desktop"
-              onClick={() => setDesktop(!state.desktop)}>
-              <Monitor size={16} strokeWidth={1.7} />
-            </button>
-            <button className="icon-btn" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}
-              onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
-              {state.quiet ? <VolumeX size={16} strokeWidth={1.7} /> : <Volume2 size={16} strokeWidth={1.7} />}
-            </button>
-            <NavLink to="/help" aria-label="Help and guide" className="icon-btn md:hidden">
-              <CircleHelp size={16} strokeWidth={1.7} />
-            </NavLink>
-            <NavLink to="/settings" aria-label="Account and preferences" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-neutral-200 font-display text-[16px] italic text-neutral-600 transition hover:ring-2 hover:ring-neutral-300">
-              {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user ? user.displayName.slice(0, 1).toUpperCase() : 'v'}
-            </NavLink>
+      <div className="min-w-0 flex-1 pb-20 md:pb-0">
+        <header className="ui-shell-header sticky top-0 z-30 h-16 border-b border-white/75">
+          <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-3 px-4 md:px-7">
+            <div className="neu-inset flex min-w-0 items-center gap-2 rounded-full px-3.5 py-1.5">
+              <span className="ui-gradient-sec h-2 w-2 shrink-0 rounded-full" />
+              <p className="min-w-0 truncate text-[12px] text-muted-foreground">
+                <span className="hidden sm:inline">Your cozy studio <span className="mx-1.5 text-border">/</span></span>
+                <span className="font-semibold text-foreground sm:hidden">{state.custom.name}{state.custom.name.endsWith('s') ? '’' : '’s'} corner</span>
+                <span className="hidden font-semibold text-foreground sm:inline">{state.custom.name}</span>
+              </p>
+            </div>
+            <div className="neu-card flex items-center gap-1 rounded-full p-1">
+              <span className="hidden items-center gap-1.5 rounded-full bg-white/60 px-3 py-1 text-[11px] font-medium text-muted-foreground lg:flex">
+                <span className="ui-gradient-sec h-2 w-2 rounded-full" /> Companion ready
+              </span>
+              <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-foreground transition hover:bg-white/80" onClick={cycleUiTheme}
+                aria-label={`UI skin: ${activeUiTheme.label}. Click to switch.`} title={`Switch UI skin (${activeUiTheme.label})`} data-testid="ui-theme-cycle">
+                <Palette size={13} className="ui-accent-text" />
+                <span className="hidden sm:inline">{activeUiTheme.label}</span>
+              </button>
+              <button className={`hidden h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground sm:inline-grid ${state.desktop ? 'ui-accent-2-text bg-white/85 ring-2 ring-accent/40' : ''}`} aria-pressed={state.desktop}
+                aria-label={state.desktop ? 'Hide desktop companion' : 'Keep on desktop'} title="Keep on desktop"
+                onClick={() => setDesktop(!state.desktop)}>
+                <Monitor size={14} strokeWidth={1.8} />
+              </button>
+              <button className="inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}
+                onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
+                {state.quiet ? <VolumeX size={14} strokeWidth={1.8} /> : <Volume2 size={14} strokeWidth={1.8} />}
+              </button>
+              <NavLink to="/help" aria-label="Help and guide" className="inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground md:hidden">
+                <CircleHelp size={14} strokeWidth={1.8} />
+              </NavLink>
+              <NavLink to="/settings" aria-label="Account and preferences" className="ui-gradient-alt grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-white/85 text-[12px] font-semibold transition hover:scale-105">
+                {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user ? user.displayName.slice(0, 1).toUpperCase() : 'v'}
+              </NavLink>
+            </div>
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-5 pb-10 pt-8 outline-none md:px-10">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-8 pt-4 outline-none md:px-7">
           <Routes>
             <Route path="/" element={<Care />} />
             <Route path="/customize" element={<Customize />} />
@@ -152,7 +181,7 @@ export default function App() {
           <Route path="/scene-lab/:sceneId" element={<Suspense fallback={<SceneLoading />}><SceneViewer /></Suspense>} />
           <Route path="*" element={<ShellWithDesktop />} />
         </Routes>
-        <Toaster position="bottom-center" toastOptions={{ style: { background: '#171717', color: '#f5f5f4', border: '1px solid #333', borderRadius: '14px' } }} />
+        <Toaster position="bottom-center" toastOptions={{ style: { background: 'var(--ui-dialog-bg)', color: 'hsl(var(--foreground))', border: '1px solid rgba(255,255,255,0.9)', borderRadius: '18px', boxShadow: '8px 8px 18px var(--ui-shadow-dark), -6px -6px 14px var(--ui-shadow-light)' } }} />
       </PetProvider>
     </AuthProvider>
   )
@@ -175,10 +204,10 @@ function ShellWithDesktop() {
 
 function SceneLoading() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-[#173d34] text-[#f8f2e6]">
-      <div className="text-center">
-        <span className="mx-auto block h-2 w-2 animate-pulse rounded-full bg-[#f0cb83]" />
-        <p className="font-display mt-4 text-[24px] italic text-[#f0c57d]">Opening the scene prototype…</p>
+    <div className="grid min-h-dvh place-items-center bg-[#EEF2FA] text-foreground">
+      <div className="neu-card px-8 py-6 text-center">
+        <span className="mx-auto block h-2.5 w-2.5 animate-pulse rounded-full bg-[#5E8BFF]" />
+        <p className="font-display mt-4 text-[22px]">Opening the scene prototype…</p>
       </div>
     </div>
   )
@@ -186,13 +215,13 @@ function SceneLoading() {
 
 function WorldLoading() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-[#173d34] text-[#f8f2e6]">
-      <div className="text-center">
-        <span className="mx-auto grid h-14 w-14 animate-pulse place-items-center rounded-2xl border border-white/20 bg-white/10">
-          <PawPrint size={24} strokeWidth={1.6} />
+    <div className="grid min-h-dvh place-items-center bg-[#EEF2FA] text-foreground">
+      <div className="neu-card px-10 py-8 text-center">
+        <span className="mx-auto grid h-14 w-14 animate-pulse place-items-center rounded-2xl bg-[linear-gradient(135deg,#5E8BFF_0%,#5EE6EB_100%)] text-white shadow-[0_8px_18px_-6px_rgba(94,139,255,0.65)]">
+          <PawPrint size={24} strokeWidth={1.8} />
         </span>
-        <p className="font-display mt-5 text-[24px] italic text-[#f0c57d]">Opening the meadow…</p>
-        <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-white/45">Preparing the shared world</p>
+        <p className="font-display mt-5 text-[24px]">Opening the meadow…</p>
+        <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Preparing the shared world</p>
       </div>
     </div>
   )

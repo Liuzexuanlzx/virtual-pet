@@ -1,4 +1,16 @@
-export type Species = 'Rabbit' | 'Fox' | 'Bear' | 'Chubby' | 'Calico' | 'Boo' | 'Wisp' | 'Bunny' | 'Axolotl' | 'Bitsy'
+export type Species =
+  | 'Rabbit' | 'Fox' | 'Bear' | 'Chubby' | 'Calico' | 'Boo' | 'Wisp' | 'Bunny' | 'Axolotl' | 'Bitsy'
+  | 'MochiOrange' | 'MochiCalico' | 'MochiCocoa'
+  | 'MochiCheeseMouse' | 'MochiSilverMouse' | 'MochiBerryMouse'
+  | 'MochiSamoyed' | 'MochiCorgi' | 'MochiCocoaPup'
+  | 'MochiLopBunny' | 'MochiSnowBunny' | 'MochiCreamBunny'
+
+export const CUSTOMIZE_SPECIES: Species[] = [
+  'MochiOrange', 'MochiCalico', 'MochiCocoa',
+  'MochiCheeseMouse', 'MochiSilverMouse', 'MochiBerryMouse',
+  'MochiSamoyed', 'MochiCorgi', 'MochiCocoaPup',
+  'MochiLopBunny', 'MochiSnowBunny', 'MochiCreamBunny',
+]
 export type Accessory = 'Knit hat' | 'Bow' | 'Round glasses' | 'Soft scarf' | 'Red scarf' | 'Star clip' | 'None'
 export type Pronouns = 'they / them' | 'she / her' | 'he / him' | 'use name only'
 
@@ -21,6 +33,18 @@ export const SPECIES_PARTS: Record<Species, PartId[]> = {
   Wisp: ['body'],
   Axolotl: ['body', 'accent'],
   Bitsy: ['body', 'eyes'],
+  MochiOrange: ['body', 'tail'],
+  MochiCalico: ['body', 'tail'],
+  MochiCocoa: ['body', 'tail'],
+  MochiCheeseMouse: ['body', 'ears', 'tail'],
+  MochiSilverMouse: ['body', 'ears', 'tail'],
+  MochiBerryMouse: ['body', 'ears', 'tail'],
+  MochiSamoyed: ['body', 'ears', 'tail'],
+  MochiCorgi: ['body', 'ears', 'tail'],
+  MochiCocoaPup: ['body', 'ears', 'tail'],
+  MochiLopBunny: ['body', 'ears', 'tail'],
+  MochiSnowBunny: ['body', 'ears', 'tail'],
+  MochiCreamBunny: ['body', 'ears', 'tail'],
 }
 
 export interface PartColor {
@@ -79,7 +103,38 @@ export interface DecorItem {
 
 export type OnboardingStep = 'fed' | 'enteredWorld' | 'discovered' | 'social'
 export type RenderQuality = 'auto' | 'detail' | 'performance'
-export type RoomTheme = 'cozy' | 'studio'
+export type RoomTheme = 'cozy' | 'studio' | 'cottage'
+export type UiTheme = 'ice-neo' | 'mochi-clay' | 'meadow-cream'
+
+export const UI_THEMES: Array<{
+  id: UiTheme
+  label: string
+  tagline: string
+  badge: string
+  swatches: [string, string, string]
+}> = [
+  {
+    id: 'ice-neo',
+    label: 'Ice Neo',
+    tagline: 'Cool mist glass-bevel Neomorphism with crisp blue-violet gradients.',
+    badge: 'Modern studio',
+    swatches: ['#EEF2FA', '#5E8BFF', '#7D53FC'],
+  },
+  {
+    id: 'mochi-clay',
+    label: 'Mochi Clay',
+    tagline: 'Plump peachy-cream Claymorphism matching soft squishy mochi companions.',
+    badge: 'Soft & squishy',
+    swatches: ['#FAF1EC', '#FF8E72', '#F472B6'],
+  },
+  {
+    id: 'meadow-cream',
+    label: 'Meadow Cream',
+    tagline: 'Botanical sage and warm linen tones inspired by sunlit cottage grass.',
+    badge: 'Botanical cozy',
+    swatches: ['#F2F4EA', '#4F9D7A', '#78B87E'],
+  },
+]
 
 export interface OnboardingState {
   fed: boolean
@@ -108,6 +163,7 @@ export interface AppState {
   motion: boolean
   onboarding: OnboardingState
   renderQuality: RenderQuality
+  uiTheme?: UiTheme
 }
 
 export interface Friend {
@@ -135,6 +191,37 @@ export const SPECIES_DEFAULT_COLOR: Record<Species, string> = {
   Bunny: '#fdf1da',
   Axolotl: '#ff9ed4',
   Bitsy: '#e8e4de',
+  MochiOrange: '#ffffff',
+  MochiCalico: '#ffffff',
+  MochiCocoa: '#ffffff',
+  MochiCheeseMouse: '#ffffff',
+  MochiSilverMouse: '#ffffff',
+  MochiBerryMouse: '#ffffff',
+  MochiSamoyed: '#ffffff',
+  MochiCorgi: '#ffffff',
+  MochiCocoaPup: '#ffffff',
+  MochiLopBunny: '#ffffff',
+  MochiSnowBunny: '#ffffff',
+  MochiCreamBunny: '#ffffff',
+}
+
+const SPECIES_LABELS: Partial<Record<Species, string>> = {
+  MochiOrange: 'Orange Mochi',
+  MochiCalico: 'Calico Mochi',
+  MochiCocoa: 'Cocoa Mochi',
+  MochiCheeseMouse: 'Cheese Mouse',
+  MochiSilverMouse: 'Silver Mouse',
+  MochiBerryMouse: 'Berry Mouse',
+  MochiSamoyed: 'Samoyed Pup',
+  MochiCorgi: 'Caramel Pup',
+  MochiCocoaPup: 'Mocha Pup',
+  MochiLopBunny: 'Strawberry Lop',
+  MochiSnowBunny: 'Snow Bunny',
+  MochiCreamBunny: 'Caramel Bunny',
+}
+
+export function speciesLabel(species: Species): string {
+  return SPECIES_LABELS[species] ?? species
 }
 
 export const DEFAULT_ACCESSORY_POS: Record<Exclude<Accessory, 'None'>, AccessoryPos> = {
@@ -146,10 +233,61 @@ export const DEFAULT_ACCESSORY_POS: Record<Exclude<Accessory, 'None'>, Accessory
   'Star clip': { x: 0.6, y: 0.85 },
 }
 
+const MOCHI_HEAD_ACCESSORY_POS: Partial<Record<Species, Record<Exclude<Accessory, 'None'>, AccessoryPos>>> = {
+  MochiOrange: {
+    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
+    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
+  },
+  MochiCalico: {
+    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
+    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
+  },
+  MochiCocoa: {
+    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
+    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
+  },
+  MochiLopBunny: {
+    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
+    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
+  },
+  MochiSamoyed: {
+    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
+    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
+  },
+  MochiCocoaPup: {
+    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
+    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
+  },
+  MochiCheeseMouse: {
+    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
+    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
+  },
+  MochiSilverMouse: {
+    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
+    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
+  },
+  MochiBerryMouse: {
+    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
+    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
+  },
+  MochiCorgi: {
+    'Knit hat': { x: 0, y: 0.80 }, Bow: { x: 0.52, y: 0.74 }, 'Star clip': { x: 0.46, y: 0.66 },
+    'Round glasses': { x: 0, y: 0.24 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
+  },
+  MochiSnowBunny: {
+    'Knit hat': { x: 0, y: 0.70 }, Bow: { x: 0.44, y: 0.86 }, 'Star clip': { x: 0.42, y: 0.60 },
+    'Round glasses': { x: 0, y: 0.21 }, 'Soft scarf': { x: 0.16, y: 0.08 }, 'Red scarf': { x: 0, y: 0.08 },
+  },
+  MochiCreamBunny: {
+    'Knit hat': { x: 0, y: 0.70 }, Bow: { x: 0.44, y: 0.86 }, 'Star clip': { x: 0.42, y: 0.60 },
+    'Round glasses': { x: 0, y: 0.21 }, 'Soft scarf': { x: 0.16, y: 0.08 }, 'Red scarf': { x: 0, y: 0.08 },
+  },
+}
+
 export function accessoryPositionFor(species: Species, accessory: Exclude<Accessory, 'None'>): AccessoryPos {
   if (species === 'Bitsy' && accessory === 'Bow') return { x: 0.47, y: 0.64 }
   if (species === 'Bitsy' && accessory === 'Star clip') return { x: 0.47, y: 0.66 }
-  return DEFAULT_ACCESSORY_POS[accessory]
+  return MOCHI_HEAD_ACCESSORY_POS[species]?.[accessory] ?? DEFAULT_ACCESSORY_POS[accessory]
 }
 
 /** signature color per accessory (user can re-tint) */

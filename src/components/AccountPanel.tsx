@@ -226,7 +226,7 @@ export default function AccountPanel() {
           )}
         </div>
 
-        <div className="border-t border-border/70 bg-[#f2eee6]/70 p-7 md:border-l md:border-t-0 md:p-8">
+        <div className="border-t border-white/75 bg-white/35 p-7 md:border-l md:border-t-0 md:p-8">
           <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><ShieldCheck size={16} /> Account and privacy</h3>
           <div className="mt-4 space-y-3 text-[11.5px] leading-relaxed text-muted-foreground">
             <p>Passwords are intentionally not stored. Email access proves account ownership; GitHub uses its own verified email and OAuth consent.</p>
