@@ -118,7 +118,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
           initialPetPosition,
           initialZoneId,
           onSnapshot: snapshot => {
-            setLoadState(current => current === 'starting' ? 'running' : current)
+            setLoadState('running')
             snapshotRef.current(snapshot)
           },
           onSelect: entity => selectRef.current(entity),
@@ -133,6 +133,8 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
         return
       }
       sceneRef.current = scene
+      setLoadState('running')
+      setFailureReason('')
       startupTimer = window.setTimeout(() => {
         if (!stopped && scene && sceneRef.current === scene) {
           setLoadState(current => current === 'starting' ? 'failed' : current)

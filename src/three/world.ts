@@ -532,6 +532,7 @@ export class WorldScene {
   private blockedNames = new Set<string>()
   private qualityReduced = false
   private mobileDevice = false
+  private softwareRenderer = false
   private resolutionScale = 1
   private qualityCeiling = 1
   private smoothedFps = 60
@@ -559,6 +560,7 @@ export class WorldScene {
   private environmentProbeBakes = 0
   private lastEnvironmentProbeBake = -5000
   private frameCounter = 0
+  private initTimings: Record<string, number> = {}
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
@@ -595,6 +597,21 @@ export class WorldScene {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.04
 
+    const gl = this.renderer.getContext()
+    const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
+    const rendererName = String(
+      (debugInfo && gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '',
+    )
+    this.softwareRenderer = /swiftshader|llvmpipe|software rast|mesa offscreen/i.test(rendererName)
+    if (this.softwareRenderer) {
+      this.mobileDevice = true
+      this.reduced = true
+      this.qualityReduced = true
+      this.resolutionScale = 0.72
+      this.shadowMapSize = 256
+      this.lastEnvironmentProbeBake = performance.now() + 6000
+    }
+
     this.camera = new THREE.PerspectiveCamera(this.viewMode === 'first' ? 62 : 48, 1, 0.08, 260)
     this.camera.position.set(0, 1.65, 6)
     this.scene.add(this.camera)
@@ -603,17 +620,21 @@ export class WorldScene {
     this.camera.add(this.firstPersonView.group)
     this.scene.background = new THREE.Color('#cfe4de')
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
+    const startedAt = performance.now()
     this.environment = buildWorldEnvironment(this.scene)
+    this.initTimings.environment = Math.round(performance.now() - startedAt)
     this.environment.root.traverse(object => {
       if (!(object instanceof THREE.PointLight) || object.distance <= 0) return
       const center = object.getWorldPosition(new THREE.Vector3())
       this.staticPointLights.push({ light: object, bounds: new THREE.Sphere(center, object.distance) })
     })
-    if (this.qualityMode === 'performance' || this.mobileDevice) this.environment.sun.shadow.mapSize.set(512, 512)
+    if (this.qualityMode === 'performance' || this.mobileDevice) this.environment.sun.shadow.mapSize.set(this.softwareRenderer ? 256 : 512, this.softwareRenderer ? 256 : 512)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
     this.navigationGrid = new NavigationGrid(this.environment.colliders, this.environment.surfaces)
+    this.initTimings.navigation = Math.round(performance.now() - startedAt)
     this.loadBakedZoneScenes()
-    this.loadExternalProps()
+    if (!this.softwareRenderer) this.loadExternalProps()
+    else this.externalPropsStatus = 'skipped-software-renderer'
 
     this.composer = new EffectComposer(this.renderer)
     this.composer.setPixelRatio(this.qualityCeiling)
@@ -626,6 +647,7 @@ export class WorldScene {
     this.composer.addPass(this.sharpenPass)
     this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode === 'detail'
     this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode === 'detail'
+    this.initTimings.composer = Math.round(performance.now() - startedAt)
 
     this.selectionRing = new THREE.Mesh(
       new THREE.RingGeometry(0.58, 0.74, 40),
@@ -653,8 +675,10 @@ export class WorldScene {
     this.setWeather('day')
     this.updatePointLights(true)
     this.environmentProbeDirty = true
+    this.initTimings.entities = Math.round(performance.now() - startedAt)
     Object.defineProperty(window, '__virtualPetWorldScene', { value: this, configurable: true })
     this.loop()
+    this.initTimings.ready = Math.round(performance.now() - startedAt)
   }
 
   private prewarmTextures(root: THREE.Object3D) {
@@ -675,22 +699,19 @@ export class WorldScene {
     })
   }
 
-  private prewarmShaders(target: THREE.Object3D) {
-    if (navigator.webdriver) return
-    void this.renderer.compileAsync(target, this.camera).catch(() => undefined)
-  }
-
   private loadBakedZoneScenes() {
-    for (const [zoneId, chunk] of Object.entries(this.environment.zoneChunks)) {
-      void swapStaticShellWithBakedGlb(
-        chunk.staticShell,
-        `/baked-scenes/world/${zoneId}.glb`,
-        this.environment.surfaceTextures,
-        () => this.disposed,
-      ).then(swapped => {
-        if (swapped && !this.disposed) this.prewarmShaders(chunk.group)
-      })
-    }
+    if (this.softwareRenderer) return
+    Object.entries(this.environment.zoneChunks).forEach(([zoneId, chunk], index) => {
+      window.setTimeout(() => {
+        if (this.disposed) return
+        void swapStaticShellWithBakedGlb(
+          chunk.staticShell,
+          `/baked-scenes/world/${zoneId}.glb`,
+          this.environment.surfaceTextures,
+          () => this.disposed,
+        )
+      }, 1200 + index * 350)
+    })
   }
 
   private createLocalPlayer() {
@@ -748,7 +769,6 @@ export class WorldScene {
         for (const template of Object.values(templates)) {
           if (template instanceof THREE.Object3D) this.prewarmTextures(template)
         }
-        this.prewarmShaders(this.environment.root)
       }
       this.externalPropsStatus = 'loaded'
     }).catch(error => {
@@ -1509,6 +1529,8 @@ export class WorldScene {
       renderPixelRatio: this.qualityCeiling * this.resolutionScale,
       qualityCeiling: this.qualityCeiling,
       qualityMode: this.qualityMode,
+      softwareRenderer: this.softwareRenderer,
+      initTimings: this.initTimings,
       postProcessing: {
         bloom: this.bloom.enabled,
         sharpen: this.sharpenPass.enabled,
@@ -1932,6 +1954,7 @@ export class WorldScene {
     this.verticalVelocity = 0
     this.grounded = true
     player.group.position.y = 0
+    player.zoneId = zoneAt(plain(player.group.position)).id
     player.action = 'idle'
     player.actionUntil = 0
     if (this.viewMode === 'first') player.group.rotation.y = this.cameraYaw + Math.PI
@@ -1945,12 +1968,15 @@ export class WorldScene {
         : new THREE.Vector3(target.x + 1.1, 0, target.z + 0.8))
       this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
       pet.target.copy(pet.group.position)
+      pet.zoneId = player.zoneId
       pet.action = 'idle'
       pet.busyUntil = 0
     }
     this.shadowRefreshDirty = true
     this.updateZoneChunkVisibility()
     this.updatePointLights(true)
+    this.snapshotAt = 0
+    this.emitSnapshot(performance.now())
   }
 
   recallPet() {
