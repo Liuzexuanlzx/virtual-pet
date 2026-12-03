@@ -14,6 +14,7 @@ import Help from './pages/Help'
 import FocusClock from './components/FocusClock'
 import FloatingCompanion from './components/FloatingCompanion'
 import { endTrial, trialMode } from './lib/profile-storage'
+import { doodleScenes } from './lib/doodle-scenes'
 
 const World = lazy(() => import('./pages/World'))
 const SceneLab = lazy(() => import('./pages/SceneLab'))
@@ -21,6 +22,7 @@ const SceneViewer = lazy(() => import('./pages/SceneViewer'))
 const ModelLab = lazy(() => import('./pages/ModelLab'))
 const Moderation = lazy(() => import('./pages/Moderation'))
 const DoodlePark = lazy(() => import('./pages/DoodlePark'))
+const MeadowModel = lazy(() => import('./pages/MeadowModel'))
 const ParkDate = lazy(() => import('./pages/ParkDate'))
 
 const NAV = [
@@ -136,6 +138,8 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Care />} />
             <Route path="/doodle-park" element={<Suspense fallback={<p role="status">Loading Doodle Park…</p>}><DoodlePark /></Suspense>} />
+            {doodleScenes.map(scene => <Route key={scene.id} path={`/doodle-park/${scene.id}`}
+              element={<Suspense fallback={<SceneLoading />}><MeadowModel scene={scene} /></Suspense>} />)}
             <Route path="/park-date" element={<Suspense fallback={<p role="status">Loading park activities…</p>}><ParkDate /></Suspense>} />
             <Route path="/customize" element={<Customize />} />
             <Route path="/park" element={<Navigate to="/world" replace />} />
