@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, Check, Cloud, Download, Github, LoaderCircle, LogOut, Mail, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { AlertTriangle, Check, Cloud, Code2, Download, LoaderCircle, LogOut, Mail, RefreshCw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { useAuth } from '../lib/auth'
@@ -158,7 +158,7 @@ export default function AccountPanel() {
                   className="btn-ghost w-full justify-center"
                   data-testid="auth-github"
                 >
-                  <Github size={15} /> Continue with GitHub
+                  <Code2 size={15} /> Continue with GitHub
                 </button>
               )}
 
