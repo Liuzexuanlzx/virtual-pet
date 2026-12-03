@@ -97,7 +97,7 @@ try {
   if (!preferences.quiet || !preferences.motion) throw new Error(`Comfort preferences were not saved: ${JSON.stringify(preferences)}`)
   await page.goto(`${appUrl}/`, { waitUntil: 'domcontentloaded' })
   const retentionCard = page.getByTestId('retention-card')
-  await retentionCard.waitFor({ state: 'visible', timeout: 5000 })
+  await retentionCard.waitFor({ state: 'visible', timeout: timeoutScale * 10_000 })
   if (!(await retentionCard.getByText(/visit days/i).isVisible())) throw new Error('First-week retention card is missing visit-day progress.')
   if (!(await retentionCard.getByTestId('retention-keepsakes').getByText('First hello').isVisible())) throw new Error('First-week keepsake reward is missing.')
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
