@@ -1,11 +1,12 @@
 import type { Species } from './doodle-ecosystem'
+import type { DoodleScene } from './doodle-scenes'
 
 export type Point = { x: number; y: number }
 export type Stroke = { points: Point[]; color: string }
 export type Bone = { root: Point; tip: Point }
 export type HeadSide = 'left' | 'right'
 export type Rig = { kind: 'walker' | 'fish'; spine: [Point, Point, Point]; legs: Bone[]; headSide?: HeadSide }
-export type Animal = { id: string; strokes: Stroke[]; rig: Rig; name?: string; species?: Species; eaten?: boolean }
+export type Animal = { id: string; strokes: Stroke[]; rig: Rig; name?: string; species?: Species; eaten?: boolean; sceneId?: DoodleScene['id'] }
 
 export const WIDTH = 640
 export const HEIGHT = 400

@@ -4,9 +4,9 @@ export const LANDSCAPE_WIDTH = 900
 export const LANDSCAPE_HEIGHT = 520
 
 const palettes = [
-  { sky: '#c9e1de', horizon: '#fcf0d6', distant: '#adcbc1', hedge: '#91aea0', grass: '#c4d298', shade: '#7fa58c', path: '#e9d6ac', bark: '#89686a', barkLight: '#b79180', flower: '#e6a6ac', blush: '#cab0bf', pale: '#fbe3d5', water: '#7bbdb8', waterDeep: '#478e98', light: '#fff0cf', ink: '#415451' },
-  { sky: '#a5a6bd', horizon: '#f5c6a0', distant: '#b8a9b3', hedge: '#929699', grass: '#c3b995', shade: '#8b929d', path: '#dac39b', bark: '#745b6f', barkLight: '#ab7d79', flower: '#d291a3', blush: '#aa8da9', pale: '#ffd2be', water: '#8aadb7', waterDeep: '#647a9e', light: '#ffe1ae', ink: '#533d4f' },
-  { sky: '#24334c', horizon: '#657188', distant: '#52617b', hedge: '#495a70', grass: '#85988b', shade: '#566c7e', path: '#a1a298', bark: '#4d4556', barkLight: '#79697c', flower: '#9f779a', blush: '#776f93', pale: '#dbb9cc', water: '#527f92', waterDeep: '#344a6a', light: '#e9ecdb', ink: '#ffefe4' },
+  { hedge: '#91aea0', grass: '#c4d298', shade: '#7fa58c', path: '#e9d6ac', bark: '#89686a', barkLight: '#b79180', flower: '#e6a6ac', blush: '#cab0bf', pale: '#fbe3d5', water: '#7bbdb8', waterDeep: '#478e98', light: '#fff0cf', ink: '#415451' },
+  { hedge: '#929699', grass: '#c3b995', shade: '#8b929d', path: '#dac39b', bark: '#745b6f', barkLight: '#ab7d79', flower: '#d291a3', blush: '#aa8da9', pale: '#ffd2be', water: '#8aadb7', waterDeep: '#647a9e', light: '#ffe1ae', ink: '#533d4f' },
+  { hedge: '#495a70', grass: '#85988b', shade: '#566c7e', path: '#a1a298', bark: '#4d4556', barkLight: '#79697c', flower: '#9f779a', blush: '#776f93', pale: '#dbb9cc', water: '#527f92', waterDeep: '#344a6a', light: '#e9ecdb', ink: '#233546' },
 ]
 
 type Palette = typeof palettes[number]
@@ -168,48 +168,16 @@ function paintTree(ctx: Context, color: Colors, x: number, y: number, scale: num
 export function paintLandscape(ctx: Context, hour: number) {
   const color = landscapeColors(hour)
   const rnd = random(178)
-  ctx.clearRect(0, 0, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT)
-  ctx.fillStyle = gradient(ctx, 0, 286, color('sky'), color('horizon'))
-  ctx.fillRect(0, 0, LANDSCAPE_WIDTH, 288)
-  const glow = ctx.createRadialGradient(640, 105, 24, 640, 105, 120)
-  glow.addColorStop(0, color('light'))
-  glow.addColorStop(1, '#fff5dd00')
-  ellipse(ctx, 640, 105, 120, 120, '#ffffff00')
-  ctx.fillStyle = glow
-  ctx.fill()
-  ellipse(ctx, 640, 105, 27, 27, color('light'))
-
-  for (let index = 0; index < 3; index++) {
-    const ridge = path(p => {
-      p.moveTo(0, 159 + index * 30)
-      for (let x = 0; x <= 930; x += 8) {
-        const y = 169 + index * 35 + Math.sin(x / (106 - index * 19) + index * 2) * (24 - index * 6)
-          + Math.sin(x / (34 + index * 12) + index) * (4 + index * 2)
-        p.lineTo(x, y)
-      }
-      p.lineTo(930, 310)
-      p.lineTo(0, 310)
-      p.closePath()
-    })
-    ctx.globalAlpha = [0.41, 0.68, 1][index]
-    fill(ctx, ridge, color(index === 2 ? 'hedge' : 'distant'))
-  }
-  ctx.globalAlpha = 1
-
-  const floor = path(p => {
-    p.moveTo(0, 279)
-    p.bezierCurveTo(185, 243, 264, 268, 404, 256)
-    p.quadraticCurveTo(770, 214, 910, 272)
-    p.lineTo(910, 520)
-    p.lineTo(0, 520)
-    p.closePath()
-  })
-  fill(ctx, floor, gradient(ctx, 245, 520, color('grass'), color('shade')))
+  ctx.fillStyle = gradient(ctx, 0, LANDSCAPE_HEIGHT, color('grass'), color('shade'))
+  ctx.fillRect(0, 0, LANDSCAPE_WIDTH, LANDSCAPE_HEIGHT)
   ctx.save()
-  ctx.clip(floor)
-  for (let i = 0; i < 42; i++) {
-    ctx.globalAlpha = 0.04 + rnd() * 0.11
-    ellipse(ctx, rnd() * 900, 251 + rnd() * 269, 24 + rnd() * 128, 4 + rnd() * 21, color(i % 2 ? 'grass' : 'shade'), (rnd() - 0.5) * 0.46)
+  for (let i = 0; i < 75; i++) {
+    ctx.globalAlpha = 0.035 + rnd() * 0.105
+    ellipse(ctx, rnd() * LANDSCAPE_WIDTH, rnd() * LANDSCAPE_HEIGHT, 18 + rnd() * 112, 6 + rnd() * 24, color(i % 2 ? 'grass' : 'shade'), (rnd() - 0.5) * 0.64)
+  }
+  for (const [x, y, width] of [[119, 300, 67], [352, 268, 74], [788, 309, 53]]) {
+    ctx.globalAlpha = 0.2
+    ellipse(ctx, x + 12, y, width, 14, color('shade'), -0.13)
   }
   ctx.restore()
 
@@ -246,12 +214,12 @@ export function paintLandscape(ctx: Context, hour: number) {
   }
   ctx.restore()
 
-  for (let i = 0; i < 640; i++) {
-    const x = rnd() * 900
-    const y = 257 + rnd() * 266
+  for (let i = 0; i < 940; i++) {
+    const x = rnd() * LANDSCAPE_WIDTH
+    const y = rnd() * LANDSCAPE_HEIGHT
     if (ctx.isPointInPath(waterline, x, y)) continue
     if (x > 220 && x < 640 && y > 318 && y < 450 && rnd() < 0.8) continue
-    const size = 1 + (y / 520) ** 3 * (2 + rnd() * 6)
+    const size = 1.8 + (y / LANDSCAPE_HEIGHT) * (2 + rnd() * 4)
     ctx.globalAlpha = 0.23 + rnd() * 0.37
     if (i % 5 === 0) {
       ellipse(ctx, x, y, size, size * 0.36, color(i % 2 ? 'pale' : 'flower'), rnd())

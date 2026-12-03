@@ -1,5 +1,6 @@
 import { HEIGHT, WIDTH, type Animal, type Bone, type Point, type Stroke } from './doodle'
 import { species } from './doodle-ecosystem'
+import { doodleScenes } from './doodle-scenes'
 
 const KEY = 'virtual-pet-doodles-v1'
 const LEGACY_KEY = 'momo-studio-v2'
@@ -36,6 +37,7 @@ function isAnimal(value: unknown): value is Animal {
   if (value.name !== undefined && (typeof value.name !== 'string' || !value.name.trim() || value.name.length > NAME_LIMIT)) return false
   if (value.species !== undefined && !species.some(kind => kind === value.species)) return false
   if (value.eaten !== undefined && typeof value.eaten !== 'boolean') return false
+  if (value.sceneId !== undefined && !doodleScenes.some(scene => scene.id === value.sceneId)) return false
   const { kind, headSide, spine, legs } = value.rig
   return (kind === 'walker' || kind === 'fish') &&
     (headSide === undefined || headSide === 'left' || headSide === 'right') &&
