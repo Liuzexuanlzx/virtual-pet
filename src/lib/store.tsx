@@ -8,6 +8,7 @@ import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY
 import { normalizeMeadowTrailState, readMeadowTrailState, type MeadowTrailState } from '../world/meadowTrail'
 import { ApiError, apiJson, apiRequest } from './api'
 import { useAuth } from './auth'
+import { profileStorage } from './profile-storage'
 
 const KEY = 'virtual-pet-v1'
 const LEGACY_KEY = 'momo-studio-v2'
@@ -725,4 +726,3 @@ export function usePet(): Store {
   if (!s) throw new Error('usePet outside provider')
   return s
 }
-import { profileStorage } from './profile-storage'
