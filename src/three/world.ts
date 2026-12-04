@@ -2655,6 +2655,21 @@ export class WorldScene {
     }
   }
 
+  debugStaticClearanceAt(x: number, z: number, radius = 0.34) {
+    const position = new THREE.Vector3(x, 0, z)
+    const clearance = this.minStaticClearance(position, radius)
+    return {
+      clearance,
+      blocked: clearance !== null && clearance <= 0,
+      nearby: this.collisionGrid.near(x, z, radius + 2).map(collider => ({
+        kind: collider.kind,
+        x: collider.x,
+        z: collider.z,
+        radius: collider.radius,
+      })),
+    }
+  }
+
   debugCollisionProbe(radius = 0.34) {
     const penetrations: Array<{
       kind: string

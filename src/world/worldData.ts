@@ -952,7 +952,7 @@ export const BOT_PLAYERS: BotDefinition[] = [
     name: 'Rin',
     color: '#4e8790',
     start: { x: 17.3, y: 0, z: -52.0 },
-    waypoints: [{ x: 17.3, y: 0, z: -52.0 }, { x: 30.4, y: 0, z: -53.6 }, { x: 28.5, y: 0, z: -63.7 }],
+    waypoints: [{ x: 17.3, y: 0, z: -52.0 }, { x: 30.4, y: 0, z: -53.6 }, { x: 27.5, y: 0, z: -50.5 }],
     pet: pet('Frost', 'MochiSamoyed', '#f7fbff', 'Soft scarf'),
     allowPetting: true,
     line: 'Frost likes to sit beside the pool and listen to the waterfall.',

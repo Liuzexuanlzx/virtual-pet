@@ -194,6 +194,17 @@ for (const [label, entity] of [['player', localPlayer], ['pet', localPet]]) {
   }
 }
 if (firstView.colliders < 100) throw new Error(`World collision coverage is too sparse: ${firstView.colliders}`)
+for (const probe of [
+  { label: 'Crystal Falls cliff', x: 24, z: -62.3, blocked: true },
+  { label: 'Play Garden north fence', x: -13.9, z: 1.3, blocked: true },
+  { label: 'Play Garden north gate', x: -11, z: 1.3, blocked: false },
+  { label: 'Play Garden south gate', x: -11, z: -5.5, blocked: false },
+  { label: 'Play Garden west fence', x: -15.6, z: -2, blocked: true },
+  { label: 'Welcome Plaza open path', x: 0, z: 8.8, blocked: false },
+]) {
+  const clearance = await pageA.evaluate(({ x, z }) => window.__virtualPetWorldScene.debugStaticClearanceAt(x, z), probe)
+  if (clearance.blocked !== probe.blocked) throw new Error(`${probe.label} collision mismatch: ${JSON.stringify(clearance)}`)
+}
 const surfaceDetail = firstView.environment.surfaceDetail
 if (!surfaceDetail || surfaceDetail.normalMapped < 5) {
   throw new Error(`World micro-surface coverage is too low: ${JSON.stringify(surfaceDetail)}`)
