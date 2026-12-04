@@ -1525,6 +1525,7 @@ function makeRock(
   rotationY = 0,
   seed = 0,
   hero = false,
+  collides = true,
 ) {
   if (!placementClear(x, z, Math.max(scaleX, scaleZ) * 0.76, 'rock')) return null
   const geometry = new THREE.DodecahedronGeometry(1, 1)
@@ -1554,7 +1555,7 @@ function makeRock(
     rock.userData.keepDynamic = true
     rock.userData.targetDiameter = Math.max(scaleX, scaleZ) * 2.35
   }
-  if (Math.max(scaleX, scaleZ) > 0.28) registerCollider(x, z, Math.max(scaleX, scaleZ) * 0.76, 'rock', Math.max(scaleX, scaleZ) * 0.9, scaleY * 2.15)
+  if (collides && Math.max(scaleX, scaleZ) > 0.28) registerCollider(x, z, Math.max(scaleX, scaleZ) * 0.76, 'rock', Math.max(scaleX, scaleZ) * 0.9, scaleY * 2.15)
   return rock
 }
 
@@ -3776,8 +3777,20 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     new THREE.Euler(0, 0.7, Math.PI / 2),
   )
   tunnel.rotation.z = Math.PI / 2
-  for (const x of [-15.6, -6.3]) addBox(root, wood, x, 0.42, -2, 0.12, 0.84, 6.8)
-  for (const z of [-5.5, 1.3]) addBox(root, wood, -11, 0.42, z, 9.4, 0.84, 0.12)
+  for (const x of [-15.6, -6.3]) {
+    addBox(root, wood, x, 0.42, -2, 0.12, 0.84, 6.8)
+    registerLinearCollider(x, -2, 6.8, 0.22, Math.PI / 2, 'structure', 0.84)
+  }
+  for (const z of [-5.5, 1.3]) {
+    for (const [x, length] of [[-13.9, 3.6], [-8.1, 3.6]] as const) {
+      addBox(root, wood, x, 0.42, z, length, 0.84, 0.12)
+      registerLinearCollider(x, z, length, 0.22, 0, 'structure', 0.84)
+    }
+    for (const x of [-12.1, -9.9]) {
+      addBox(root, wood, x, 0.52, z, 0.16, 1.04, 0.16)
+      registerCollider(x, z, 0.12, 'structure', 0.2, 1.04)
+    }
+  }
 
   // Quiet rest: canopy, beds and cushions.
   addCircle(root, flatMaterial('#c5d7b0', 0.36), 11, 0.047, -3, 4.7, 48)
@@ -4304,7 +4317,8 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     const angle = i * 1.73
     const radius = 4.3 + (i % 4) * 0.24
     const size = 0.28 + (i % 4) * 0.06
-    makeRock(root, 23.6 + Math.cos(angle) * radius, -57.4 + Math.sin(angle) * radius, size, size * (0.7 + (i % 3) * 0.16), size, angle, 900 + i)
+    const rockZ = -57.4 + Math.sin(angle) * radius
+    makeRock(root, 23.6 + Math.cos(angle) * radius, rockZ, size, size * (0.7 + (i % 3) * 0.16), size, angle, 900 + i, false, rockZ > -60.2)
   }
   makeRock(root, 18.2, -57.4, 0.54, 0.42, 0.6, 0.3, 951, true)
   makeRock(root, 29, -57.4, 0.56, 0.45, 0.62, -0.25, 952, true)
@@ -4325,6 +4339,9 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
       cliffRock,
     )
   }
+  // One continuous physics wall covers the overlapping cliff meshes without creating
+  // a pile of intersecting colliders that can trap the player or companion.
+  registerLinearCollider(23.6, -62.35, 18.2, 1, 0, 'structure', 3.6)
   const cliffFace = stone.clone()
   cliffFace.color.set('#b0aa98')
   cliffFace.roughness = 1
@@ -4647,15 +4664,15 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   scene.add(lightning)
 
   // Two atmospheric rings of sculpted distant foothills & alpine peaks framing the meadow valley.
-  const innerHillMatA = standardMaterial('#8aa982', 1)
-  const innerHillMatB = standardMaterial('#96b289', 1)
+  const innerHillMatA = standardMaterial('#a9bea8', 1)
+  const innerHillMatB = standardMaterial('#b8c9b2', 1)
   for (let i = 0; i < 18; i++) {
     const angle = (i / 18) * Math.PI * 2 + 0.14
-    const dist = 92 + (i % 3) * 8
-    const radius = 18 + (i % 4) * 4.5
+    const dist = 126 + (i % 3) * 10
+    const radius = 16 + (i % 4) * 3.5
     const hill = addMesh(
       root,
-      new THREE.ConeGeometry(radius * 1.35, radius * 1.15, 7),
+      new THREE.ConeGeometry(radius * 1.35, radius * 0.68, 32),
       i % 2 === 0 ? innerHillMatA : innerHillMatB,
       V3(Math.cos(angle) * dist, radius * 0.34, Math.sin(angle) * dist),
       V3(1.4, 1, 1.1),
@@ -4670,14 +4687,14 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   const snowCapMat = standardMaterial('#e9efe6', 0.96)
   for (let i = 0; i < 20; i++) {
     const angle = (i / 20) * Math.PI * 2 + 0.05
-    const dist = 136 + (i % 3) * 10
+    const dist = 154 + (i % 3) * 12
     const height = 28 + (i % 5) * 6.5
     const width = 26 + (i % 4) * 5
     const px = Math.cos(angle) * dist
     const pz = Math.sin(angle) * dist
     const peak = addMesh(
       root,
-      new THREE.ConeGeometry(width, height, 6),
+      new THREE.ConeGeometry(width, height, 18),
       i % 2 === 0 ? farPeakMat : farPeakLightMat,
       V3(px, height * 0.44, pz),
       V3(1.25, 1, 0.95),
@@ -4688,7 +4705,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     if (height >= 40) {
       const cap = addMesh(
         root,
-        new THREE.ConeGeometry(width * 0.31, height * 0.31, 6),
+        new THREE.ConeGeometry(width * 0.31, height * 0.31, 18),
         snowCapMat,
         V3(px, height * 0.8, pz),
         V3(1.25, 1, 0.95),
