@@ -1,42 +1,71 @@
-import { useState } from 'react'
-import { useTranslation } from '../lib/i18n'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Monitor } from 'lucide-react'
+import { useLocation } from 'react-router'
+import { useTranslation } from '../lib/i18n'
 import { usePet } from '../lib/store'
+import DesktopPet from './DesktopPet'
 
 type PictureInPictureAPI = { requestWindow(options: { width: number; height: number }): Promise<Window> }
 
-export default function FloatingCompanion() {
+function styleWindow(target: Document, title: string, theme: string, language: string) {
+  target.title = title
+  target.documentElement.lang = language
+  target.documentElement.dataset.uiTheme = theme
+}
+
+export default function FloatingCompanion({ children }: { children: (trigger: ReactNode) => ReactNode }) {
   const tr = useTranslation()
-  const { state, feed, setDesktop } = usePet()
+  const { state, setDesktop } = usePet()
+  const { pathname } = useLocation()
   const [panel, setPanel] = useState<Window | null>(null)
+  const current = useRef<Window | null>(null)
+  const pending = useRef(false)
+  const primaryViewport = pathname === '/' || pathname === '/customize' || pathname === '/world'
+    || pathname.startsWith('/scene-lab') || pathname === '/model-lab'
+
+  useEffect(() => () => current.current?.close(), [])
+  useEffect(() => {
+    if (panel) styleWindow(panel.document, state.custom.name, state.uiTheme || 'mochi-clay', document.documentElement.lang)
+  }, [panel, state.custom.name, state.uiTheme, tr])
+
   const toggle = async () => {
-    if (panel) { panel.close(); return }
+    if (current.current) { current.current.close(); return }
+    if (state.desktop) { setDesktop(false); return }
+    if (pending.current) return
     const api = (window as Window & { documentPictureInPicture?: PictureInPictureAPI }).documentPictureInPicture
     if (api) {
+      pending.current = true
       try {
-        const floating = await api.requestWindow({ width: 260, height: 320 })
-        floating.document.title = 'Momo'
-        floating.document.documentElement.lang = document.documentElement.lang
+        const floating = await api.requestWindow({ width: 316, height: 465 })
+        current.current = floating
+        floating.addEventListener('pagehide', () => {
+          if (current.current !== floating) return
+          current.current = null
+          setPanel(null)
+        }, { once: true })
+        for (const style of document.querySelectorAll('style, link[rel="stylesheet"]')) {
+          floating.document.head.append(style.cloneNode(true))
+        }
         floating.document.body.style.margin = '0'
-        floating.addEventListener('pagehide', () => setPanel(null), { once: true })
         setPanel(floating)
         return
-      } catch { /* Support the existing in-page window if the browser declines. */ }
+      } catch {
+        current.current?.close()
+      } finally {
+        pending.current = false
+      }
     }
-    setDesktop(!state.desktop)
+    setDesktop(true)
   }
+  const label = tr(panel || state.desktop ? 'Hide desktop companion' : 'Keep on desktop')
+  const trigger = <button type="button" className="icon-btn" aria-pressed={!!panel || state.desktop} aria-label={label}
+    title={label} onClick={() => void toggle()}><Monitor size={16} strokeWidth={1.7} /></button>
+
   return <>
-    <button className="icon-btn" aria-pressed={!!panel || state.desktop} aria-label={panel || state.desktop ? 'Hide desktop companion' : 'Keep on desktop'}
-      title="Keep on desktop" onClick={() => void toggle()}><Monitor size={16} strokeWidth={1.7} /></button>
-    {panel && createPortal(
-      <main style={{ background: '#f4f1ea', color: '#221e18', padding: 16, textAlign: 'center', fontFamily: 'system-ui' }}>
-        <img alt="" width="108" height="108" style={{ borderRadius: 16, objectFit: 'cover' }}
-          src={new URL(`${import.meta.env.BASE_URL}thumbs/${state.custom.species}.png`, window.location.origin + '/').href} />
-        <h1 style={{ margin: '6px 0', fontSize: 22 }}>{state.custom.name}</h1>
-        <p role="status" style={{ fontSize: 14 }}>{tr("Fullness")} {state.fullness}% · Energy {state.energy}%</p>
-        <button disabled={state.fullness >= 100} onClick={() => feed(20)}>{tr("Feed apple")}</button>{' '}
-        <button onClick={() => panel.close()}>{tr("Hide")}</button>
-      </main>, panel.document.body)}
+    {children(trigger)}
+    {panel
+      ? createPortal(<DesktopPet floatingWindow={panel} />, panel.document.body)
+      : state.desktop && <DesktopPet staticPreview={primaryViewport} />}
   </>
 }

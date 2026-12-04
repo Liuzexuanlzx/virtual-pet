@@ -1,0 +1,116 @@
+.desktop-overlay,
+.desktop-overlay body,
+.desktop-overlay #root {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.desktop-overlay-stage {
+  position: relative;
+  width: 100vw;
+  height: 100dvh;
+}
+
+.desktop-overlay-model {
+  position: absolute;
+  inset: 36px 24px 0;
+  pointer-events: none;
+}
+
+.desktop-overlay-model [hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .desktop-overlay-stage[data-idle-motion="true"] .desktop-overlay-model {
+    animation: desktop-pet-hop 6s ease-in-out infinite;
+  }
+
+  .desktop-overlay-stage[data-play-motion="true"] .desktop-overlay-model {
+    animation: desktop-pet-play 840ms ease-in-out;
+  }
+}
+
+@keyframes desktop-pet-hop {
+  0%, 83%, 100% { transform: translateY(0); }
+  91% { transform: translateY(-11px); }
+}
+
+@keyframes desktop-pet-play {
+  0%, 49%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-26px); }
+  72% { transform: translateY(-19px); }
+}
+
+.desktop-overlay-feedback {
+  position: absolute;
+  inset: 7px 8px auto;
+  display: grid;
+  justify-items: center;
+  color: #c14461;
+  pointer-events: none;
+}
+
+.desktop-overlay-note {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #fff8f2;
+  color: #372821;
+  font: 600 12px system-ui, sans-serif;
+}
+
+.desktop-overlay-model > div:not([hidden]) {
+  background: transparent;
+}
+
+.desktop-overlay-target {
+  position: absolute;
+  inset: 48px 52px 16px;
+  border-radius: 45%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.desktop-overlay-target:active {
+  cursor: grabbing;
+}
+
+.desktop-overlay-actions {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+}
+
+.desktop-overlay-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid #d6c5bc;
+  border-radius: 8px;
+  background: #fff8f2;
+  color: #372821;
+  font: 600 12px system-ui, sans-serif;
+  box-shadow: 0 2px 8px #21130d30;
+  white-space: nowrap;
+}
+
+.desktop-overlay-actions button:disabled {
+  color: #726760;
+}
+
+.desktop-overlay-actions button:not(:disabled):hover {
+  background: #f5e2d7;
+}
+
+.desktop-overlay-target:focus-visible,
+.desktop-overlay-actions button:focus-visible {
+  outline: 2px solid #734025;
+  outline-offset: 1px;
+}
