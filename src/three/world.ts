@@ -646,8 +646,8 @@ export class WorldScene {
     this.sharpenPass = new ShaderPass(CrispShader)
     this.sharpenPass.uniforms.amount.value = this.reduced ? 0.1 : 0.24
     this.composer.addPass(this.sharpenPass)
-    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode === 'detail'
-    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode === 'detail'
+    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
+    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
     this.initTimings.composer = Math.round(performance.now() - startedAt)
 
     this.selectionRing = new THREE.Mesh(
@@ -701,7 +701,7 @@ export class WorldScene {
   }
 
   private loadBakedZoneScenes() {
-    if (this.softwareRenderer) return
+    if (this.softwareRenderer || (this.qualityMode !== 'performance' && !this.mobileDevice)) return
     Object.entries(this.environment.zoneChunks).forEach(([zoneId, chunk], index) => {
       window.setTimeout(() => {
         if (this.disposed) return
@@ -1329,7 +1329,7 @@ export class WorldScene {
   setReduced(reduced: boolean) {
     this.reduced = reduced
     this.bloom.strength = reduced ? 0.05 : 0.16
-    this.bloom.enabled = !reduced && !this.qualityReduced && this.qualityMode === 'detail'
+    this.bloom.enabled = !reduced && !this.qualityReduced && this.qualityMode !== 'performance'
   }
 
   private applyViewMode() {
@@ -4300,8 +4300,8 @@ export class WorldScene {
     this.renderer.setSize(this.viewWidth, this.viewHeight, false)
     this.composer.setSize(this.viewWidth, this.viewHeight)
     this.qualityReduced = this.mobileDevice || this.qualityMode === 'performance' || next < 0.86
-    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode === 'detail'
-    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode === 'detail'
+    this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
+    this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
     const shadowSize = this.qualityMode === 'performance' || this.mobileDevice ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.78 ? 512 : 1024
     if (shadowSize !== this.shadowMapSize) {
       this.shadowMapSize = shadowSize

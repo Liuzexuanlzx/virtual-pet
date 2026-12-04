@@ -32,6 +32,9 @@ for (const mode of ['auto', 'detail', 'performance']) {
   if (mode === 'detail' && (state.environment.shadowMapSize !== 1024 || state.resolutionScale < 0.72)) {
     throw new Error(`Detail mode did not preserve its minimum budget: ${JSON.stringify(state)}`)
   }
+  if (mode === 'auto' && !state.postProcessing.qualityReduced && (!state.postProcessing.bloom || !state.postProcessing.sharpen)) {
+    throw new Error(`Auto mode lost cinematic post-processing: ${JSON.stringify(state.postProcessing)}`)
+  }
   results.push({ mode, qualityCeiling: state.qualityCeiling, resolutionScale: state.resolutionScale, renderPixelRatio: state.renderPixelRatio, shadowMapSize: state.environment.shadowMapSize, postProcessing: state.postProcessing })
   await context.close()
 }
