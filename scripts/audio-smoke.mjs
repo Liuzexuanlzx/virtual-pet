@@ -43,8 +43,11 @@ try {
   await page.keyboard.up('w')
   await page.waitForFunction(() => window.__virtualPetWorldAudio?.debugState().motion.moving === false, null, { timeout: 5000 })
 
+  const waterDropsBefore = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState().waterDropCount || 0)
   await page.evaluate(() => window.__virtualPetWorldAudio?.setWaterProximity(0.82, -0.45))
   const nearWater = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
+  await page.waitForFunction(previous => (window.__virtualPetWorldAudio?.debugState().waterDropCount || 0) > previous, waterDropsBefore, { timeout: 3000 })
+  const waterDetail = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState())
 
   const cueBefore = await page.evaluate(() => window.__virtualPetWorldAudio?.debugState().cueCount || 0)
   await page.evaluate(() => window.__virtualPetWorldAudio?.playCue('pet', 'Fox'))
@@ -83,6 +86,7 @@ try {
     footstepSurface: moving.motion.surface,
     waterLevel: nearWater.waterLevel,
     waterPan: nearWater.waterPan,
+    waterDropCount: waterDetail?.waterDropCount ?? nearWater.waterDropCount,
     petCue: petCue.lastCue,
     muted: muted.muted,
     restoredContextState: restored.contextState,
