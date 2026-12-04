@@ -86,6 +86,9 @@ try {
   const blockedAfterUnblock = await page.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-blocked-players') || '[]'))
   if (blockedAfterUnblock.length !== 1 || blockedAfterUnblock[0] !== 'Second Guest') throw new Error(`Unblock did not persist: ${JSON.stringify(blockedAfterUnblock)}`)
 
+  await page.getByTestId('test-care-sound').click()
+  await page.getByText('Test sound played. If you heard nothing, check the browser tab and system volume.').waitFor({ state: 'visible' })
+
   const quiet = page.getByRole('switch', { name: 'Quiet mode' })
   const motion = page.getByRole('switch', { name: 'Reduce motion' })
   await quiet.click()
@@ -102,7 +105,7 @@ try {
   if (!(await retentionCard.getByTestId('retention-keepsakes').getByText('First hello').isVisible())) throw new Error('First-week keepsake reward is missing.')
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
 
-  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.ears.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, blockedPlayersManaged: true, retentionCard: true, preferences }, null, 2))
+  console.log(JSON.stringify({ ok: true, species: saved.species, partGradient: saved.parts.ears.mode, accessoryNudge: true, validationFocus: true, undoLastLook: true, diarySaved: true, blockedPlayersManaged: true, testSound: true, retentionCard: true, preferences }, null, 2))
 } finally {
   await browser.close()
 }

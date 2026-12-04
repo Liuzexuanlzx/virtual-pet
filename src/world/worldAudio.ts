@@ -87,8 +87,6 @@ export class WorldAudio {
 
   constructor(muted = false) {
     this.muted = muted
-    // Headless CI has no reliable audio device; keep automation deterministic.
-    if (navigator.webdriver) return
     try {
       const AudioCtor = (window.AudioContext || (window as typeof window & { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext) as AudioContextConstructor | undefined
       if (!AudioCtor) return
@@ -158,9 +156,19 @@ export class WorldAudio {
       this.padGain = padGain
 
       this.scheduleChirp()
-      void context.resume().catch(() => undefined)
+      void this.resume()
     } catch {
       this.context = null
+    }
+  }
+
+  async resume() {
+    if (!this.context || this.disposed) return false
+    try {
+      if (this.context.state === 'suspended') await this.context.resume()
+      return this.context.state === 'running'
+    } catch {
+      return false
     }
   }
 
