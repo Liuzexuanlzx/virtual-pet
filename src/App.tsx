@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useCarePreferences } from './lib/care-preferences'
 import { useTranslation } from './lib/i18n'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
@@ -7,7 +7,6 @@ import { toast, Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
 import { UI_THEMES } from './types/pet'
 import { AuthProvider, useAuth } from './lib/auth'
-import DesktopPet from './components/DesktopPet'
 import Care from './pages/Care'
 import Customize from './pages/Customize'
 import Memories from './pages/Memories'
@@ -26,6 +25,7 @@ const Moderation = lazy(() => import('./pages/Moderation'))
 const DoodlePark = lazy(() => import('./pages/DoodlePark'))
 const MeadowModel = lazy(() => import('./pages/MeadowModel'))
 const ParkDate = lazy(() => import('./pages/ParkDate'))
+const DesktopOverlay = lazy(() => import('./components/DesktopOverlay'))
 
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
@@ -67,7 +67,7 @@ function RouteAnnouncer() {
   return <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="route-announcer">{meta.label} page loaded</div>
 }
 
-function Shell() {
+function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
   const tr = useTranslation()
   const { language } = useCarePreferences()
   useEffect(() => { document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en' }, [language])
@@ -148,7 +148,7 @@ function Shell() {
                 <Palette size={13} className="ui-accent-text" />
                 <span className="hidden sm:inline">{activeUiTheme.label}</span>
               </button>
-              <FloatingCompanion />
+              {desktopTrigger}
               {trialMode && <button className="btn-ghost" onClick={endTrial}>{tr('End trial')}</button>}
               <button className="inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}
                 onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
@@ -196,29 +196,17 @@ export default function App() {
     <AuthProvider>
       <PetProvider>
         <RouteAnnouncer />
-        <Routes>
-          <Route path="/world" element={<Suspense fallback={<WorldLoading />}><World /></Suspense>} />
-          <Route path="/scene-lab/:sceneId" element={<Suspense fallback={<SceneLoading />}><SceneViewer /></Suspense>} />
-          <Route path="*" element={<ShellWithDesktop />} />
-        </Routes>
+        <FloatingCompanion>{desktopTrigger => (
+          <Routes>
+            <Route path="/desktop-pet" element={<Suspense fallback={null}><DesktopOverlay /></Suspense>} />
+            <Route path="/world" element={<Suspense fallback={<WorldLoading />}><World /></Suspense>} />
+            <Route path="/scene-lab/:sceneId" element={<Suspense fallback={<SceneLoading />}><SceneViewer /></Suspense>} />
+            <Route path="*" element={<Shell desktopTrigger={desktopTrigger} />} />
+          </Routes>
+        )}</FloatingCompanion>
         <Toaster position="bottom-center" toastOptions={{ style: { background: 'var(--ui-dialog-bg)', color: 'hsl(var(--foreground))', border: '1px solid rgba(255,255,255,0.9)', borderRadius: '18px', boxShadow: '8px 8px 18px var(--ui-shadow-dark), -6px -6px 14px var(--ui-shadow-light)' } }} />
       </PetProvider>
     </AuthProvider>
-  )
-}
-
-function ShellWithDesktop() {
-  const { state } = usePet()
-  const location = useLocation()
-  const pageHasPrimaryViewport = location.pathname === '/'
-    || location.pathname === '/customize'
-    || location.pathname.startsWith('/scene-lab')
-    || location.pathname === '/model-lab'
-  return (
-    <>
-      <Shell />
-      {state.desktop && !pageHasPrimaryViewport && <DesktopPet />}
-    </>
   )
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PetScene, type Mood, type PetGesture, type PetPreview } from '../three/pet'
+import type { FoodType } from '../three/feeding'
 import type { AccessoryPos, PetCustom } from '../types/pet'
 
 interface Props {
@@ -11,6 +12,7 @@ interface Props {
   onPet?: () => void
   onPetGesture?: (gesture: PetGesture, alternate: boolean) => void
   preview?: { kind: PetPreview }
+  feeding?: FoodType
   onAccessoryMove?: (pos: AccessoryPos) => void
   cameraZoom?: number
   groundShadow?: boolean
@@ -20,7 +22,7 @@ interface Props {
 }
 
 /** A live 3D pet viewport. Rebuilds the model when its custom profile changes. */
-export default function PetCanvas({ custom, mood = 'happy', reduced = false, mode = 'pet', onPet, onPetGesture, preview, onAccessoryMove, cameraZoom = 1, groundShadow = true, onCameraZoomChange, className, label }: Props) {
+export default function PetCanvas({ custom, mood = 'happy', reduced = false, mode = 'pet', onPet, onPetGesture, preview, feeding, onAccessoryMove, cameraZoom = 1, groundShadow = true, onCameraZoomChange, className, label }: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const scene = useRef<PetScene | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -41,14 +43,15 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
       return
     }
     scene.current = s
-    const ro = new ResizeObserver(() => {
+    const host = canvas.ownerDocument.defaultView as (Window & typeof globalThis) | null
+    const ro = new (host?.ResizeObserver ?? ResizeObserver)(() => {
       const element = box.current
       if (!element) return
       const r = element.getBoundingClientRect()
       if (r.width > 2 && r.height > 2) s.resize(Math.round(r.width), Math.round(r.height))
     })
     ro.observe(box.current!)
-    const visibility = new IntersectionObserver(entries => {
+    const visibility = new (host?.IntersectionObserver ?? IntersectionObserver)(entries => {
       s.setVisible(entries[entries.length - 1].isIntersecting)
     })
     visibility.observe(canvas)
@@ -71,6 +74,7 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   useEffect(() => { if (scene.current) scene.current.onPet = onPet ?? null }, [onPet])
   useEffect(() => { if (scene.current) scene.current.onPetGesture = onPetGesture ?? null }, [onPetGesture])
   useEffect(() => { if (preview) scene.current?.previewFeedback(preview.kind) }, [preview])
+  useEffect(() => { scene.current?.setFeeding(feeding) }, [feeding])
   useEffect(() => { if (scene.current) scene.current.onAccessoryMove = onAccessoryMove ?? null }, [onAccessoryMove])
   useEffect(() => { scene.current?.setCameraZoom(cameraZoom) }, [cameraZoom])
 

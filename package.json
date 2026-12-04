@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "desktop:pet": "npm run build && npm exec --yes --package=electron@45.6.1 -- electron scripts/desktop-pet.cjs",
     "dev:world": "node scripts/dev-all.mjs",
     "server:world": "node server/world-server.mjs",
     "db:migrate": "node scripts/migrate-auth-db.mjs",

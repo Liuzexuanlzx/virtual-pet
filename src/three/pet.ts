@@ -6,6 +6,7 @@ import { getSurfaceNormalTexture } from './surfaceDetail'
 import { petMotionFor } from './petMotion'
 import { buildMochiPetModel, isMochiSpecies } from './mochiPets'
 import { buildRichAccessoryRig } from './accessories'
+import { createMealStage, type FoodType, type MealRig } from './feeding'
 import { CUSTOMIZE_SPECIES, type AccessoryPos, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
@@ -946,12 +947,16 @@ export class PetScene {
   onAccessoryMove: ((pos: AccessoryPos) => void) | null = null
 
   private canvas: HTMLCanvasElement
+  private host: Window
+  private meal: MealRig | null = null
+  private mealElapsed = 0
 
   constructor(canvas: HTMLCanvasElement, interactive = true, groundShadow = true) {
     this.canvas = canvas
-    this.clock.connect(document)
+    this.host = canvas.ownerDocument.defaultView ?? window
+    this.clock.connect(canvas.ownerDocument)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    this.renderer.setPixelRatio(Math.min(this.host.devicePixelRatio, 2))
     // The standalone preview uses a textured contact shadow. Its meshes
     // do not receive shadow maps; the room has its own shadow-casting light.
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -985,7 +990,7 @@ export class PetScene {
 
     if (interactive) this.bindPointer()
     this.loop = this.loop.bind(this)
-    this.raf = requestAnimationFrame(this.loop)
+    this.raf = this.host.requestAnimationFrame(this.loop)
   }
 
   setCustom(custom: PetCustom) {
@@ -1019,11 +1024,11 @@ export class PetScene {
   setVisible(visible: boolean) {
     if (this.disposed) return
     if (!visible) {
-      cancelAnimationFrame(this.raf)
+      this.host.cancelAnimationFrame(this.raf)
       this.raf = 0
     } else if (!this.raf) {
       this.clock.update()
-      this.raf = requestAnimationFrame(this.loop)
+      this.raf = this.host.requestAnimationFrame(this.loop)
     }
   }
   pet() {
@@ -1034,6 +1039,20 @@ export class PetScene {
     if (this.reduced) return
     if (preview === 'play') this.anim.hopT = 0
     else this.showReaction(preview, false)
+  }
+
+  setFeeding(type?: FoodType) {
+    if (this.meal) {
+      this.meal.group.removeFromParent()
+      this.meal.dispose()
+    }
+    this.meal = type ? createMealStage(type, 0) : null
+    this.mealElapsed = 0
+    if (this.meal) {
+      this.meal.group.position.set(0.25, 0, Math.max(0.68, (this.rig?.frame?.depth ?? 1) * 0.62))
+      for (const spark of this.meal.sparks) spark.mesh.visible = false
+      this.scene.add(this.meal.group)
+    }
   }
 
   private showReaction(part: Exclude<PetPreview, 'play'>, alternate: boolean) {
@@ -1084,8 +1103,8 @@ export class PetScene {
         const dx = e.clientX - this.lastX
         this.moved += Math.hypot(dx, e.clientY - this.lastY)
         if (this.moved >= 6) {
-          window.clearTimeout(this.holdTimer)
-          window.clearTimeout(this.holdStageTimer)
+          this.host.clearTimeout(this.holdTimer)
+          this.host.clearTimeout(this.holdStageTimer)
         }
         this.rotTarget += dx * 0.008
         this.lastX = e.clientX
@@ -1108,10 +1127,10 @@ export class PetScene {
         if (this.mode === 'accessory') this.dragAccessory(x, y)
         else {
           this.heldPart = this.partAt(x, y)
-          if (this.heldPart) this.holdTimer = window.setTimeout(() => {
+          if (this.heldPart) this.holdTimer = this.host.setTimeout(() => {
             this.held = true
             this.reactToGesture('hold')
-            this.holdStageTimer = window.setTimeout(() => this.reactToGesture('relax'), 1150)
+            this.holdStageTimer = this.host.setTimeout(() => this.reactToGesture('relax'), 1150)
           }, 500)
         }
       }
@@ -1119,8 +1138,8 @@ export class PetScene {
     const release = (e: PointerEvent) => {
       if (this.activePointer !== e.pointerId) return
       this.activePointer = null
-      window.clearTimeout(this.holdTimer)
-      window.clearTimeout(this.holdStageTimer)
+      this.host.clearTimeout(this.holdTimer)
+      this.host.clearTimeout(this.holdStageTimer)
       this.dragging = false
       if (e.type === 'pointerup' && this.mode === 'pet' && this.moved < 6 && !this.held) {
         if (this.onPetGesture) {
@@ -1137,7 +1156,7 @@ export class PetScene {
 
   private loop() {
     if (this.disposed) return
-    this.raf = requestAnimationFrame(this.loop)
+    this.raf = this.host.requestAnimationFrame(this.loop)
     this.clock.update()
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.getElapsed()
@@ -1167,6 +1186,15 @@ export class PetScene {
       }
       if (!this.dragging) this.rotTarget += ((rig.defaultRotationY ?? 0.12) - this.rotTarget) * 0.02
       rig.root.rotation.y += (this.rotTarget - rig.root.rotation.y) * 0.08
+      if (this.meal) {
+        this.mealElapsed += dt
+        const progress = THREE.MathUtils.smoothstep(this.mealElapsed, 0.45, 2.45)
+        this.meal.foodPivot.scale.setScalar(Math.max(0.01, 1 - Math.floor(progress * 4) / 4))
+        if (!this.reduced) {
+          const head = rig.chubby ? rig.body : rig.head
+          head.rotation.x += Math.sin(Math.PI * progress) * (0.12 + 0.05 * Math.sin(this.mealElapsed * 20))
+        }
+      }
     }
     this.renderer.render(this.scene, this.camera)
   }
@@ -1194,9 +1222,10 @@ export class PetScene {
 
   dispose() {
     this.disposed = true
-    window.clearTimeout(this.holdTimer)
-    window.clearTimeout(this.holdStageTimer)
-    cancelAnimationFrame(this.raf)
+    this.host.clearTimeout(this.holdTimer)
+    this.host.clearTimeout(this.holdStageTimer)
+    this.host.cancelAnimationFrame(this.raf)
+    this.setFeeding()
     this.clock.dispose()
     if (this.rig) disposeRig(this.rig.root)
     this.renderer.dispose()
