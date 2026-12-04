@@ -1837,12 +1837,12 @@ function makeBakedGroundAo(root: THREE.Group, colliders: WorldCollider[]) {
     const offsetX = -height * 0.11
     const offsetZ = height * 0.075
     if (collider.kind === 'tree') {
-      ellipse(collider.x + offsetX, collider.z + offsetZ, collider.radius * 2.4, collider.radius * 1.55, 0.14)
-      ellipse(collider.x, collider.z, collider.radius * 1.35, collider.radius * 1.05, 0.24)
+      ellipse(collider.x + offsetX, collider.z + offsetZ, collider.radius * 2.4, collider.radius * 1.55, 0.17)
+      ellipse(collider.x, collider.z, collider.radius * 1.35, collider.radius * 1.05, 0.29)
     } else if (collider.kind === 'rock') {
       ellipse(collider.x + offsetX * 0.45, collider.z + offsetZ * 0.45, collider.radius * 1.35, collider.radius * 0.9, 0.2)
     } else if (collider.kind === 'bench' || collider.kind === 'structure') {
-      ellipse(collider.x + offsetX * 0.4, collider.z + offsetZ * 0.4, collider.radius * 1.18, collider.radius * 0.78, 0.16)
+      ellipse(collider.x + offsetX * 0.4, collider.z + offsetZ * 0.4, collider.radius * 1.18, collider.radius * 0.78, 0.19)
     } else if (collider.kind === 'lamp') {
       ellipse(collider.x, collider.z, collider.radius * 2.2, collider.radius * 1.8, 0.12)
     }
@@ -1854,7 +1854,7 @@ function makeBakedGroundAo(root: THREE.Group, colliders: WorldCollider[]) {
   const material = new THREE.MeshBasicMaterial({
     map: texture,
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.8,
     depthWrite: false,
     toneMapped: false,
   })
@@ -3515,6 +3515,8 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     const span = 2.35 // 4.7m total clear width for effortless walking
     const postH = 2.75
     const archR = span
+    const ivyLeafGeometry = new THREE.DodecahedronGeometry(0.13, 1)
+    const blossomGeometry = new THREE.SphereGeometry(0.06, 8, 6)
     for (const side of [-1, 1]) {
       const px = side * span
       // Stone plinth base + twin timber posts + trellis bars
@@ -3529,18 +3531,21 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
         const ly = 0.7 + c * 0.58
         addMesh(
           archGroup,
-          new THREE.DodecahedronGeometry(0.24, 1),
+          ivyLeafGeometry,
           plazaVineLeaf,
           V3(px + side * 0.08, ly, (c % 2 ? 1 : -1) * 0.18),
-          V3(1.1, 0.9, 1.2),
+          V3(1.35, 0.8, 1.15),
         )
         addMesh(
           archGroup,
-          new THREE.SphereGeometry(0.085, 8, 6),
+          blossomGeometry,
           c % 2 ? plazaBlossomPink : plazaBlossomCream,
           V3(px - side * 0.06, ly + 0.08, (c % 2 ? -1 : 1) * 0.22),
         )
       }
+      const worldX = ax + Math.cos(yaw) * px
+      const worldZ = az - Math.sin(yaw) * px
+      registerCollider(worldX, worldZ, 0.28, 'structure', 0.38, postH + 0.7)
     }
     // Dual curved wooden arch ribs + cross-rafters overhead
     for (const rz of [-0.22, 0.22]) {
@@ -3551,7 +3556,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
         V3(span * 0.72, postH + 1.12, rz),
         V3(span, postH + 0.18, rz),
       ])
-      addMesh(archGroup, new THREE.TubeGeometry(archCurve, 20, 0.085, 8, false), wood, V3(0, 0, 0))
+      addMesh(archGroup, new THREE.TubeGeometry(archCurve, 28, 0.065, 10, false), wood, V3(0, 0, 0))
     }
     for (let i = 0; i < 9; i++) {
       const t = i / 8
@@ -3562,14 +3567,14 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
       if (i > 0 && i < 8) {
         addMesh(
           archGroup,
-          new THREE.DodecahedronGeometry(0.26, 1),
+          ivyLeafGeometry,
           plazaVineLeaf,
           V3(rx, ry + 0.14, (i % 2 ? 0.24 : -0.24)),
-          V3(1.2, 0.75, 1.1),
+          V3(1.35, 0.8, 1.1),
         )
         addMesh(
           archGroup,
-          new THREE.SphereGeometry(0.09, 8, 6),
+          blossomGeometry,
           i % 2 ? plazaBlossomPink : plazaBlossomCream,
           V3(rx, ry + 0.22, (i % 2 ? -0.2 : 0.2)),
         )
@@ -4115,6 +4120,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   for (const side of [-1, 1]) {
     for (const z of [-35.2, -38, -40.8]) addBox(root, wood, side * 1.25, 0.55, z, 0.11, 0.9, 0.12)
     addBox(root, wood, side * 1.25, 0.98, -38, 0.1, 0.1, 6.9)
+    registerLinearCollider(side * 1.25, -38, 6.9, 0.2, Math.PI / 2, 'structure', 0.98)
   }
   for (let i = 0; i < 7; i++) {
     const angle = i * 2.39996

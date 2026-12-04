@@ -352,6 +352,8 @@ const CrispShader = {
     tDiffuse: { value: null },
     resolution: { value: new THREE.Vector2(1, 1) },
     amount: { value: 0.18 },
+    saturation: { value: 1.04 },
+    contrast: { value: 1.03 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -364,6 +366,8 @@ const CrispShader = {
     uniform sampler2D tDiffuse;
     uniform vec2 resolution;
     uniform float amount;
+    uniform float saturation;
+    uniform float contrast;
     varying vec2 vUv;
     void main() {
       vec2 texel = 1.0 / resolution;
@@ -373,6 +377,9 @@ const CrispShader = {
       vec3 east = texture2D(tDiffuse, vUv + vec2(texel.x, 0.0)).rgb;
       vec3 west = texture2D(tDiffuse, vUv - vec2(texel.x, 0.0)).rgb;
       vec3 sharpened = center + (center * 4.0 - north - south - east - west) * amount;
+      float luminance = dot(sharpened, vec3(0.2126, 0.7152, 0.0722));
+      sharpened = mix(vec3(luminance), sharpened, saturation);
+      sharpened = (sharpened - 0.5) * contrast + 0.5;
       gl_FragColor = vec4(clamp(sharpened, 0.0, 1.0), 1.0);
     }
   `,
@@ -596,7 +603,7 @@ export class WorldScene {
     this.renderer.shadowMap.needsUpdate = true
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.04
+    this.renderer.toneMappingExposure = 0.96
 
     const gl = this.renderer.getContext()
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
@@ -640,7 +647,7 @@ export class WorldScene {
     this.composer = new EffectComposer(this.renderer)
     this.composer.setPixelRatio(this.qualityCeiling)
     this.composer.addPass(new RenderPass(this.scene, this.camera))
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), this.reduced ? 0.05 : 0.16, 0.3, 0.91)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), this.reduced ? 0.04 : 0.11, 0.28, 0.94)
     this.composer.addPass(this.bloom)
     this.composer.addPass(new OutputPass())
     this.sharpenPass = new ShaderPass(CrispShader)
@@ -1328,7 +1335,7 @@ export class WorldScene {
 
   setReduced(reduced: boolean) {
     this.reduced = reduced
-    this.bloom.strength = reduced ? 0.05 : 0.16
+    this.bloom.strength = reduced ? 0.04 : 0.11
     this.bloom.enabled = !reduced && !this.qualityReduced && this.qualityMode !== 'performance'
   }
 
@@ -1902,8 +1909,8 @@ export class WorldScene {
     this.environment.rainSplashes.visible = weather === 'rain'
     this.environment.fireflies.visible = weather === 'night'
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.near = weather === 'rain' ? 30 : 52
-      this.scene.fog.far = weather === 'rain' ? 108 : weather === 'night' ? 126 : 168
+      this.scene.fog.near = weather === 'rain' ? 30 : weather === 'night' ? 54 : 62
+      this.scene.fog.far = weather === 'rain' ? 108 : weather === 'night' ? 150 : 188
     }
     for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.55 : 1.85
     this.updateHeroTreeLodLighting()
@@ -2656,7 +2663,7 @@ export class WorldScene {
   }
 
   debugStaticClearanceAt(x: number, z: number, radius = 0.34) {
-    const position = new THREE.Vector3(x, 0, z)
+    const position = new THREE.Vector3(x, this.groundHeightAt(x, z), z)
     const clearance = this.minStaticClearance(position, radius)
     return {
       clearance,
