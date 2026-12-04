@@ -537,12 +537,34 @@ export default function World() {
   const canReach = !!selected && selected.distance <= 6
   const canTouchPet = !!selected && selected.type === 'pet' && (selectedIsOwnPet || selected.allowPetting !== false)
 
+  const startWorldAudio = useCallback(() => {
+    if (audioRef.current) return audioRef.current
+    const audio = new WorldAudio(state.quiet)
+    audioRef.current = audio
+    const debugWindow = window as typeof window & { __virtualPetWorldAudio?: WorldAudio }
+    debugWindow.__virtualPetWorldAudio = audio
+    audio.playCue('enter', state.custom.species)
+    return audio
+  }, [state.custom.species, state.quiet])
+
   useEffect(() => () => {
     audioRef.current?.dispose()
     audioRef.current = null
     const debugWindow = window as typeof window & { __virtualPetWorldAudio?: WorldAudio }
     delete debugWindow.__virtualPetWorldAudio
   }, [])
+
+  useEffect(() => {
+    if (!entered) return
+    startWorldAudio()
+    const unlock = () => { void audioRef.current?.resume() }
+    window.addEventListener('pointerdown', unlock, true)
+    window.addEventListener('keydown', unlock, true)
+    return () => {
+      window.removeEventListener('pointerdown', unlock, true)
+      window.removeEventListener('keydown', unlock, true)
+    }
+  }, [entered, startWorldAudio])
 
   useEffect(() => {
     audioRef.current?.setMuted(state.quiet)
@@ -752,10 +774,7 @@ export default function World() {
     }
     setPlayerName(cleanName)
     completeOnboardingStep('enteredWorld')
-    audioRef.current = new WorldAudio(state.quiet)
-    const debugWindow = window as typeof window & { __virtualPetWorldAudio?: WorldAudio }
-    debugWindow.__virtualPetWorldAudio = audioRef.current
-    audioRef.current.playCue('enter', state.custom.species)
+    startWorldAudio()
     setManualEntered(true)
     setNowTick(Date.now())
     setMessages(current => [...current, systemMessage(`${cleanName} entered the shared meadow.`)])

@@ -11,6 +11,7 @@ import AccountPanel from '@/components/AccountPanel'
 import ReportHistory from '../components/ReportHistory'
 import { useAuth } from '../lib/auth'
 import { useCarePreferences, writeCarePreferences } from '../lib/care-preferences'
+import { playSound } from '../lib/sound'
 import { FOODS } from '../types/pet'
 import { endTrial, startTrial, trialMode } from '../lib/profile-storage'
 import AiSwitchCard from '@/components/AiSwitchCard'
@@ -86,9 +87,20 @@ export default function SettingsPage() {
 
       <section className="card-soft space-y-4 p-6" aria-labelledby="care-preferences">
         <h2 id="care-preferences" className="font-display text-[24px] italic">{tr("Care reminders and food")}</h2>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
           <Switch checked={care.interactionSounds} onCheckedChange={interactionSounds => writeCarePreferences({ interactionSounds })} aria-label={tr("Care interaction sounds")} />
           <span>{tr("Care interaction sounds")}</span>
+          <button type="button" className="btn-ghost" data-testid="test-care-sound" onClick={() => {
+            if (state.quiet) {
+              toast.error('Quiet mode is on. Turn it off before testing sound.')
+              return
+            }
+            if (!care.interactionSounds) writeCarePreferences({ interactionSounds: true })
+            void playSound(true, false, 'pet').then(played => {
+              if (played) toast.success('Test sound played. If you heard nothing, check the browser tab and system volume.')
+              else toast.error('The browser blocked audio. Click again or use Safari or Chrome.')
+            })
+          }}>{tr("Play test sound")}</button>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Switch checked={care.reminders} onCheckedChange={reminders => writeCarePreferences({ reminders, reminderStartedAt: Date.now() })} aria-label={tr("Feeding reminders")} />

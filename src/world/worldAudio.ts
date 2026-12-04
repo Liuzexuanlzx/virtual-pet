@@ -16,17 +16,35 @@ export interface WorldAudioDebugState {
   lastCue: WorldAudioCue | null
   cueCount: number
   footstepCount: number
+  waterDropCount: number
   weatherChangeCount: number
   contextState: AudioContextState | 'unavailable'
 }
 
-function createNoiseBuffer(context: AudioContext, seconds = 3, smoothing = 0.985, amplitude = 2.8) {
+function createWindBuffer(context: AudioContext) {
+  const seconds = 7
+  const buffer = context.createBuffer(1, context.sampleRate * seconds, context.sampleRate)
+  const channel = buffer.getChannelData(0)
+  let low = 0
+  let air = 0
+  for (let index = 0; index < channel.length; index++) {
+    const white = Math.random() * 2 - 1
+    low = low * 0.985 + white * 0.015
+    air = air * 0.72 + white * 0.28
+    channel[index] = (air * 0.62 + low * 2.1) * 0.42
+  }
+  return buffer
+}
+
+function createWaterBuffer(context: AudioContext) {
+  const seconds = 4.7
   const buffer = context.createBuffer(1, context.sampleRate * seconds, context.sampleRate)
   const channel = buffer.getChannelData(0)
   let smooth = 0
   for (let index = 0; index < channel.length; index++) {
-    smooth = smooth * smoothing + (Math.random() * 2 - 1) * (1 - smoothing)
-    channel[index] = smooth * amplitude
+    const white = Math.random() * 2 - 1
+    smooth = smooth * 0.975 + white * 0.025
+    channel[index] = (smooth * 1.4 + white * 0.08) * 0.35
   }
   return buffer
 }
@@ -61,6 +79,7 @@ export class WorldAudio {
   private windFilter: BiquadFilterNode | null = null
   private windGain: GainNode | null = null
   private windSource: AudioBufferSourceNode | null = null
+  private windModulator: OscillatorNode | null = null
   private rainFilter: BiquadFilterNode | null = null
   private rainGain: GainNode | null = null
   private rainSource: AudioBufferSourceNode | null = null
@@ -72,6 +91,7 @@ export class WorldAudio {
   private padTone: OscillatorNode | null = null
   private chirpTimer = 0
   private footstepTimer = 0
+  private waterDropTimer = 0
   private muted: boolean
   private disposed = false
   private weather: WeatherMode = 'day'
@@ -84,11 +104,10 @@ export class WorldAudio {
   private lastCue: WorldAudioCue | null = null
   private cueCount = 0
   private footstepCount = 0
+  private waterDropCount = 0
 
   constructor(muted = false) {
     this.muted = muted
-    // Headless CI has no reliable audio device; keep automation deterministic.
-    if (navigator.webdriver) return
     try {
       const AudioCtor = (window.AudioContext || (window as typeof window & { webkitAudioContext?: AudioContextConstructor }).webkitAudioContext) as AudioContextConstructor | undefined
       if (!AudioCtor) return
@@ -96,24 +115,31 @@ export class WorldAudio {
       this.context = context
 
       const master = context.createGain()
-      master.gain.value = muted ? 0 : 0.18
+      master.gain.value = muted ? 0 : 0.2
       master.connect(context.destination)
       this.master = master
 
       const wind = context.createBufferSource()
-      wind.buffer = createNoiseBuffer(context)
+      wind.buffer = createWindBuffer(context)
       wind.loop = true
       const windFilter = context.createBiquadFilter()
-      windFilter.type = 'lowpass'
-      windFilter.frequency.value = 620
-      windFilter.Q.value = 0.45
+      windFilter.type = 'bandpass'
+      windFilter.frequency.value = 760
+      windFilter.Q.value = 0.48
       const windGain = context.createGain()
-      windGain.gain.value = 0.035
+      windGain.gain.value = 0.012
+      const windModulator = context.createOscillator()
+      const windModulation = context.createGain()
+      windModulator.frequency.value = 0.064 + Math.random() * 0.035
+      windModulation.gain.value = 0.0035
+      windModulator.connect(windModulation).connect(windGain.gain)
+      windModulator.start()
       wind.connect(windFilter).connect(windGain).connect(master)
       wind.start()
       this.windSource = wind
       this.windFilter = windFilter
       this.windGain = windGain
+      this.windModulator = windModulator
 
       const rain = context.createBufferSource()
       rain.buffer = createRainBuffer(context)
@@ -131,12 +157,12 @@ export class WorldAudio {
       this.rainGain = rainGain
 
       const water = context.createBufferSource()
-      water.buffer = createNoiseBuffer(context, 3, 0.992, 1.7)
+      water.buffer = createWaterBuffer(context)
       water.loop = true
       const waterFilter = context.createBiquadFilter()
       waterFilter.type = 'bandpass'
-      waterFilter.frequency.value = 540
-      waterFilter.Q.value = 0.8
+      waterFilter.frequency.value = 1150
+      waterFilter.Q.value = 0.7
       const waterGain = context.createGain()
       waterGain.gain.value = 0
       const waterPanner = context.createStereoPanner()
@@ -151,16 +177,27 @@ export class WorldAudio {
       pad.type = 'sine'
       pad.frequency.value = 174
       const padGain = context.createGain()
-      padGain.gain.value = 0.008
+      padGain.gain.value = 0.0025
       pad.connect(padGain).connect(master)
       pad.start()
       this.padTone = pad
       this.padGain = padGain
 
       this.scheduleChirp()
-      void context.resume().catch(() => undefined)
+      this.scheduleWaterDrop()
+      void this.resume()
     } catch {
       this.context = null
+    }
+  }
+
+  async resume() {
+    if (!this.context || this.disposed) return false
+    try {
+      if (this.context.state === 'suspended') await this.context.resume()
+      return this.context.state === 'running'
+    } catch {
+      return false
     }
   }
 
@@ -197,6 +234,44 @@ export class WorldAudio {
       }
       this.scheduleChirp()
     }, rainDelay || nightDelay || dayDelay)
+  }
+
+  private scheduleWaterDrop() {
+    if (!this.context || this.disposed) return
+    const level = this.waterLevel
+    const delay = level > 0.03
+      ? 240 + Math.random() * Math.max(140, 720 - level * 520)
+      : 1_100 + Math.random() * 1_300
+    this.waterDropTimer = window.setTimeout(() => {
+      if (!this.context || this.disposed) return
+      if (!this.muted && level > 0.03) this.playWaterDrop(level)
+      this.scheduleWaterDrop()
+    }, delay)
+  }
+
+  private playWaterDrop(level: number) {
+    const context = this.context
+    const output = this.waterPanner || this.master
+    if (!context || !output || this.muted) return
+    try {
+      const now = context.currentTime
+      const oscillator = context.createOscillator()
+      const gain = context.createGain()
+      const base = 470 + Math.random() * 620
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(base * 0.82, now)
+      oscillator.frequency.exponentialRampToValueAtTime(base * 1.34, now + 0.045)
+      oscillator.frequency.exponentialRampToValueAtTime(base * 0.72, now + 0.16)
+      gain.gain.setValueAtTime(0.0001, now)
+      gain.gain.exponentialRampToValueAtTime(0.0005 + level * 0.0038, now + 0.012)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18)
+      oscillator.connect(gain).connect(output)
+      oscillator.start(now)
+      oscillator.stop(now + 0.2)
+      this.waterDropCount += 1
+    } catch {
+      // Water detail is optional and may be unavailable in restricted browsers.
+    }
   }
 
   private rampGain(gain: GainNode | null, value: number, seconds: number) {
@@ -257,7 +332,7 @@ export class WorldAudio {
     const master = this.master
     if (!context || !master) return
     master.gain.cancelScheduledValues(context.currentTime)
-    master.gain.linearRampToValueAtTime(muted ? 0 : 0.18, context.currentTime + 0.25)
+    master.gain.linearRampToValueAtTime(muted ? 0 : 0.2, context.currentTime + 0.25)
     if (!muted) void context.resume().catch(() => undefined)
     this.restartFootsteps()
   }
@@ -267,25 +342,31 @@ export class WorldAudio {
     this.weather = weather
     const context = this.context
     if (!this.windFilter || !context) return
-    const windTarget = weather === 'rain' ? 0.052 : weather === 'night' ? 0.022 : 0.035
-    const windFrequency = weather === 'rain' ? 1450 : weather === 'night' ? 360 : weather === 'sunset' ? 520 : 620
+    const windTarget = weather === 'rain' ? 0.021 : weather === 'night' ? 0.006 : weather === 'sunset' ? 0.01 : 0.012
+    const windFrequency = weather === 'rain' ? 1_050 : weather === 'night' ? 430 : weather === 'sunset' ? 620 : 760
     this.windFilter.frequency.linearRampToValueAtTime(windFrequency, context.currentTime + 0.8)
     this.rampGain(this.windGain, windTarget, 0.8)
-    this.rampGain(this.rainGain, weather === 'rain' ? 0.075 : 0, 0.9)
-    if (this.rainFilter) this.rainFilter.frequency.linearRampToValueAtTime(weather === 'rain' ? 1200 : 950, context.currentTime + 0.8)
+    this.rampGain(this.rainGain, weather === 'rain' ? 0.045 : 0, 0.9)
+    if (this.rainFilter) this.rainFilter.frequency.linearRampToValueAtTime(weather === 'rain' ? 1_350 : 950, context.currentTime + 0.8)
     if (this.padGain) {
-      const level = weather === 'night' ? 0.012 : weather === 'rain' ? 0.005 : 0.008
+      const level = weather === 'night' ? 0.004 : weather === 'rain' ? 0.0015 : 0.0025
       this.padGain.gain.linearRampToValueAtTime(level, context.currentTime + 0.8)
     }
   }
 
   setWaterProximity(level: number, pan = 0) {
+    const wasNearWater = this.waterLevel > 0.03
     this.waterLevel = Math.max(0, Math.min(1, Number.isFinite(level) ? level : 0))
     this.waterPan = Math.max(-1, Math.min(1, Number.isFinite(pan) ? pan : 0))
     if (!this.context) return
     if (this.waterPanner) this.waterPanner.pan.linearRampToValueAtTime(this.waterPan, this.context.currentTime + 0.35)
-    this.rampGain(this.waterGain, 0.001 + this.waterLevel * 0.052, 0.7)
-    if (this.waterFilter) this.waterFilter.frequency.linearRampToValueAtTime(460 + this.waterLevel * 720, this.context.currentTime + 0.7)
+    this.rampGain(this.waterGain, this.waterLevel * 0.017, 0.7)
+    if (this.waterFilter) this.waterFilter.frequency.linearRampToValueAtTime(940 + this.waterLevel * 880, this.context.currentTime + 0.7)
+    if (!wasNearWater && this.waterLevel > 0.03) {
+      window.clearTimeout(this.waterDropTimer)
+      this.playWaterDrop(this.waterLevel)
+      this.scheduleWaterDrop()
+    }
   }
 
   setMotion(moving: boolean, running: boolean, surface: FootstepSurface = this.surface) {
@@ -343,6 +424,7 @@ export class WorldAudio {
       lastCue: this.lastCue,
       cueCount: this.cueCount,
       footstepCount: this.footstepCount,
+      waterDropCount: this.waterDropCount,
       weatherChangeCount: this.weatherChangeCount,
       contextState: this.context?.state || 'unavailable',
     }
@@ -352,8 +434,10 @@ export class WorldAudio {
     this.disposed = true
     window.clearTimeout(this.chirpTimer)
     window.clearTimeout(this.footstepTimer)
+    window.clearTimeout(this.waterDropTimer)
     try {
       this.windSource?.stop()
+      this.windModulator?.stop()
       this.rainSource?.stop()
       this.waterSource?.stop()
       this.padTone?.stop()
@@ -366,6 +450,7 @@ export class WorldAudio {
     this.windFilter = null
     this.windGain = null
     this.windSource = null
+    this.windModulator = null
     this.rainFilter = null
     this.rainGain = null
     this.rainSource = null
@@ -375,5 +460,6 @@ export class WorldAudio {
     this.waterPanner = null
     this.padTone = null
     this.padGain = null
+    this.waterDropTimer = 0
   }
 }
