@@ -200,6 +200,9 @@ for (const probe of [
   { label: 'Play Garden north gate', x: -11, z: 1.3, blocked: false },
   { label: 'Play Garden south gate', x: -11, z: -5.5, blocked: false },
   { label: 'Play Garden west fence', x: -15.6, z: -2, blocked: true },
+  { label: 'Fountain pergola post', x: -8.8, z: -2.75, blocked: true },
+  { label: 'Moon Lake dock rail', x: 1.25, z: -38, blocked: true },
+  { label: 'Moon Lake dock walkway', x: 0, z: -38, blocked: false },
   { label: 'Welcome Plaza open path', x: 0, z: 8.8, blocked: false },
 ]) {
   const clearance = await pageA.evaluate(({ x, z }) => window.__virtualPetWorldScene.debugStaticClearanceAt(x, z), probe)
