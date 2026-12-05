@@ -331,15 +331,20 @@ export const ACCESSORY_DEFAULT_COLOR: Record<Exclude<Accessory, 'None'>, string>
 }
 
 export const TRAITS: Array<{ key: string; low: string; high: string; stops: string[]; accent: string }> = [
-  { key: 'Energy', low: 'Calm', high: 'Energetic', stops: ['Very calm', 'Easygoing', 'Lively', 'Energetic'], accent: '#c96f4a' },
-  { key: 'Sociability', low: 'Reserved', high: 'Friendly', stops: ['Reserved', 'Thoughtful', 'Friendly', 'Outgoing'], accent: '#7d9168' },
-  { key: 'Curiosity', low: 'Familiar', high: 'Adventurous', stops: ['Familiar', 'Curious', 'Exploring', 'Adventurous'], accent: '#7a9bb5' },
-  { key: 'Independence', low: 'Supported', high: 'Self-directed', stops: ['Supported', 'Together', 'Independent', 'Self-directed'], accent: '#d9a94a' },
+  { key: 'Energy', low: 'Calm', high: 'Energetic', stops: ['Very calm', 'Soft-spoken', 'Easygoing', 'Balanced', 'Upbeat', 'Lively', 'Energetic'], accent: '#c96f4a' },
+  { key: 'Sociability', low: 'Reserved', high: 'Friendly', stops: ['Very reserved', 'Shy', 'Quietly friendly', 'Approachable', 'Affectionate', 'Outgoing', 'Very expressive'], accent: '#7d9168' },
+  { key: 'Curiosity', low: 'Familiar', high: 'Adventurous', stops: ['Routine-loving', 'Cautious', 'Observant', 'Curious', 'Inquisitive', 'Exploratory', 'Adventurous'], accent: '#7a9bb5' },
+  { key: 'Independence', low: 'Supported', high: 'Self-directed', stops: ['Seeks reassurance', 'Companion-seeking', 'Together', 'Balanced', 'Self-reliant', 'Independent', 'Self-directed'], accent: '#d9a94a' },
 ]
 
+export function traitBand(value: number): number {
+  const boundaries = [11, 26, 41, 60, 75, 90]
+  const index = boundaries.findIndex(boundary => value < boundary)
+  return index === -1 ? boundaries.length : index
+}
+
 export function traitLabel(axis: number, value: number): string {
-  const idx = Math.min(3, Math.floor(value / 25))
-  return TRAITS[axis].stops[idx]
+  return TRAITS[axis].stops[traitBand(value)]
 }
 
 export const PRESET_COLORS: Array<{ name: string; hex: string }> = [

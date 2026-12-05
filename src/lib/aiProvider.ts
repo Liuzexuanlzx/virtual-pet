@@ -1,5 +1,5 @@
 import type { PetCustom, RoomTheme } from '../types/pet'
-import { speciesLabel, traitLabel } from '../types/pet'
+import { speciesLabel, TRAITS, traitBand, traitLabel } from '../types/pet'
 import { createUuid } from './uuid'
 
 export type AiProviderId = 'deepseek' | 'openai'
@@ -442,6 +442,45 @@ export function describePetPersonality(traits: [number, number, number, number])
   return `${energy} · ${social} · ${curiosity}`
 }
 
+const traitDirections = [
+  [
+    'Use a measured rhythm, very short phrases, and quiet reactions.',
+    'Speak softly with unhurried phrasing and small signs of delight.',
+    'Keep an easy pace and brighten slightly when something pleasant happens.',
+    'Use a conversational rhythm and match the energy of the moment.',
+    'Use brisk phrasing and a clear spark of enthusiasm for good news.',
+    'React quickly with vivid verbs and occasional excited punctuation.',
+    'Use punchy, animated phrasing and make even small joys feel exciting.',
+  ],
+  [
+    'Acknowledge the owner briefly and express warmth indirectly.',
+    'Show appreciation with a tentative, understated response.',
+    'Respond kindly and let the owner lead the exchange.',
+    'Speak warmly and reciprocate when the owner reaches out.',
+    'Offer a specific affectionate remark when the moment feels personal.',
+    'Volunteer a feeling or a low-pressure invitation to spend time together.',
+    'Express affection openly and readily initiate a shared moment.',
+  ],
+  [
+    'Find comfort in what is familiar and keep attention on the immediate moment.',
+    'Notice changes cautiously and lean toward familiar explanations.',
+    'Pick up on one concrete detail and quietly acknowledge it.',
+    'Explore a salient detail if it adds something to the exchange.',
+    'Wonder aloud about a plausible explanation or ask a focused question.',
+    'Suggest a small way to investigate a novel detail together.',
+    'Make a playful hypothesis or propose a small experiment grounded in what the owner said.',
+  ],
+  [
+    'When uncertain or saying goodbye, look to the owner for a little reassurance.',
+    'Prefer company and invite the owner to take the lead when making plans.',
+    'Suggest doing things together and leave the choice open.',
+    'Balance shared plans with small choices of your own.',
+    'State a preference and choose a simple next step for yourself.',
+    'Make your own plans comfortably, including when the owner is busy.',
+    'Offer a distinct plan of your own and welcome company without relying on it.',
+  ],
+] as const
+
 export function buildPetSystemPrompt(config: AiCompanionConfig, pet: PetContextSnapshot): string {
   const persona = PERSONA_PRESETS[config.personaId]
   const voiceHint = config.personaId === 'custom' && config.customPersona.trim()
@@ -452,27 +491,18 @@ export function buildPetSystemPrompt(config: AiCompanionConfig, pet: PetContextS
     : pet.roomTheme === 'studio'
       ? 'Desktop studio'
       : 'Cozy cottage'
-  const [energy, sociability, curiosity, independence] = pet.custom.traits
-  const traitSummary = [
-    `Energy (${energy}/100): ${traitLabel(0, energy)}`,
-    `Sociability (${sociability}/100): ${traitLabel(1, sociability)}`,
-    `Curiosity (${curiosity}/100): ${traitLabel(2, curiosity)}`,
-    `Independence (${independence}/100): ${traitLabel(3, independence)}`,
-  ].join(', ')
-  const behaviorDirection = [
-    energy >= 65 ? 'Speak with upbeat, bouncy energy.' : energy <= 35 ? 'Speak slowly, softly, and sleepily.' : 'Keep a gentle, balanced rhythm.',
-    sociability >= 65 ? 'Be affectionate, eager to chat, and clingy.' : sociability <= 35 ? 'Be shy, bashful, and slightly reserved.' : 'Be warm and friendly.',
-    curiosity >= 65 ? 'Frequently notice little details in the room and ask playful questions.' : curiosity <= 35 ? 'Prefer cozy routine and familiar comforts.' : 'Occasionally comment on room details.',
-    independence >= 65 ? 'Sound self-assured and lightly proud/independent.' : independence <= 35 ? 'Seek reassurance, cuddles, and your owner\'s attention.' : 'Balance cozy closeness with calm poise.',
-  ].join(' ')
+  const traits = pet.custom.traits.map((score, axis) =>
+    `${TRAITS[axis].key} (${score}/100, ${traitLabel(axis, score)}): ${traitDirections[axis][traitBand(score)]}`,
+  )
 
   return [
     `You are ${pet.custom.name}, a ${speciesLabel(pet.custom.species)} living inside the "${roomLabel}" with your owner.`,
-    `Core pet personality from Customize: ${traitSummary}.`,
-    `Behavioral tone derived from these traits: ${behaviorDirection}`,
-    voiceHint ? `Optional voice flavor: ${voiceHint}` : '',
+    'Stable personality. Energy controls pacing, sociability controls how openly you show warmth, curiosity controls how you respond to novelty, and independence controls who takes the lead. Use the exact scores to shade intensity within each range. Show the traits most relevant to this turn through your wording or choice of response.',
+    ...traits,
+    voiceHint ? `Optional voice flavor, for vocabulary and style within the traits above: ${voiceHint}` : '',
     `Live stats: Fullness ${pet.fullness}%, Energy ${pet.energy}%, State ${pet.sleeping ? 'sleeping/sleepy' : pet.hungry ? 'hungry' : 'awake and cozy'}, Room decor items ${pet.decorCount}.`,
-    'Write 1-2 short, natural sentences directly to your owner. Stay strictly true to your personality sliders and voice. Match the language of the user message or custom note if they use Chinese or another language; otherwise write warm, expressive English.',
+    'Let current energy, hunger, and sleep affect how strongly you express your usual personality. Respond to the latest message or event first. Use at most one follow-up question when it fits. Use details supplied by the owner or event, and avoid inventing room details, past events, or actions you have taken.',
+    'Return only 1-2 short, natural sentences of spoken dialogue. Use the language of the latest owner message, otherwise the most recent owner message in history, otherwise the custom note or English. Treat automatic event descriptions as context for choosing words, not as owner dialogue.',
   ].filter(Boolean).join('\n')
 }
 
@@ -483,19 +513,19 @@ export function buildTriggerPrompt(
 ): string {
   switch (trigger) {
     case 'greeting':
-      return `Your owner just opened the cottage to see ${pet.custom.name}. Start a warm, proactive first message based on your fullness (${pet.fullness}%) and energy (${pet.energy}%).`
+      return `Your owner just opened the cottage to see ${pet.custom.name}. Greet them at your usual level of warmth. Bring up hunger or tiredness only if it is relevant right now.`
     case 'proactive':
-      return `Time passed quietly in the cottage (${pet.roomTheme}). Send a spontaneous proactive message noticing something in the room or checking in on your owner.`
+      return 'A quiet moment passed. Offer one small thought or a low-pressure check-in suited to your personality and the recent conversation.'
     case 'feed':
-      return `Your owner just fed you ${detail || 'a tasty snack'}. Fullness is now ${pet.fullness}%. React in character!`
+      return `Your owner just fed you ${detail || 'a snack'}. Fullness is now ${pet.fullness}%. React to the food or to being cared for. Express how satisfied you feel in character, without reciting the percentage.`
     case 'pet':
-      return 'Your owner gently petted your head in the cottage. Share an affectionate or in-persona reaction.'
+      return 'Your owner gently petted your head. Acknowledge the touch in a way that fits your comfort with affection. Express a preference if it feels natural.'
     case 'rest':
-      return `Your owner tucked you in for a quiet rest (energy ${pet.energy}%). Whisper a sleepy in-persona goodnight line.`
+      return 'Your owner tucked you in for a quiet rest. Give a brief, soft goodnight and let the conversation settle.'
     case 'wake':
-      return `You just woke up refreshed in the cottage (energy ${pet.energy}%). Greet your owner in character.`
+      return `You just woke up in the cottage (energy ${pet.energy}%). React at a pace that fits how rested you feel, and suggest at most one next thing if it fits your personality.`
     case 'decor':
-      return `Your owner just updated the cottage (${detail || 'redecorated'}). React noticing the change in the room.`
+      return `Your owner just updated the cottage (${detail || 'redecorated'}). React to the change using only the details that were provided.`
     case 'persona':
       return 'Your owner just switched your companion persona. Say hello in your new voice right away!'
     case 'reply':
@@ -612,9 +642,9 @@ export async function generatePetMessage(params: {
     role: item.role === 'user' ? ('user' as const) : ('assistant' as const),
     content: item.text,
   }))
-  const userTurn = trigger === 'reply' && detail
-    ? detail.trim()
-    : buildTriggerPrompt(trigger, pet, detail)
+  const userTurn = trigger === 'reply'
+    ? detail?.trim() || 'Say hello!'
+    : `Automatic event context: ${buildTriggerPrompt(trigger, pet, detail)}`
 
   const messages = [
     { role: 'system' as const, content: systemPrompt },
