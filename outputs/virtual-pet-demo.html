@@ -1373,6 +1373,363 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
     }
+
+    /* ─────────────────────────────────────────────────────────
+       FULL FEATURE WALL — every demo visible in one ordered page
+       ───────────────────────────────────────────────────────── */
+    .app {
+      width: min(1760px, 100%);
+      min-height: 100dvh;
+      display: block;
+      padding: 0 22px 24px;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      height: 66px;
+      margin: 0 -22px 18px;
+      padding: 0 26px;
+      background: rgba(244, 240, 231, .82);
+      border-bottom: 1px solid rgba(36, 72, 60, .10);
+      box-shadow: 0 10px 28px rgba(30, 63, 51, .045);
+      backdrop-filter: blur(18px);
+    }
+    .top-actions { justify-self: end; }
+    .loop-summary {
+      height: 31px;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(255,255,255,.8);
+      border-radius: 999px;
+      background: rgba(255,255,255,.55);
+      color: #607268;
+      box-shadow: 0 5px 16px rgba(29,66,53,.06);
+      font-size: 7.2px;
+      letter-spacing: .11em;
+      white-space: nowrap;
+    }
+    .loop-summary .dot { width: 6px; height: 6px; animation: livePulse 1.8s ease-in-out infinite; }
+    .demo-page { display: flex; flex-direction: column; gap: 30px; }
+    .overview-wrap {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 205px;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .overview-hero.scene {
+      position: relative;
+      inset: auto;
+      width: 100%;
+      height: 286px;
+      opacity: 1 !important;
+      visibility: visible !important;
+      transform: none !important;
+      border: 1px solid rgba(255,255,255,.55);
+      border-radius: 26px;
+      box-shadow: 0 18px 48px rgba(18, 51, 41, .16);
+    }
+    .overview-hero .intro-grid { padding: 3.1% 4.1%; gap: 2.5%; }
+    .overview-hero .intro-copy h1 { max-width: 610px; font-size: clamp(32px, 3.45vw, 52px); }
+    .overview-hero .intro-kicker { margin-bottom: 11px; }
+    .overview-hero .intro-copy p { margin-top: 12px; font-size: 10.5px; line-height: 1.62; }
+    .overview-hero .loop-chain { margin-top: 12px; }
+    .overview-hero .intro-collage { height: 100%; min-height: 0; }
+    .overview-hero .intro-shot { border-width: 4px; border-radius: 16px; }
+    .overview-hero .intro-shot .photo { height: calc(100% - 23px); }
+    .overview-hero .intro-shot figcaption { height: 23px; font-size: 6.6px; }
+    .overview-hero .intro-pet-orbit { width: 82px; height: 82px; border-width: 4px; }
+    .overview-hero .intro-pet-orbit::after { font-size: 18px; }
+    .overview-hero .intro-metrics { left: 4.1%; right: 4.1%; bottom: 3.2%; padding-top: 8px; font-size: 6.5px; }
+    .overview-hero .intro-metrics b { font-size: 12px; }
+    .overview-side-note {
+      min-width: 0;
+      padding: 19px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      border: 1px solid rgba(255,255,255,.72);
+      border-radius: 22px;
+      background: rgba(249,246,238,.59);
+      box-shadow: 0 12px 34px rgba(25,58,47,.07);
+      backdrop-filter: blur(15px);
+    }
+    .overview-side-note span {
+      color: #8a958c;
+      font-size: 7px;
+      font-weight: 800;
+      letter-spacing: .18em;
+    }
+    .overview-side-note p {
+      margin: 11px 0 0;
+      color: #53695e;
+      font-family: var(--serif);
+      font-size: 20px;
+      font-style: italic;
+      line-height: 1.5;
+    }
+    .feature-index { display: flex; flex-direction: column; gap: 18px; }
+    .feature-index-head {
+      padding: 0 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 30px;
+    }
+    .section-kicker {
+      color: #8d978f;
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: .18em;
+    }
+    .feature-index-head h2 {
+      margin: 7px 0 0;
+      font-family: var(--serif);
+      font-size: clamp(27px, 2.7vw, 40px);
+      font-weight: 400;
+      line-height: 1.08;
+      letter-spacing: -.045em;
+    }
+    .feature-index-head p { margin: 7px 0 0; color: #75827a; font-size: 9px; }
+    .index-stats {
+      flex: none;
+      display: grid;
+      grid-template-columns: repeat(4, auto);
+      gap: 6px;
+    }
+    .index-stats span {
+      padding: 9px 10px;
+      border: 1px solid rgba(255,255,255,.75);
+      border-radius: 11px;
+      background: rgba(249,246,238,.55);
+      color: #7a877f;
+      font-size: 6.4px;
+      white-space: nowrap;
+    }
+    .index-stats b {
+      margin-right: 3px;
+      color: #31584a;
+      font-family: var(--serif);
+      font-size: 15px;
+      font-style: italic;
+      font-weight: 500;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      align-items: stretch;
+    }
+    .feature-card {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.80);
+      border-radius: 24px;
+      background: rgba(250,247,239,.67);
+      box-shadow: 0 15px 42px rgba(24, 56, 45, .10);
+      backdrop-filter: blur(13px);
+    }
+    .feature-head {
+      min-height: 102px;
+      padding: 16px 16px 14px;
+      display: grid;
+      grid-template-columns: 43px minmax(0, 1fr) 170px;
+      gap: 12px;
+      align-items: start;
+    }
+    .feature-number {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border-radius: 13px;
+      background: #1c483c;
+      color: #f7f1e5;
+      font-family: var(--serif);
+      font-size: 17px;
+      font-style: italic;
+      box-shadow: 0 7px 18px rgba(23,62,53,.17);
+    }
+    .feature-eyebrow {
+      color: #8b968e;
+      font-size: 6.6px;
+      font-weight: 800;
+      letter-spacing: .16em;
+    }
+    .feature-summary h3 {
+      margin: 4px 0 0;
+      font-family: var(--serif);
+      font-size: 20px;
+      font-weight: 500;
+      line-height: 1.1;
+      letter-spacing: -.035em;
+    }
+    .feature-summary p {
+      max-width: 490px;
+      margin: 5px 0 0;
+      color: #77847b;
+      font-size: 7.8px;
+      line-height: 1.52;
+    }
+    .feature-side {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 7px;
+    }
+    .feature-live {
+      padding: 4px 7px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 999px;
+      background: #e9efe4;
+      color: #637b68;
+      font-size: 6.2px;
+      font-weight: 750;
+      letter-spacing: .05em;
+      white-space: nowrap;
+    }
+    .feature-live i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #789c76;
+      box-shadow: 0 0 0 3px rgba(120,156,118,.11);
+      animation: livePulse 1.9s ease-in-out infinite;
+    }
+    .feature-tags {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    .feature-tags span {
+      padding: 3px 5px;
+      border: 1px solid rgba(46,78,66,.09);
+      border-radius: 5px;
+      background: rgba(255,255,255,.46);
+      color: #7c887f;
+      font-size: 5.8px;
+      white-space: nowrap;
+    }
+    .feature-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      border-top: 1px solid rgba(47,80,67,.09);
+      background: #e8e6dd;
+    }
+    .feature-viewport::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 19;
+      pointer-events: none;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.23), inset 0 -20px 40px rgba(20,47,38,.045);
+    }
+    .feature-viewport > .scene {
+      position: absolute !important;
+      inset: 0 !important;
+      opacity: 1 !important;
+      visibility: visible !important;
+      transform: none !important;
+      transition: none !important;
+    }
+    .feature-viewport .scene button { pointer-events: none; }
+    .feature-card:nth-child(2n) .feature-number { background: #315f50; }
+    .footnote { margin-top: 20px; }
+
+    @media (max-width: 1260px) {
+      .feature-grid { grid-template-columns: 1fr; }
+      .feature-summary p { max-width: 720px; }
+    }
+    @media (max-width: 980px) {
+      .index-stats { display: none; }
+      .overview-wrap { grid-template-columns: 1fr; }
+      .overview-side-note { display: none; }
+      .overview-hero.scene { height: 280px; }
+    }
+    @media (max-width: 760px) {
+      .app { padding: 0 8px 18px; }
+      .topbar { height: 58px; margin: 0 -8px 12px; padding: 0 12px; }
+      .brand-sub, .top-center { display: none; }
+      .loop-summary { padding: 0 9px; font-size: 6.2px; }
+      .demo-page { gap: 20px; }
+      .overview-hero.scene { height: 355px; border-radius: 20px; }
+      .overview-hero .intro-grid { padding: 8% 7% 13%; }
+      .overview-hero .intro-copy h1 { font-size: 32px; }
+      .overview-hero .intro-collage { display: none; }
+      .overview-hero .intro-copy p { font-size: 9px; }
+      .overview-hero .intro-metrics { left: 7%; right: 7%; bottom: 4%; }
+      .feature-index-head h2 { font-size: 28px; }
+      .feature-index-head p { max-width: 280px; line-height: 1.5; }
+      .feature-head { min-height: 0; padding: 13px 12px 12px; grid-template-columns: 38px minmax(0,1fr); gap: 10px; }
+      .feature-number { width: 35px; height: 35px; border-radius: 11px; font-size: 15px; }
+      .feature-side { grid-column: 2; flex-direction: row; align-items: center; justify-content: space-between; }
+      .feature-tags { justify-content: flex-start; }
+      .feature-tags span:nth-child(n+3) { display: none; }
+      .feature-summary p { font-size: 7.5px; }
+      .feature-viewport { aspect-ratio: 4 / 3; }
+      .footnote { display: flex; padding: 0 4px; font-size: 6px; }
+      .footnote .foot-right { display: none; }
+    }
+
+
+    /* Card-density refinements for the two most HUD-heavy mini demos. */
+    .feature-viewport .tech-head { left: 4.8%; top: 5.8%; }
+    .feature-viewport .tech-head h2 {
+      margin-top: 5px;
+      font-size: clamp(24px, 2.1vw, 29px);
+      line-height: .96;
+    }
+    .feature-viewport .tech-head p {
+      max-width: 420px;
+      margin-top: 4px;
+      font-size: 6.4px;
+      line-height: 1.35;
+    }
+    .feature-viewport .tech-badge { right: 4.8%; top: 6.2%; padding: 5px 8px; font-size: 5.9px; }
+    .feature-viewport .tech-diagram {
+      left: 4.8%;
+      right: 4.8%;
+      top: 33%;
+      height: 38%;
+      grid-template-columns: minmax(0,1fr) 96px minmax(0,1fr);
+      gap: 5px;
+    }
+    .feature-viewport .server-hub { width: 86px; height: 86px; }
+    .feature-viewport .server-hub b { font-size: 17px; }
+    .feature-viewport .server-hub small { font-size: 5.2px; }
+    .feature-viewport .server-hub .server-online { margin-top: 4px; padding: 2px 5px; font-size: 5px; }
+    .feature-viewport .client-bar { height: 22px; }
+    .feature-viewport .client-screen { inset: 22px 0 0; }
+    .feature-viewport .client-player { left: 8px; bottom: 8px; padding: 4px 6px; font-size: 5.6px; }
+    .feature-viewport .tech-flow-label { bottom: 18.5%; padding: 4px 7px; font-size: 5.6px; }
+    .feature-viewport .tech-stats { left: 4.8%; right: 4.8%; bottom: 4.4%; gap: 5px; }
+    .feature-viewport .tech-stat { padding: 6px 8px; }
+    .feature-viewport .tech-stat b { font-size: 13px; }
+    .feature-viewport .tech-stat span { font-size: 5.3px; }
+
+    .feature-viewport .close-grid { padding: 5.2% 5.4%; gap: 4.5%; }
+    .feature-viewport .close-copy h2 { font-size: clamp(29px, 2.6vw, 36px); }
+    .feature-viewport .close-copy p { margin-top: 9px; font-size: 7.5px; line-height: 1.48; }
+    .feature-viewport .close-loop { margin-top: 11px; gap: 4px; }
+    .feature-viewport .close-loop span { padding: 4px 7px; font-size: 5.9px; }
+    .feature-viewport .close-note { margin-top: 10px; padding-top: 8px; font-size: 5.5px; line-height: 1.45; }
+    .feature-viewport .close-card { padding: 13px; transform: none; }
+    .feature-viewport .close-card h3 { font-size: 19px; }
+    .feature-viewport .close-card > p { margin-bottom: 9px; font-size: 6.5px; }
+    .feature-viewport .close-metric { padding: 7px; }
+    .feature-viewport .close-metric b { font-size: 18px; }
+    .feature-viewport .close-checks, .feature-viewport .close-sign { display: none; }
   </style>
 </head>
 <body>
@@ -1383,48 +1740,19 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="1.7"/><circle cx="12" cy="5.5" r="1.7"/><circle cx="17" cy="7" r="1.7"/><path d="M6.5 12.2c0-2 1.8-3.7 4-3.7h3c2.2 0 4 1.7 4 3.7 0 2.4-2.2 4.1-5.5 5.8-3.3-1.7-5.5-3.4-5.5-5.8Z"/></svg>
         </span>
         <div class="brand-name">virtual pet<em>.</em></div>
-        <div class="brand-sub">Course vertical slice · project demo</div>
+        <div class="brand-sub">Course vertical slice · full feature wall</div>
       </div>
-      <div class="top-center"><span class="dot"></span><b>one pet</b> · home care → shared world <b>· 27 zones</b></div>
-      <div class="top-actions">
-        <button class="icon-btn" id="fullscreenBtn" type="button" aria-label="全屏演示" title="全屏演示 (F)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 4H4v4M16 4h4v4M20 16v4h-4M4 16v4h4"/></svg>
-        </button>
-        <button class="icon-btn" id="pauseTop" type="button" aria-label="暂停或继续演示" title="暂停 / 继续">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>
-        </button>
-      </div>
+      <div class="top-center"><span class="dot"></span><b>8 scenes</b> · all running · scroll to explore</div>
+      <div class="top-actions"><div class="loop-summary"><span class="dot"></span><b>ALL LOOPS ACTIVE</b></div></div>
     </header>
 
-    <main class="deck">
-      <aside class="chapters" aria-label="演示章节">
-        <div class="panel-kicker">Demo chapters</div>
-        <nav class="chapter-list" id="chapterList">
-          <button class="chapter active" data-scene="0" type="button"><span class="chapter-index">00</span><span class="chapter-copy"><b>项目总览</b><small>一个养成闭环</small></span></button>
-          <button class="chapter" data-scene="1" type="button"><span class="chapter-index">01</span><span class="chapter-copy"><b>照顾与陪伴</b><small>我的房间 · care loop</small></span></button>
-          <button class="chapter" data-scene="2" type="button"><span class="chapter-index">02</span><span class="chapter-copy"><b>外观定制</b><small>10 species · dye · accessory</small></span></button>
-          <button class="chapter" data-scene="3" type="button"><span class="chapter-index">03</span><span class="chapter-copy"><b>带它出发</b><small>状态与外观同步</small></span></button>
-          <button class="chapter" data-scene="4" type="button"><span class="chapter-index">04</span><span class="chapter-copy"><b>探索地图</b><small>27 zones · field notes</small></span></button>
-          <button class="chapter" data-scene="5" type="button"><span class="chapter-index">05</span><span class="chapter-copy"><b>相遇与互动</b><small>社交 · 聊天 · 小游戏</small></span></button>
-          <button class="chapter" data-scene="6" type="button"><span class="chapter-index">06</span><span class="chapter-copy"><b>季节目的地</b><small>四座 authored scenes</small></span></button>
-          <button class="chapter" data-scene="7" type="button"><span class="chapter-index">07</span><span class="chapter-copy"><b>实时共享底座</b><small>WebSocket · interest</small></span></button>
-          <button class="chapter" data-scene="8" type="button"><span class="chapter-index">08</span><span class="chapter-copy"><b>项目收束</b><small>实现与边界</small></span></button>
-        </nav>
-        <div class="chapters-foot">
-          <p>每个场景内部会自动循环；整页按顺序轮播，也可随时手动选择。</p>
-          <div class="key-row"><kbd>Space</kbd><span style="font-size:7px;color:#8e978f">暂停</span><kbd>←</kbd><kbd>→</kbd><span style="font-size:7px;color:#8e978f">切换</span><kbd>F</kbd><span style="font-size:7px;color:#8e978f">全屏</span></div>
-        </div>
-      </aside>
-
-      <section class="viewer-col">
-        <div class="stage-shell" id="stageShell">
-          <div class="stage" id="stage">
-            <!-- 00 overview -->
-            <article class="scene scene-intro active" data-scene="0" aria-label="项目总览">
+    <main class="demo-page">
+      <section class="overview-wrap" aria-labelledby="overview-title">
+        <article class="scene scene-intro overview-hero active" data-scene="0" aria-label="项目总览">
               <div class="intro-grid">
                 <div class="intro-copy">
                   <div class="intro-kicker">care, play and a shared meadow</div>
-                  <h1>把一次<span>养成</span><br>带进一片<span>共享草原</span>。</h1>
+                  <h1 id="overview-title">把一次<span>养成</span><br>带进一片<span>共享草原</span>。</h1>
                   <p>从我的房间开始，喂食、休息、定制外观，再带着同一只宠物进入持续存在的 Sunny Meadow。</p>
                   <div class="loop-chain"><span>照料</span><i>→</i><span>定制</span><i>→</i><span>出发</span><i>→</i><span>探索</span><i>→</i><span>相遇</span><i>↺</i></div>
                 </div>
@@ -1437,8 +1765,42 @@
               </div>
               <div class="intro-metrics"><span><b>27</b> zones</span><span><b>16</b> resident pairs</span><span><b>10</b> species</span><span><b>64</b> client cap</span><span class="grow"></span><span class="tiny-note">从私人陪伴走向共享世界</span></div>
             </article>
+        <div class="overview-side-note">
+          <span>FUNCTION INDEX</span>
+          <p>01 照料 · 02 定制 · 03 出发 · 04 探索 · 05 互动 · 06 季节 · 07 实时 · 08 边界</p>
+        </div>
+      </section>
 
-            <!-- 01 care -->
+      <section class="feature-index" aria-labelledby="feature-index-title">
+        <header class="feature-index-head">
+          <div>
+            <div class="section-kicker">ALL CORE DEMOS · NO PAGE SWITCHING</div>
+            <h2 id="feature-index-title">全部功能，按体验顺序同时演绎。</h2>
+            <p>每一张卡片都是一个独立循环的小 demo；向下滚动即可看到更多场景继续运行。</p>
+          </div>
+          <div class="index-stats">
+            <span><b>08</b> feature demos</span>
+            <span><b>27</b> world zones</span>
+            <span><b>10</b> pet species</span>
+            <span><b>64</b> client cap</span>
+          </div>
+        </header>
+
+        <div class="feature-grid">
+        <section class="feature-card" aria-labelledby="feature-title-01">
+          <header class="feature-head">
+            <div class="feature-number">01</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">MY ROOM · CARE LOOP</div>
+              <h3 id="feature-title-01">照顾与陪伴</h3>
+              <p>喂食、休息与装饰独立循环，Fullness / Energy 变化会写回宠物状态，并继续影响世界中的移动、睡眠与可互动性。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>8.4s loop</span>
+              <div class="feature-tags"><span>Fullness 30→90</span><span>Energy 75→100</span><span>State → World</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene care-scene" data-scene="1" data-phase="feed" aria-label="照顾与陪伴">
               <div class="scene-bg care-bg"></div><div class="shade care-wash"></div>
               <div class="care-top">
@@ -1460,8 +1822,22 @@
                 </div>
               </div>
             </article>
-
-            <!-- 02 customize -->
+          </div>
+        </section>
+        <section class="feature-card" aria-labelledby="feature-title-02">
+          <header class="feature-head">
+            <div class="feature-number">02</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">CUSTOMIZE · IDENTITY</div>
+              <h3 id="feature-title-02">外观定制</h3>
+              <p>10 种宠物、分部位染色、尺寸与真实 3D 头部饰品自动轮换；外观和照护记录会一起保留。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>10s loop</span>
+              <div class="feature-tags"><span>10 species</span><span>Per-part dye</span><span>3D accessory</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene custom-scene" data-scene="2" aria-label="外观定制">
               <div class="custom-app">
                 <header class="custom-head"><div><h2>Make a look that feels like you.</h2><p>10 种宠物、分部位染色、尺寸与真实 3D 头部饰品。</p></div><div class="custom-actions"><span class="soft-pill">Undo saved</span><span class="soft-pill">Care & memories stay</span><button class="save-btn" type="button">Save to My room</button></div></header>
@@ -1488,8 +1864,22 @@
                 </div>
               </div>
             </article>
-
-            <!-- 03 handoff -->
+          </div>
+        </section>
+        <section class="feature-card" aria-labelledby="feature-title-03">
+          <header class="feature-head">
+            <div class="feature-number">03</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">HOME → WORLD · HANDOFF</div>
+              <h3 id="feature-title-03">带它出发</h3>
+              <p>从 Home 读取宠物与照护状态，在世界中重建同一只宠物；Fullness、Energy、outfit 与 size 不丢失。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>6.9s loop</span>
+              <div class="feature-tags"><span>82% readiness</span><span>Outfit preserved</span><span>Care carried over</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene handoff-scene" data-scene="3" data-phase="0" aria-label="带它出发">
               <div class="scene-bg handoff-bg scene-zoom"></div><div class="shade handoff-wash"></div>
               <div class="handoff-pet-card">
@@ -1512,8 +1902,22 @@
               </div>
               <div class="handoff-tags"><span class="handoff-tag">Per-part tint preserved</span><span class="handoff-tag">Sleeping / hungry state affects world</span><span class="handoff-tag">Energy changes movement speed</span></div>
             </article>
-
-            <!-- 04 explore -->
+          </div>
+        </section>
+        <section class="feature-card" aria-labelledby="feature-title-04">
+          <header class="feature-head">
+            <div class="feature-number">04</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">EXPLORE · FIELD NOTES</div>
+              <h3 id="feature-title-04">探索地图</h3>
+              <p>地图、POI、道路与玩家/宠物标记共享同一世界坐标；Waypoint、Field Note 和 Meadow Trail 分三阶段循环。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>9s loop</span>
+              <div class="feature-tags"><span>27 zones</span><span>Field Notes</span><span>3-stop trail</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene explore-scene" data-scene="4" data-phase="0" aria-label="探索地图">
               <div class="scene-bg explore-bg"></div><div class="shade" style="background:rgba(15,44,35,.16)"></div>
               <div class="map-window">
@@ -1556,8 +1960,22 @@
                 </aside>
               </div>
             </article>
-
-            <!-- 05 social -->
+          </div>
+        </section>
+        <section class="feature-card" aria-labelledby="feature-title-05">
+          <header class="feature-head">
+            <div class="feature-number">05</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">SOCIAL · SHARED MOMENT</div>
+              <h3 id="feature-title-05">相遇与互动</h3>
+              <p>Nearby 选取、距离校验、宠物 permission 与服务端 target lock；Pet、聊天、天气和共享 fetch 依次演绎。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>11.2s loop</span>
+              <div class="feature-tags"><span>3.4 m validate</span><span>Server lock</span><span>Chat + fetch</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene social-scene" data-scene="5" data-phase="0" aria-label="相遇与互动">
               <div class="scene-bg social-bg"></div><div class="shade social-wash"></div>
               <div class="server-lock"><span class="lock-dot"></span><span id="serverLockText">nearby target · 3.4 m · valid distance</span></div>
@@ -1571,8 +1989,22 @@
               <div class="social-chat"><div class="social-chat-head"><b>Meadow conversation</b><span>World</span></div><div class="chat-line"><strong>Mia</strong>Hello, meadow! ✦</div><div class="chat-input"><span>Say hello to everyone…</span><span>↗</span></div></div>
               <div class="social-activity"><div class="social-activity-head"><b>Shared fetch challenge</b><span>45 SEC</span></div><div class="fetch-score"><strong id="fetchScore">7</strong><small>successful<br>throws</small></div><div class="fetch-bar"><i></i></div></div>
             </article>
-
-            <!-- 06 seasons -->
+          </div>
+        </section>
+        <section class="feature-card" aria-labelledby="feature-title-06">
+          <header class="feature-head">
+            <div class="feature-number">06</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">SEASONAL DESTINATIONS</div>
+              <h3 id="feature-title-06">季节目的地</h3>
+              <p>Spring、Autumn、Winter、Sakura 四座 authored scenes 自动轮播，每座都有独立材质、天气、空间与探索笔记。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>10.8s loop</span>
+              <div class="feature-tags"><span>4 authored scenes</span><span>1 continuous world</span><span>Not a skin</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene season-scene" data-scene="6" data-season="spring" aria-label="季节目的地">
               <div class="season-slide active" data-season-slide="0" style="background-image:var(--img-spring)"></div>
               <div class="season-slide" data-season-slide="1" style="background-image:var(--img-autumn)"></div>
@@ -1584,8 +2016,22 @@
               <div class="weather-dots" aria-hidden="true"><span style="--x:9%;--s:5px;--d:7s;--delay:-1s"></span><span style="--x:17%;--s:4px;--d:9s;--delay:-5s"></span><span style="--x:28%;--s:6px;--d:8s;--delay:-3s"></span><span style="--x:39%;--s:3px;--d:10s;--delay:-6s"></span><span style="--x:49%;--s:5px;--d:8.5s;--delay:-2s"></span><span style="--x:58%;--s:4px;--d:7.5s;--delay:-4s"></span><span style="--x:67%;--s:6px;--d:11s;--delay:-7s"></span><span style="--x:76%;--s:3px;--d:9.5s;--delay:-2.5s"></span><span style="--x:86%;--s:5px;--d:8s;--delay:-6s"></span><span style="--x:94%;--s:4px;--d:10s;--delay:-4s"></span></div>
               <div class="season-bottom"><div class="season-cards"><div class="season-card active" data-season-card="0" style="background-image:var(--img-spring)"><span>SPRING</span></div><div class="season-card" data-season-card="1" style="background-image:var(--img-autumn)"><span>AUTUMN</span></div><div class="season-card" data-season-card="2" style="background-image:var(--img-winter)"><span>WINTER</span></div><div class="season-card" data-season-card="3" style="background-image:var(--img-sakura)"><span>SAKURA</span></div></div><div class="season-caption"><b id="seasonCaptionTitle">Spring Art Studio</b><span id="seasonCaptionText">画室、玻璃穹顶、樱花与暖色下午光。</span></div></div>
             </article>
-
-            <!-- 07 tech -->
+          </div>
+        </section>
+        <section class="feature-card" aria-labelledby="feature-title-07">
+          <header class="feature-head">
+            <div class="feature-number">07</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">SHARED WORLD · TRANSPORT</div>
+              <h3 id="feature-title-07">实时共享底座</h3>
+              <p>两个客户端连接同一个世界：presence snapshot + delta、42 m + same-zone interest、nearest-20 cap 与服务端互动校验。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>7.5s loop</span>
+              <div class="feature-tags"><span>WebSocket</span><span>42 m interest</span><span>64 client cap</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene tech-scene" data-scene="7" data-phase="0" aria-label="实时共享底座">
               <div class="tech-grid-bg"></div>
               <div class="tech-head"><span class="stage-chip" style="color:#dcefe2;background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.14)"><span class="dot"></span>one shared world</span><h2>不是单机幻灯片。<br>两个客户端，同一个世界。</h2><p>短时 WebSocket ticket · presence snapshot + delta · 服务端校验距离与互动锁。</p></div>
@@ -1599,8 +2045,22 @@
               <div class="tech-flow-label" id="techFlowLabel">presence delta · action replicated · target lock</div>
               <div class="tech-stats"><div class="tech-stat"><b>27</b><span>zones in one world</span></div><div class="tech-stat"><b>42 m</b><span>+ same-zone interest</span></div><div class="tech-stat"><b>20</b><span>nearest visible sessions</span></div><div class="tech-stat"><b>64</b><span>configured client cap</span></div></div>
             </article>
-
-            <!-- 08 closing -->
+          </div>
+        </section>
+        <section class="feature-card" aria-labelledby="feature-title-08">
+          <header class="feature-head">
+            <div class="feature-number">08</div>
+            <div class="feature-summary">
+              <div class="feature-eyebrow">PROJECT CLOSING · SCOPE</div>
+              <h3 id="feature-title-08">项目收束与边界</h3>
+              <p>产品闭环与工程边界同时展示：即时照料、共享探索和基础账号 / 云端存档已落地；商业 MMO 能力仍明确标为未来项。</p>
+            </div>
+            <div class="feature-side">
+              <span class="feature-live"><i></i>static snapshot</span>
+              <div class="feature-tags"><span>184 / 247 implemented</span><span>Course vertical slice</span><span>Clear limits</span></div>
+            </div>
+          </header>
+          <div class="feature-viewport">
             <article class="scene scene-close" data-scene="8" aria-label="项目收束">
               <div class="close-grid">
                 <div class="close-copy"><div class="intro-kicker">a production-inspired course vertical slice</div><h2>同一个它，<br>从房间走进<span>草原</span>。</h2><p>Virtual Pet 把日常照料、角色表达、共享探索和实时社交串成一个可演示的产品闭环；同时保留清晰的课程项目边界。</p><div class="close-loop"><span>01 照料</span><i>→</i><span>02 定制</span><i>→</i><span>03 出发</span><i>→</i><span>04 探索</span><i>→</i><span>05 相遇</span><i>↺</i></div><div class="close-note">当前是 production-inspired course vertical slice：不是商业 MMO，也不声称已经完成全动态物理、透明分片或真实设备热稳定性证明。</div></div>
@@ -1608,70 +2068,23 @@
               </div>
             </article>
           </div>
-          <div class="stage-grain"></div>
-          <div class="scene-count" id="sceneCount">00 / 08</div>
-        </div>
-
-        <div class="transport">
-          <div class="transport-controls">
-            <button class="transport-btn" id="prevBtn" type="button" aria-label="上一场"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-            <button class="transport-btn play" id="playBtn" type="button" aria-label="暂停自动演示"><svg id="playIcon" viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="3.2" height="14" rx="1"/><rect x="13.8" y="5" width="3.2" height="14" rx="1"/></svg></button>
-            <button class="transport-btn" id="nextBtn" type="button" aria-label="下一场"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
-          </div>
-          <div class="timeline"><div class="timeline-top"><div class="timeline-title" id="timelineTitle">00 项目总览 <span>· 一个养成闭环</span></div><div class="timeline-time" id="timelineTime">00:00 / 00:10</div></div><div class="timeline-segments" id="timelineSegments"><button class="timeline-segment active" data-scene="0" type="button" aria-label="项目总览"><span></span></button><button class="timeline-segment" data-scene="1" type="button" aria-label="照顾与陪伴"><span></span></button><button class="timeline-segment" data-scene="2" type="button" aria-label="外观定制"><span></span></button><button class="timeline-segment" data-scene="3" type="button" aria-label="带它出发"><span></span></button><button class="timeline-segment" data-scene="4" type="button" aria-label="探索地图"><span></span></button><button class="timeline-segment" data-scene="5" type="button" aria-label="相遇与互动"><span></span></button><button class="timeline-segment" data-scene="6" type="button" aria-label="季节目的地"><span></span></button><button class="timeline-segment" data-scene="7" type="button" aria-label="实时共享底座"><span></span></button><button class="timeline-segment" data-scene="8" type="button" aria-label="项目收束"><span></span></button></div></div>
-          <div class="transport-hint"><kbd>Space</kbd><span>暂停</span><span class="sep">·</span><kbd>←</kbd><kbd>→</kbd><span>切换</span></div>
+        </section>
         </div>
       </section>
-
-      <aside class="info-panel" aria-live="polite">
-        <div class="info-topline"><span class="info-kicker" id="infoKicker">project overview</span><span class="info-live"><span class="dot"></span>auto loop</span></div>
-        <h2 class="info-title" id="infoTitle">从一个房间开始，<br>走进同一片草原。</h2>
-        <p class="info-desc" id="infoDesc">这条 demo 按真实产品闭环展开：先照料与定制同一只宠物，再带着外观和状态进入共享草原，探索、相遇并留下可回顾的发现。</p>
-        <div class="info-metrics" id="infoMetrics"><div class="metric-box"><b>9</b><span>demo scenes</span></div><div class="metric-box"><b>27</b><span>world zones</span></div><div class="metric-box"><b>64</b><span>client cap</span></div></div>
-        <div class="loop-section"><div class="loop-head"><span>本次循环</span><b id="loopTag">AUTO · LOOP</b></div><div class="loop-steps" id="loopSteps"><div class="loop-step active"><i>1</i><div><b>Home care</b><small>喂食、休息、装饰 → 状态写回</small></div></div><div class="loop-step"><i>2</i><div><b>World handoff</b><small>同一宠物与饰品重建到草原</small></div></div><div class="loop-step"><i>3</i><div><b>Shared moment</b><small>探索、聊天、互动形成记忆</small></div></div></div></div>
-        <div class="info-bottom"><p><strong>展示提示：</strong>场景内部动作会持续循环；可用底部进度、方向键或数字键 <strong>1–9</strong> 跳到任意功能。</p></div>
-      </aside>
     </main>
 
-    <footer class="footnote"><span><b>VIRTUAL PET</b> · React / TypeScript / Three.js / Node WebSocket</span><span class="foot-right"><b>ONE SHARED WORLD</b> · care → explore → together</span></footer>
+    <footer class="footnote"><span><b>VIRTUAL PET</b> · React / TypeScript / Three.js / Node WebSocket</span><span class="foot-right"><b>ONE SHARED WORLD</b> · all feature demos loop independently</span></footer>
   </div>
 
   <script>
     (() => {
-      const sceneData = [
-        { kicker: 'project overview', title: '从一个房间开始，<br>走进同一片草原。', desc: '这条 demo 按真实产品闭环展开：先照料与定制同一只宠物，再带着外观和状态进入共享草原，探索、相遇并留下可回顾的发现。', metrics: [['9','demo scenes'],['27','world zones'],['64','client cap']], tag: 'CARE · EXPLORE · TOGETHER', steps: [['Home care','喂食、休息、装饰 → 状态写回'],['World handoff','同一宠物与饰品重建到草原'],['Shared moment','探索、聊天、互动形成记忆']], timeline: '00 项目总览 · 一个养成闭环' },
-        { kicker: 'my room · care loop', title: '照料不是数值面板，<br>是下一次出发。', desc: 'Fullness、Energy、mood、sleeping state 会进入 World：饿了或累了不能开始主动玩球，精力会影响移动速度，睡眠会使用 Sleep clip。', metrics: [['30→90','fullness'],['75→100','energy'],['3','care actions']], tag: 'CARE LOOP · LIVE STATE', steps: [['Feed','鱼零食补充 Fullness，动作结束后写回'],['Quiet rest','恢复 Energy，并触发睡眠状态'],['Decorate','布置同一间小屋，照片与记忆保留']], timeline: '01 照顾与陪伴 · 我的房间' },
-        { kicker: 'customize · identity', title: '外观不是皮肤，<br>是进入世界的身份。', desc: '10 种 Home species 共用同一套自定义结构：基础色、分部位双色染色、尺寸与真实 3D 头部饰品都会随宠物进入草原。', metrics: [['10','species'],['6','accessories'],['1','persistent pet']], tag: 'IDENTITY · PER-PART DYE', steps: [['Choose species','狗、猫、兔、鼠等同一套柔软风格'],['Dye parts','基础色、耳朵、尾巴与局部双色'],['Attach accessory','Bow / scarf / glasses / star clip 作为 3D mesh']], timeline: '02 外观定制 · species + dye + accessory' },
-        { kicker: 'home → world · handoff', title: '带着同一只 Momo，<br>继续同一段关系。', desc: 'Entry 页面把房间状态带进 world：Fullness、Energy、outfit、accessory、size 与 readiness 都在进入前可见，抵达后继续影响宠物。', metrics: [['82%','readiness'],['90%','fullness'],['75%','energy']], tag: 'STATE CARRIED OVER', steps: [['Read home state','读取宠物、照护与房间进度'],['Rebuild in world','10 个 Home species 重建为世界模型'],['Enter the meadow','Welcome Plaza · field note starts here']], timeline: '03 带它出发 · 状态与外观同步' },
-        { kicker: 'explore · field notes', title: '地图不是背景，<br>是可被发现的路径。', desc: '27 个区域、POI、道路、玩家箭头和宠物标记共享同一世界坐标；进入新区域会写 Field Note，Meadow Trail 三轮目标会持久保存。', metrics: [['27','zones'],['42 m','interest radius'],['3','trail stops']], tag: 'DISCOVERY · WAYPOINT', steps: [['Set waypoint','地图标记 Wildflower Rise 并显示距离'],['Arrive & record','进入新区域，Field Note 7 → 8'],['Complete the trail','Great Oak 坐下，再回 Welcome Plaza']], timeline: '04 探索地图 · 27 zones + field notes' },
-        { kicker: 'social · shared moment', title: '相遇发生在世界里，<br>不是列表里。', desc: 'Nearby 选取、距离校验、宠物同意、服务端 target lock；Pet / Play / Wave 会同步到对方客户端。随后聊天、天气与共享 fetch 让世界继续流动。', metrics: [['3.4 m','nearby pet'],['4','social actions'],['45 s','fetch challenge']], tag: 'SERVER VALIDATED', steps: [['Select nearby','点击 Momo，读取距离与 permission'],['Server lock','目标短锁，避免并发互动冲突'],['Pet & react','爱心与宠物反应同步到另一端'],['Chat / weather','World chat、Golden hour、shared fetch']], timeline: '05 相遇与互动 · social + chat + fetch' },
-        { kicker: 'seasonal destinations', title: '四季不是滤镜，<br>是四座可抵达的空间。', desc: 'Spring Art Studio、Autumn Maple Island、Winter Hot Spring、Sakura Waterside Room 都是 authored scenes：独立空间、材质、天气、互动与探索笔记。', metrics: [['4','seasonal scenes'],['27','total zones'],['1','continuous world']], tag: 'AUTHORED · NOT SKINNED', steps: [['Spring','画室、玻璃穹顶与樱花'],['Autumn','湖心亭、红枫与漂落叶'],['Winter','雪夜温泉、蒸汽与灯笼'],['Sakura','水岸茶屋、桥与粉樱']], timeline: '06 季节目的地 · four authored scenes' },
-        { kicker: 'shared world · transport', title: '两个客户端，<br>同一个可验证的世界。', desc: 'WebSocket 是主路径：短时 ticket、presence snapshot + delta、42 m + same-zone interest management，并通过 24 / 48 / 64-client tests 与 192-client isolated stress run。', metrics: [['17','online'],['42 m','interest'],['64','cap']], tag: 'PRESENCE · LOCK · DELTA', steps: [['Snapshot','新 peer 接收一次完整 presence'],['Delta','之后只同步 transform / action 变化'],['Interaction','目标距离与锁由服务端校验']], timeline: '07 实时共享底座 · WebSocket + interest' },
-        { kicker: 'project closing', title: '一次养成，<br>不止一个房间。', desc: '项目把 care、identity、exploration、social 与 rendering / networking engineering 串成一条完整可演示链路，同时明确 course vertical slice 的边界。', metrics: [['168 m','world'],['16','resident pairs'],['184/247','requirements implemented']], tag: 'ONE COMPANION · ONE WORLD', steps: [['Implemented','Home / World / care / fields / social'],['Partial','more seasonal content and device proof'],['Future','dynamic physics, transparent sharding, live ops']], timeline: '08 项目收束 · 实现与边界' },
-      ];
-
-      const stage = document.getElementById('stage');
-      const scenes = [...document.querySelectorAll('.scene')];
-      const chapters = [...document.querySelectorAll('.chapter')];
-      const segments = [...document.querySelectorAll('.timeline-segment')];
-      const durations = [10000, 11000, 10000, 10000, 11500, 12000, 12000, 10500, 9000];
-      const durationsLabel = durations.map(v => Math.round(v / 1000));
-      let current = 0;
-      let playing = true;
-      let elapsed = 0;
-      let lastFrame = performance.now();
-      let lastRenderedPhase = '';
-
-      const infoKicker = document.getElementById('infoKicker');
-      const infoTitle = document.getElementById('infoTitle');
-      const infoDesc = document.getElementById('infoDesc');
-      const infoMetrics = document.getElementById('infoMetrics');
-      const loopTag = document.getElementById('loopTag');
-      const loopSteps = document.getElementById('loopSteps');
-      const timelineTitle = document.getElementById('timelineTitle');
-      const timelineTime = document.getElementById('timelineTime');
-      const sceneCount = document.getElementById('sceneCount');
-      const playIcon = document.getElementById('playIcon');
+      const careScene = document.querySelector('.care-scene');
+      const customScene = document.querySelector('.custom-scene');
+      const handoffScene = document.querySelector('.handoff-scene');
+      const exploreScene = document.querySelector('.explore-scene');
+      const socialScene = document.querySelector('.social-scene');
+      const seasonScene = document.querySelector('.season-scene');
+      const techScene = document.querySelector('.tech-scene');
 
       const careFullnessText = document.getElementById('careFullnessText');
       const careFullnessBar = document.getElementById('careFullnessBar');
@@ -1682,9 +2095,6 @@
       const careLiveSub = document.getElementById('careLiveSub');
       const careActionSub = document.getElementById('careActionSub');
 
-      const customPetNames = ['Momo', 'Momo', 'Mochi', 'Momo', 'Bao', 'Mikan', 'Mochi'];
-      const customPetMetas = ['Cocoa Pup · they / them', 'Snow Bunny · they / them', 'Calico · she / her', 'Corgi · he / him', 'Cream Bunny · they / them', 'Orange · they / them', 'Cheese Mouse · she / her'];
-      const customAccessories = [['🎀','Coral bow · real 3D mesh'],['🧣','Soft scarf · tinted mesh'],['⭐','Star clip · head socket'],['🕶','Round glasses · head socket'],['🎀','Blush bow · real 3D mesh']];
       const customPortrait = document.getElementById('customPortrait');
       const customPetName = document.getElementById('customPetName');
       const customPetMeta = document.getElementById('customPetMeta');
@@ -1717,199 +2127,158 @@
       const seasonCaptionText = document.getElementById('seasonCaptionText');
       const seasonSlides = [...document.querySelectorAll('.season-slide')];
       const seasonCards = [...document.querySelectorAll('.season-card')];
+      const techFlowLabel = document.getElementById('techFlowLabel');
+
+      const customPetNames = ['Momo', 'Momo', 'Mochi', 'Momo', 'Bao', 'Mikan', 'Mochi'];
+      const customPetMetas = ['Cocoa Pup · they / them', 'Snow Bunny · they / them', 'Calico · she / her', 'Corgi · he / him', 'Cream Bunny · they / them', 'Orange · they / them', 'Cheese Mouse · she / her'];
+      const customAccessories = [['🎀','Coral bow · real 3D mesh'],['🧣','Soft scarf · tinted mesh'],['⭐','Star clip · head socket'],['🕶','Round glasses · head socket'],['🎀','Blush bow · real 3D mesh']];
       const seasonMeta = [
         { id:'spring', title:'Spring Art Studio', label:'SPRING · clear afternoon', caption:'画室、玻璃穹顶、樱花与暖色下午光。', desc:'奶油色画室、玻璃穹顶与樱花树。季节不是换皮，而是拥有独立空间、互动与探索笔记的目的地。' },
         { id:'autumn', title:'Autumn Maple Island', label:'AUTUMN · clear afternoon', caption:'湖心亭、红枫与缓慢漂落的叶片。', desc:'双六角亭、镜面湖与赤红枫树。Demo travel 可以在同一个世界中抵达这里。' },
         { id:'winter', title:'Winter Hot Spring', label:'WINTER · lantern night', caption:'雪夜温泉、蒸汽与灯笼照亮的红梅。', desc:'雪覆盖的庭院、温泉蒸汽和灯笼光线。夜晚里，同一只宠物仍与你一起探索。' },
         { id:'sakura', title:'Sakura Waterside Room', label:'SAKURA · clear afternoon', caption:'水岸茶屋、拱桥与飘落的粉色花瓣。', desc:'樱树环绕的茶屋和水岸空间，让世界拥有一个更慢、更私人的停顿。' },
       ];
-      const techFlowLabel = document.getElementById('techFlowLabel');
 
-      function pad(n) { return String(n).padStart(2, '0'); }
-      function phaseIndex(t, count, cycle = 3) {
-        return Math.floor(((t % cycle) / cycle) * count) % count;
+      function finiteTime(t) {
+        const n = Number(t);
+        return Number.isFinite(n) ? ((n % 100000) + 100000) % 100000 : 0;
       }
-      function renderInfo(index) {
-        const data = sceneData[index];
-        infoKicker.textContent = data.kicker;
-        infoTitle.innerHTML = data.title;
-        infoDesc.textContent = data.desc;
-        infoMetrics.innerHTML = data.metrics.map(([value, label]) => `<div class="metric-box"><b>${value}</b><span>${label}</span></div>`).join('');
-        loopTag.textContent = data.tag;
-        loopSteps.innerHTML = data.steps.map(([title, detail], i) => `<div class="loop-step${i === 0 ? ' active' : ''}"><i>${i + 1}</i><div><b>${title}</b><small>${detail}</small></div></div>`).join('');
-        timelineTitle.innerHTML = data.timeline.replace(' · ', ' <span>· ');
-        if (!data.timeline.endsWith('</span>')) timelineTitle.innerHTML += '</span>';
-        sceneCount.textContent = `${pad(index)} / 08`;
+      function cycleTime(t, cycle) {
+        return finiteTime(t) % cycle;
       }
-      function updateTransport() {
-        segments.forEach((segment, i) => {
-          segment.classList.toggle('done', i < current);
-          segment.classList.toggle('active', i === current);
-          const bar = segment.querySelector('span');
-          if (i === current) bar.style.width = `${Math.min(100, (elapsed / durations[current]) * 100)}%`;
-          else if (i < current) bar.style.width = '100%';
-          else bar.style.width = '0%';
+
+      function updateCare(t) {
+        const cycle = 8.4;
+        const local = cycleTime(t, cycle);
+        const phase = Math.floor(local / 2.8) % 3;
+        const phases = ['feed', 'rest', 'decorate'];
+        careScene.dataset.phase = phases[phase];
+        let fullness = 90, energy = 100;
+        if (phase === 0) { fullness = Math.round(30 + (local / 2.8) * 60); energy = 75; }
+        if (phase === 1) { fullness = 90; energy = Math.round(75 + ((local - 2.8) / 2.8) * 25); }
+        careFullnessText.textContent = `${fullness}%`;
+        careEnergyText.textContent = `${energy}%`;
+        careFullnessBar.style.width = `${fullness}%`;
+        careEnergyBar.style.width = `${energy}%`;
+        const labels = [
+          ['🐟','Feed · 一份小零食','Fullness 30 → 90，吃掉后写回 state','照顾结果会实时写回共享状态。'],
+          ['☾','Quiet rest · 慢慢恢复','Energy 75 → 100，进入睡眠 clip','睡眠中的宠物在世界里也会继续休息。'],
+          ['✦','Decorate · 布置小屋','房间与照片会保留，成为 Memories','装饰不是一次性的，它属于同一段记忆。']
+        ];
+        const label = labels[phase];
+        careLiveIcon.textContent = label[0];
+        careLiveTitle.textContent = label[1];
+        careLiveSub.textContent = label[2];
+        careActionSub.textContent = label[3];
+      }
+
+      function updateCustomize(t) {
+        const index = Math.floor(finiteTime(t) / 2) % 7;
+        customPortrait.className = `custom-portrait pet-${index}`;
+        customPetName.textContent = customPetNames[index];
+        customPetMeta.textContent = customPetMetas[index];
+        const acc = customAccessories[index % customAccessories.length];
+        customAccessoryIcon.textContent = acc[0];
+        customAccessoryName.textContent = acc[1];
+        speciesCards.forEach((card, i) => card.classList.toggle('active', i === index || (index === 5 && i === 4) || (index === 6 && i === 3)));
+      }
+
+      function updateHandoff(t) {
+        const phase = Math.floor(cycleTime(t, 6.9) / 2.3);
+        handoffScene.dataset.phase = String(phase);
+        syncSteps.forEach((step, i) => {
+          step.classList.toggle('done', i <= phase);
+          step.querySelector('i').textContent = i <= phase ? '✓' : (i + 1);
         });
-        const sec = Math.min(durationsLabel[current], Math.floor(elapsed / 1000));
-        timelineTime.textContent = `00:${pad(sec)} / 00:${pad(durationsLabel[current])}`;
-      }
-      function setPlaying(next) {
-        playing = next;
-        document.getElementById('playBtn').setAttribute('aria-label', playing ? '暂停自动演示' : '继续自动演示');
-        document.getElementById('pauseTop').setAttribute('aria-label', playing ? '暂停自动演示' : '继续自动演示');
-        playIcon.innerHTML = playing
-          ? '<rect x="7" y="5" width="3.2" height="14" rx="1"/><rect x="13.8" y="5" width="3.2" height="14" rx="1"/>'
-          : '<path d="M8 5.5v13l10-6.5z"/>';
-        document.querySelector('.info-live').innerHTML = `<span class="dot"></span>${playing ? 'auto loop' : 'paused'}`;
-        document.getElementById('app').classList.toggle('is-paused', !playing);
-      }
-      function goTo(index, reset = true) {
-        current = (index + scenes.length) % scenes.length;
-        if (reset) elapsed = 0;
-        scenes.forEach((scene, i) => scene.classList.toggle('active', i === current));
-        chapters.forEach((chapter, i) => chapter.classList.toggle('active', i === current));
-        renderInfo(current);
-        lastRenderedPhase = '';
-        updateTransport();
-        applySceneState(0);
-      }
-      function applySceneState(t) {
-        // 01 care: action loop, 8.4s
-        if (current === 1) {
-          const cycle = 8.4;
-          const local = t % cycle;
-          const phase = Math.floor(local / 2.8) % 3;
-          const phases = ['feed', 'rest', 'decorate'];
-          scenes[1].dataset.phase = phases[phase];
-          let fullness = 90, energy = 100;
-          if (phase === 0) { fullness = Math.round(30 + (local / 2.8) * 60); energy = 75; }
-          if (phase === 1) { fullness = 90; energy = Math.round(75 + ((local - 2.8) / 2.8) * 25); }
-          careFullnessText.textContent = `${fullness}%`;
-          careEnergyText.textContent = `${energy}%`;
-          careFullnessBar.style.width = `${fullness}%`;
-          careEnergyBar.style.width = `${energy}%`;
-          const careLabels = [
-            ['🐟','Feed · 一份小零食','Fullness 30 → 90，吃掉后写回 state','照顾结果会实时写回共享状态。'],
-            ['☾','Quiet rest · 慢慢恢复','Energy 75 → 100，进入睡眠 clip','睡眠中的宠物在世界里也会继续休息。'],
-            ['✦','Decorate · 布置小屋','房间与照片会保留，成为 Memories','装饰不是一次性的，它属于同一段记忆。']
-          ];
-          const label = careLabels[phase];
-          careLiveIcon.textContent = label[0]; careLiveTitle.textContent = label[1]; careLiveSub.textContent = label[2]; careActionSub.textContent = label[3];
-        }
-        // 02 customize: species cycle, 10s
-        if (current === 2) {
-          const index = Math.floor(t / 2) % 7;
-          customPortrait.className = `custom-portrait pet-${index}`;
-          customPetName.textContent = customPetNames[index];
-          customPetMeta.textContent = customPetMetas[index];
-          const acc = customAccessories[index % customAccessories.length];
-          customAccessoryIcon.textContent = acc[0];
-          customAccessoryName.textContent = acc[1];
-          speciesCards.forEach((card, i) => card.classList.toggle('active', i === index || (index === 5 && i === 4) || (index === 6 && i === 3)));
-        }
-        // 03 handoff: staged sync, 6.9s
-        if (current === 3) {
-          const phase = Math.floor((t % 6.9) / 2.3);
-          scenes[3].dataset.phase = String(phase);
-          syncSteps.forEach((step, i) => {
-            step.classList.toggle('done', i <= phase);
-            step.querySelector('i').textContent = i <= phase ? '✓' : (i + 1);
-          });
-        }
-        // 04 explore: 9s
-        if (current === 4) {
-          const phase = Math.floor((t % 9) / 3) % 3;
-          scenes[4].dataset.phase = String(phase);
-          const mapPhases = [
-            { title:'Visit Wildflower Rise', desc:'沿着花径前进，抵达新的区域会写入一条 Field Note。', bar:'34%', caption:'WAYPOINT SET · Wildflower Rise · 38 m', count:'7', player:[50,50], waypoint:['20%','76%'], waypointLabel:'Wildflower Rise', target:'0', oak:false },
-            { title:'Sit beneath Great Oak', desc:'第一站已记录。接下来去 Great Oak，坐在树荫下完成第二站。', bar:'67%', caption:'FIELD NOTE ADDED · Wildflower Rise · 8 / 27', count:'8', player:[20,76], waypoint:['78%','76%'], waypointLabel:'Great Oak', target:'1', oak:true },
-            { title:'Return to Welcome Plaza', desc:'两站完成。回到地图板附近，Meadow Trail 将写入一条可见 Memory。', bar:'100%', caption:'MEADOW TRAIL COMPLETE · memory saved', count:'9', player:[78,76], waypoint:['50%','50%'], waypointLabel:'Welcome Plaza', target:'2', oak:true },
-          ];
-          const p = mapPhases[phase];
-          mapActiveTitle.textContent = p.title; mapActiveDesc.textContent = p.desc; mapActiveBar.style.width = p.bar; mapCaption.textContent = p.caption; discoveryCount.textContent = p.count;
-          mapPlayer.style.left = `${p.player[0]}%`; mapPlayer.style.top = `${p.player[1]}%`;
-          mapWaypoint.style.left = p.waypoint[0]; mapWaypoint.style.top = p.waypoint[1]; mapWaypointLabel.textContent = p.waypointLabel;
-          mapTargetZone.classList.toggle('active', phase === 0);
-          mapOakZone.classList.toggle('active', phase === 1);
-          trailSteps.forEach((step, i) => { step.classList.toggle('active', i === phase); step.classList.toggle('done', i < phase); step.querySelector('i').textContent = i < phase ? '✓' : String(i + 1); });
-        }
-        // 05 social: 11.2s
-        if (current === 5) {
-          const phase = Math.floor((t % 11.2) / 2.8) % 4;
-          scenes[5].dataset.phase = String(phase);
-          const socialPhases = [
-            ['Current moment: target selectable · 允许抚摸','nearby target · 3.4 m · valid distance','Click Momo to select. Distance and permission are visible before acting.'],
-            ['Server validation: in range · target available','distance 3.4 m ✓ · short target lock','The server holds a lock so two players cannot act on Momo at once.'],
-            ['Pet interaction running · reaction clip synchronized','server-confirmed pet · lock active','Hearts rise in both clients. Momo turns toward the interaction.'],
-            ['World chat · Golden hour · shared fetch live','chat + weather broadcast · activity live','Hello, meadow! is delivered; the score stays shared and visible.'],
-          ];
-          const p = socialPhases[phase];
-          nearbyStatus.textContent = p[0]; serverLockText.textContent = p[1]; reactionNote.textContent = p[2];
-          fetchScore.textContent = phase === 3 ? '8' : '7';
-        }
-        // 06 seasons: 10.8s
-        if (current === 6) {
-          const index = Math.floor((t % 10.8) / 2.7) % 4;
-          const meta = seasonMeta[index];
-          scenes[6].dataset.season = meta.id;
-          seasonSlides.forEach((slide, i) => slide.classList.toggle('active', i === index));
-          seasonCards.forEach((card, i) => card.classList.toggle('active', i === index));
-          seasonTitle.textContent = meta.title; seasonDesc.textContent = meta.desc; seasonCurrent.textContent = meta.label; seasonCaptionTitle.textContent = meta.title; seasonCaptionText.textContent = meta.caption;
-        }
-        // 07 tech: 7.5s
-        if (current === 7) {
-          const phase = Math.floor((t % 7.5) / 2.5) % 3;
-          scenes[7].dataset.phase = String(phase);
-          techFlowLabel.textContent = [
-            'presence snapshot · join & hydrate nearby peers',
-            'presence delta · transform / action changes only',
-            'target lock · server validates distance + interaction',
-          ][phase];
-        }
-        // Right panel active step
-        const stepCount = sceneData[current].steps.length;
-        const activeStep = Math.min(stepCount - 1, Math.floor((t / (durations[current] / 1000)) * stepCount));
-        const phaseKey = `${current}:${activeStep}`;
-        if (phaseKey !== lastRenderedPhase) {
-          lastRenderedPhase = phaseKey;
-          [...loopSteps.querySelectorAll('.loop-step')].forEach((step, i) => step.classList.toggle('active', i === activeStep));
-        }
       }
 
+      function updateExplore(t) {
+        const phase = Math.min(2, Math.floor(cycleTime(t, 9) / 3));
+        exploreScene.dataset.phase = String(phase);
+        const phases = [
+          { title:'Visit Wildflower Rise', desc:'沿着花径前进，抵达新的区域会写入一条 Field Note。', bar:'34%', caption:'WAYPOINT SET · Wildflower Rise · 38 m', count:'7', player:[50,50], waypoint:['20%','76%'], waypointLabel:'Wildflower Rise', target:'0', oak:false },
+          { title:'Sit beneath Great Oak', desc:'第一站已记录。接下来去 Great Oak，坐在树荫下完成第二站。', bar:'67%', caption:'FIELD NOTE ADDED · Wildflower Rise · 8 / 27', count:'8', player:[20,76], waypoint:['78%','76%'], waypointLabel:'Great Oak', target:'1', oak:true },
+          { title:'Return to Welcome Plaza', desc:'两站完成。回到地图板附近，Meadow Trail 将写入一条可见 Memory。', bar:'100%', caption:'MEADOW TRAIL COMPLETE · memory saved', count:'9', player:[78,76], waypoint:['50%','50%'], waypointLabel:'Welcome Plaza', target:'2', oak:true },
+        ];
+        const p = phases[phase];
+        mapActiveTitle.textContent = p.title;
+        mapActiveDesc.textContent = p.desc;
+        mapActiveBar.style.width = p.bar;
+        mapCaption.textContent = p.caption;
+        discoveryCount.textContent = p.count;
+        mapPlayer.style.left = `${p.player[0]}%`;
+        mapPlayer.style.top = `${p.player[1]}%`;
+        mapWaypoint.style.left = p.waypoint[0];
+        mapWaypoint.style.top = p.waypoint[1];
+        mapWaypointLabel.textContent = p.waypointLabel;
+        mapTargetZone.classList.toggle('active', phase === 0);
+        mapOakZone.classList.toggle('active', phase === 1);
+        trailSteps.forEach((step, i) => {
+          step.classList.toggle('active', i === phase);
+          step.classList.toggle('done', i < phase);
+          step.querySelector('i').textContent = i < phase ? '✓' : String(i + 1);
+        });
+      }
+
+      function updateSocial(t) {
+        const phase = Math.min(3, Math.floor(cycleTime(t, 11.2) / 2.8));
+        socialScene.dataset.phase = String(phase);
+        const phases = [
+          ['Current moment: target selectable · 允许抚摸','nearby target · 3.4 m · valid distance','Distance and permission are visible before acting.'],
+          ['Server validation: in range · target available','distance 3.4 m ✓ · short target lock','The server holds a lock so two players cannot act on Momo at once.'],
+          ['Pet interaction running · reaction clip synchronized','server-confirmed pet · lock active','Hearts rise in both clients. Momo turns toward the interaction.'],
+          ['World chat · Golden hour · shared fetch live','chat + weather broadcast · activity live','Hello, meadow! is delivered; the score stays shared and visible.'],
+        ];
+        const p = phases[phase];
+        nearbyStatus.textContent = p[0];
+        serverLockText.textContent = p[1];
+        reactionNote.textContent = p[2];
+        fetchScore.textContent = phase === 3 ? '8' : '7';
+      }
+
+      function updateSeasons(t) {
+        const index = Math.min(3, Math.floor(cycleTime(t, 10.8) / 2.7));
+        const meta = seasonMeta[index];
+        seasonScene.dataset.season = meta.id;
+        seasonSlides.forEach((slide, i) => slide.classList.toggle('active', i === index));
+        seasonCards.forEach((card, i) => card.classList.toggle('active', i === index));
+        seasonTitle.textContent = meta.title;
+        seasonDesc.textContent = meta.desc;
+        seasonCurrent.textContent = meta.label;
+        seasonCaptionTitle.textContent = meta.title;
+        seasonCaptionText.textContent = meta.caption;
+      }
+
+      function updateTech(t) {
+        const phase = Math.min(2, Math.floor(cycleTime(t, 7.5) / 2.5));
+        techScene.dataset.phase = String(phase);
+        techFlowLabel.textContent = [
+          'presence snapshot · join & hydrate nearby peers',
+          'presence delta · transform / action changes only',
+          'target lock · server validates distance + interaction',
+        ][phase];
+      }
+
+      const startedAt = performance.now();
+      const offsets = [0.2, 1.1, 0.7, 0.0, 1.8, 0.5, 1.3];
       function animate(now) {
-        const dt = Math.min(120, now - lastFrame);
-        lastFrame = now;
-        if (playing && !document.hidden) {
-          elapsed += dt;
-          if (elapsed >= durations[current]) goTo(current + 1, true);
-        }
-        applySceneState(elapsed / 1000);
-        updateTransport();
+        const t = (now - startedAt) / 1000;
+        updateCare(t + offsets[0]);
+        updateCustomize(t + offsets[1]);
+        updateHandoff(t + offsets[2]);
+        updateExplore(t + offsets[3]);
+        updateSocial(t + offsets[4]);
+        updateSeasons(t + offsets[5]);
+        updateTech(t + offsets[6]);
         requestAnimationFrame(animate);
       }
-
-      chapters.forEach(chapter => chapter.addEventListener('click', () => goTo(Number(chapter.dataset.scene))));
-      segments.forEach(segment => segment.addEventListener('click', () => goTo(Number(segment.dataset.scene))));
-      document.getElementById('prevBtn').addEventListener('click', () => goTo(current - 1));
-      document.getElementById('nextBtn').addEventListener('click', () => goTo(current + 1));
-      document.getElementById('playBtn').addEventListener('click', () => setPlaying(!playing));
-      document.getElementById('pauseTop').addEventListener('click', () => setPlaying(!playing));
-      document.getElementById('fullscreenBtn').addEventListener('click', async () => {
-        try {
-          if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
-          else await document.exitFullscreen();
-        } catch (error) {}
-      });
-      window.addEventListener('keydown', event => {
-        if (event.target && ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)) return;
-        if (event.code === 'Space') { event.preventDefault(); setPlaying(!playing); }
-        else if (event.key === 'ArrowRight') { event.preventDefault(); goTo(current + 1); }
-        else if (event.key === 'ArrowLeft') { event.preventDefault(); goTo(current - 1); }
-        else if (event.key.toLowerCase() === 'f') { document.getElementById('fullscreenBtn').click(); }
-        else if (/^[1-9]$/.test(event.key)) goTo(Number(event.key) - 1);
-      });
-      renderInfo(0);
-      goTo(0);
+      updateCare(0.2);
+      updateCustomize(1.1);
+      updateHandoff(0.7);
+      updateExplore(0);
+      updateSocial(1.8);
+      updateSeasons(0.5);
+      updateTech(1.3);
       requestAnimationFrame(animate);
     })();
   </script>
