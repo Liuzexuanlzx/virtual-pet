@@ -943,119 +943,416 @@
       .overview-pet { width: 78px; height: 78px; right: 7%; bottom: 17%; }
     }
 
+  
+    /* ─────────────────────────────────────────────────────────
+       TWO-PAGE CORE COVERAGE · 3 × 3 MATRICES
+       ───────────────────────────────────────────────────────── */
+    .deck { min-height: 100dvh; justify-content: flex-start; }
+    .slide { flex: none; }
+    .core-slide .slide-inner, .systems-slide .slide-inner { padding: 0 2.7%; }
+    .nine-grid {
+      flex: 1;
+      min-height: 0;
+      padding: 1.55% 0 1.2%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }
+    .core-card, .system-card {
+      min-height: 0;
+      border-radius: 14px;
+      box-shadow: 0 9px 24px rgba(24,56,45,.075);
+    }
+    .core-card .card-head, .system-card .sys-head {
+      min-height: 36px;
+      padding: 5px 8px;
+      grid-template-columns: 23px minmax(0,1fr) auto;
+      gap: 6px;
+      border-bottom: 1px solid rgba(42,77,64,.08);
+    }
+    .core-card .card-no, .sys-no {
+      width: 22px; height: 22px; display: grid; place-items: center;
+      border-radius: 6px; background: var(--forest); color: #fff;
+      font-family: var(--serif); font-size: 9px; font-style: italic;
+    }
+    .core-card .card-title b { font-size: 11.5px; }
+    .core-card .card-title span { display: none; }
+    .core-card .loop-pill { padding: 2px 4px; font-size: 4.8px; }
+    .core-card .loop-pill i { width: 3.5px; height: 3.5px; }
+    .core-card .mini-view { min-height: 0; }
+    .core-card .photo { position: absolute; }
+    .core-card .care-room-label { left: 8px; top: 7px; }
+    .core-card .care-stats { right: 8px; top: 7px; }
+    .core-card .care-live { left: 8px; bottom: 7px; }
+    .core-card .care-actions { right: 8px; bottom: 7px; }
+    .core-card .map-window { inset: 7px; }
+    .core-card .nearby { right: 7px; top: 7px; }
+    .core-card .social-toast { left: 7px; bottom: 7px; }
+    .core-card .chat-toast { right: 7px; bottom: 7px; }
+    .core-card .season-title { left: 9px; top: 8px; }
+    .core-card .season-tabs { left: 8px; right: 8px; bottom: 7px; }
+    .core-card .carry-card-mini { left: 8px; right: 8px; top: 8px; }
+
+    /* 04 Movement */
+    .movement-view { background: #24463d; }
+    .movement-view .photo { background-image: var(--img-world); background-position: center; filter: saturate(.72) brightness(.76); }
+    .movement-view .shade { background: linear-gradient(90deg, rgba(12,39,30,.25), transparent 45%, rgba(12,39,30,.25)); }
+    .crosshair {
+      position: absolute; left: 50%; top: 42%; width: 18px; height: 18px;
+      transform: translate(-50%,-50%); border: 1px solid rgba(255,255,255,.70); border-radius: 50%;
+    }
+    .crosshair::before, .crosshair::after { content: ""; position: absolute; background: rgba(255,255,255,.82); }
+    .crosshair::before { left: 8px; top: -5px; width: 1px; height: 28px; }
+    .crosshair::after { top: 8px; left: -5px; width: 28px; height: 1px; }
+    .movement-status {
+      position: absolute; left: 9px; top: 8px; padding: 5px 7px; border-radius: 7px;
+      background: rgba(17,48,38,.78); color: rgba(255,255,255,.62); backdrop-filter: blur(8px);
+      font-size: 4.7px; letter-spacing: .06em;
+    }
+    .movement-status b { display: block; margin-top: 2px; color: white; font-size: 6.4px; letter-spacing: 0; }
+    .movement-route {
+      position: absolute; left: 16%; bottom: 35%; width: 56%; height: 1px;
+      border-top: 1px dashed rgba(255,255,255,.38); transform: rotate(-4deg);
+    }
+    .movement-route::after {
+      content: ""; position: absolute; left: 63%; top: -3px; width: 6px; height: 6px;
+      border-radius: 50%; background: #f1c27e; box-shadow: 0 0 0 4px rgba(241,194,126,.12);
+      animation: travelDot 3.6s ease-in-out infinite alternate;
+    }
+    .movement-controls { position: absolute; left: 8px; bottom: 7px; display: flex; align-items: flex-end; gap: 4px; }
+    .wasd { display: grid; grid-template-columns: repeat(3, 14px); grid-template-rows: repeat(2, 14px); gap: 2px; }
+    .wasd span, .control-key {
+      display: grid; place-items: center; border: 1px solid rgba(255,255,255,.22); border-radius: 3px;
+      background: rgba(20,51,41,.56); color: rgba(255,255,255,.65); font-size: 4px; font-weight: 800;
+      transition: .25s;
+    }
+    .wasd span:first-child { grid-column: 2; }
+    .move-pills { display: flex; flex-wrap: wrap; gap: 2px; max-width: 120px; }
+    .control-key { min-width: 21px; height: 12px; padding: 0 3px; }
+    .movement-view[data-phase="walk"] .wasd span,
+    .movement-view[data-phase="jump"] .control-key[data-key="space"],
+    .movement-view[data-phase="sit"] .control-key[data-key="sit"] { background: #e6b576; border-color: #f4d59c; color: #3f3120; }
+    .emote-strip {
+      position: absolute; right: 8px; bottom: 7px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; max-width: 120px;
+    }
+    .emote-strip span { padding: 2px 4px; border-radius: 4px; background: rgba(251,248,241,.72); color: #64776c; font-size: 4px; }
+
+    /* 05 Companion behaviour */
+    .companion-view { background: radial-gradient(ellipse at 40% 55%, #e8f0e3, #cfdbc9); }
+    .pet-path { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .pet-path path { fill: none; stroke: rgba(80,114,91,.28); stroke-width: .55; stroke-dasharray: 1.4 1.4; }
+    .pet-orbit {
+      position: absolute; z-index: 3; left: 45%; top: 57%; width: 56px; height: 56px;
+      border: 3px solid rgba(255,255,255,.90); border-radius: 50%;
+      background: #f8f4eb var(--pet-calico) center/112% no-repeat;
+      box-shadow: 0 8px 20px rgba(29,64,49,.17);
+      transition: left .8s cubic-bezier(.22,.8,.3,1), top .8s cubic-bezier(.22,.8,.3,1), transform .8s;
+    }
+    .companion-view[data-behaviour="explore"] .pet-orbit { left: 72%; top: 35%; transform: scale(.92); }
+    .companion-view[data-behaviour="recall"] .pet-orbit { left: 24%; top: 64%; transform: scale(1.05); }
+    .companion-stats {
+      position: absolute; left: 8px; top: 7px; padding: 6px 8px; border-radius: 8px;
+      background: rgba(251,248,241,.86); box-shadow: 0 5px 14px rgba(30,63,51,.09); backdrop-filter: blur(8px);
+    }
+    .companion-stats span { color: #89958d; font-size: 4.4px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
+    .companion-stats b { display: block; margin-top: 2px; font-family: var(--serif); font-size: 11px; font-style: italic; font-weight: 500; }
+    .behaviour-tabs { position: absolute; left: 8px; right: 8px; bottom: 7px; display: grid; grid-template-columns: repeat(4,1fr); gap: 3px; }
+    .behaviour-tabs span { padding: 3px 2px; border-radius: 4px; background: rgba(255,255,255,.66); color: #738178; text-align: center; font-size: 4px; font-weight: 700; }
+    .companion-view[data-behaviour="follow"] .behaviour-tabs span:nth-child(1),
+    .companion-view[data-behaviour="explore"] .behaviour-tabs span:nth-child(2),
+    .companion-view[data-behaviour="recall"] .behaviour-tabs span:nth-child(3) { background: var(--forest); color: white; }
+    .wellbeing-gate { position: absolute; right: 8px; top: 7px; padding: 5px 6px; border-radius: 6px; background: rgba(251,248,241,.82); color: #8b6f54; font-size: 4.2px; text-align: right; }
+    .wellbeing-gate b { display: block; color: #3f5f51; font-size: 5.4px; }
+
+    /* 08 Chat + activities */
+    .comms-view { background-image: var(--img-social); background-size: cover; background-position: center; }
+    .comms-view::before { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(17,47,37,.38), transparent 54%); }
+    .comms-weather { position: absolute; right: 8px; top: 7px; padding: 4px 7px; border-radius: 999px; background: rgba(251,248,241,.86); color: #6e7d74; font-size: 4.3px; font-weight: 750; letter-spacing: .07em; }
+    .comms-chat { position: absolute; left: 8px; top: 7px; width: 150px; padding: 6px 7px; border-radius: 8px; background: rgba(251,248,241,.9); box-shadow: 0 5px 14px rgba(10,38,28,.13); }
+    .comms-chat span { color: #89958d; font-size: 4px; font-weight: 750; letter-spacing: .1em; }
+    .comms-chat b { display: block; margin-top: 3px; color: #36574a; font-size: 5.5px; }
+    .comms-chat p { margin: 2px 0 0; color: #718077; font-size: 4.6px; }
+    .comms-bubble { position: absolute; left: 50%; top: 47%; transform: translate(-50%,-50%); padding: 5px 8px; border-radius: 8px 8px 8px 2px; background: rgba(251,248,241,.92); color: #4e685c; font-size: 4.8px; opacity: .3; transition: .3s; }
+    .comms-view[data-phase="0"] .comms-bubble,
+    .comms-view[data-phase="1"] .comms-bubble { opacity: 1; }
+    .comms-fetch { position: absolute; right: 8px; bottom: 22px; width: 104px; padding: 6px; border-radius: 7px; background: rgba(251,248,241,.88); color: #6f7d74; font-size: 4.2px; }
+    .comms-fetch b { display: block; font-size: 4.3px; color: #6b7d72; }
+    .comms-fetch strong { float: left; margin-right: 4px; color: #315448; font-family: var(--serif); font-size: 18px; font-style: italic; font-weight: 500; line-height: 1; }
+    .comms-chips { position: absolute; left: 8px; right: 8px; bottom: 6px; display: flex; gap: 3px; }
+    .comms-chips span { padding: 2px 4px; border-radius: 4px; background: rgba(24,62,51,.65); color: rgba(255,255,255,.57); font-size: 3.8px; }
+
+    /* System page */
+    .systems-slide { background: #f4f0e7; }
+    .system-card {
+      display: flex; flex-direction: column; overflow: hidden;
+      border: 1px solid rgba(255,255,255,.80);
+      background: rgba(250,247,239,.68);
+      backdrop-filter: blur(12px);
+    }
+    .sys-head { min-height: 36px; padding: 5px 8px; display: grid; align-items: center; border-bottom: 1px solid rgba(42,77,64,.08); }
+    .sys-no { width: 22px; height: 22px; font-size: 9px; }
+    .sys-title b { display: block; font-family: var(--serif); font-size: 11px; font-weight: 500; line-height: 1; }
+    .sys-title span { display: block; margin-top: 2px; color: #8b958e; font-size: 4.5px; letter-spacing: .07em; text-transform: uppercase; }
+    .status-chip { padding: 2px 5px; border-radius: 999px; background: #e8eee3; color: #607765; font-size: 4.4px; font-weight: 800; letter-spacing: .05em; white-space: nowrap; }
+    .sys-body { flex: 1; min-height: 0; padding: 8px; position: relative; overflow: hidden; }
+
+    .auth-panel { height: 100%; display: grid; grid-template-columns: 1.05fr .95fr; gap: 6px; }
+    .auth-card, .device-card, .settings-panel, .onboarding-panel, .safety-panel, .validation-panel, .perf-panel, .a11y-panel, .qa-panel {
+      border: 1px solid rgba(45,78,65,.09); border-radius: 8px; background: rgba(255,255,255,.50); padding: 7px;
+    }
+    .mini-avatar { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: var(--forest); color: white; font-size: 7px; font-weight: 800; }
+    .auth-head { display: flex; align-items: center; gap: 5px; }
+    .auth-head b { display: block; font-size: 6.4px; color: #315448; }
+    .auth-head span { display: block; color: #849087; font-size: 4.3px; }
+    .auth-method { margin-top: 5px; padding: 4px 5px; border-radius: 5px; background: #f2eee3; color: #61756a; font-size: 4.4px; }
+    .auth-method + .auth-method { margin-top: 3px; background: #e8eee3; }
+    .cloud-save { margin-top: 5px; padding: 4px 5px; border-radius: 5px; background: var(--forest); color: rgba(255,255,255,.62); font-size: 4.2px; }
+    .cloud-save b { display: block; color: #fff; font-size: 5.4px; }
+    .device-card { display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+    .device-row { display: flex; align-items: center; gap: 4px; padding: 4px 5px; border-radius: 5px; background: #f1eee4; color: #6e7d74; font-size: 4.3px; }
+    .sync-line { height: 1px; background: rgba(54,91,76,.17); }
+    .device-row b { margin-left: auto; color: #719071; font-size: 4.4px; }
+
+    .onboarding-panel { height: 100%; display: flex; flex-direction: column; gap: 6px; }
+    .steps { display: grid; grid-template-columns: repeat(4,1fr); gap: 3px; }
+    .step { text-align: center; color: #87938b; font-size: 4.1px; }
+    .step i { width: 16px; height: 16px; margin: 0 auto 3px; display: grid; place-items: center; border-radius: 50%; background: #e8e7df; color: #939c95; font-size: 4.6px; font-style: normal; }
+    .step.done i { background: #7f9f7c; color: white; }
+    .quality-switch { display: grid; grid-template-columns: repeat(3,1fr); gap: 3px; }
+    .quality-switch span { padding: 4px 2px; border-radius: 4px; background: #f1eee4; text-align: center; color: #79867d; font-size: 4.1px; }
+    .quality-switch span.active { background: var(--forest); color: white; }
+    .settings-chips { display: flex; flex-wrap: wrap; gap: 3px; }
+    .settings-chips span { padding: 3px 4px; border-radius: 4px; background: #e9eee4; color: #64776b; font-size: 4px; }
+
+    .safety-panel { height: 100%; display: flex; flex-direction: column; gap: 5px; }
+    .report-row { display: flex; align-items: center; gap: 4px; padding: 4px 5px; border-radius: 5px; background: #f1eee4; color: #6e7d73; font-size: 4.2px; }
+    .report-row b { margin-left: auto; padding: 2px 4px; border-radius: 3px; background: #f2dfd3; color: #aa654d; font-size: 4px; }
+    .mod-actions { margin-top: auto; display: flex; gap: 3px; }
+    .mod-actions span { flex: 1; padding: 4px 2px; border-radius: 4px; background: #fff; text-align: center; color: #60746a; font-size: 4.1px; }
+    .mod-actions span:last-child { background: #b76b5b; color: white; }
+    .permission-row { display: flex; justify-content: space-between; color: #7b887f; font-size: 4.2px; }
+
+    .net-board { height: 100%; display: grid; grid-template-columns: 1fr 53px 1fr; align-items: center; gap: 4px; }
+    .net-client { height: 92px; border: 1px solid rgba(48,81,68,.12); border-radius: 6px; overflow: hidden; background: #e4e8df; }
+    .net-client-head { height: 15px; padding: 0 4px; display: flex; align-items: center; gap: 2px; background: #eef1e8; color: #879188; font-size: 3.6px; }
+    .net-client-head i { width: 3px; height: 3px; border-radius: 50%; background: #99a39b; }
+    .net-screen { height: calc(100% - 15px); background-size: cover; background-position: center; filter: saturate(.7) brightness(.9); }
+    .ws-hub { width: 44px; height: 44px; margin: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid rgba(45,87,69,.22); border-radius: 50%; background: radial-gradient(circle at 40% 35%, #7eaa8d, #315d4d 72%); color: white; box-shadow: 0 0 0 8px rgba(72,117,92,.06); }
+    .ws-hub b { font-family: var(--serif); font-size: 11px; font-style: italic; font-weight: 500; }
+    .ws-hub span { font-size: 3.2px; opacity: .6; }
+    .net-meta { position: absolute; left: 9px; right: 9px; bottom: 7px; display: flex; gap: 3px; }
+    .net-meta span { flex: 1; padding: 3px 4px; border-radius: 4px; background: var(--forest); color: rgba(255,255,255,.55); text-align: center; font-size: 3.8px; }
+    .net-meta b { color: #f0cd90; }
+
+    .validation-panel { height: 100%; display: flex; flex-direction: column; gap: 5px; }
+    .pipeline { display: flex; align-items: center; justify-content: space-between; gap: 3px; }
+    .pipeline span { padding: 4px 5px; border-radius: 5px; background: #f1eee4; color: #66786e; font-size: 4.1px; }
+    .pipeline i { color: #b18b65; font-size: 5px; font-style: normal; }
+    .check-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+    .check-grid span { padding: 3px 4px; border-radius: 4px; background: #e9eee4; color: #61766a; font-size: 3.9px; }
+    .restore-row { margin-top: auto; padding: 5px 6px; border-radius: 5px; background: var(--forest); color: rgba(255,255,255,.62); font-size: 4.1px; }
+    .restore-row b { color: #fff; }
+
+    .perf-panel { height: 100%; display: grid; grid-template-columns: .8fr 1.2fr; gap: 6px; }
+    .fps-gauge { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .fps-ring { width: 68px; height: 68px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(#729876 0 78%, #e2e4dc 78% 100%); position: relative; }
+    .fps-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #f8f5ed; }
+    .fps-ring b { position: relative; z-index: 2; color: #315448; font-family: var(--serif); font-size: 19px; font-style: italic; font-weight: 500; }
+    .fps-ring span { position: relative; z-index: 2; display: block; color: #89948d; font-size: 3.8px; text-align: center; }
+    .perf-settings { display: flex; flex-direction: column; gap: 5px; justify-content: center; }
+    .perf-row { color: #6d7c73; font-size: 4.2px; }
+    .perf-row div { margin-top: 3px; height: 3px; border-radius: 99px; background: #e2e4dc; overflow: hidden; }
+    .perf-row i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#84a77e,#d2a06f); }
+    .perf-chips { display: flex; gap: 3px; flex-wrap: wrap; }
+    .perf-chips span { padding: 3px 4px; border-radius: 4px; background: #e9eee4; color: #61766b; font-size: 3.9px; }
+
+    .a11y-panel { height: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+    .a11y-box { padding: 5px; border-radius: 5px; background: #f1eee4; color: #6f7e75; font-size: 4px; }
+    .a11y-box b { display: block; margin-bottom: 2px; color: #315448; font-size: 4.6px; }
+    .platform-row { grid-column: 1 / -1; display: flex; gap: 3px; }
+    .platform-row span { flex: 1; padding: 3px 2px; border-radius: 4px; background: var(--forest); color: rgba(255,255,255,.66); text-align: center; font-size: 3.7px; }
+    .focus-demo { display: inline-block; margin-top: 3px; padding: 2px 4px; border: 1px solid var(--coral); border-radius: 3px; color: #a75f4a; }
+
+    .qa-panel { height: 100%; display: flex; flex-direction: column; gap: 5px; }
+    .test-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 3px; }
+    .test-grid span { padding: 5px 2px; border-radius: 5px; background: #e9eee4; text-align: center; color: #697b70; font-size: 3.8px; }
+    .test-grid b { display: block; color: #315448; font-family: var(--serif); font-size: 12px; font-style: italic; font-weight: 500; }
+    .qa-lines { display: flex; flex-direction: column; gap: 3px; }
+    .qa-line { display: flex; justify-content: space-between; padding: 4px 5px; border-radius: 4px; background: #f1eee4; color: #6c7b72; font-size: 4px; }
+    .qa-line b { color: #6f9373; }
+
+    .scope-panel { height: 100%; border-radius: 8px; padding: 8px; color: rgba(255,255,255,.63); background: radial-gradient(150px 120px at 100% 0, rgba(106,155,128,.27), transparent 70%), linear-gradient(135deg,#173f35,#285548); }
+    .scope-panel .scope-kicker { color: rgba(255,255,255,.38); font-size: 4.2px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .scope-panel h4 { margin: 3px 0 0; color: #fff8eb; font-family: var(--serif); font-size: 12px; font-style: italic; font-weight: 500; }
+    .scope-counts { margin-top: 6px; display: grid; grid-template-columns: repeat(3,1fr); gap: 3px; }
+    .scope-count { padding: 5px 3px; border-radius: 5px; background: rgba(255,255,255,.07); text-align: center; }
+    .scope-count b { display: block; color: #f0ca8b; font-family: var(--serif); font-size: 16px; font-style: italic; font-weight: 500; }
+    .scope-count span { display: block; color: rgba(255,255,255,.37); font-size: 3.6px; }
+    .scope-boundaries { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 3px; }
+    .scope-boundaries span { padding: 2px 4px; border-radius: 4px; background: rgba(255,255,255,.065); color: rgba(255,255,255,.45); font-size: 3.7px; }
+
+    @media (max-width: 1100px) {
+      .deck { justify-content: flex-start; }
+      .slide { width: calc(100vw - 18px); aspect-ratio: auto; min-height: 760px; }
+      .nine-grid { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: none; grid-auto-rows: 235px; }
+    }
+    @media (max-width: 760px) {
+      .deck { gap: 10px; padding: 8px 0; }
+      .slide { width: calc(100vw - 12px); min-height: 0; border-radius: 18px; }
+      .nine-grid { display: flex; flex-direction: column; padding: 10px 0; }
+      .core-card, .system-card { min-height: 235px; }
+    }
+
   </style>
 </head>
 <body>
   <main class="deck">
-    <section class="slide product-board" aria-labelledby="product-title">
+    <!-- PAGE 1: CORE EXPERIENCE -->
+    <section class="slide core-slide" aria-labelledby="core-page-title">
       <div class="slide-inner">
         <header class="slide-head">
-          <div class="brand">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="1.7"/><circle cx="12" cy="5.5" r="1.7"/><circle cx="17" cy="7" r="1.7"/><path d="M6.5 12.2c0-2 1.8-3.7 4-3.7h3c2.2 0 4 1.7 4 3.7 0 2.4-2.2 4.1-5.5 5.8-3.3-1.7-5.5-3.4-5.5-5.8Z"/></svg>
-            </span>
-            <span class="brand-name">virtual pet<em>.</em></span>
-          </div>
-          <div class="head-center"><b>one product loop</b> · care → customize → world → interact</div>
-          <div class="slide-label">Product demo · 6 × 3 matrix</div>
+          <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="1.7"/><circle cx="12" cy="5.5" r="1.7"/><circle cx="17" cy="7" r="1.7"/><path d="M6.5 12.2c0-2 1.8-3.7 4-3.7h3c2.2 0 4 1.7 4 3.7 0 2.4-2.2 4.1-5.5 5.8-3.3-1.7-5.5-3.4-5.5-5.8Z"/></svg></span><span class="brand-name">virtual pet<em>.</em></span></div>
+          <div class="head-center"><b>core experience</b> · one pet · one shared world</div>
+          <div class="slide-label"><b>01</b> Companion & world</div>
         </header>
 
-        <div class="board-body">
-          <aside class="board-overview">
-            <div class="matrix-kicker">One companion · one shared world</div>
-            <h1 id="product-title">Care for one pet.<br><em>Carry it into a world.</em></h1>
-            <p>A course vertical slice that connects private care, character identity, exploration and real-time social moments in one continuous product loop.</p>
-            <div class="overview-flow"><span>Care</span><i>→</i><span>Customize</span><i>→</i><span>Take outside</span><i>→</i><span>Explore</span><i>→</i><span>Interact</span><i>↺</i></div>
-            <div class="overview-metrics">
-              <div class="overview-metric"><b>10</b><span>pet species</span></div>
-              <div class="overview-metric"><b>27</b><span>world zones</span></div>
-              <div class="overview-metric"><b>64</b><span>client cap</span></div>
-              <div class="overview-metric"><b>168 m</b><span>shared world</span></div>
-            </div>
-            <div class="overview-pet" aria-hidden="true"></div>
-            <div class="overview-note"><b>8 live mini demos.</b> Every tile runs its own loop; the whole board stays visible at once.</div>
-          </aside>
-
-          <article class="demo-card board-card m-care">
+        <div class="nine-grid">
+          <article class="demo-card core-card">
             <header class="card-head"><div class="card-no">01</div><div class="card-title"><b>Home care</b><span>Feed · rest · decorate</span></div><span class="loop-pill"><i></i>LIVE</span></header>
             <div class="mini-view care-view" data-phase="feed">
               <div class="photo care-photo"></div><div class="shade care-shade"></div>
               <div class="care-room-label"><b>Momo's little room</b>A quiet corner for a slow afternoon.</div>
-              <div class="care-stats">
-                <div class="care-stats-head"><b>A little check-in</b><span>state → world</span></div>
-                <div class="stat"><div class="stat-line"><span>Fullness</span><strong id="careFullness">30%</strong></div><div class="bar full"><i id="careFullnessBar" style="width:30%"></i></div></div>
-                <div class="stat"><div class="stat-line"><span>Energy</span><strong id="careEnergy">75%</strong></div><div class="bar energy"><i id="careEnergyBar" style="width:75%"></i></div></div>
-              </div>
-              <div class="care-live"><b id="careLiveTitle">Feed · small snack</b><span id="careLiveSub">Fullness 30 → 90</span></div>
-              <div class="care-actions"><span class="care-action feed"><b>🐟</b>Feed</span><span class="care-action rest"><b>☾</b>Rest</span><span class="care-action decorate"><b>✦</b>Decorate</span></div>
-              <div class="care-hearts"><span>♥</span><span>♥</span><span>♥</span></div><div class="care-zzz">z z Z</div><div class="care-spark"><span>✦</span><span>✧</span><span>✦</span></div>
+              <div class="care-stats"><div class="care-stats-head"><b>A little check-in</b><span>state → world</span></div><div class="stat"><div class="stat-line"><span>Fullness</span><strong id="careFullness">30%</strong></div><div class="bar full"><i id="careFullnessBar" style="width:30%"></i></div></div><div class="stat"><div class="stat-line"><span>Energy</span><strong id="careEnergy">75%</strong></div><div class="bar energy"><i id="careEnergyBar" style="width:75%"></i></div></div></div>
+              <div class="care-live"><b id="careLiveTitle">Feed · small snack</b><span id="careLiveSub">Fullness 30 → 90</span></div><div class="care-actions"><span class="care-action feed"><b>🐟</b>Feed</span><span class="care-action rest"><b>☾</b>Rest</span><span class="care-action decorate"><b>✦</b>Decorate</span></div><div class="care-hearts"><span>♥</span><span>♥</span><span>♥</span></div><div class="care-zzz">z z Z</div><div class="care-spark"><span>✦</span><span>✧</span><span>✦</span></div>
             </div>
           </article>
 
-          <article class="demo-card board-card m-customize">
-            <header class="card-head"><div class="card-no">02</div><div class="card-title"><b>Customize</b><span>Look · dye · accessory</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">02</div><div class="card-title"><b>Customize identity</b><span>10 species · part dye · 3D accessory</span></div><span class="loop-pill"><i></i>LIVE</span></header>
             <div class="mini-view mini-custom">
               <div class="mini-custom-stage"><div class="custom-pet pet-0" id="customPet" aria-label="Pet appearance preview"></div><div class="custom-name"><b id="customName">Momo</b><span id="customMeta">Cocoa Pup · they / them</span></div></div>
               <aside class="mini-custom-side"><div class="ctrl-label"><span>Palette</span></div><div class="mini-swatches"><span class="swatch active" style="background:#d7c0a7"></span><span class="swatch" style="background:#e6ad73"></span><span class="swatch" style="background:#c6d3b5"></span><span class="swatch" style="background:#c7adc2"></span></div><div class="mini-acc"><b id="customAccIcon">🎀</b><span id="customAccName">Coral bow</span></div></aside>
             </div>
           </article>
 
-          <article class="demo-card board-card m-carry">
-            <header class="card-head"><div class="card-no">03</div><div class="card-title"><b>Carry outside</b><span>Same pet · same state</span></div><span class="loop-pill"><i></i>LIVE</span></header>
-            <div class="mini-view carry-view">
-              <div class="photo carry-photo"></div><div class="shade carry-shade"></div>
-              <div class="carry-card-mini"><span>Home → shared world</span><h4>Outfit + care synced</h4><div class="sync-chips"><div class="sync-chip">Fullness<b>90%</b></div><div class="sync-chip">Energy<b>75%</b></div><div class="sync-chip">Ready<b>82%</b></div></div><div class="sync-list"><div class="sync-step done"><i>✓</i>Read home state</div><div class="sync-step done"><i>✓</i>Rebuild same pet</div><div class="sync-step"><i>3</i>Enter Welcome Plaza</div></div></div>
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">03</div><div class="card-title"><b>Home → World continuity</b><span>Same pet · same state</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view carry-view"><div class="photo carry-photo"></div><div class="shade carry-shade"></div><div class="carry-card-mini"><span>Home → shared world</span><h4>Outfit + care synced</h4><div class="sync-chips"><div class="sync-chip">Fullness<b>90%</b></div><div class="sync-chip">Energy<b>75%</b></div><div class="sync-chip">Ready<b>82%</b></div></div><div class="sync-list"><div class="sync-step done"><i>✓</i>Read home state</div><div class="sync-step done"><i>✓</i>Rebuild same pet</div><div class="sync-step"><i>3</i>Enter Welcome Plaza</div></div></div></div>
+          </article>
+
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">04</div><div class="card-title"><b>Explore & movement</b><span>First person · run · jump · sit</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view movement-view" id="movementView" data-phase="walk">
+              <div class="photo"></div><div class="shade"></div><div class="crosshair"></div>
+              <div class="movement-status"><span id="movementMode">FIRST PERSON · WALK</span><b id="movementTitle">WASD movement · mouse look</b></div>
+              <div class="movement-route"></div>
+              <div class="movement-controls"><div class="wasd"><span>W</span><span>A</span><span>S</span><span>D</span></div><div class="move-pills"><span class="control-key" data-key="space">SPACE</span><span class="control-key" data-key="sit">E · SIT</span><span class="control-key">V · VIEW</span></div></div>
+              <div class="emote-strip"><span>WAVE</span><span>CHEER</span><span>DANCE</span><span>POINT</span><span>THROW</span><span>TRICK</span></div>
             </div>
           </article>
 
-          <article class="demo-card board-card m-explore">
-            <header class="card-head"><div class="card-no">04</div><div class="card-title"><b>Explore & Field Notes</b><span>27 zones · map · trail</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">05</div><div class="card-title"><b>Companion behaviour</b><span>Follow · explore · recall · care gates</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view companion-view" id="companionView" data-behaviour="follow">
+              <svg class="pet-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M20 64 Q35 42 52 55 T78 35"/></svg>
+              <div class="pet-orbit" aria-hidden="true"></div>
+              <div class="companion-stats"><span>COMPANION STATE</span><b id="behaviourLabel">Follow · 2.4 m ahead-right</b></div>
+              <div class="wellbeing-gate"><b>Fullness 90% · Energy 75%</b>Hungry or tired blocks active play</div>
+              <div class="behaviour-tabs"><span>FOLLOW</span><span>EXPLORE</span><span>RECALL</span><span>TRICK</span></div>
+            </div>
+          </article>
+
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">06</div><div class="card-title"><b>Map & Field Notes</b><span>27 zones · waypoints · Meadow Trail</span></div><span class="loop-pill"><i></i>LIVE</span></header>
             <div class="mini-view map-view" id="mapView" data-phase="0">
-              <div class="map-window">
-                <div class="map-canvas">
-                  <svg class="map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="map-route" d="M50 54 L22 78 L50 88 L78 77 L75 47 L50 54 M50 54 L50 20 L83 28 M22 78 L15 35"/><path class="map-trail" d="M50 54 Q36 65 22 78 Q38 84 50 88 Q66 82 78 77 Q63 65 50 54"/></svg>
-                  <div class="map-node" style="--x:50;--y:54;--c:#d2b182"><i></i><span>Welcome Plaza</span></div><div class="map-node" style="--x:26;--y:47;--c:#d0955d"><i></i><span>Play Garden</span></div><div class="map-node" style="--x:50;--y:20;--c:#6ea4aa"><i></i><span>Ripple Pond</span></div><div class="map-node active" id="mapTarget" style="--x:22;--y:78;--c:#b47a97"><i></i><span>Wildflower Rise</span></div><div class="map-node" id="mapOak" style="--x:78;--y:77;--c:#63815c"><i></i><span>Great Oak</span></div><div class="map-node" style="--x:83;--y:28;--c:#b39461"><i></i><span>Sunrise Terrace</span></div><div class="map-pin" id="mapPin"><i></i><span id="mapPinLabel">Wildflower Rise</span></div>
-                </div>
-                <aside class="map-side"><div class="map-kicker">Field notes</div><h4>Traces of exploration</h4><div class="map-count"><b id="mapCount">7</b><span> / 27 discovered</span></div><div class="map-trail-list"><div class="map-trail-step active" id="trail0"><i>1</i><span>Visit Wildflower Rise</span></div><div class="map-trail-step" id="trail1"><i>2</i><span>Sit beneath Great Oak</span></div><div class="map-trail-step" id="trail2"><i>3</i><span>Return to Welcome Plaza</span></div></div></aside>
-                <div class="map-caption" id="mapCaption">WAYPOINT · Wildflower Rise · 38 m</div>
-              </div>
+              <div class="map-window"><div class="map-canvas"><svg class="map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="map-route" d="M50 54 L22 78 L50 88 L78 77 L75 47 L50 54 M50 54 L50 20 L83 28 M22 78 L15 35"/><path class="map-trail" d="M50 54 Q36 65 22 78 Q38 84 50 88 Q66 82 78 77 Q63 65 50 54"/></svg><div class="map-node" style="--x:50;--y:54;--c:#d2b182"><i></i><span>Welcome Plaza</span></div><div class="map-node" style="--x:26;--y:47;--c:#d0955d"><i></i><span>Play Garden</span></div><div class="map-node" style="--x:50;--y:20;--c:#6ea4aa"><i></i><span>Ripple Pond</span></div><div class="map-node active" id="mapTarget" style="--x:22;--y:78;--c:#b47a97"><i></i><span>Wildflower Rise</span></div><div class="map-node" id="mapOak" style="--x:78;--y:77;--c:#63815c"><i></i><span>Great Oak</span></div><div class="map-node" style="--x:83;--y:28;--c:#b39461"><i></i><span>Sunrise Terrace</span></div><div class="map-pin" id="mapPin"><i></i><span id="mapPinLabel">Wildflower Rise</span></div></div><aside class="map-side"><div class="map-kicker">Field notes</div><h4>Traces of exploration</h4><div class="map-count"><b id="mapCount">7</b><span> / 27 discovered</span></div><div class="map-trail-list"><div class="map-trail-step active" id="trail0"><i>1</i><span>Visit Wildflower Rise</span></div><div class="map-trail-step" id="trail1"><i>2</i><span>Sit beneath Great Oak</span></div><div class="map-trail-step" id="trail2"><i>3</i><span>Return to Welcome Plaza</span></div></div></aside><div class="map-caption" id="mapCaption">WAYPOINT · Wildflower Rise · 38 m</div></div>
             </div>
           </article>
 
-          <article class="demo-card board-card m-social">
-            <header class="card-head"><div class="card-no">05</div><div class="card-title"><b>Social & activities</b><span>Pet · chat · shared fetch</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">07</div><div class="card-title"><b>Social interaction</b><span>Nearby · permission · target lock</span></div><span class="loop-pill"><i></i>LIVE</span></header>
             <div class="mini-view social-view" id="socialView" data-phase="0">
-              <div class="server-lock" id="serverLock">nearby target · 3.4 m · valid</div>
-              <div class="nearby"><div class="mini-kicker">Nearby companion</div><h4>Momo</h4><p>Chubby · Bow · with Noah</p><div class="nearby-status" id="nearbyStatus">Target selectable · petting allowed</div><div class="nearby-actions"><span>Select</span><span>Pet</span><span>Wave</span></div></div>
-              <div class="social-hearts"><span>♥</span><span>♥</span></div><div class="social-toast" id="socialToast">Distance and permission are visible.</div><div class="chat-toast" id="chatToast">World chat · nearby chat</div>
+              <div class="nearby"><div class="mini-kicker">Nearby companion</div><h4>Momo</h4><p>Chubby · Bow · with Noah</p><div class="nearby-status" id="nearbyStatus">Target selectable · petting allowed</div><div class="nearby-actions"><span>Select</span><span>Pet</span><span>Wave</span></div></div><div class="social-hearts"><span>♥</span><span>♥</span></div><div class="social-toast" id="socialToast">Distance and permission are visible.</div><div class="chat-toast" id="chatToast">Server-held target lock</div>
             </div>
           </article>
 
-          <article class="demo-card board-card m-seasons">
-            <header class="card-head"><div class="card-no">06</div><div class="card-title"><b>Seasonal destinations</b><span>Four authored scenes</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">08</div><div class="card-title"><b>Chat, weather & fetch</b><span>Shared chat · 4K photo · live activity</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view comms-view" id="commsView" data-phase="0">
+              <div class="comms-chat"><span>WORLD CHAT</span><b>Mia · speaking</b><p>“Hello, meadow! ✦”</p></div><div class="comms-weather" id="commsWeather">GOLDEN HOUR</div><div class="comms-bubble" id="commsBubble">Hello! ✦</div><div class="comms-fetch"><b>SHARED FETCH · 45 SEC</b><strong id="commsScore">7</strong><span id="commsFetchText">successful throws</span></div><div class="comms-chips"><span>Nearby chat</span><span>World chat</span><span>4K photo</span><span>Weather</span></div>
+            </div>
+          </article>
+
+          <article class="demo-card core-card">
+            <header class="card-head"><div class="card-no">09</div><div class="card-title"><b>Seasonal destinations</b><span>Spring · Autumn · Winter · Sakura</span></div><span class="loop-pill"><i></i>LIVE</span></header>
             <div class="mini-view season-view" id="seasonView" data-season="spring">
-              <div class="season-slide active" data-slide="0" style="background-image:var(--img-spring)"></div><div class="season-slide" data-slide="1" style="background-image:var(--img-autumn)"></div><div class="season-slide" data-slide="2" style="background-image:var(--img-winter)"></div><div class="season-slide" data-slide="3" style="background-image:var(--img-sakura)"></div>
-              <div class="season-title"><span>Seasonal destination</span><h4 id="seasonTitle">Spring Art Studio</h4></div><div class="season-tabs"><span class="season-tab active">SPRING</span><span class="season-tab">AUTUMN</span><span class="season-tab">WINTER</span><span class="season-tab">SAKURA</span></div>
+              <div class="season-slide active" data-slide="0" style="background-image:var(--img-spring)"></div><div class="season-slide" data-slide="1" style="background-image:var(--img-autumn)"></div><div class="season-slide" data-slide="2" style="background-image:var(--img-winter)"></div><div class="season-slide" data-slide="3" style="background-image:var(--img-sakura)"></div><div class="season-title"><span>Seasonal destination</span><h4 id="seasonTitle">Spring Art Studio</h4></div><div class="season-tabs"><span class="season-tab active">SPRING</span><span class="season-tab">AUTUMN</span><span class="season-tab">WINTER</span><span class="season-tab">SAKURA</span></div>
             </div>
           </article>
-
-          <article class="demo-card board-card m-network">
-            <header class="card-head"><div class="card-no">07</div><div class="card-title"><b>Realtime shared world</b><span>WebSocket · presence · lock</span></div><span class="loop-pill"><i></i>LIVE</span></header>
-            <div class="mini-view network-view" id="networkView" data-phase="0">
-              <div class="network-title"><span>Two clients · one world</span><b>Actions synchronize</b></div><div class="network-badge">WS · 17 ONLINE</div>
-              <div class="clients"><div class="mini-client"><div class="mini-client-bar"><i></i><i></i><i></i><span>CLIENT A · MIA</span></div><div class="mini-client-screen" style="background-image:var(--img-world)"></div></div><div class="server-node"><b>WS</b><small>72 ms</small></div><div class="mini-client"><div class="mini-client-bar"><i></i><i></i><i></i><span>CLIENT B · NOAH</span></div><div class="mini-client-screen" style="background-image:var(--img-social)"></div></div></div>
-              <div class="network-heart">♥</div><div class="network-stats"><div class="network-stat"><b>27</b><span>zones</span></div><div class="network-stat"><b>42 m</b><span>interest</span></div><div class="network-stat"><b>64</b><span>client cap</span></div></div><div class="network-flow" id="networkFlow">presence snapshot · hydrate nearby peers</div>
-            </div>
-          </article>
-
-          <aside class="board-scope">
-            <div class="scope-top"><div class="scope-number">08</div><div><span>Scope & boundaries</span><h3>Production-inspired course vertical slice.</h3></div></div>
-            <div class="scope-columns"><div class="scope-col"><b>Implemented</b>Home ↔ World continuity, WebSocket presence and deltas, validated interactions, field notes and seasonal scenes.</div><div class="scope-col"><b>Not claimed</b>Commercial MMO scale, full dynamic physics, transparent sharding or live operations.</div></div>
-            <div class="scope-tags"><span>184 / 247 requirements</span><span>24 / 48 / 64-client tests</span><span>Cloud-save foundation</span><span>168 m shared world</span></div>
-          </aside>
         </div>
 
-        <footer class="slide-footer"><span><b>VIRTUAL PET</b> · care, play and a shared meadow</span><span class="footer-right">React · TypeScript · Three.js · Node WebSocket · server-validated interactions</span></footer>
+        <footer class="slide-footer"><span><b>CORE EXPERIENCE</b> · care → identity → movement → explore → interact → return</span><span class="footer-right">Nine core gameplay areas shown in one 3 × 3 board.</span></footer>
+      </div>
+    </section>
+
+    <!-- PAGE 2: SYSTEMS & PROOF -->
+    <section class="slide systems-slide" aria-labelledby="systems-page-title">
+      <div class="slide-inner">
+        <header class="slide-head">
+          <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="1.7"/><circle cx="12" cy="5.5" r="1.7"/><circle cx="17" cy="7" r="1.7"/><path d="M6.5 12.2c0-2 1.8-3.7 4-3.7h3c2.2 0 4 1.7 4 3.7 0 2.4-2.2 4.1-5.5 5.8-3.3-1.7-5.5-3.4-5.5-5.8Z"/></svg></span><span class="brand-name">virtual pet<em>.</em></span></div>
+          <div class="head-center"><b>production systems</b> · identity · safety · networking · quality</div>
+          <div class="slide-label"><b>02</b> Systems & proof</div>
+        </header>
+
+        <div class="nine-grid">
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">01</div><div class="sys-title"><b>Accounts & cloud saves</b><span>Identity · restore · export</span></div><span class="status-chip">VERIFIED</span></header>
+            <div class="sys-body auth-panel"><div class="auth-card"><div class="auth-head"><div class="mini-avatar">G</div><div><b>Guest play → account</b><span>No password stored</span></div></div><div class="auth-method">✉ Email magic link</div><div class="auth-method">⌘ GitHub OAuth</div><div class="cloud-save"><b>Cloud save · revision 12</b>Versioned · cross-device restore</div></div><div class="device-card"><div class="device-row">Desktop browser <b>Synced</b></div><div class="sync-line"></div><div class="device-row">iPhone companion <b>Synced</b></div><div class="sync-line"></div><div class="device-row">Import / export <b>Ready</b></div><div class="device-row">Conflict detection <b>On</b></div></div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">02</div><div class="sys-title"><b>Onboarding & settings</b><span>First-session path · quality modes</span></div><span class="status-chip">IMPLEMENTED</span></header>
+            <div class="sys-body onboarding-panel"><div class="steps"><div class="step done"><i>✓</i>Feed</div><div class="step done"><i>✓</i>Enter</div><div class="step"><i>3</i>Discover</div><div class="step"><i>4</i>Socialize</div></div><div class="quality-switch"><span>AUTO</span><span class="active">DETAIL</span><span>PERFORMANCE</span></div><div class="settings-chips"><span>Language</span><span>UI theme</span><span>Motion</span><span>Quiet mode</span><span>Color-safe</span><span>Persistence</span></div><div class="settings-chips"><span>Sound</span><span>Petting permission</span><span>Account export</span><span>Local delete</span></div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">03</div><div class="sys-title"><b>Safety & moderation</b><span>Reports · appeals · sanctions</span></div><span class="status-chip">ENFORCED</span></header>
+            <div class="sys-body safety-panel"><div class="permission-row"><span>Allow other players to pet Momo</span><b>ON</b></div><div class="report-row">Report · unsafe chat <b>IN REVIEW</b></div><div class="report-row">Appeal · account sanction <b>PENDING</b></div><div class="report-row">Sanction history <b>1 EVENT</b></div><div class="mod-actions"><span>Mute 24h</span><span>Kick</span><span>Ban</span><span>Revoke</span></div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">04</div><div class="sys-title"><b>Shared-world networking</b><span>Presence snapshot · deltas · interest</span></div><span class="status-chip">WEBSOCKET</span></header>
+            <div class="sys-body"><div class="net-board"><div class="net-client"><div class="net-client-head"><i></i><i></i><i></i>CLIENT A</div><div class="net-screen" style="background-image:var(--img-world)"></div></div><div class="ws-hub"><b>WS</b><span>72 ms</span></div><div class="net-client"><div class="net-client-head"><i></i><i></i><i></i>CLIENT B</div><div class="net-screen" style="background-image:var(--img-social)"></div></div></div><div class="net-meta"><span><b>42 m</b> interest</span><span><b>20</b> nearest</span><span><b>64</b> cap</span></div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">05</div><div class="sys-title"><b>Server validation & recovery</b><span>Movement · distance · session restore</span></div><span class="status-chip">SERVER CHECKED</span></header>
+            <div class="sys-body validation-panel"><div class="pipeline"><span>Client intent</span><i>→</i><span>Server validation</span><i>→</i><span>Accept / reject</span></div><div class="check-grid"><span>✓ Speed budget</span><span>✓ Static collision</span><span>✓ Interaction distance</span><span>✓ Target lock</span></div><div class="restore-row"><b>Refresh restores:</b> identity · safe position · zone · view · waypoint · active challenge</div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">06</div><div class="sys-title"><b>Rendering & performance</b><span>Adaptive resolution · LOD · budgets</span></div><span class="status-chip">BUDGETED</span></header>
+            <div class="sys-body perf-panel"><div class="fps-gauge"><div class="fps-ring"><div><b>60</b><span>FPS TARGET</span></div></div></div><div class="perf-settings"><div class="perf-row">Adaptive resolution <div><i style="width:78%"></i></div></div><div class="perf-row">Shadow budget <div><i style="width:56%"></i></div></div><div class="perf-chips"><span>LOD near 6 / 10</span><span>Static batching</span><span>Shadow 3 Hz</span><span>Tab pause</span></div><div class="quality-switch"><span>Auto</span><span class="active">Detail</span><span>Performance</span></div></div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">07</div><div class="sys-title"><b>Accessibility & platform</b><span>Keyboard · motion · mobile</span></div><span class="status-chip">SUPPORTED</span></header>
+            <div class="sys-body a11y-panel"><div class="a11y-box"><b>Keyboard</b>Focus ring, skip link, map focus trap <span class="focus-demo">Focused</span></div><div class="a11y-box"><b>Comfort</b>Reduced motion, quiet mode, color-safe cues</div><div class="a11y-box"><b>Touch</b>56 px mobile targets, direction pad and Jump</div><div class="a11y-box"><b>Responsive</b>Safe-area layout and compact tools menu</div><div class="platform-row"><span>Windows</span><span>macOS</span><span>iOS</span><span>Android</span></div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">08</div><div class="sys-title"><b>QA & observability</b><span>Smoke tests · load · operations</span></div><span class="status-chip">AUTOMATED</span></header>
+            <div class="sys-body qa-panel"><div class="test-grid"><span><b>24</b>clients</span><span><b>48</b>clients</span><span><b>64</b>clients</span><span><b>192</b>stress</span></div><div class="qa-lines"><div class="qa-line">Home → World Playwright <b>PASS</b></div><div class="qa-line">Auth · saves · moderation <b>PASS</b></div><div class="qa-line">WebSocket movement policy <b>PASS</b></div><div class="qa-line">Health + Prometheus metrics <b>PASS</b></div><div class="qa-line">DB backup / restore drill <b>PASS</b></div></div></div>
+          </article>
+
+          <article class="system-card">
+            <header class="sys-head"><div class="sys-no">09</div><div class="sys-title"><b>Scope & evidence</b><span>What is built · what is not claimed</span></div><span class="status-chip">HONEST</span></header>
+            <div class="sys-body"><div class="scope-panel"><div class="scope-kicker">Requirement matrix</div><h4>Production-inspired course vertical slice.</h4><div class="scope-counts"><div class="scope-count"><b>185</b><span>implemented</span></div><div class="scope-count"><b>34</b><span>partial</span></div><div class="scope-count"><b>29</b><span>future</span></div></div><div class="scope-boundaries"><span>No commercial MMO scale</span><span>No full dynamic-body physics</span><span>No transparent sharding</span><span>No live operations claim</span></div></div></div>
+          </article>
+        </div>
+
+        <footer class="slide-footer"><span><b>PRODUCTION SYSTEMS</b> · identity · safety · networking · performance · operations</span><span class="footer-right">Latest requirement snapshot: 185 implemented / 34 partial / 29 future of 248.</span></footer>
       </div>
     </section>
   </main>
@@ -1066,108 +1363,75 @@
       const petNames = ['Momo', 'Momo', 'Mochi', 'Momo'];
       const petMetas = ['Cocoa Pup · they / them', 'Snow Bunny · they / them', 'Calico · she / her', 'Corgi · he / him'];
       const accessories = [['🎀','Coral bow'],['🧣','Soft scarf'],['⭐','Star clip'],['🕶','Round glasses']];
-      const customPet = $('customPet');
-      const customName = $('customName');
-      const customMeta = $('customMeta');
-      const customAccIcon = $('customAccIcon');
-      const customAccName = $('customAccName');
-      const careView = document.querySelector('.care-view');
-      const careFullness = $('careFullness');
-      const careEnergy = $('careEnergy');
-      const careFullnessBar = $('careFullnessBar');
-      const careEnergyBar = $('careEnergyBar');
-      const careLiveTitle = $('careLiveTitle');
-      const careLiveSub = $('careLiveSub');
+      const customPet = $('customPet'); const customName = $('customName'); const customMeta = $('customMeta'); const customAccIcon = $('customAccIcon'); const customAccName = $('customAccName');
+      const careView = document.querySelector('.care-view'); const careFullness = $('careFullness'); const careEnergy = $('careEnergy'); const careFullnessBar = $('careFullnessBar'); const careEnergyBar = $('careEnergyBar'); const careLiveTitle = $('careLiveTitle'); const careLiveSub = $('careLiveSub');
       const syncSteps = [...document.querySelectorAll('.sync-step')];
-      const mapView = $('mapView');
-      const mapPin = $('mapPin');
-      const mapPinLabel = $('mapPinLabel');
-      const mapTarget = $('mapTarget');
-      const mapOak = $('mapOak');
-      const mapCount = $('mapCount');
-      const mapCaption = $('mapCaption');
-      const trailSteps = [$('trail0'), $('trail1'), $('trail2')];
-      const socialView = $('socialView');
-      const serverLock = $('serverLock');
-      const nearbyStatus = $('nearbyStatus');
-      const socialToast = $('socialToast');
-      const chatToast = $('chatToast');
-      const seasonView = $('seasonView');
-      const seasonTitle = $('seasonTitle');
-      const seasonSlides = [...document.querySelectorAll('.season-slide')];
-      const seasonTabs = [...document.querySelectorAll('.season-tab')];
-      const seasonData = [['spring','Spring Art Studio'],['autumn','Autumn Maple Island'],['winter','Winter Hot Spring'],['sakura','Sakura Waterside Room']];
-      const networkView = $('networkView');
-      const networkFlow = $('networkFlow');
+      const movementView = $('movementView'); const movementMode = $('movementMode'); const movementTitle = $('movementTitle');
+      const companionView = $('companionView'); const behaviourLabel = $('behaviourLabel');
+      const mapView = $('mapView'); const mapPin = $('mapPin'); const mapPinLabel = $('mapPinLabel'); const mapTarget = $('mapTarget'); const mapOak = $('mapOak'); const mapCount = $('mapCount'); const mapCaption = $('mapCaption'); const trailSteps = [$('trail0'), $('trail1'), $('trail2')];
+      const socialView = $('socialView'); const nearbyStatus = $('nearbyStatus'); const socialToast = $('socialToast'); const chatToast = $('chatToast');
+      const commsView = $('commsView'); const commsWeather = $('commsWeather'); const commsBubble = $('commsBubble'); const commsScore = $('commsScore'); const commsFetchText = $('commsFetchText');
+      const seasonView = $('seasonView'); const seasonTitle = $('seasonTitle'); const seasonSlides = [...document.querySelectorAll('.season-slide')]; const seasonTabs = [...document.querySelectorAll('.season-tab')]; const seasonData = [['spring','Spring Art Studio'],['autumn','Autumn Maple Island'],['winter','Winter Hot Spring'],['sakura','Sakura Waterside Room']];
 
       function finite(t) { const n = Number(t); return Number.isFinite(n) ? ((n % 100000) + 100000) % 100000 : 0; }
       function loopTime(t, cycle) { return finite(t) % cycle; }
 
       function updateCare(t) {
-        const local = loopTime(t, 8.4);
-        const phase = Math.floor(local / 2.8);
+        const local = loopTime(t, 8.4); const phase = Math.floor(local / 2.8);
         careView.dataset.phase = ['feed','rest','decorate'][phase];
         let fullness = 90, energy = 100;
         if (phase === 0) { fullness = Math.round(30 + (local / 2.8) * 60); energy = 75; }
         if (phase === 1) { fullness = 90; energy = Math.round(75 + ((local - 2.8) / 2.8) * 25); }
-        careFullness.textContent = `${fullness}%`; careEnergy.textContent = `${energy}%`;
-        careFullnessBar.style.width = `${fullness}%`; careEnergyBar.style.width = `${energy}%`;
+        careFullness.textContent = `${fullness}%`; careEnergy.textContent = `${energy}%`; careFullnessBar.style.width = `${fullness}%`; careEnergyBar.style.width = `${energy}%`;
         const labels = [['Feed · small snack','Fullness 30 → 90'],['Rest · quiet moment','Energy 75 → 100'],['Decorate · a small change','Room state persists']];
         careLiveTitle.textContent = labels[phase][0]; careLiveSub.textContent = labels[phase][1];
       }
       function updateCustomize(t) {
         const index = Math.floor(finite(t) / 2) % 4;
-        customPet.className = `custom-pet pet-${index}`;
-        customName.textContent = petNames[index]; customMeta.textContent = petMetas[index];
-        customAccIcon.textContent = accessories[index][0]; customAccName.textContent = accessories[index][1];
+        customPet.className = `custom-pet pet-${index}`; customName.textContent = petNames[index]; customMeta.textContent = petMetas[index]; customAccIcon.textContent = accessories[index][0]; customAccName.textContent = accessories[index][1];
       }
       function updateCarry(t) {
         const phase = Math.floor(loopTime(t, 6.6) / 2.2);
         syncSteps.forEach((step, index) => { step.classList.toggle('done', index <= phase); step.querySelector('i').textContent = index <= phase ? '✓' : String(index + 1); });
       }
-      function updateMap(t) {
+      function updateMovement(t) {
         const phase = Math.floor(loopTime(t, 9) / 3);
-        mapView.dataset.phase = String(phase);
-        const phases = [
-          { count:'7', caption:'WAYPOINT · Wildflower Rise · 38 m', pin:['19%','78%'], label:'Wildflower Rise', target:true, oak:false },
-          { count:'8', caption:'FIELD NOTE ADDED · 8 / 27 discovered', pin:['76%','77%'], label:'Great Oak', target:false, oak:true },
-          { count:'9', caption:'MEADOW TRAIL COMPLETE · memory saved', pin:['50%','54%'], label:'Welcome Plaza', target:false, oak:false },
-        ];
-        const p = phases[phase]; mapCount.textContent = p.count; mapCaption.textContent = p.caption;
-        mapPin.style.left = p.pin[0]; mapPin.style.top = p.pin[1]; mapPinLabel.textContent = p.label;
-        mapTarget.classList.toggle('active', p.target); mapOak.classList.toggle('active', p.oak);
+        const data = [['FIRST PERSON · WALK','WASD movement · mouse look'],['JUMP · COYOTE TIME','150 ms input buffer · variable height'],['THIRD PERSON · SIT','Camera collision · sit / stand']];
+        movementView.dataset.phase = ['walk','jump','sit'][phase]; movementMode.textContent = data[phase][0]; movementTitle.textContent = data[phase][1];
+      }
+      function updateCompanion(t) {
+        const phase = Math.floor(loopTime(t, 9) / 3);
+        const data = [['follow','Follow · 2.4 m ahead-right'],['explore','Explore freely · A* route'],['recall','Recall · returns on foot']];
+        companionView.dataset.behaviour = data[phase][0]; behaviourLabel.textContent = data[phase][1];
+      }
+      function updateMap(t) {
+        const phase = Math.floor(loopTime(t, 9) / 3); mapView.dataset.phase = String(phase);
+        const phases = [{ count:'7', caption:'WAYPOINT · Wildflower Rise · 38 m', pin:['19%','78%'], label:'Wildflower Rise', target:true, oak:false },{ count:'8', caption:'FIELD NOTE ADDED · 8 / 27 discovered', pin:['76%','77%'], label:'Great Oak', target:false, oak:true },{ count:'9', caption:'MEADOW TRAIL COMPLETE · memory saved', pin:['50%','54%'], label:'Welcome Plaza', target:false, oak:false }];
+        const p = phases[phase]; mapCount.textContent = p.count; mapCaption.textContent = p.caption; mapPin.style.left = p.pin[0]; mapPin.style.top = p.pin[1]; mapPinLabel.textContent = p.label; mapTarget.classList.toggle('active', p.target); mapOak.classList.toggle('active', p.oak);
         trailSteps.forEach((step, index) => { step.classList.toggle('active', index === phase); step.classList.toggle('done', index < phase); step.querySelector('i').textContent = index < phase ? '✓' : String(index + 1); });
       }
       function updateSocial(t) {
-        const phase = Math.floor(loopTime(t, 11.2) / 2.8);
-        socialView.dataset.phase = String(phase);
-        const data = [
-          ['nearby target · 3.4 m · valid','Target selectable · petting allowed','Distance and permission are visible.'],
-          ['distance 3.4 m ✓ · target lock','Server validation passed','The server prevents concurrent interactions.'],
-          ['server-confirmed pet · lock active','Pet reaction synchronized','Hearts appear in both clients.'],
-          ['chat + weather · activity live','World chat delivered','Mia: Hello, meadow! ✦'],
-        ];
-        serverLock.textContent = data[phase][0]; nearbyStatus.textContent = data[phase][1]; socialToast.textContent = data[phase][2];
-        chatToast.textContent = phase === 3 ? 'Mia: Hello, meadow! ✦' : 'World chat · nearby chat';
+        const phase = Math.floor(loopTime(t, 11.2) / 2.8); socialView.dataset.phase = String(phase);
+        const data = [['Target selectable · petting allowed','Distance and permission are visible.'],['Server validation passed · target lock','The server prevents concurrent interactions.'],['Pet reaction synchronized','Hearts appear in both clients.'],['Chat + weather · activity live','Mia: Hello, meadow! ✦']];
+        nearbyStatus.textContent = data[phase][0]; socialToast.textContent = data[phase][1]; chatToast.textContent = phase === 3 ? 'Mia: Hello, meadow! ✦' : 'Server-held target lock';
+      }
+      function updateComms(t) {
+        const phase = Math.floor(loopTime(t, 9) / 3); commsView.dataset.phase = String(phase);
+        commsWeather.textContent = ['GOLDEN HOUR','SOFT RAIN','LANTERN NIGHT'][phase];
+        commsBubble.textContent = phase === 0 ? 'Hello! ✦' : phase === 1 ? 'The rain sounds lovely.' : 'Shared fetch is live!';
+        commsScore.textContent = String(7 + phase); commsFetchText.textContent = phase === 2 ? 'shared score' : 'successful throws';
       }
       function updateSeasons(t) {
-        const index = Math.floor(loopTime(t, 10.8) / 2.7);
-        seasonView.dataset.season = seasonData[index][0]; seasonTitle.textContent = seasonData[index][1];
-        seasonSlides.forEach((slide, i) => slide.classList.toggle('active', i === index));
-        seasonTabs.forEach((tab, i) => tab.classList.toggle('active', i === index));
-      }
-      function updateNetwork(t) {
-        const phase = Math.floor(loopTime(t, 7.5) / 2.5);
-        networkView.dataset.phase = String(phase);
-        networkFlow.textContent = ['presence snapshot · hydrate nearby peers','presence delta · transforms and actions','target lock · server validates interaction'][phase];
+        const index = Math.floor(loopTime(t, 10.8) / 2.7); seasonView.dataset.season = seasonData[index][0]; seasonTitle.textContent = seasonData[index][1];
+        seasonSlides.forEach((slide, i) => slide.classList.toggle('active', i === index)); seasonTabs.forEach((tab, i) => tab.classList.toggle('active', i === index));
       }
       const start = performance.now();
       function animate(now) {
         const t = (now - start) / 1000;
-        updateCare(t); updateCustomize(t + .7); updateCarry(t + .3); updateMap(t + .2); updateSocial(t + 1.1); updateSeasons(t + .5); updateNetwork(t + .9);
+        updateCare(t); updateCustomize(t + .7); updateCarry(t + .3); updateMovement(t + .4); updateCompanion(t + .9); updateMap(t + .2); updateSocial(t + 1.1); updateComms(t + .6); updateSeasons(t + .5);
         requestAnimationFrame(animate);
       }
-      updateCare(0); updateCustomize(.7); updateCarry(.3); updateMap(.2); updateSocial(1.1); updateSeasons(.5); updateNetwork(.9);
+      updateCare(0); updateCustomize(.7); updateCarry(.3); updateMovement(.4); updateCompanion(.9); updateMap(.2); updateSocial(1.1); updateComms(.6); updateSeasons(.5);
       requestAnimationFrame(animate);
     })();
   </script>
