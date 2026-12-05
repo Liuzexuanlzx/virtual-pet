@@ -507,11 +507,12 @@ export function buildTriggerPrompt(
   }
 }
 
-async function postAiRelay(path: '/api/ai/chat' | '/api/ai/test', payload: Record<string, unknown>) {
+async function postAiRelay(path: '/api/ai/chat' | '/api/ai/test', payload: Record<string, unknown>, signal?: AbortSignal) {
   const response = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
+    signal,
   })
   const contentType = response.headers.get('content-type') || ''
   const data = contentType.includes('application/json') ? await response.json() : null
@@ -625,6 +626,16 @@ export async function generatePetMessage(params: {
     { role: 'user' as const, content: userTurn },
   ]
 
+  return requestAiCompletion(config, messages)
+}
+
+export async function requestAiCompletion(
+  config: AiCompanionConfig,
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  maxTokens = 180,
+  signal?: AbortSignal,
+): Promise<{ ok: boolean; text?: string; error?: string; model?: string }> {
+  if (!config.apiKey.trim()) return { ok: false, error: 'Missing API key.' }
   try {
     const relay = await postAiRelay('/api/ai/chat', {
       provider: config.provider,
@@ -633,8 +644,8 @@ export async function generatePetMessage(params: {
       model: config.model,
       messages,
       temperature: 0.88,
-      maxTokens: 180,
-    })
+      maxTokens,
+    }, signal)
     if (relay.data && typeof relay.data === 'object') {
       const payload = relay.data as { ok?: boolean; content?: string; message?: string; model?: string }
       if (payload.ok && payload.content) {
@@ -647,11 +658,13 @@ export async function generatePetMessage(params: {
   } catch {
     // Fall back cleanly if the Node relay is unavailable.
   }
+  if (signal?.aborted) return { ok: false }
 
   try {
     const endpoint = resolveDirectEndpoint(config.provider, config.baseUrl)
     const direct = await fetch(endpoint, {
       method: 'POST',
+      signal,
       headers: {
         'content-type': 'application/json',
         authorization: `Bearer ${config.apiKey.trim()}`,
@@ -660,7 +673,7 @@ export async function generatePetMessage(params: {
         model: config.model,
         messages,
         temperature: 0.88,
-        max_tokens: 180,
+        max_tokens: maxTokens,
       }),
     })
     const body = await direct.json().catch(() => null) as {

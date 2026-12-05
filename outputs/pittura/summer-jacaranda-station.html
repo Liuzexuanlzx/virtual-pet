@@ -5081,6 +5081,7 @@
     });
 
     renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.defaultPrevented) return;
       const moveDist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
       if (moveDist > 6) return; // 过滤相机拖拽旋转
 
@@ -5112,6 +5113,10 @@
     });
 
     // 暴露全局双 3D 桌宠互动舞台控制接口 window.JacarandaPetStage
+    if (new URLSearchParams(location.search).has('exhibit')) {
+      window.parkExhibit = { Geometry: THREE.BufferGeometry, actors: petActors.map(pet => pet.container), camera, canvas: renderer.domElement };
+    }
+
     window.JacarandaPetStage = {
       PET_CONFIG,
       INTERACTION_SPOTS,

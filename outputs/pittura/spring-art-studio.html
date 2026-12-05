@@ -2526,6 +2526,7 @@
     const pointerDown = new THREE.Vector2();
     renderer.domElement.addEventListener('pointerdown', (e) => { pointerDown.set(e.clientX, e.clientY); });
     renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.defaultPrevented) return;
       if (Math.hypot(e.clientX - pointerDown.x, e.clientY - pointerDown.y) > 6) return;
       const ndc = new THREE.Vector2((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
@@ -2544,6 +2545,10 @@
       resizeBg();
       applyTimeOfDay(currentHour);
     });
+
+    if (new URLSearchParams(location.search).has('exhibit')) {
+      window.parkExhibit = { Geometry: THREE.BufferGeometry, actors: petActors.map(pet => pet.anchor), position: WALK_WAYPOINTS[3], camera, canvas: renderer.domElement };
+    }
 
     window.SpringPetStage = {
       config: PET_CONFIG,

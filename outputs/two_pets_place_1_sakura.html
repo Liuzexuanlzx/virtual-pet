@@ -4223,6 +4223,7 @@
     });
 
     renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.defaultPrevented) return;
       const dist = Math.hypot(e.clientX - downXY.x, e.clientY - downXY.y);
       if (dist > 7) return;
       const hits = pickScene(e.clientX, e.clientY);
@@ -5244,6 +5245,10 @@
     });
 
     // Expose clean API on window for Electron / Tauri / WebSocket multiplayer integration
+    if (new URLSearchParams(location.search).has('exhibit')) {
+      window.parkExhibit = { Geometry: THREE.BufferGeometry, actors: [pets.host.root, pets.guest.root], camera, canvas: renderer.domElement, fallPetals: () => triggerSakuraGust(true) };
+    }
+
     window.SakuraPetStage = {
       startStory: (id = 'start') => showStoryNode(id),
       endStory,

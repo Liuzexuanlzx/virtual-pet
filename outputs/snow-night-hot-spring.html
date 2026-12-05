@@ -2832,6 +2832,7 @@ roughnessFactor = clamp(vRough, 0.04, 1.0);`);
       renderer.domElement.style.cursor = hot ? 'pointer' : 'grab';
     });
     renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.defaultPrevented) return;
       if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
       pick(e);
       if (raycaster.intersectObjects(clickablePetHitboxes, false).length) { if (pureMode) setPureMode(false); startPetInteraction(currentSpotKey); return; }
@@ -2839,6 +2840,10 @@ roughnessFactor = clamp(vRough, 0.04, 1.0);`);
       if (raycaster.intersectObjects(clickableShishi, false).length) { triggerShishiOdoshi(); return; }
       if (raycaster.intersectObjects(clickableTreeProxies, false).length) triggerSnowShower();
     });
+
+    if (new URLSearchParams(location.search).has('exhibit')) {
+      window.parkExhibit = { Geometry: THREE.BufferGeometry, actors: petActors.map(pet => pet.container), camera, canvas: renderer.domElement };
+    }
 
     window.OnsenPetStage = {
       PET_CONFIG, INTERACTION_SPOTS, GALGAME_STORY,

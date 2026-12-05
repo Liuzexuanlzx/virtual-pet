@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useCarePreferences } from './lib/care-preferences'
 import { useTranslation } from './lib/i18n'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { BookOpen, CircleHelp, Globe2, Home, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
+import { BookOpen, CircleHelp, Globe2, Home, Palette, PawPrint, Settings, Trees, Volume2, VolumeX } from 'lucide-react'
 import { toast, Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
 import { UI_THEMES } from './types/pet'
@@ -30,6 +30,7 @@ const DesktopOverlay = lazy(() => import('./components/DesktopOverlay'))
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
   { to: '/customize', icon: Palette, label: 'Customize' },
+  { to: '/park-date', icon: Trees, label: 'Park date' },
   { to: '/world', icon: Globe2, label: 'Shared meadow' },
   { to: '/memories', icon: BookOpen, label: 'Memories' },
 ]
