@@ -729,12 +729,225 @@
       .slide { width: 16in; height: 9in; aspect-ratio: auto; margin: 0; border: 0; border-radius: 0; box-shadow: none; break-after: page; }
       .slide:last-child { break-after: auto; }
     }
+  
+    /* ─────────────────────────────────────────────────────────
+       SINGLE-PAGE 6 × 3 PRODUCT MATRIX
+       ───────────────────────────────────────────────────────── */
+    .deck { min-height: 100dvh; justify-content: center; }
+    .product-board .slide-inner { padding: 0 2.6%; }
+    .product-board .slide-head { grid-template-columns: 1fr auto 1fr; }
+    .board-body {
+      flex: 1;
+      min-height: 0;
+      padding: 1.7% 0 1.2%;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }
+    .board-overview {
+      grid-column: 1 / 3;
+      grid-row: 1 / 4;
+      position: relative;
+      overflow: hidden;
+      padding: clamp(18px, 2vw, 30px);
+      display: flex;
+      flex-direction: column;
+      border: 1px solid rgba(255,255,255,.48);
+      border-radius: 18px;
+      color: #fbf6eb;
+      background:
+        radial-gradient(430px 360px at 80% 12%, rgba(102, 151, 126, .34), transparent 65%),
+        radial-gradient(300px 300px at 10% 100%, rgba(226, 173, 113, .18), transparent 68%),
+        linear-gradient(145deg, #173f35, #245447 56%, #37675a);
+      box-shadow: 0 18px 42px rgba(15, 48, 37, .18);
+    }
+    .board-overview::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: .13;
+      background-image: var(--img-world);
+      background-size: cover;
+      background-position: 60% center;
+      filter: blur(2px);
+      transform: scale(1.05);
+    }
+    .board-overview > * { position: relative; z-index: 2; }
+    .matrix-kicker {
+      display: flex; align-items: center; gap: 8px;
+      color: rgba(255,255,255,.53);
+      font-size: 7px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+    }
+    .matrix-kicker::before { content: ""; width: 24px; height: 1px; background: var(--peach); }
+    .board-overview h1 {
+      margin: 16px 0 0;
+      max-width: 440px;
+      font-family: var(--serif);
+      font-size: clamp(30px, 3.1vw, 48px);
+      font-weight: 400;
+      line-height: .98;
+      letter-spacing: -.055em;
+    }
+    .board-overview h1 em { color: #f0c486; font-weight: 400; }
+    .board-overview > p {
+      max-width: 380px;
+      margin: 14px 0 0;
+      color: rgba(255,255,255,.65);
+      font-size: 9px;
+      line-height: 1.65;
+    }
+    .overview-flow { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .overview-flow span { padding: 5px 8px; border: 1px solid rgba(255,255,255,.13); border-radius: 999px; background: rgba(255,255,255,.055); color: rgba(255,255,255,.74); font-size: 6.2px; font-weight: 650; }
+    .overview-flow i { color: #e9b37b; font-size: 8px; font-style: normal; }
+    .overview-metrics { margin-top: 18px; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 6px; }
+    .overview-metric { padding: 9px 10px; border: 1px solid rgba(255,255,255,.10); border-radius: 10px; background: rgba(255,255,255,.055); }
+    .overview-metric b { display: block; color: #f1ca8c; font-family: var(--serif); font-size: 21px; font-style: italic; font-weight: 500; line-height: 1; }
+    .overview-metric span { display: block; margin-top: 3px; color: rgba(255,255,255,.39); font-size: 5.7px; letter-spacing: .06em; text-transform: uppercase; }
+    .overview-pet {
+      position: absolute !important;
+      z-index: 3 !important;
+      right: 7%; bottom: 12%;
+      width: 105px; height: 105px;
+      border: 4px solid rgba(251,247,239,.78);
+      border-radius: 50%;
+      background: #f7f1e7 var(--pet-calico) center/112% no-repeat;
+      box-shadow: 0 14px 30px rgba(7,27,21,.24);
+      animation: breathe 4s ease-in-out infinite;
+    }
+    .overview-pet::after {
+      content: "🎀";
+      position: absolute; right: -2px; top: 1px;
+      font-size: 20px; transform: rotate(15deg);
+      animation: breathe 3s ease-in-out infinite reverse;
+    }
+    .overview-note {
+      margin-top: auto;
+      padding-top: 11px;
+      border-top: 1px solid rgba(255,255,255,.11);
+      color: rgba(255,255,255,.40);
+      font-size: 6.2px;
+      line-height: 1.5;
+    }
+    .overview-note b { color: rgba(255,255,255,.75); }
+    .board-card {
+      min-height: 0;
+      border-radius: 14px;
+      box-shadow: 0 9px 24px rgba(24,56,45,.075);
+    }
+    .board-card .card-head {
+      min-height: 34px;
+      padding: 5px 7px;
+      grid-template-columns: 22px minmax(0,1fr) auto;
+      gap: 5px;
+      border-bottom: 1px solid rgba(42,77,64,.08);
+    }
+    .board-card .card-no { width: 21px; height: 21px; border-radius: 6px; font-size: 9px; }
+    .board-card .card-title b { font-size: 10.8px; line-height: 1; }
+    .board-card .card-title span { display: none; }
+    .board-card .loop-pill { padding: 2px 4px; gap: 3px; font-size: 4.7px; }
+    .board-card .loop-pill i { width: 3.5px; height: 3.5px; }
+    .m-care { grid-column: 3 / 5; grid-row: 1; }
+    .m-customize { grid-column: 5; grid-row: 1; }
+    .m-carry { grid-column: 6; grid-row: 1; }
+    .m-explore { grid-column: 3 / 5; grid-row: 2; }
+    .m-social { grid-column: 5; grid-row: 2; }
+    .m-seasons { grid-column: 6; grid-row: 2; }
+    .m-network { grid-column: 3 / 5; grid-row: 3; }
+    .board-scope {
+      grid-column: 5 / 7;
+      grid-row: 3;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      border-radius: 14px;
+      color: rgba(255,255,255,.64);
+      background:
+        radial-gradient(250px 180px at 100% 0%, rgba(104,155,129,.25), transparent 70%),
+        linear-gradient(135deg, #173f35, #245246);
+      box-shadow: 0 10px 26px rgba(17,48,38,.16);
+      overflow: hidden;
+    }
+    .scope-top { display: flex; align-items: flex-start; gap: 9px; }
+    .scope-number { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.16); border-radius: 8px; color: #f0c88a; font-family: var(--serif); font-size: 12px; font-style: italic; }
+    .scope-top span { color: rgba(255,255,255,.38); font-size: 5.2px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    .scope-top h3 { margin: 2px 0 0; color: #fff7ea; font-family: var(--serif); font-size: 16px; font-style: italic; font-weight: 500; line-height: 1.05; }
+    .scope-columns { margin-top: 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+    .scope-col { padding: 6px 7px; border-radius: 7px; background: rgba(255,255,255,.055); font-size: 5.2px; line-height: 1.35; }
+    .scope-col b { display: block; margin-bottom: 2px; color: rgba(255,255,255,.84); font-size: 5.6px; }
+    .scope-tags { margin-top: auto; display: flex; flex-wrap: wrap; gap: 3px; padding-top: 7px; }
+    .scope-tags span { padding: 2px 4px; border-radius: 4px; background: rgba(255,255,255,.075); color: rgba(255,255,255,.43); font-size: 4.6px; }
+
+    /* Compact versions for the one-column tiles. */
+    .mini-custom { display: grid; grid-template-columns: minmax(0,1fr) 48px; background: radial-gradient(ellipse at 43% 40%, #fbfcf8, #e4ece0 76%); }
+    .mini-custom-stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; }
+    .mini-custom-stage::before { content: ""; position: absolute; width: 85%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, #fff 0 44%, rgba(255,255,255,.22) 66%, transparent 72%); }
+    .mini-custom .custom-pet { width: 92px; }
+    .mini-custom .custom-name { margin-top: -6px; }
+    .mini-custom .custom-name b { font-size: 11px; }
+    .mini-custom .custom-name span { font-size: 4.5px; }
+    .mini-custom-side { padding: 7px 5px; border-left: 1px solid rgba(44,78,65,.08); display: flex; flex-direction: column; justify-content: center; gap: 7px; }
+    .mini-custom-side .ctrl-label { font-size: 4.6px; }
+    .mini-swatches { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+    .mini-swatches .swatch { width: 10px; height: 10px; border-width: 1.5px; }
+    .mini-acc { padding: 4px 3px; border-radius: 5px; background: rgba(255,255,255,.67); color: #6d7e74; font-size: 4.5px; text-align: center; }
+    .mini-acc b { display: block; font-size: 10px; margin-bottom: 1px; }
+    .carry-card-mini { position: absolute; left: 7px; right: 7px; top: 7px; padding: 7px; border-radius: 8px; background: rgba(251,248,241,.92); box-shadow: 0 6px 16px rgba(13,43,33,.16); backdrop-filter: blur(8px); }
+    .carry-card-mini > span { color: #89958d; font-size: 4.4px; font-weight: 750; letter-spacing: .09em; text-transform: uppercase; }
+    .carry-card-mini h4 { margin: 2px 0 0; font-family: var(--serif); font-size: 10px; font-style: italic; font-weight: 500; }
+    .carry-card-mini .sync-chips { margin-top: 5px; gap: 3px; }
+    .carry-card-mini .sync-chip { padding: 3px 4px; font-size: 4.2px; }
+    .carry-card-mini .sync-chip b { font-size: 6px; }
+    .carry-card-mini .sync-list { margin-top: 5px; gap: 2px; }
+    .carry-card-mini .sync-step { font-size: 4.4px; gap: 4px; }
+    .carry-card-mini .sync-step i { width: 8px; height: 8px; font-size: 4px; }
+    .m-network .network-title { top: 7px; left: 8px; }
+    .m-network .network-badge { top: 7px; right: 8px; }
+    .m-network .clients { top: 34px; left: 8px; right: 8px; grid-template-columns: 1fr 46px 1fr; gap: 3px; }
+    .m-network .mini-client { height: 67px; }
+    .m-network .mini-client-screen { height: 55px; }
+    .m-network .server-node { width: 43px; height: 43px; }
+    .m-network .network-stats { left: 8px; right: 8px; bottom: 19px; }
+    .m-network .network-stat { padding: 3px 4px; }
+    .m-network .network-stat b { font-size: 7.5px; }
+    .m-network .network-flow { left: 8px; right: 8px; bottom: 4px; padding: 3px 5px; font-size: 3.7px; }
+    .m-explore .map-window { inset: 7px; grid-template-columns: minmax(0,1fr) 82px; }
+    .m-explore .map-side { padding: 5px; }
+    .m-explore .map-side h4 { font-size: 8px; }
+    .m-explore .map-count b { font-size: 16px; }
+    .m-social .nearby { right: 6px; top: 6px; width: 102px; padding: 6px; }
+    .m-social .server-lock { display: none; }
+    .m-social .social-toast { left: 7px; bottom: 6px; font-size: 4.1px; }
+    .m-social .chat-toast { right: 6px; bottom: 6px; font-size: 4px; }
+    .m-seasons .season-title { left: 8px; top: 8px; }
+    .m-seasons .season-title h4 { font-size: 13px; }
+    .m-seasons .season-tabs { left: 7px; right: 7px; bottom: 6px; }
+    .product-board .slide-footer { height: 4.6%; min-height: 28px; }
+    .product-board .page-num { display: none; }
+
+    @media (max-width: 1150px) {
+      .deck { justify-content: flex-start; }
+      .product-board { min-height: 1100px; }
+      .board-body { grid-template-columns: repeat(2, minmax(0,1fr)); grid-template-rows: none; grid-auto-rows: 245px; }
+      .board-overview { grid-column: 1 / -1; grid-row: auto; min-height: 390px; }
+      .board-card, .board-scope { grid-column: auto; grid-row: auto; }
+      .m-care, .m-explore, .m-network { grid-column: 1 / -1; }
+      .board-scope { grid-column: 1 / -1; min-height: 190px; }
+    }
+    @media (max-width: 760px) {
+      .product-board { min-height: 0; }
+      .board-body { display: flex; flex-direction: column; padding: 10px 0; }
+      .board-overview { min-height: 430px; }
+      .board-card, .m-care, .m-explore, .m-network, .board-scope { min-height: 235px; }
+      .board-scope { min-height: 195px; }
+      .overview-pet { width: 78px; height: 78px; right: 7%; bottom: 17%; }
+    }
+
   </style>
 </head>
 <body>
   <main class="deck">
-    <!-- PAGE 1 -->
-    <section class="slide identity-slide" aria-labelledby="slide-1-title">
+    <section class="slide product-board" aria-labelledby="product-title">
       <div class="slide-inner">
         <header class="slide-head">
           <div class="brand">
@@ -743,227 +956,107 @@
             </span>
             <span class="brand-name">virtual pet<em>.</em></span>
           </div>
-          <div class="head-center"><b>one pet</b> · care → identity → shared world</div>
-          <div class="slide-label"><b>01</b> Care & identity</div>
+          <div class="head-center"><b>one product loop</b> · care → customize → world → interact</div>
+          <div class="slide-label">Product demo · 6 × 3 matrix</div>
         </header>
 
-        <div class="slide-body identity-body">
-          <section class="identity-copy">
-            <div class="kicker">A private care loop</div>
-            <h1 id="slide-1-title">Care for one pet.<br><em>Carry it everywhere.</em></h1>
-            <p>Feed, rest and decorate in a private room. Customize the same companion, then take its look, mood and care state into a persistent shared world.</p>
-            <div class="journey"><span>Care</span><i>→</i><span>Customize</span><i>→</i><span>Take outside</span><i>→</i><span>Explore</span></div>
-            <div class="metric-grid">
-              <div class="metric"><b>10</b><span>pet species</span></div>
-              <div class="metric"><b>27</b><span>world zones</span></div>
-              <div class="metric"><b>16</b><span>resident groups</span></div>
-              <div class="metric"><b>64</b><span>client cap</span></div>
+        <div class="board-body">
+          <aside class="board-overview">
+            <div class="matrix-kicker">One companion · one shared world</div>
+            <h1 id="product-title">Care for one pet.<br><em>Carry it into a world.</em></h1>
+            <p>A course vertical slice that connects private care, character identity, exploration and real-time social moments in one continuous product loop.</p>
+            <div class="overview-flow"><span>Care</span><i>→</i><span>Customize</span><i>→</i><span>Take outside</span><i>→</i><span>Explore</span><i>→</i><span>Interact</span><i>↺</i></div>
+            <div class="overview-metrics">
+              <div class="overview-metric"><b>10</b><span>pet species</span></div>
+              <div class="overview-metric"><b>27</b><span>world zones</span></div>
+              <div class="overview-metric"><b>64</b><span>client cap</span></div>
+              <div class="overview-metric"><b>168 m</b><span>shared world</span></div>
             </div>
-            <div class="identity-note"><b>Every action writes back.</b> Fullness, energy, mood, sleeping, outfit and size follow the same pet from Home into the meadow.</div>
-          </section>
+            <div class="overview-pet" aria-hidden="true"></div>
+            <div class="overview-note"><b>8 live mini demos.</b> Every tile runs its own loop; the whole board stays visible at once.</div>
+          </aside>
 
-          <div class="identity-demos">
-            <article class="demo-card care-card">
-              <header class="card-head">
-                <div class="card-no">01</div>
-                <div class="card-title"><b>Home care</b><span>Feed · rest · decorate</span></div>
-                <span class="loop-pill"><i></i>AUTO LOOP</span>
-              </header>
-              <div class="mini-view care-view" data-phase="feed">
-                <div class="photo care-photo"></div><div class="shade care-shade"></div>
-                <div class="care-room-label"><b>Momo's little room</b>A quiet corner for a slow afternoon.</div>
-                <div class="care-stats">
-                  <div class="care-stats-head"><b>A little check-in</b><span>state → world</span></div>
-                  <div class="stat"><div class="stat-line"><span>Fullness</span><strong id="careFullness">30%</strong></div><div class="bar full"><i id="careFullnessBar" style="width:30%"></i></div></div>
-                  <div class="stat"><div class="stat-line"><span>Energy</span><strong id="careEnergy">75%</strong></div><div class="bar energy"><i id="careEnergyBar" style="width:75%"></i></div></div>
-                </div>
-                <div class="care-live"><b id="careLiveTitle">Feed · small snack</b><span id="careLiveSub">Fullness 30 → 90</span></div>
-                <div class="care-actions">
-                  <span class="care-action feed"><b>🐟</b>Feed</span>
-                  <span class="care-action rest"><b>☾</b>Rest</span>
-                  <span class="care-action decorate"><b>✦</b>Decorate</span>
-                </div>
-                <div class="care-hearts"><span>♥</span><span>♥</span><span>♥</span></div>
-                <div class="care-zzz">z z Z</div>
-                <div class="care-spark"><span>✦</span><span>✧</span><span>✦</span></div>
+          <article class="demo-card board-card m-care">
+            <header class="card-head"><div class="card-no">01</div><div class="card-title"><b>Home care</b><span>Feed · rest · decorate</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view care-view" data-phase="feed">
+              <div class="photo care-photo"></div><div class="shade care-shade"></div>
+              <div class="care-room-label"><b>Momo's little room</b>A quiet corner for a slow afternoon.</div>
+              <div class="care-stats">
+                <div class="care-stats-head"><b>A little check-in</b><span>state → world</span></div>
+                <div class="stat"><div class="stat-line"><span>Fullness</span><strong id="careFullness">30%</strong></div><div class="bar full"><i id="careFullnessBar" style="width:30%"></i></div></div>
+                <div class="stat"><div class="stat-line"><span>Energy</span><strong id="careEnergy">75%</strong></div><div class="bar energy"><i id="careEnergyBar" style="width:75%"></i></div></div>
               </div>
-            </article>
+              <div class="care-live"><b id="careLiveTitle">Feed · small snack</b><span id="careLiveSub">Fullness 30 → 90</span></div>
+              <div class="care-actions"><span class="care-action feed"><b>🐟</b>Feed</span><span class="care-action rest"><b>☾</b>Rest</span><span class="care-action decorate"><b>✦</b>Decorate</span></div>
+              <div class="care-hearts"><span>♥</span><span>♥</span><span>♥</span></div><div class="care-zzz">z z Z</div><div class="care-spark"><span>✦</span><span>✧</span><span>✦</span></div>
+            </div>
+          </article>
 
-            <article class="demo-card">
-              <header class="card-head">
-                <div class="card-no">02</div>
-                <div class="card-title"><b>Customize</b><span>species · dye · accessory</span></div>
-                <span class="loop-pill"><i></i>AUTO LOOP</span>
-              </header>
-              <div class="mini-view custom-view">
-                <aside class="custom-rail"><span class="active">Cocoa Pup</span><span>Snow Bunny</span><span>Calico</span><span>Corgi</span></aside>
-                <div class="custom-stage">
-                  <div class="custom-pet pet-0" id="customPet" aria-label="Pet appearance preview"></div>
-                  <div class="custom-name"><b id="customName">Momo</b><span id="customMeta">Cocoa Pup · they / them</span></div>
-                  <div class="custom-acc"><span id="customAccIcon">🎀</span> <span id="customAccName">Coral bow</span></div>
-                </div>
-                <aside class="custom-controls">
-                  <div class="ctrl-label"><span>Palette</span><span>6 tones</span></div>
-                  <div class="swatches"><span class="swatch active" style="background:#d7c0a7"></span><span class="swatch" style="background:#e6ad73"></span><span class="swatch" style="background:#c6d3b5"></span><span class="swatch" style="background:#c7adc2"></span><span class="swatch" style="background:#b6c8d4"></span></div>
-                  <div class="trait"><label><span>Curiosity</span><span>74%</span></label><div class="bar"><i style="width:74%"></i></div></div>
-                  <div class="trait"><label><span>Sociability</span><span>62%</span></label><div class="bar"><i style="width:62%"></i></div></div>
-                  <div class="trait"><label><span>Independence</span><span>48%</span></label><div class="bar"><i style="width:48%"></i></div></div>
-                </aside>
-              </div>
-            </article>
+          <article class="demo-card board-card m-customize">
+            <header class="card-head"><div class="card-no">02</div><div class="card-title"><b>Customize</b><span>Look · dye · accessory</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view mini-custom">
+              <div class="mini-custom-stage"><div class="custom-pet pet-0" id="customPet" aria-label="Pet appearance preview"></div><div class="custom-name"><b id="customName">Momo</b><span id="customMeta">Cocoa Pup · they / them</span></div></div>
+              <aside class="mini-custom-side"><div class="ctrl-label"><span>Palette</span></div><div class="mini-swatches"><span class="swatch active" style="background:#d7c0a7"></span><span class="swatch" style="background:#e6ad73"></span><span class="swatch" style="background:#c6d3b5"></span><span class="swatch" style="background:#c7adc2"></span></div><div class="mini-acc"><b id="customAccIcon">🎀</b><span id="customAccName">Coral bow</span></div></aside>
+            </div>
+          </article>
 
-            <article class="demo-card">
-              <header class="card-head">
-                <div class="card-no">03</div>
-                <div class="card-title"><b>Carry into the world</b><span>same pet · same state</span></div>
-                <span class="loop-pill"><i></i>AUTO LOOP</span>
-              </header>
-              <div class="mini-view carry-view">
-                <div class="photo carry-photo"></div><div class="shade carry-shade"></div>
-                <div class="sync-card">
-                  <span>Home → shared world</span>
-                  <h4>Outfit + care synced</h4>
-                  <div class="sync-chips"><div class="sync-chip">Fullness<b>90%</b></div><div class="sync-chip">Energy<b>75%</b></div><div class="sync-chip">Ready<b>82%</b></div></div>
-                  <div class="sync-list"><div class="sync-step done"><i>✓</i>Read home state</div><div class="sync-step done"><i>✓</i>Rebuild the same pet</div><div class="sync-step"><i>3</i>Enter Welcome Plaza</div></div>
+          <article class="demo-card board-card m-carry">
+            <header class="card-head"><div class="card-no">03</div><div class="card-title"><b>Carry outside</b><span>Same pet · same state</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view carry-view">
+              <div class="photo carry-photo"></div><div class="shade carry-shade"></div>
+              <div class="carry-card-mini"><span>Home → shared world</span><h4>Outfit + care synced</h4><div class="sync-chips"><div class="sync-chip">Fullness<b>90%</b></div><div class="sync-chip">Energy<b>75%</b></div><div class="sync-chip">Ready<b>82%</b></div></div><div class="sync-list"><div class="sync-step done"><i>✓</i>Read home state</div><div class="sync-step done"><i>✓</i>Rebuild same pet</div><div class="sync-step"><i>3</i>Enter Welcome Plaza</div></div></div>
+            </div>
+          </article>
+
+          <article class="demo-card board-card m-explore">
+            <header class="card-head"><div class="card-no">04</div><div class="card-title"><b>Explore & Field Notes</b><span>27 zones · map · trail</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view map-view" id="mapView" data-phase="0">
+              <div class="map-window">
+                <div class="map-canvas">
+                  <svg class="map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="map-route" d="M50 54 L22 78 L50 88 L78 77 L75 47 L50 54 M50 54 L50 20 L83 28 M22 78 L15 35"/><path class="map-trail" d="M50 54 Q36 65 22 78 Q38 84 50 88 Q66 82 78 77 Q63 65 50 54"/></svg>
+                  <div class="map-node" style="--x:50;--y:54;--c:#d2b182"><i></i><span>Welcome Plaza</span></div><div class="map-node" style="--x:26;--y:47;--c:#d0955d"><i></i><span>Play Garden</span></div><div class="map-node" style="--x:50;--y:20;--c:#6ea4aa"><i></i><span>Ripple Pond</span></div><div class="map-node active" id="mapTarget" style="--x:22;--y:78;--c:#b47a97"><i></i><span>Wildflower Rise</span></div><div class="map-node" id="mapOak" style="--x:78;--y:77;--c:#63815c"><i></i><span>Great Oak</span></div><div class="map-node" style="--x:83;--y:28;--c:#b39461"><i></i><span>Sunrise Terrace</span></div><div class="map-pin" id="mapPin"><i></i><span id="mapPinLabel">Wildflower Rise</span></div>
                 </div>
-                <div class="carry-ready"><b>Momo is ready.</b> 82% world readiness</div>
+                <aside class="map-side"><div class="map-kicker">Field notes</div><h4>Traces of exploration</h4><div class="map-count"><b id="mapCount">7</b><span> / 27 discovered</span></div><div class="map-trail-list"><div class="map-trail-step active" id="trail0"><i>1</i><span>Visit Wildflower Rise</span></div><div class="map-trail-step" id="trail1"><i>2</i><span>Sit beneath Great Oak</span></div><div class="map-trail-step" id="trail2"><i>3</i><span>Return to Welcome Plaza</span></div></div></aside>
+                <div class="map-caption" id="mapCaption">WAYPOINT · Wildflower Rise · 38 m</div>
               </div>
-            </article>
-          </div>
+            </div>
+          </article>
+
+          <article class="demo-card board-card m-social">
+            <header class="card-head"><div class="card-no">05</div><div class="card-title"><b>Social & activities</b><span>Pet · chat · shared fetch</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view social-view" id="socialView" data-phase="0">
+              <div class="server-lock" id="serverLock">nearby target · 3.4 m · valid</div>
+              <div class="nearby"><div class="mini-kicker">Nearby companion</div><h4>Momo</h4><p>Chubby · Bow · with Noah</p><div class="nearby-status" id="nearbyStatus">Target selectable · petting allowed</div><div class="nearby-actions"><span>Select</span><span>Pet</span><span>Wave</span></div></div>
+              <div class="social-hearts"><span>♥</span><span>♥</span></div><div class="social-toast" id="socialToast">Distance and permission are visible.</div><div class="chat-toast" id="chatToast">World chat · nearby chat</div>
+            </div>
+          </article>
+
+          <article class="demo-card board-card m-seasons">
+            <header class="card-head"><div class="card-no">06</div><div class="card-title"><b>Seasonal destinations</b><span>Four authored scenes</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view season-view" id="seasonView" data-season="spring">
+              <div class="season-slide active" data-slide="0" style="background-image:var(--img-spring)"></div><div class="season-slide" data-slide="1" style="background-image:var(--img-autumn)"></div><div class="season-slide" data-slide="2" style="background-image:var(--img-winter)"></div><div class="season-slide" data-slide="3" style="background-image:var(--img-sakura)"></div>
+              <div class="season-title"><span>Seasonal destination</span><h4 id="seasonTitle">Spring Art Studio</h4></div><div class="season-tabs"><span class="season-tab active">SPRING</span><span class="season-tab">AUTUMN</span><span class="season-tab">WINTER</span><span class="season-tab">SAKURA</span></div>
+            </div>
+          </article>
+
+          <article class="demo-card board-card m-network">
+            <header class="card-head"><div class="card-no">07</div><div class="card-title"><b>Realtime shared world</b><span>WebSocket · presence · lock</span></div><span class="loop-pill"><i></i>LIVE</span></header>
+            <div class="mini-view network-view" id="networkView" data-phase="0">
+              <div class="network-title"><span>Two clients · one world</span><b>Actions synchronize</b></div><div class="network-badge">WS · 17 ONLINE</div>
+              <div class="clients"><div class="mini-client"><div class="mini-client-bar"><i></i><i></i><i></i><span>CLIENT A · MIA</span></div><div class="mini-client-screen" style="background-image:var(--img-world)"></div></div><div class="server-node"><b>WS</b><small>72 ms</small></div><div class="mini-client"><div class="mini-client-bar"><i></i><i></i><i></i><span>CLIENT B · NOAH</span></div><div class="mini-client-screen" style="background-image:var(--img-social)"></div></div></div>
+              <div class="network-heart">♥</div><div class="network-stats"><div class="network-stat"><b>27</b><span>zones</span></div><div class="network-stat"><b>42 m</b><span>interest</span></div><div class="network-stat"><b>64</b><span>client cap</span></div></div><div class="network-flow" id="networkFlow">presence snapshot · hydrate nearby peers</div>
+            </div>
+          </article>
+
+          <aside class="board-scope">
+            <div class="scope-top"><div class="scope-number">08</div><div><span>Scope & boundaries</span><h3>Production-inspired course vertical slice.</h3></div></div>
+            <div class="scope-columns"><div class="scope-col"><b>Implemented</b>Home ↔ World continuity, WebSocket presence and deltas, validated interactions, field notes and seasonal scenes.</div><div class="scope-col"><b>Not claimed</b>Commercial MMO scale, full dynamic physics, transparent sharding or live operations.</div></div>
+            <div class="scope-tags"><span>184 / 247 requirements</span><span>24 / 48 / 64-client tests</span><span>Cloud-save foundation</span><span>168 m shared world</span></div>
+          </aside>
         </div>
 
-        <footer class="slide-footer"><span><b>PRODUCT LOOP</b> · care → identity → continuity</span><span class="footer-right">The same companion, colors, accessory and care state across both spaces.</span></footer>
+        <footer class="slide-footer"><span><b>VIRTUAL PET</b> · care, play and a shared meadow</span><span class="footer-right">React · TypeScript · Three.js · Node WebSocket · server-validated interactions</span></footer>
       </div>
-      <span class="page-num">01</span>
-    </section>
-
-    <!-- PAGE 2 -->
-    <section class="slide world-slide" aria-labelledby="slide-2-title">
-      <div class="slide-inner">
-        <header class="slide-head">
-          <div class="brand">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="1.7"/><circle cx="12" cy="5.5" r="1.7"/><circle cx="17" cy="7" r="1.7"/><path d="M6.5 12.2c0-2 1.8-3.7 4-3.7h3c2.2 0 4 1.7 4 3.7 0 2.4-2.2 4.1-5.5 5.8-3.3-1.7-5.5-3.4-5.5-5.8Z"/></svg>
-            </span>
-            <span class="brand-name">virtual pet<em>.</em></span>
-          </div>
-          <div class="head-center"><b>one shared world</b> · explore → interact → return</div>
-          <div class="slide-label"><b>02</b> Shared world & engineering</div>
-        </header>
-
-        <div class="slide-body world-body">
-          <section class="world-copy">
-            <div class="kicker">A living meadow</div>
-            <h1 id="slide-2-title">Explore together.<br><em>See the same moment.</em></h1>
-            <p>One persistent meadow connects exploration, social play and seasonal destinations. Nearby presence, actions and validated interactions are shared between clients.</p>
-            <div class="world-points">
-              <div class="world-point"><b>Discover:</b> 27 zones, POIs, Field Notes and a 3-stop Meadow Trail.</div>
-              <div class="world-point"><b>Interact:</b> distance checks, pet permission and a server-held target lock.</div>
-              <div class="world-point"><b>Share:</b> chat, weather, fetch scores and seasonal destinations in real time.</div>
-            </div>
-            <aside class="scope-card">
-              <div class="scope-head"><b>08 · Scope &amp; boundaries</b><span>COURSE VERTICAL SLICE</span></div>
-              <strong>Implemented:</strong> Home ↔ World continuity, WebSocket presence + deltas, server-validated interactions, field notes, seasonal scenes and cloud-save foundation.<br>
-              <strong>Not claimed:</strong> commercial MMO scale, full dynamic-body physics, transparent sharding or live operations.
-              <div class="scope-tags"><span>184 / 247 requirements implemented</span><span>24 / 48 / 64-client tests</span><span>168 m world</span></div>
-            </aside>
-          </section>
-
-          <div class="world-demos">
-            <article class="demo-card">
-              <header class="card-head">
-                <div class="card-no">04</div>
-                <div class="card-title"><b>Explore & Field Notes</b><span>27 zones · map · trail</span></div>
-                <span class="loop-pill"><i></i>AUTO LOOP</span>
-              </header>
-              <div class="mini-view map-view" id="mapView" data-phase="0">
-                <div class="map-window">
-                  <div class="map-canvas">
-                    <svg class="map-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                      <path class="map-route" d="M50 54 L22 78 L50 88 L78 77 L75 47 L50 54 M50 54 L50 20 L83 28 M22 78 L15 35"/>
-                      <path class="map-trail" d="M50 54 Q36 65 22 78 Q38 84 50 88 Q66 82 78 77 Q63 65 50 54"/>
-                    </svg>
-                    <div class="map-node" style="--x:50;--y:54;--c:#d2b182"><i></i><span>Welcome Plaza</span></div>
-                    <div class="map-node" style="--x:26;--y:47;--c:#d0955d"><i></i><span>Play Garden</span></div>
-                    <div class="map-node" style="--x:50;--y:20;--c:#6ea4aa"><i></i><span>Ripple Pond</span></div>
-                    <div class="map-node active" id="mapTarget" style="--x:22;--y:78;--c:#b47a97"><i></i><span>Wildflower Rise</span></div>
-                    <div class="map-node" id="mapOak" style="--x:78;--y:77;--c:#63815c"><i></i><span>Great Oak</span></div>
-                    <div class="map-node" style="--x:83;--y:28;--c:#b39461"><i></i><span>Sunrise Terrace</span></div>
-                    <div class="map-pin" id="mapPin"><i></i><span id="mapPinLabel">Wildflower Rise</span></div>
-                  </div>
-                  <aside class="map-side">
-                    <div class="map-kicker">Field notes</div>
-                    <h4>Traces of exploration</h4>
-                    <div class="map-count"><b id="mapCount">7</b><span> / 27 discovered</span></div>
-                    <div class="map-trail-list"><div class="map-trail-step active" id="trail0"><i>1</i><span>Visit Wildflower Rise</span></div><div class="map-trail-step" id="trail1"><i>2</i><span>Sit beneath Great Oak</span></div><div class="map-trail-step" id="trail2"><i>3</i><span>Return to Welcome Plaza</span></div></div>
-                  </aside>
-                  <div class="map-caption" id="mapCaption">WAYPOINT · Wildflower Rise · 38 m</div>
-                </div>
-              </div>
-            </article>
-
-            <article class="demo-card">
-              <header class="card-head">
-                <div class="card-no">05</div>
-                <div class="card-title"><b>Social & activities</b><span>pet · chat · shared fetch</span></div>
-                <span class="loop-pill"><i></i>AUTO LOOP</span>
-              </header>
-              <div class="mini-view social-view" id="socialView" data-phase="0">
-                <div class="server-lock" id="serverLock">nearby target · 3.4 m · valid distance</div>
-                <div class="nearby">
-                  <div class="mini-kicker">Nearby companion</div>
-                  <h4>Momo</h4>
-                  <p>Chubby · Bow · with Noah</p>
-                  <div class="nearby-status" id="nearbyStatus">Target selectable · petting allowed</div>
-                  <div class="nearby-actions"><span>Select</span><span>Pet</span><span>Wave</span></div>
-                </div>
-                <div class="social-hearts"><span>♥</span><span>♥</span></div>
-                <div class="social-toast" id="socialToast">Distance and permission are visible before acting.</div>
-                <div class="chat-toast" id="chatToast">Mia: Hello, meadow! ✦</div>
-              </div>
-            </article>
-
-            <article class="demo-card">
-              <header class="card-head">
-                <div class="card-no">06</div>
-                <div class="card-title"><b>Seasonal destinations</b><span>Spring · Autumn · Winter · Sakura</span></div>
-                <span class="loop-pill"><i></i>AUTO LOOP</span>
-              </header>
-              <div class="mini-view season-view" id="seasonView" data-season="spring">
-                <div class="season-slide active" data-slide="0" style="background-image:var(--img-spring)"></div>
-                <div class="season-slide" data-slide="1" style="background-image:var(--img-autumn)"></div>
-                <div class="season-slide" data-slide="2" style="background-image:var(--img-winter)"></div>
-                <div class="season-slide" data-slide="3" style="background-image:var(--img-sakura)"></div>
-                <div class="season-title"><span>Seasonal destination</span><h4 id="seasonTitle">Spring Art Studio</h4></div>
-                <div class="season-tabs"><span class="season-tab active">SPRING</span><span class="season-tab">AUTUMN</span><span class="season-tab">WINTER</span><span class="season-tab">SAKURA</span></div>
-              </div>
-            </article>
-
-            <article class="demo-card">
-              <header class="card-head">
-                <div class="card-no">07</div>
-                <div class="card-title"><b>Realtime shared world</b><span>WebSocket · presence · target lock</span></div>
-                <span class="loop-pill"><i></i>AUTO LOOP</span>
-              </header>
-              <div class="mini-view network-view" id="networkView" data-phase="0">
-                <div class="network-title"><span>Two clients · one world</span><b>Actions synchronize</b></div>
-                <div class="network-badge">WS · 17 ONLINE</div>
-                <div class="clients">
-                  <div class="mini-client"><div class="mini-client-bar"><i></i><i></i><i></i><span>CLIENT A · MIA</span></div><div class="mini-client-screen" style="background-image:var(--img-world)"></div></div>
-                  <div class="server-node"><b>WS</b><small>72 ms</small></div>
-                  <div class="mini-client"><div class="mini-client-bar"><i></i><i></i><i></i><span>CLIENT B · NOAH</span></div><div class="mini-client-screen" style="background-image:var(--img-social)"></div></div>
-                </div>
-                <div class="network-heart">♥</div>
-                <div class="network-stats"><div class="network-stat"><b>27</b><span>zones</span></div><div class="network-stat"><b>42 m</b><span>interest radius</span></div><div class="network-stat"><b>64</b><span>client cap</span></div></div>
-                <div class="network-flow" id="networkFlow">presence snapshot · hydrate nearby peers</div>
-              </div>
-            </article>
-          </div>
-        </div>
-
-        <footer class="slide-footer"><span><b>ONE SHARED WORLD</b> · explore → interact → return</span><span class="footer-right">React · TypeScript · Three.js · Node WebSocket · server-validated interactions.</span></footer>
-      </div>
-      <span class="page-num">02</span>
     </section>
   </main>
 
@@ -978,7 +1071,6 @@
       const customMeta = $('customMeta');
       const customAccIcon = $('customAccIcon');
       const customAccName = $('customAccName');
-
       const careView = document.querySelector('.care-view');
       const careFullness = $('careFullness');
       const careEnergy = $('careEnergy');
@@ -986,7 +1078,6 @@
       const careEnergyBar = $('careEnergyBar');
       const careLiveTitle = $('careLiveTitle');
       const careLiveSub = $('careLiveSub');
-
       const syncSteps = [...document.querySelectorAll('.sync-step')];
       const mapView = $('mapView');
       const mapPin = $('mapPin');
@@ -996,71 +1087,44 @@
       const mapCount = $('mapCount');
       const mapCaption = $('mapCaption');
       const trailSteps = [$('trail0'), $('trail1'), $('trail2')];
-
       const socialView = $('socialView');
       const serverLock = $('serverLock');
       const nearbyStatus = $('nearbyStatus');
       const socialToast = $('socialToast');
       const chatToast = $('chatToast');
-
       const seasonView = $('seasonView');
       const seasonTitle = $('seasonTitle');
       const seasonSlides = [...document.querySelectorAll('.season-slide')];
       const seasonTabs = [...document.querySelectorAll('.season-tab')];
-      const seasonData = [
-        ['spring','Spring Art Studio'],
-        ['autumn','Autumn Maple Island'],
-        ['winter','Winter Hot Spring'],
-        ['sakura','Sakura Waterside Room'],
-      ];
-
+      const seasonData = [['spring','Spring Art Studio'],['autumn','Autumn Maple Island'],['winter','Winter Hot Spring'],['sakura','Sakura Waterside Room']];
       const networkView = $('networkView');
       const networkFlow = $('networkFlow');
 
-      function finite(t) {
-        const n = Number(t);
-        return Number.isFinite(n) ? ((n % 100000) + 100000) % 100000 : 0;
-      }
+      function finite(t) { const n = Number(t); return Number.isFinite(n) ? ((n % 100000) + 100000) % 100000 : 0; }
       function loopTime(t, cycle) { return finite(t) % cycle; }
 
       function updateCare(t) {
         const local = loopTime(t, 8.4);
         const phase = Math.floor(local / 2.8);
         careView.dataset.phase = ['feed','rest','decorate'][phase];
-        let fullness = 90;
-        let energy = 100;
+        let fullness = 90, energy = 100;
         if (phase === 0) { fullness = Math.round(30 + (local / 2.8) * 60); energy = 75; }
         if (phase === 1) { fullness = 90; energy = Math.round(75 + ((local - 2.8) / 2.8) * 25); }
-        careFullness.textContent = `${fullness}%`;
-        careEnergy.textContent = `${energy}%`;
-        careFullnessBar.style.width = `${fullness}%`;
-        careEnergyBar.style.width = `${energy}%`;
-        const labels = [
-          ['Feed · small snack','Fullness 30 → 90'],
-          ['Rest · quiet moment','Energy 75 → 100'],
-          ['Decorate · a small change','Room state persists'],
-        ];
-        careLiveTitle.textContent = labels[phase][0];
-        careLiveSub.textContent = labels[phase][1];
+        careFullness.textContent = `${fullness}%`; careEnergy.textContent = `${energy}%`;
+        careFullnessBar.style.width = `${fullness}%`; careEnergyBar.style.width = `${energy}%`;
+        const labels = [['Feed · small snack','Fullness 30 → 90'],['Rest · quiet moment','Energy 75 → 100'],['Decorate · a small change','Room state persists']];
+        careLiveTitle.textContent = labels[phase][0]; careLiveSub.textContent = labels[phase][1];
       }
-
       function updateCustomize(t) {
         const index = Math.floor(finite(t) / 2) % 4;
         customPet.className = `custom-pet pet-${index}`;
-        customName.textContent = petNames[index];
-        customMeta.textContent = petMetas[index];
-        customAccIcon.textContent = accessories[index][0];
-        customAccName.textContent = accessories[index][1];
+        customName.textContent = petNames[index]; customMeta.textContent = petMetas[index];
+        customAccIcon.textContent = accessories[index][0]; customAccName.textContent = accessories[index][1];
       }
-
       function updateCarry(t) {
         const phase = Math.floor(loopTime(t, 6.6) / 2.2);
-        syncSteps.forEach((step, index) => {
-          step.classList.toggle('done', index <= phase);
-          step.querySelector('i').textContent = index <= phase ? '✓' : String(index + 1);
-        });
+        syncSteps.forEach((step, index) => { step.classList.toggle('done', index <= phase); step.querySelector('i').textContent = index <= phase ? '✓' : String(index + 1); });
       }
-
       function updateMap(t) {
         const phase = Math.floor(loopTime(t, 9) / 3);
         mapView.dataset.phase = String(phase);
@@ -1069,73 +1133,41 @@
           { count:'8', caption:'FIELD NOTE ADDED · 8 / 27 discovered', pin:['76%','77%'], label:'Great Oak', target:false, oak:true },
           { count:'9', caption:'MEADOW TRAIL COMPLETE · memory saved', pin:['50%','54%'], label:'Welcome Plaza', target:false, oak:false },
         ];
-        const p = phases[phase];
-        mapCount.textContent = p.count;
-        mapCaption.textContent = p.caption;
-        mapPin.style.left = p.pin[0];
-        mapPin.style.top = p.pin[1];
-        mapPinLabel.textContent = p.label;
-        mapTarget.classList.toggle('active', p.target);
-        mapOak.classList.toggle('active', p.oak);
-        trailSteps.forEach((step, index) => {
-          step.classList.toggle('active', index === phase);
-          step.classList.toggle('done', index < phase);
-          step.querySelector('i').textContent = index < phase ? '✓' : String(index + 1);
-        });
+        const p = phases[phase]; mapCount.textContent = p.count; mapCaption.textContent = p.caption;
+        mapPin.style.left = p.pin[0]; mapPin.style.top = p.pin[1]; mapPinLabel.textContent = p.label;
+        mapTarget.classList.toggle('active', p.target); mapOak.classList.toggle('active', p.oak);
+        trailSteps.forEach((step, index) => { step.classList.toggle('active', index === phase); step.classList.toggle('done', index < phase); step.querySelector('i').textContent = index < phase ? '✓' : String(index + 1); });
       }
-
       function updateSocial(t) {
         const phase = Math.floor(loopTime(t, 11.2) / 2.8);
         socialView.dataset.phase = String(phase);
         const data = [
-          ['nearby target · 3.4 m · valid distance','Target selectable · petting allowed','Distance and permission are visible before acting.'],
-          ['distance 3.4 m ✓ · short target lock','Server validation passed · target available','The server prevents concurrent interactions.'],
+          ['nearby target · 3.4 m · valid','Target selectable · petting allowed','Distance and permission are visible.'],
+          ['distance 3.4 m ✓ · target lock','Server validation passed','The server prevents concurrent interactions.'],
           ['server-confirmed pet · lock active','Pet reaction synchronized','Hearts appear in both clients.'],
-          ['chat + weather broadcast · activity live','World chat delivered','Mia: Hello, meadow! ✦'],
+          ['chat + weather · activity live','World chat delivered','Mia: Hello, meadow! ✦'],
         ];
-        serverLock.textContent = data[phase][0];
-        nearbyStatus.textContent = data[phase][1];
-        socialToast.textContent = data[phase][2];
+        serverLock.textContent = data[phase][0]; nearbyStatus.textContent = data[phase][1]; socialToast.textContent = data[phase][2];
         chatToast.textContent = phase === 3 ? 'Mia: Hello, meadow! ✦' : 'World chat · nearby chat';
       }
-
       function updateSeasons(t) {
         const index = Math.floor(loopTime(t, 10.8) / 2.7);
-        seasonView.dataset.season = seasonData[index][0];
-        seasonTitle.textContent = seasonData[index][1];
+        seasonView.dataset.season = seasonData[index][0]; seasonTitle.textContent = seasonData[index][1];
         seasonSlides.forEach((slide, i) => slide.classList.toggle('active', i === index));
         seasonTabs.forEach((tab, i) => tab.classList.toggle('active', i === index));
       }
-
       function updateNetwork(t) {
         const phase = Math.floor(loopTime(t, 7.5) / 2.5);
         networkView.dataset.phase = String(phase);
-        networkFlow.textContent = [
-          'presence snapshot · hydrate nearby peers',
-          'presence delta · transforms and actions',
-          'target lock · server validates interaction',
-        ][phase];
+        networkFlow.textContent = ['presence snapshot · hydrate nearby peers','presence delta · transforms and actions','target lock · server validates interaction'][phase];
       }
-
       const start = performance.now();
       function animate(now) {
         const t = (now - start) / 1000;
-        updateCare(t);
-        updateCustomize(t + .7);
-        updateCarry(t + .3);
-        updateMap(t + .2);
-        updateSocial(t + 1.1);
-        updateSeasons(t + .5);
-        updateNetwork(t + .9);
+        updateCare(t); updateCustomize(t + .7); updateCarry(t + .3); updateMap(t + .2); updateSocial(t + 1.1); updateSeasons(t + .5); updateNetwork(t + .9);
         requestAnimationFrame(animate);
       }
-      updateCare(0);
-      updateCustomize(.7);
-      updateCarry(.3);
-      updateMap(.2);
-      updateSocial(1.1);
-      updateSeasons(.5);
-      updateNetwork(.9);
+      updateCare(0); updateCustomize(.7); updateCarry(.3); updateMap(.2); updateSocial(1.1); updateSeasons(.5); updateNetwork(.9);
       requestAnimationFrame(animate);
     })();
   </script>
