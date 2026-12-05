@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PetScene, type Mood, type PetGesture, type PetPreview } from '../three/pet'
 import type { FoodType } from '../three/feeding'
-import type { AccessoryPos, PetCustom } from '../types/pet'
+import type { AccessoryPos, AccessorySlot, PetCustom } from '../types/pet'
 
 interface Props {
   custom: PetCustom
@@ -12,17 +12,42 @@ interface Props {
   onPet?: () => void
   onPetGesture?: (gesture: PetGesture, alternate: boolean) => void
   preview?: { kind: PetPreview }
-  feeding?: FoodType
-  onAccessoryMove?: (pos: AccessoryPos) => void
+  onAccessoryMove?: (pos: AccessoryPos, slot?: AccessorySlot) => void
+  activeAccessorySlot?: AccessorySlot | null
   cameraZoom?: number
   groundShadow?: boolean
   onCameraZoomChange?: (zoom: number) => void
+  feeding?: FoodType | null
+  cottageLighting?: boolean
+  sleeping?: boolean
+  roamYaw?: number | null
+  walking?: boolean
   className?: string
   label?: string
 }
 
 /** A live 3D pet viewport. Rebuilds the model when its custom profile changes. */
-export default function PetCanvas({ custom, mood = 'happy', reduced = false, mode = 'pet', onPet, onPetGesture, preview, feeding, onAccessoryMove, cameraZoom = 1, groundShadow = true, onCameraZoomChange, className, label }: Props) {
+export default function PetCanvas({
+  custom,
+  mood = 'happy',
+  reduced = false,
+  mode = 'pet',
+  onPet,
+  onPetGesture,
+  preview,
+  onAccessoryMove,
+  activeAccessorySlot = null,
+  cameraZoom = 1,
+  groundShadow = true,
+  onCameraZoomChange,
+  feeding = null,
+  cottageLighting = false,
+  sleeping = false,
+  roamYaw = null,
+  walking = false,
+  className,
+  label,
+}: Props) {
   const ref = useRef<HTMLCanvasElement>(null)
   const scene = useRef<PetScene | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -47,8 +72,9 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
     const ro = new (host?.ResizeObserver ?? ResizeObserver)(() => {
       const element = box.current
       if (!element) return
-      const r = element.getBoundingClientRect()
-      if (r.width > 2 && r.height > 2) s.resize(Math.round(r.width), Math.round(r.height))
+      const w = element.clientWidth
+      const h = element.clientHeight
+      if (w > 2 && h > 2) s.resize(Math.round(w), Math.round(h))
     })
     ro.observe(box.current!)
     const visibility = new (host?.IntersectionObserver ?? IntersectionObserver)(entries => {
@@ -60,7 +86,14 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   }, [])
 
   useEffect(() => { scene.current?.setCustom(custom) }, [custom])
-  useEffect(() => { scene.current?.setAccessoryPosition(custom.accessoryPos) }, [custom.accessoryPos])
+  useEffect(() => { scene.current?.setActiveAccessorySlot(activeAccessorySlot ?? null) }, [activeAccessorySlot])
+  useEffect(() => {
+    if (activeAccessorySlot && custom.accessories?.[activeAccessorySlot]) {
+      scene.current?.setAccessoryPosition(custom.accessories[activeAccessorySlot]!.pos, activeAccessorySlot)
+    } else {
+      scene.current?.setAccessoryPosition(custom.accessoryPos)
+    }
+  }, [custom.accessoryPos, custom.accessories, activeAccessorySlot])
   useEffect(() => { scene.current?.setMood(mood) }, [mood])
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -77,6 +110,9 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
   useEffect(() => { scene.current?.setFeeding(feeding) }, [feeding])
   useEffect(() => { if (scene.current) scene.current.onAccessoryMove = onAccessoryMove ?? null }, [onAccessoryMove])
   useEffect(() => { scene.current?.setCameraZoom(cameraZoom) }, [cameraZoom])
+  useEffect(() => { scene.current?.setCottageLighting(cottageLighting, sleeping) }, [cottageLighting, sleeping])
+  useEffect(() => { scene.current?.setRoamState(roamYaw, walking) }, [roamYaw, walking])
+  useEffect(() => { scene.current?.setFeeding(feeding ?? null) }, [feeding])
 
   const zoomWheel = onCameraZoomChange ? (e: React.WheelEvent<HTMLDivElement>) => {
     e.preventDefault()

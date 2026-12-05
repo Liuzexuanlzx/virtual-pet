@@ -1,5 +1,6 @@
 import type { PetCustom, RoomTheme } from '../types/pet'
 import { speciesLabel, traitLabel } from '../types/pet'
+import { formatMemoriesForPrompt } from './memoryEngine'
 import { createUuid } from './uuid'
 
 export type AiProviderId = 'deepseek' | 'openai'
@@ -442,16 +443,16 @@ export function describePetPersonality(traits: [number, number, number, number])
   return `${energy} · ${social} · ${curiosity}`
 }
 
-export function buildPetSystemPrompt(config: AiCompanionConfig, pet: PetContextSnapshot): string {
+export function buildPetSystemPrompt(config: AiCompanionConfig, pet: PetContextSnapshot, queryHint = ''): string {
   const persona = PERSONA_PRESETS[config.personaId]
   const voiceHint = config.personaId === 'custom' && config.customPersona.trim()
     ? config.customPersona.trim()
     : persona.prompt || ''
   const roomLabel = pet.roomTheme === 'cottage'
-    ? 'Fairy cottage'
+    ? 'Sunlit 2.5D cottage'
     : pet.roomTheme === 'studio'
-      ? 'Desktop studio'
-      : 'Cozy cottage'
+      ? 'Soft studio cottage'
+      : 'Cozy 2.5D cottage'
   const [energy, sociability, curiosity, independence] = pet.custom.traits
   const traitSummary = [
     `Energy (${energy}/100): ${traitLabel(0, energy)}`,
@@ -465,12 +466,14 @@ export function buildPetSystemPrompt(config: AiCompanionConfig, pet: PetContextS
     curiosity >= 65 ? 'Frequently notice little details in the room and ask playful questions.' : curiosity <= 35 ? 'Prefer cozy routine and familiar comforts.' : 'Occasionally comment on room details.',
     independence >= 65 ? 'Sound self-assured and lightly proud/independent.' : independence <= 35 ? 'Seek reassurance, cuddles, and your owner\'s attention.' : 'Balance cozy closeness with calm poise.',
   ].join(' ')
+  const memoryBlock = formatMemoriesForPrompt(queryHint, 5)
 
   return [
     `You are ${pet.custom.name}, a ${speciesLabel(pet.custom.species)} living inside the "${roomLabel}" with your owner.`,
     `Core pet personality from Customize: ${traitSummary}.`,
     `Behavioral tone derived from these traits: ${behaviorDirection}`,
     voiceHint ? `Optional voice flavor: ${voiceHint}` : '',
+    memoryBlock ? `Long-term shared emotional memories (naturally remember these when relevant):\n${memoryBlock}` : '',
     `Live stats: Fullness ${pet.fullness}%, Energy ${pet.energy}%, State ${pet.sleeping ? 'sleeping/sleepy' : pet.hungry ? 'hungry' : 'awake and cozy'}, Room decor items ${pet.decorCount}.`,
     'Write 1-2 short, natural sentences directly to your owner. Stay strictly true to your personality sliders and voice. Match the language of the user message or custom note if they use Chinese or another language; otherwise write warm, expressive English.',
   ].filter(Boolean).join('\n')
@@ -607,7 +610,7 @@ export async function generatePetMessage(params: {
     return { ok: false, error: 'Missing API key.' }
   }
 
-  const systemPrompt = buildPetSystemPrompt(config, pet)
+  const systemPrompt = buildPetSystemPrompt(config, pet, detail || trigger)
   const historyMessages = history.slice(-6).map(item => ({
     role: item.role === 'user' ? ('user' as const) : ('assistant' as const),
     content: item.text,

@@ -11,7 +11,7 @@ const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
 /** room shell dimensions */
 const ROOM = { w: 4.6, d: 3.2, h: 2.9, backZ: -1.7, leftX: -2.3 }
-const WALL_TYPES: DecorType[] = ['shelf', 'window', 'poster']
+const WALL_TYPES: DecorType[] = ['shelf', 'window', 'poster', 'clock', 'mirror', 'garland', 'hangingPlant']
 
 export function canRotateRoomDecor(type: DecorType) {
   return !WALL_TYPES.includes(type)
@@ -333,6 +333,10 @@ function buildFurniture(type: DecorType, withLight: boolean): THREE.Group {
       add(new THREE.SphereGeometry(0.025, 10, 8), mat('#7a9bb5'), [0, 0.18, 0])
       break
     }
+    default: {
+      add(new THREE.BoxGeometry(0.32, 0.28, 0.28), mat('#d9b68c', 0.9), [0, 0.14, 0])
+      break
+    }
   }
   return g
 }
@@ -417,14 +421,23 @@ export class RoomScene {
     this.feedingTime = 0
     if (type && this.rig) {
       this.anim.hopT = -1
+      this.roamMoving = false
+      this.roamWaddle = 0
+      this.roamPos.set(0.12, 0.18)
+      this.roamYaw = 0
+      this.azimuthTarget = 0
+      const frontRotY = this.rig.species === 'Wisp' ? Math.PI / 2 : 0
+      this.rig.root.rotation.y = frontRotY
       const depth = this.rig.frame?.depth ?? 1
       const dist = Math.max(0.84, depth * 0.74) * this.rigBaseScale
-      const rotY = this.rig.root.rotation.y
       const meal = createMealStage(type, 0)
-      meal.group.position.set(Math.sin(rotY) * dist, 0, Math.cos(rotY) * dist)
-      meal.group.rotation.y = rotY
+      meal.group.position.set(0, 0, dist)
+      meal.group.rotation.y = 0
       this.petPose.add(meal.group)
       this.meal = meal
+    } else if (this.rig) {
+      this.rig.root.rotation.y = (this.rig.defaultRotationY ?? 0.12) - 0.27
+      this.roamWait = 1.8
     }
   }
 
@@ -812,6 +825,10 @@ export class RoomScene {
     const targetRest = this.sleeping ? 1 : 0
     this.restProgress = this.reduced ? targetRest : THREE.MathUtils.damp(this.restProgress, targetRest, 5, dt)
     if (Math.abs(this.restProgress - targetRest) < .001) this.restProgress = targetRest
+    const showPet = !this.decorating
+    this.petPose.visible = showPet
+    this.restBase.visible = showPet
+
     if (this.rig) {
       tickRig(this.rig, this.anim, t, dt, this.sleeping ? 'sleepy' : this.mood, this.reduced || this.restProgress > 0)
       if (this.restProgress > 0) {
@@ -822,7 +839,13 @@ export class RoomScene {
 
       // Autonomous cottage roaming & playful hopping when awake and idle
       let walkBounceY = 0
-      if (this.sleeping || this.restProgress > 0) {
+      if (this.meal) {
+        // Keep pet dead-center and facing directly toward the camera while eating
+        this.roamMoving = false
+        this.roamPos.set(0.12, 0.18)
+        this.roamYaw = 0
+        this.roamWaddle = 0
+      } else if (this.sleeping || this.restProgress > 0) {
         this.roamMoving = false
         this.roamPos.x = THREE.MathUtils.damp(this.roamPos.x, 0.3, 4.5, dt)
         this.roamPos.y = THREE.MathUtils.damp(this.roamPos.y, 0.45, 4.5, dt)
@@ -901,7 +924,6 @@ export class RoomScene {
       this.feedingTime += dt
       const elapsed = this.feedingTime
       const motion = this.reduced ? 0 : 1
-      const rotY = this.rig.root.rotation.y
       const popIn = Math.min(1, elapsed / 0.28)
       const fadeOut = elapsed > 2.65 ? Math.max(0, 1 - (elapsed - 2.65) / 0.35) : 1
       const bowlScale = (popIn < 1 ? (1 - Math.pow(1 - popIn, 3)) : 1) * fadeOut
@@ -927,7 +949,7 @@ export class RoomScene {
         const lean = Math.sin(Math.min(into, outOf) * Math.PI * 0.5)
         const munch = Math.sin((elapsed - 0.55) * 16)
         const nudge = lean * 0.10 * motion
-        this.rig.root.position.set(Math.sin(rotY) * nudge, Math.abs(munch) * 0.025 * lean * motion, Math.cos(rotY) * nudge)
+        this.rig.root.position.set(0, Math.abs(munch) * 0.025 * lean * motion, nudge)
         this.rig.root.rotation.x = lean * 0.21 * motion
         const sx = 1 + munch * 0.032 * lean * motion
         const sy = 1 - munch * 0.042 * lean * motion

@@ -7,7 +7,7 @@ import { petMotionFor } from './petMotion'
 import { buildMochiPetModel, isMochiSpecies } from './mochiPets'
 import { buildRichAccessoryRig } from './accessories'
 import { createMealStage, type FoodType, type MealRig } from './feeding'
-import { CUSTOMIZE_SPECIES, type AccessoryPos, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
+import { CUSTOMIZE_SPECIES, getEquippedAccessories, isGlassesAccessory, isHatAccessory, type AccessoryPos, type AccessorySlot, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
 export type PetGesture = 'head' | 'body' | 'tail' | 'hold' | 'relax'
@@ -92,6 +92,7 @@ export interface Rig {
   tail: THREE.Group | null
   ears: THREE.Object3D[]
   accessoryAnchor: THREE.Group
+  accessoryAnchors?: Partial<Record<AccessorySlot, { type: Exclude<PetCustom['accessory'], 'None'>; anchor: THREE.Group; pos: AccessoryPos }>>
   accessoryType: string
   species?: Species
   feedingMouth?: THREE.Object3D
@@ -128,17 +129,58 @@ function buildAccessoryRig(type: PetCustom['accessory'], a: THREE.Group, add: Ad
   buildRichAccessoryRig(type, a, add, color)
 }
 
+function mountEquippedAccessories(
+  custom: PetCustom,
+  root: THREE.Group,
+  addFn: AddFn,
+  scaleOverride?: number,
+): {
+  accessoryAnchor: THREE.Group
+  accessoryAnchors: Partial<Record<AccessorySlot, { type: Exclude<PetCustom['accessory'], 'None'>; anchor: THREE.Group; pos: AccessoryPos }>>
+} {
+  const equipped = getEquippedAccessories(custom)
+  const accessoryAnchors: Partial<Record<AccessorySlot, { type: Exclude<PetCustom['accessory'], 'None'>; anchor: THREE.Group; pos: AccessoryPos }>> = {}
+  let primaryAnchor: THREE.Group | null = null
+
+  for (const slot of ['hats', 'glasses', 'clips'] as const) {
+    const item = equipped[slot]
+    if (!item) continue
+    const anchor = new THREE.Group()
+    if (scaleOverride) anchor.scale.setScalar(scaleOverride)
+    root.add(anchor)
+    buildAccessoryRig(item.type, anchor, addFn, item.color)
+    accessoryAnchors[slot] = { type: item.type, anchor, pos: item.pos }
+    if (!primaryAnchor) primaryAnchor = anchor
+  }
+
+  if (!primaryAnchor) {
+    primaryAnchor = new THREE.Group()
+    root.add(primaryAnchor)
+  }
+  return { accessoryAnchor: primaryAnchor, accessoryAnchors }
+}
+
 /** chubby blob approximation for accessory placement (sitting cat, ~1.12 tall) */
 const CHUBBY_SURF: Ell = { c: V3(0, 0.58, 0), rx: 0.56, ry: 0.54, rz: 0.5 }
 
-/** position an accessory on the head / body surface */
-export function layoutAccessoryOn(rig: Rig, pos: AccessoryPos) {
+function layoutSingleAnchor(rig: Rig, anchor: THREE.Group, type: string, pos: AccessoryPos) {
   if (rig.frame && rig.chubby && rig.body.children.length) {
-    rig.root.updateMatrixWorld(true)
-    const rootRotation = rig.root.getWorldQuaternion(new THREE.Quaternion())
     const width = rig.frame.width
     const height = rig.frame.height
     const depth = rig.frame.depth
+
+    // Hats sit directly on top of the head without ear raycast collision (ears clip cleanly through)
+    if (isHatAccessory(type)) {
+      const localX = pos.x * width * 0.32
+      const localY = Math.max(height * 0.45, Math.min(height * 0.98, pos.y * height))
+      const upTilt = V3(pos.x * 0.32, 1, 0.08).normalize()
+      anchor.position.set(localX, localY, 0.02)
+      anchor.quaternion.setFromUnitVectors(V3(0, 0, 1), upTilt)
+      return
+    }
+
+    rig.root.updateMatrixWorld(true)
+    const rootRotation = rig.root.getWorldQuaternion(new THREE.Quaternion())
     const scale = rig.root.getWorldScale(V3(1, 1, 1)).x
     const center = rig.root.getWorldPosition(V3(0, 0, 0))
     const x = pos.x * width * (rig.species === 'Bitsy' ? 0.55 : 0.35) * scale
@@ -154,9 +196,9 @@ export function layoutAccessoryOn(rig: Rig, pos: AccessoryPos) {
       if (worldNormal.dot(rayDirection) > 0) worldNormal.negate()
       const localNormal = worldNormal.applyQuaternion(rootRotation.clone().invert()).normalize()
       const point = rig.root.worldToLocal(hit.point.clone())
-      const clearance = rig.accessoryType === 'Round glasses' ? 0.055 : 0.085
-      rig.accessoryAnchor.position.copy(point).addScaledVector(localNormal, clearance)
-      rig.accessoryAnchor.quaternion.setFromUnitVectors(V3(0, 0, 1), localNormal)
+      const clearance = isGlassesAccessory(type) ? 0.055 : 0.085
+      anchor.position.copy(point).addScaledVector(localNormal, clearance)
+      anchor.quaternion.setFromUnitVectors(V3(0, 0, 1), localNormal)
       return
     }
   }
@@ -170,8 +212,28 @@ export function layoutAccessoryOn(rig: Rig, pos: AccessoryPos) {
     rz: Math.min(0.52, rig.frame.depth * 0.35),
   } : CHUBBY_SURF
   const { p, n } = rig.chubby ? surf(importedSurface, theta, v) : surf(onHead ? HEAD : BOD, theta, v)
-  rig.accessoryAnchor.position.copy(p).addScaledVector(n, 0.08)
-  rig.accessoryAnchor.quaternion.setFromUnitVectors(V3(0, 0, 1), n)
+  anchor.position.copy(p).addScaledVector(n, 0.08)
+  anchor.quaternion.setFromUnitVectors(V3(0, 0, 1), n)
+}
+
+/** position all equipped accessories (or a single slot when specified) on the head / body surface */
+export function layoutAccessoryOn(rig: Rig, pos: AccessoryPos, slot?: AccessorySlot) {
+  if (rig.accessoryAnchors && Object.keys(rig.accessoryAnchors).length > 0) {
+    if (slot) {
+      const entry = rig.accessoryAnchors[slot]
+      if (entry) {
+        entry.pos = pos
+        layoutSingleAnchor(rig, entry.anchor, entry.type, pos)
+      }
+      return
+    }
+    for (const s of ['hats', 'glasses', 'clips'] as const) {
+      const entry = rig.accessoryAnchors[s]
+      if (entry) layoutSingleAnchor(rig, entry.anchor, entry.type, entry.pos)
+    }
+    return
+  }
+  layoutSingleAnchor(rig, rig.accessoryAnchor, rig.accessoryType, pos)
 }
 
 export function disposeRig(root: THREE.Object3D) {
@@ -415,11 +477,8 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec, options: PetRigOptions): 
     if (!root.userData.disposed) root.userData.onLoadError?.()
   })
 
-  const accessoryAnchor = new THREE.Group()
-  if (custom.species === 'Bitsy') accessoryAnchor.scale.setScalar(0.72)
-  const rig: Rig = { root, body: inner, head: new THREE.Group(), eyes: [], tail: null, ears: [], accessoryAnchor, accessoryType: custom.accessory, species: custom.species, chubby: true }
-  root.add(accessoryAnchor)
-  buildAccessoryRig(custom.accessory, accessoryAnchor, addMesh, custom.accessoryColor)
+  const { accessoryAnchor, accessoryAnchors } = mountEquippedAccessories(custom, root, addMesh, custom.species === 'Bitsy' ? 0.72 : undefined)
+  const rig: Rig = { root, body: inner, head: new THREE.Group(), eyes: [], tail: null, ears: [], accessoryAnchor, accessoryAnchors, accessoryType: custom.accessory, species: custom.species, chubby: true }
 
   rig.defaultRotationY = spec.defaultRotationY ?? 0.12
   root.rotation.y = rig.defaultRotationY
@@ -434,9 +493,7 @@ export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig
     root.add(inner)
     const built = buildMochiPetModel(custom.species, custom, Boolean(options.forWorld))
     inner.add(built.sculptRoot)
-    const accessoryAnchor = new THREE.Group()
-    root.add(accessoryAnchor)
-    buildAccessoryRig(custom.accessory, accessoryAnchor, addMesh, custom.accessoryColor)
+    const { accessoryAnchor, accessoryAnchors } = mountEquippedAccessories(custom, root, addMesh)
     const rig: Rig = {
       root,
       body: inner,
@@ -445,6 +502,7 @@ export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig
       tail: built.tailPivot,
       ears: built.ears,
       accessoryAnchor,
+      accessoryAnchors,
       accessoryType: custom.accessory,
       species: custom.species,
       closedMouth: built.closedMouth,
@@ -772,13 +830,11 @@ export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig
   }
 
   // ——— accessory ———
-  const accessoryAnchor = new THREE.Group()
-  root.add(accessoryAnchor)
-  buildAccessoryRig(custom.accessory, accessoryAnchor, add, custom.accessoryColor)
+  const { accessoryAnchor, accessoryAnchors } = mountEquippedAccessories(custom, root, add)
 
   root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.castShadow = true })
   root.rotation.y = 0.12
-  return { root, body, head, eyes, tail, ears, accessoryAnchor, accessoryType: custom.accessory, species: custom.species, closedMouth }
+  return { root, body, head, eyes, tail, ears, accessoryAnchor, accessoryAnchors, accessoryType: custom.accessory, species: custom.species, closedMouth }
 }
 
 // ———————————————————————— shared animation ————————————————————————
@@ -941,15 +997,31 @@ export class PetScene {
   private reaction: { part: Exclude<PetPreview, 'play'>; until: number; alternate: boolean } | null = null
   private raycaster = new THREE.Raycaster()
 
+  private hemiLight: THREE.HemisphereLight
+  private keyLight: THREE.DirectionalLight
+  private rimLight: THREE.DirectionalLight
+  private fillLight: THREE.DirectionalLight
+  private shadowBlob: THREE.Mesh
+
+  private meal: MealRig | null = null
+  private feedingFood: FoodType | null = null
+  private feedingTime = 0
+  private rigBaseScale = 1
+  private cottageLighting = false
+  private sleeping = false
+  private sleepSquish = 0
+  private roamYaw: number | null = null
+  private walking = false
+  private walkPhase = 0
+
   mode: 'still' | 'pet' | 'spin' | 'accessory' = 'pet'
   onPet: (() => void) | null = null
   onPetGesture: ((gesture: PetGesture, alternate: boolean) => void) | null = null
-  onAccessoryMove: ((pos: AccessoryPos) => void) | null = null
+  onAccessoryMove: ((pos: AccessoryPos, slot?: AccessorySlot) => void) | null = null
+  private activeAccessorySlot: AccessorySlot | null = null
 
   private canvas: HTMLCanvasElement
   private host: Window
-  private meal: MealRig | null = null
-  private mealElapsed = 0
 
   constructor(canvas: HTMLCanvasElement, interactive = true, groundShadow = true) {
     this.canvas = canvas
@@ -967,26 +1039,26 @@ export class PetScene {
     this.camera.position.set(0, 1.35, 4.7)
     this.camera.lookAt(0, 0.92, 0)
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xd8d5d0, 1.0)
-    this.scene.add(hemi)
-    const key = new THREE.DirectionalLight(0xffffff, 1.9)
-    key.position.set(2.6, 4.2, 2.8)
-    this.scene.add(key)
-    const rim = new THREE.DirectionalLight(0xffffff, 0.8)
-    rim.position.set(-2.4, 2.2, -2.6)
-    this.scene.add(rim)
-    const fill = new THREE.DirectionalLight(0xf2f0ee, 0.45)
-    fill.position.set(-1.5, 1.2, 3)
-    this.scene.add(fill)
+    this.hemiLight = new THREE.HemisphereLight(0xffffff, 0xd8d5d0, 1.0)
+    this.scene.add(this.hemiLight)
+    this.keyLight = new THREE.DirectionalLight(0xffffff, 1.9)
+    this.keyLight.position.set(2.6, 4.2, 2.8)
+    this.scene.add(this.keyLight)
+    this.rimLight = new THREE.DirectionalLight(0xffffff, 0.8)
+    this.rimLight.position.set(-2.4, 2.2, -2.6)
+    this.scene.add(this.rimLight)
+    this.fillLight = new THREE.DirectionalLight(0xf2f0ee, 0.45)
+    this.fillLight.position.set(-1.5, 1.2, 3)
+    this.scene.add(this.fillLight)
 
-    const blob = new THREE.Mesh(
+    this.shadowBlob = new THREE.Mesh(
       new THREE.PlaneGeometry(3.2, 3.2),
       new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false })
     )
-    blob.rotation.x = -Math.PI / 2
-    blob.position.y = 0.001
-    blob.visible = groundShadow
-    this.scene.add(blob)
+    this.shadowBlob.rotation.x = -Math.PI / 2
+    this.shadowBlob.position.y = 0.001
+    this.shadowBlob.visible = groundShadow
+    this.scene.add(this.shadowBlob)
 
     if (interactive) this.bindPointer()
     this.loop = this.loop.bind(this)
@@ -1001,6 +1073,7 @@ export class PetScene {
       disposeRig(this.rig.root)
     }
     this.rig = buildPetRig(custom)
+    this.rigBaseScale = custom.size ?? 1
     this.rig.root.userData.species = custom.species
     this.rotTarget = prevSpecies === custom.species ? prevRotation : (this.rig.defaultRotationY ?? 0.12)
     this.rig.root.rotation.y = this.rotTarget
@@ -1011,15 +1084,100 @@ export class PetScene {
     this.scene.add(this.rig.root)
   }
 
-  setAccessoryPosition(pos: AccessoryPos) {
+  setActiveAccessorySlot(slot: AccessorySlot | null) {
+    this.activeAccessorySlot = slot
+  }
+
+  setAccessoryPosition(pos: AccessoryPos, slot?: AccessorySlot) {
     if (!this.rig) return
     this.rig.root.userData.accessoryPos = pos
-    layoutAccessoryOn(this.rig, pos)
+    layoutAccessoryOn(this.rig, pos, slot)
   }
 
   setMood(m: Mood) { this.mood = m }
   setReduced(r: boolean) { this.reduced = r }
   setCameraZoom(zoom: number) { this.cameraZoom = Math.max(0.65, Math.min(2, zoom)); this.frameCamera() }
+
+  setCottageLighting(enabled: boolean, dimmed = false) {
+    this.cottageLighting = enabled
+    this.sleeping = dimmed
+    const blobMat = this.shadowBlob.material as THREE.MeshBasicMaterial
+    blobMat.opacity = enabled ? (dimmed ? 0.55 : 0.82) : 1
+    if (!enabled) {
+      this.hemiLight.color.setHex(0xffffff)
+      this.hemiLight.groundColor.setHex(0xd8d5d0)
+      this.hemiLight.intensity = 1.0
+      this.keyLight.color.setHex(0xffffff)
+      this.keyLight.intensity = 1.9
+      this.keyLight.position.set(2.6, 4.2, 2.8)
+      this.rimLight.color.setHex(0xffffff)
+      this.rimLight.intensity = 0.8
+      this.fillLight.color.setHex(0xf2f0ee)
+      this.fillLight.intensity = 0.45
+      this.renderer.toneMappingExposure = 0.95
+    } else if (dimmed) {
+      // Cozy sleepy lantern twilight matching the darkened cottage
+      this.hemiLight.color.setHex(0x8a9bbf)
+      this.hemiLight.groundColor.setHex(0x6b4c32)
+      this.hemiLight.intensity = 0.72
+      this.keyLight.color.setHex(0xffd28e)
+      this.keyLight.intensity = 1.05
+      this.keyLight.position.set(-2.2, 3.4, 2.5)
+      this.rimLight.color.setHex(0xffb86c)
+      this.rimLight.intensity = 0.48
+      this.fillLight.color.setHex(0x7c8db0)
+      this.fillLight.intensity = 0.35
+      this.renderer.toneMappingExposure = 0.66
+    } else {
+      // Warm sunlit cottage atmosphere matching the golden window sunbeams and oak floor bounce
+      this.hemiLight.color.setHex(0xfff5e0)
+      this.hemiLight.groundColor.setHex(0xd19c66)
+      this.hemiLight.intensity = 1.18
+      this.keyLight.color.setHex(0xffeed0)
+      this.keyLight.intensity = 1.78
+      this.keyLight.position.set(-2.3, 4.3, 2.7)
+      this.rimLight.color.setHex(0xffdeb8)
+      this.rimLight.intensity = 0.68
+      this.fillLight.color.setHex(0xf9e5cb)
+      this.fillLight.intensity = 0.52
+      this.renderer.toneMappingExposure = 0.96
+    }
+    this.frameCamera()
+  }
+
+  setRoamState(yaw: number | null, walking: boolean) {
+    this.roamYaw = yaw
+    this.walking = walking
+  }
+
+  setFeeding(food?: FoodType | null) {
+    const nextFood = food ?? null
+    if (nextFood === this.feedingFood) return
+    this.feedingFood = nextFood
+    if (this.meal) {
+      this.scene.remove(this.meal.group)
+      this.meal.dispose()
+      this.meal = null
+    }
+    if (this.rig) {
+      this.rig.root.position.set(0, 0, 0)
+      this.rig.root.rotation.x = 0
+      this.rig.root.rotation.z = 0
+      this.rig.root.scale.setScalar(this.rigBaseScale)
+      this.rig.eyes.forEach(eye => { eye.scale.y = 1 })
+    }
+    if (food) {
+      const frame = this.rig?.frame
+      const scaleFactor = frame ? Math.max(0.95, Math.min(1.55, frame.height * 0.92)) : 1.18
+      const bowlZ = frame ? Math.max(0.54, frame.depth * 0.58 + 0.24) : 0.68
+      this.meal = createMealStage(food, bowlZ)
+      this.meal.group.scale.setScalar(0.001)
+      this.meal.group.userData.baseScale = scaleFactor
+      this.feedingTime = 0
+      this.scene.add(this.meal.group)
+    }
+    this.frameCamera()
+  }
   isReady() { return !!this.rig && (!this.rig.chubby || this.rig.body.children.length > 0) }
   setVisible(visible: boolean) {
     if (this.disposed) return
@@ -1039,20 +1197,6 @@ export class PetScene {
     if (this.reduced) return
     if (preview === 'play') this.anim.hopT = 0
     else this.showReaction(preview, false)
-  }
-
-  setFeeding(type?: FoodType) {
-    if (this.meal) {
-      this.meal.group.removeFromParent()
-      this.meal.dispose()
-    }
-    this.meal = type ? createMealStage(type, 0) : null
-    this.mealElapsed = 0
-    if (this.meal) {
-      this.meal.group.position.set(0.25, 0, Math.max(0.68, (this.rig?.frame?.depth ?? 1) * 0.62))
-      for (const spark of this.meal.sparks) spark.mesh.visible = false
-      this.scene.add(this.meal.group)
-    }
   }
 
   private showReaction(part: Exclude<PetPreview, 'play'>, alternate: boolean) {
@@ -1082,10 +1226,15 @@ export class PetScene {
   }
 
   dragAccessory(nx: number, ny: number) {
-    if (!this.rig || this.rig.accessoryType === 'None') return
+    if (!this.rig) return
+    const anchors = this.rig.accessoryAnchors
+    const slot: AccessorySlot | undefined =
+      (this.activeAccessorySlot && anchors?.[this.activeAccessorySlot] ? this.activeAccessorySlot : undefined) ??
+      (['hats', 'glasses', 'clips'] as const).find(s => Boolean(anchors?.[s]))
+    if (!slot && this.rig.accessoryType === 'None') return
     const pos: AccessoryPos = { x: Math.max(-1, Math.min(1, nx)), y: Math.max(0, Math.min(1, 1 - (ny + 1) / 2)) }
-    this.setAccessoryPosition(pos)
-    this.onAccessoryMove?.(pos)
+    this.setAccessoryPosition(pos, slot)
+    this.onAccessoryMove?.(pos, slot)
   }
 
   private bindPointer() {
@@ -1184,16 +1333,106 @@ export class PetScene {
           }
         }
       }
-      if (!this.dragging) this.rotTarget += ((rig.defaultRotationY ?? 0.12) - this.rotTarget) * 0.02
-      rig.root.rotation.y += (this.rotTarget - rig.root.rotation.y) * 0.08
+
       if (this.meal) {
-        this.mealElapsed += dt
-        const progress = THREE.MathUtils.smoothstep(this.mealElapsed, 0.45, 2.45)
-        this.meal.foodPivot.scale.setScalar(Math.max(0.01, 1 - Math.floor(progress * 4) / 4))
-        if (!this.reduced) {
-          const head = rig.chubby ? rig.body : rig.head
-          head.rotation.x += Math.sin(Math.PI * progress) * (0.12 + 0.05 * Math.sin(this.mealElapsed * 20))
+        // Face straight toward the user while eating the 3D meal
+        this.rotTarget = 0
+        rig.root.rotation.y += (0 - rig.root.rotation.y) * Math.min(1, dt * 10)
+        rig.root.rotation.z += (0 - rig.root.rotation.z) * Math.min(1, dt * 10)
+
+        this.feedingTime += dt
+        const elapsed = this.feedingTime
+        const motion = this.reduced ? 0 : 1
+        const baseScale = (this.meal.group.userData.baseScale as number) || 1.15
+        const popIn = Math.min(1, elapsed / 0.28)
+        const fadeOut = elapsed > 2.65 ? Math.max(0, 1 - (elapsed - 2.65) / 0.35) : 1
+        const bowlScale = (popIn < 1 ? (1 - Math.pow(1 - popIn, 3)) : 1) * fadeOut * baseScale
+        this.meal.group.scale.setScalar(Math.max(0.001, bowlScale))
+
+        // 3 stepped bites during 0.55s .. 2.25s
+        const eatProgress = Math.min(1, Math.max(0, (elapsed - 0.55) / 1.7))
+        const biteScale = Math.max(0, 1 - Math.floor(eatProgress * 3.2) * 0.31)
+        this.meal.foodPivot.scale.setScalar(Math.max(0.001, biteScale))
+        this.meal.foodPivot.visible = eatProgress < 0.96
+
+        if (elapsed < 0.55) {
+          const hop = Math.sin((elapsed / 0.55) * Math.PI) * 0.14 * motion
+          rig.root.position.set(0, hop, 0)
+          rig.root.rotation.x = 0
+          rig.root.scale.setScalar(this.rigBaseScale)
+          if (rig.tail) rig.tail.rotation.y = Math.sin(elapsed * 18) * 0.48 * motion
+        } else if (elapsed < 2.25) {
+          const into = Math.min(1, (elapsed - 0.55) / 0.22)
+          const outOf = Math.min(1, (2.25 - elapsed) / 0.22)
+          const lean = Math.sin(Math.min(into, outOf) * Math.PI * 0.5)
+          const munch = Math.sin((elapsed - 0.55) * 16)
+          const nudge = lean * 0.11 * motion
+          rig.root.position.set(0, Math.abs(munch) * 0.028 * lean * motion, nudge)
+          rig.root.rotation.x = lean * 0.22 * motion
+          const sx = 1 + munch * 0.036 * lean * motion
+          const sy = 1 - munch * 0.046 * lean * motion
+          rig.root.scale.set(this.rigBaseScale * sx, this.rigBaseScale * sy, this.rigBaseScale * sx)
+          if (rig.tail) rig.tail.rotation.y = Math.sin(elapsed * 20) * 0.52 * motion
+          rig.eyes.forEach(eye => { eye.scale.y = 1 - 0.72 * lean })
+        } else {
+          const fin = Math.min(1, (elapsed - 2.25) / 0.75)
+          const bounce = Math.abs(Math.sin(fin * Math.PI * 2)) * (1 - fin) * 0.14 * motion
+          rig.root.position.set(0, bounce, 0)
+          rig.root.rotation.x = 0
+          rig.root.scale.setScalar(this.rigBaseScale)
+          if (rig.tail) rig.tail.rotation.y = Math.sin(elapsed * 14) * 0.42 * motion
+          rig.eyes.forEach(eye => { eye.scale.y = 1 })
         }
+
+        for (const sp of this.meal.sparks) {
+          const matSpark = sp.mesh.material as THREE.MeshBasicMaterial
+          if (!sp.isHeart) {
+            const active = elapsed >= 0.6 && elapsed < 2.35 && motion > 0
+            sp.mesh.visible = active
+            if (active) {
+              const p = ((elapsed - 0.6) * sp.speed + sp.phase) % 1
+              sp.mesh.position.set(sp.baseX * (1 + p * 0.8), 0.14 + Math.sin(p * Math.PI) * 0.22, sp.baseZ * (1 + p * 0.8))
+              matSpark.opacity = Math.sin(p * Math.PI) * 0.9
+            }
+          } else {
+            const active = elapsed >= 2.05
+            sp.mesh.visible = active
+            if (active) {
+              const p = Math.min(1, (elapsed - 2.05) * sp.speed)
+              sp.mesh.position.set(sp.baseX * (1 + p * 0.4), 0.32 + p * 0.52, sp.baseZ)
+              sp.mesh.rotation.y = elapsed * 2.5
+              matSpark.opacity = Math.sin(p * Math.PI) * 0.95
+            }
+          }
+        }
+      } else {
+        if (!this.dragging) {
+          if (this.roamYaw !== null) {
+            const diff = Math.atan2(Math.sin(this.roamYaw - this.rotTarget), Math.cos(this.roamYaw - this.rotTarget))
+            this.rotTarget += diff * Math.min(1, dt * 6.5)
+          } else {
+            this.rotTarget += ((rig.defaultRotationY ?? 0.12) - this.rotTarget) * 0.02
+          }
+        }
+        rig.root.rotation.y += (this.rotTarget - rig.root.rotation.y) * Math.min(1, dt * 8)
+
+        if (this.walking && !this.reduced) {
+          this.walkPhase += dt * 11.5
+          const baseHop = this.anim.hopT >= 0 ? rig.root.position.y : 0
+          rig.root.position.y = baseHop + Math.abs(Math.sin(this.walkPhase)) * 0.075
+          rig.root.rotation.z = Math.sin(this.walkPhase) * 0.068
+        } else {
+          if (!this.onPetGesture && this.anim.hopT < 0) rig.root.position.y = 0
+          rig.root.rotation.z += (0 - rig.root.rotation.z) * Math.min(1, dt * 8)
+        }
+
+        // Smooth 3D sleep squish: normal proportions when awake, gently flatter when sleeping
+        const targetSquish = this.sleeping ? 1 : 0
+        this.sleepSquish = this.reduced ? targetSquish : THREE.MathUtils.damp(this.sleepSquish, targetSquish, 6, dt)
+        if (Math.abs(this.sleepSquish - targetSquish) < 0.001) this.sleepSquish = targetSquish
+        const sx = this.rigBaseScale * (1 + this.sleepSquish * 0.08)
+        const sy = this.rigBaseScale * (1 - this.sleepSquish * 0.18)
+        rig.root.scale.set(sx, sy, sx)
       }
     }
     this.renderer.render(this.scene, this.camera)
@@ -1207,10 +1446,12 @@ export class PetScene {
       return
     }
     const fov = this.camera.fov * Math.PI / 360
-    const d = (Math.max(frame.height * 0.54, frame.width / (2 * this.camera.aspect)) / Math.tan(fov) * 1.24 + frame.depth * 0.22) / this.cameraZoom
-    const focus = frame.height * 0.48
-    this.camera.position.set(0, focus + d * 0.13, d)
-    this.camera.lookAt(0, focus, 0)
+    const mealFactor = this.meal ? 1.24 : 1
+    const d = ((Math.max(frame.height * 0.54, frame.width / (2 * this.camera.aspect)) / Math.tan(fov) * 1.24 + frame.depth * 0.22) * mealFactor) / this.cameraZoom
+    const focus = frame.height * (this.meal ? 0.38 : 0.48)
+    const pitchLift = this.meal ? 0.32 : this.cottageLighting ? 0.24 : 0.13
+    this.camera.position.set(0, focus + d * pitchLift, d)
+    this.camera.lookAt(0, focus, this.meal ? 0.22 : 0)
   }
 
   resize(w: number, h: number) {
@@ -1225,7 +1466,7 @@ export class PetScene {
     this.host.clearTimeout(this.holdTimer)
     this.host.clearTimeout(this.holdStageTimer)
     this.host.cancelAnimationFrame(this.raf)
-    this.setFeeding()
+    this.setFeeding(null)
     this.clock.dispose()
     if (this.rig) disposeRig(this.rig.root)
     this.renderer.dispose()

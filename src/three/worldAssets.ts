@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
-import type { PetCustom, Species } from '../types/pet'
+import { ACCESSORY_DEFAULT_COLOR, isGlassesAccessory, isHatAccessory, type PetCustom, type Species } from '../types/pet'
 import { auditSurfaceMaterials, getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
 import { createGLTFLoader } from './gltfLoader'
 
@@ -466,7 +466,7 @@ export function createPetAccessory(custom: PetCustom): THREE.Group | null {
   const dark = new THREE.MeshStandardMaterial({ color: '#41332e', roughness: 0.58 })
   const shine = new THREE.MeshStandardMaterial({ color: '#fff4d8', roughness: 0.3, metalness: 0.2 })
 
-  if (custom.accessory === 'Knit hat') {
+  if (isHatAccessory(custom.accessory)) {
     const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.16, 18), material)
     crown.position.y = 0.07
     const brim = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 22), material)
@@ -486,27 +486,19 @@ export function createPetAccessory(custom: PetCustom): THREE.Group | null {
     const knot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), shine)
     group.add(knot)
     group.userData.offsetY = 0.23
-  } else if (custom.accessory === 'Round glasses') {
+  } else if (isGlassesAccessory(custom.accessory)) {
+    const glassMat = custom.accessory === 'Round glasses' ? dark : material
     for (const side of [-1, 1]) {
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 22), dark)
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 8, 22), glassMat)
       rim.position.x = side * 0.085
       rim.position.z = 0.12
       group.add(rim)
     }
-    const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.09, 8), dark)
+    const bridge = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.09, 8), glassMat)
     bridge.rotation.z = Math.PI / 2
     bridge.position.z = 0.12
     group.add(bridge)
     group.userData.offsetY = 0.13
-  } else if (custom.accessory === 'Soft scarf' || custom.accessory === 'Red scarf') {
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 24), material)
-    scarf.rotation.x = Math.PI / 2
-    group.add(scarf)
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.22, 0.035), material)
-    tail.position.set(0.1, -0.15, 0.12)
-    tail.rotation.z = -0.2
-    group.add(tail)
-    group.userData.offsetY = -0.03
   } else {
     const shape = new THREE.Shape()
     for (let i = 0; i < 10; i++) {
@@ -532,15 +524,8 @@ export function createPetAccessory(custom: PetCustom): THREE.Group | null {
 }
 
 function customColor(accessory: PetCustom['accessory']) {
-  const colors: Record<Exclude<PetCustom['accessory'], 'None'>, string> = {
-    'Knit hat': '#57575e',
-    Bow: '#c96f4a',
-    'Round glasses': '#2e2e33',
-    'Soft scarf': '#7d9168',
-    'Red scarf': '#d4604e',
-    'Star clip': '#d9a94a',
-  }
-  return colors[accessory as Exclude<PetCustom['accessory'], 'None'>]
+  if (accessory === 'None') return '#c96f4a'
+  return ACCESSORY_DEFAULT_COLOR[accessory] ?? '#c96f4a'
 }
 
 function parseHex(hex: string) {

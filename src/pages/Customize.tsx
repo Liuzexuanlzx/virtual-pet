@@ -4,13 +4,14 @@ import { useNavigate } from 'react-router'
 import { ArrowDown, ArrowUpDown, Check, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { HexColorPicker } from 'react-colorful'
 import { toast } from 'sonner'
+import AccessoryThumb from '../components/AccessoryThumb'
 import NudgeControls from '../components/NudgeControls'
 import PetCanvas from '../components/PetCanvas'
 import NamedPresets from '../components/NamedPresets'
 import { savePreset } from '../lib/presets'
 import { usePet } from '../lib/store'
 import { darken, defaultPartColor, isValidHex, paletteFrom } from '../lib/color'
-import { ACCESSORY_DEFAULT_COLOR, accessoryPositionFor, PART_LABELS, PRESET_COLORS, SPECIES_DEFAULT_COLOR, speciesLabel, SPECIES_PARTS, TRAITS, traitLabel, type Accessory, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
+import { ACCESSORY_DEFAULT_COLOR, ACCESSORY_LIST, accessoryPositionFor, accessorySlotFor, getEquippedAccessories, PART_LABELS, PRESET_COLORS, SPECIES_DEFAULT_COLOR, speciesLabel, SPECIES_PARTS, TRAITS, traitLabel, type Accessory, type AccessoryCategory, type AccessoryPos, type AccessorySlot, type EquippedAccessory, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SPECIES_LIST } from '../three/pet'
 import {
@@ -23,7 +24,7 @@ import {
   type PersonaPresetId,
 } from '@/lib/aiProvider'
 
-const ACCESSORIES: Exclude<Accessory, 'None'>[] = ['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip']
+const ACCESSORIES: Exclude<Accessory, 'None'>[] = ACCESSORY_LIST.map(a => a.id)
 
 export default function Customize() {
   const tr = useTranslation()
@@ -40,6 +41,11 @@ export default function Customize() {
   const [dyePart, setDyePart] = useState<PartId | null>(null)
   const [slot, setSlot] = useState<'c1' | 'c2'>('c1')
   const [previewZoom, setPreviewZoom] = useState(1)
+  const [accCategory, setAccCategory] = useState<AccessoryCategory>('all')
+  const [activeSlot, setActiveSlot] = useState<AccessorySlot | null>(() => {
+    const eq = getEquippedAccessories(state.custom)
+    return (['hats', 'glasses', 'clips'] as const).find(s => Boolean(eq[s])) ?? null
+  })
   const [aiConfig, setAiConfig] = useState<AiCompanionConfig>(readAiConfig)
   useEffect(() => subscribeAiConfig(setAiConfig), [])
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(state.custom), [draft, state.custom])
@@ -89,24 +95,96 @@ export default function Customize() {
 
   const set = <K extends keyof PetCustom>(k: K, v: PetCustom[K]) => setDraft(d => ({ ...d, [k]: v }))
 
-  const pickAccessory = (a: Accessory) => setDraft(d => ({
-    ...d,
-    accessory: a,
-    accessoryColor: a === 'None' ? d.accessoryColor : (d.accessoryColor ?? ACCESSORY_DEFAULT_COLOR[a]),
-    accessoryPos: a === 'None' ? d.accessoryPos : accessoryPositionFor(d.species, a),
-  }))
+  const equipped = useMemo(() => getEquippedAccessories(draft), [draft])
+  const equippedSlots = (['hats', 'glasses', 'clips'] as const).filter(s => Boolean(equipped[s]))
+  const currentSlot: AccessorySlot | null =
+    (activeSlot && equipped[activeSlot] ? activeSlot : null) ?? equippedSlots[0] ?? null
+  const currentEquipped: EquippedAccessory | null = currentSlot ? (equipped[currentSlot] ?? null) : null
 
-  const nudgeAccessory = (dx: number, dy: number) => setDraft(d => ({
-    ...d,
-    accessoryPos: {
-      x: Math.max(-1, Math.min(1, d.accessoryPos.x + dx * 0.06)),
-      y: Math.max(0, Math.min(1, d.accessoryPos.y + dy * 0.06)),
-    },
-  }))
+  const applyAccessories = (d: PetCustom, nextAcc: Partial<Record<AccessorySlot, EquippedAccessory>>, focusSlot?: AccessorySlot | null): PetCustom => {
+    const primarySlot =
+      (focusSlot && nextAcc[focusSlot] ? focusSlot : null) ??
+      (['hats', 'glasses', 'clips'] as const).find(s => Boolean(nextAcc[s])) ??
+      null
+    const primary = primarySlot ? nextAcc[primarySlot] : undefined
+    return {
+      ...d,
+      accessories: nextAcc,
+      accessory: primary ? primary.type : 'None',
+      accessoryColor: primary?.color,
+      accessoryPos: primary ? primary.pos : d.accessoryPos,
+    }
+  }
+
+  const pickAccessory = (a: Accessory) => {
+    if (a === 'None') {
+      setActiveSlot(null)
+      setDraft(d => applyAccessories(d, {}, null))
+      return
+    }
+    const slot = accessorySlotFor(a)
+    setDraft(d => {
+      const cur = { ...getEquippedAccessories(d) }
+      if (cur[slot]?.type === a) {
+        delete cur[slot]
+        const nextFocus = (['hats', 'glasses', 'clips'] as const).find(s => Boolean(cur[s])) ?? null
+        setActiveSlot(nextFocus)
+        return applyAccessories(d, cur, nextFocus)
+      }
+      cur[slot] = {
+        type: a,
+        color: ACCESSORY_DEFAULT_COLOR[a],
+        pos: accessoryPositionFor(d.species, a),
+      }
+      setActiveSlot(slot)
+      return applyAccessories(d, cur, slot)
+    })
+  }
+
+  const removeSlot = (slot: AccessorySlot) => {
+    setDraft(d => {
+      const cur = { ...getEquippedAccessories(d) }
+      delete cur[slot]
+      const nextFocus = (['hats', 'glasses', 'clips'] as const).find(s => Boolean(cur[s])) ?? null
+      setActiveSlot(nextFocus)
+      return applyAccessories(d, cur, nextFocus)
+    })
+  }
+
+  const setActiveSlotColor = (color: string) => {
+    if (!currentSlot) return
+    setDraft(d => {
+      const cur = { ...getEquippedAccessories(d) }
+      const item = cur[currentSlot]
+      if (!item) return d
+      cur[currentSlot] = { ...item, color }
+      return applyAccessories(d, cur, currentSlot)
+    })
+  }
+
+  const moveSlotAccessory = (pos: AccessoryPos, slot?: AccessorySlot) => {
+    const target = slot ?? currentSlot
+    if (!target) return
+    setDraft(d => {
+      const cur = { ...getEquippedAccessories(d) }
+      const item = cur[target]
+      if (!item) return d
+      cur[target] = { ...item, pos }
+      return applyAccessories(d, cur, target)
+    })
+  }
+
+  const nudgeAccessory = (dx: number, dy: number) => {
+    if (!currentSlot || !currentEquipped) return
+    moveSlotAccessory({
+      x: Math.max(-1, Math.min(1, currentEquipped.pos.x + dx * 0.06)),
+      y: Math.max(0, Math.min(1, currentEquipped.pos.y + dy * 0.06)),
+    }, currentSlot)
+  }
 
   const resetAccessoryPosition = () => {
-    if (draft.accessory === 'None') return
-    set('accessoryPos', accessoryPositionFor(draft.species, draft.accessory))
+    if (!currentSlot || !currentEquipped) return
+    moveSlotAccessory(accessoryPositionFor(draft.species, currentEquipped.type), currentSlot)
   }
 
   const save = () => {
@@ -154,9 +232,10 @@ export default function Customize() {
         {/* ——— live preview ——— */}
         <aside className="card-soft self-start p-6 text-center lg:sticky lg:top-24">
           <p className="kicker">{tr("Your little companion")}</p>
-          <div className={`neu-inset relative mt-4 h-[280px] overflow-hidden rounded-[22px] bg-[radial-gradient(100%_90%_at_50%_20%,#ffffff_0%,#edf2fb_75%,#e4eaf6_100%)] ${draft.accessory !== 'None' ? 'cursor-grab active:cursor-grabbing' : ''}`}>
-            <PetCanvas custom={draft} mode={draft.accessory !== 'None' ? 'accessory' : 'spin'} cameraZoom={previewZoom} onCameraZoomChange={setPreviewZoom}
-              onAccessoryMove={pos => set('accessoryPos', pos)} className="absolute inset-0" />
+          <div className={`neu-inset relative mt-4 h-[280px] overflow-hidden rounded-[22px] bg-[radial-gradient(100%_90%_at_50%_20%,#ffffff_0%,#edf2fb_75%,#e4eaf6_100%)] ${currentEquipped ? 'cursor-grab active:cursor-grabbing' : ''}`}>
+            <PetCanvas custom={draft} mode={currentEquipped ? 'accessory' : 'spin'} cameraZoom={previewZoom} onCameraZoomChange={setPreviewZoom}
+              activeAccessorySlot={currentSlot}
+              onAccessoryMove={(pos, slot) => moveSlotAccessory(pos, slot)} className="absolute inset-0" />
             <div className="neu-card absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full p-1">
               <button type="button" aria-label="Zoom out" title="Zoom out" className="grid h-7 w-7 place-items-center rounded-full text-foreground/75 hover:bg-white/80 hover:text-[#5E8BFF]"
                 onClick={() => setPreviewZoom(z => Math.max(0.65, z / 1.15))}><ZoomOut size={14} /></button>
@@ -166,9 +245,9 @@ export default function Customize() {
               <button type="button" aria-label="Reset zoom" title="Reset zoom" className="grid h-7 w-7 place-items-center rounded-full text-foreground/75 hover:bg-white/80 hover:text-[#5E8BFF]"
                 onClick={() => setPreviewZoom(1)}><RotateCcw size={12} /></button>
             </div>
-            {draft.accessory !== 'None' && (
-              <span className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#26314D]/80 px-3 py-1 text-[10px] font-medium tracking-wide text-white">
-                Drag to place the {draft.accessory.toLowerCase()}
+            {currentEquipped && (
+              <span className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#26314D]/80 px-3 py-1 text-[10px] font-medium tracking-wide text-white">
+                Drag to place the {currentEquipped.type.toLowerCase()}
               </span>
             )}
           </div>
@@ -226,7 +305,19 @@ export default function Customize() {
               {SPECIES_LIST.map(sp => (
                 <button key={sp} aria-pressed={draft.species === sp}
                   className={`relative rounded-2xl p-3 pb-2.5 text-[12px] font-medium transition-all duration-150 ${draft.species === sp ? 'neu-inset ui-accent-text ring-2 ring-primary/45' : 'neu-card hover:-translate-y-0.5'}`}
-                  onClick={() => { setDyePart(null); setDraft(d => ({ ...d, species: sp as Species, color: SPECIES_DEFAULT_COLOR[sp as Species], parts: {}, accessoryPos: d.accessory === 'None' ? d.accessoryPos : accessoryPositionFor(sp as Species, d.accessory) })) }}>
+                  onClick={() => {
+                    setDyePart(null)
+                    setDraft(d => {
+                      const nextSp = sp as Species
+                      const cur = getEquippedAccessories(d)
+                      const nextAcc: Partial<Record<AccessorySlot, EquippedAccessory>> = {}
+                      for (const s of ['hats', 'glasses', 'clips'] as const) {
+                        const item = cur[s]
+                        if (item) nextAcc[s] = { ...item, pos: accessoryPositionFor(nextSp, item.type) }
+                      }
+                      return applyAccessories({ ...d, species: nextSp, color: SPECIES_DEFAULT_COLOR[nextSp], parts: {} }, nextAcc, currentSlot)
+                    })
+                  }}>
                   {draft.species === sp && <Check size={13} className="ui-accent-text absolute right-2.5 top-2.5" />}
                   <div className="relative mx-auto h-[92px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#ffffff_0%,#e7edf8_100%)]">
                     <img src={`/thumbs/${sp}.png`} alt={speciesLabel(sp)} className="h-full w-full object-cover" loading="lazy" />
@@ -361,48 +452,105 @@ export default function Customize() {
 
           {/* accessory */}
           <div className="mt-8 border-t border-border/70 pt-8">
-            <h3 className="text-[14px] font-semibold">{tr('A little finishing touch')}</h3>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr('Pick one, then drag it into place or use the position controls below.')}</p>
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-              {ACCESSORIES.map(a => (
-                <button key={a} aria-pressed={draft.accessory === a}
-                  className={`relative rounded-2xl p-2.5 pb-2 text-[11px] font-medium transition-all duration-150 ${draft.accessory === a ? 'neu-inset ui-accent-text ring-2 ring-primary/45' : 'neu-card hover:-translate-y-0.5'}`}
-                  onClick={() => pickAccessory(a)}>
-                  {draft.accessory === a && <Check size={12} className="ui-accent-text absolute right-2 top-2" />}
-                  <div className="relative mx-auto h-[72px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#ffffff_0%,#e7edf8_100%)]" aria-hidden="true">
-                    <img src={`/thumbs/acc-${a.toLowerCase().replace(/\s+/g, '-')}.png`} alt="" className="h-full w-full object-cover" loading="lazy" />
-                  </div>
-                  <span className="mt-1 block">{a}</span>
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-[14px] font-semibold">{tr('A little finishing touch')}</h3>
+                <p className="mt-1 text-[12px] text-muted-foreground">Wear up to one from each category (Hat + Glasses + Clip) at the same time.</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {([
+                  ['all', `All (${ACCESSORIES.length})`],
+                  ['hats', 'Hats'],
+                  ['glasses', 'Glasses'],
+                  ['clips', 'Clips'],
+                ] as const).map(([cat, label]) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setAccCategory(cat)}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
+                      accCategory === cat ? 'ui-gradient-cta text-white shadow-sm' : 'neu-btn-ghost h-7 text-[11px]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
-            {draft.accessory !== 'None' && (
+            <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
+              {ACCESSORY_LIST.filter(item => accCategory === 'all' || item.category === accCategory).map(({ id: a, category: slot }) => {
+                const isEquipped = equipped[slot]?.type === a
+                return (
+                  <button key={a} aria-pressed={isEquipped}
+                    className={`relative rounded-2xl p-2.5 pb-2 text-[11px] font-medium transition-all duration-150 ${isEquipped ? 'neu-inset ui-accent-text ring-2 ring-primary/45' : 'neu-card hover:-translate-y-0.5'}`}
+                    onClick={() => pickAccessory(a)}>
+                    {isEquipped && <Check size={12} className="ui-accent-text absolute right-2 top-2" />}
+                    <div className="relative mx-auto h-[68px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#ffffff_0%,#eef2fa_100%)]" aria-hidden="true">
+                      <AccessoryThumb type={a} />
+                    </div>
+                    <span className="mt-1.5 block truncate">{a}</span>
+                  </button>
+                )
+              })}
+            </div>
+            {equippedSlots.length > 0 && currentSlot && currentEquipped && (
               <div className="mt-4 rounded-2xl border border-border/70 bg-secondary/30 p-3">
+                <div className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-border/60 pb-2.5">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Wearing:</span>
+                  {equippedSlots.map(slot => {
+                    const item = equipped[slot]!
+                    const slotLabel = slot === 'hats' ? 'Hat' : slot === 'glasses' ? 'Glasses' : 'Clip'
+                    const active = slot === currentSlot
+                    return (
+                      <span
+                        key={slot}
+                        className={`inline-flex items-center gap-1 rounded-full pl-2.5 pr-1.5 py-0.5 text-[11px] font-medium transition ${
+                          active ? 'ui-gradient-cta text-white shadow-sm' : 'bg-white/80 text-foreground'
+                        }`}
+                      >
+                        <button type="button" onClick={() => setActiveSlot(slot)} className="hover:underline">
+                          {slotLabel}: {item.type}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${item.type}`}
+                          onClick={() => removeSlot(slot)}
+                          className="ml-0.5 grid h-4 w-4 place-items-center rounded-full hover:bg-black/15"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-[11.5px] text-muted-foreground">Tint the {draft.accessory.toLowerCase()}:</span>
-                  {PRESET_COLORS.map(c => (
-                    <button key={c.hex} title={c.name} aria-label={`Tint accessory ${c.name}`} aria-pressed={(draft.accessoryColor ?? ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>]) === c.hex}
-                      className={`h-6 w-6 rounded-full border shadow-inner transition-transform duration-150 hover:scale-110 ${(draft.accessoryColor ?? ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>]) === c.hex ? 'border-neutral-700 ring-2 ring-neutral-300' : 'border-black/10'}`}
-                      style={{ background: c.hex }}
-                      onClick={() => set('accessoryColor', c.hex)} />
-                  ))}
+                  <span className="text-[11.5px] text-muted-foreground">Tint the {currentEquipped.type.toLowerCase()}:</span>
+                  {PRESET_COLORS.map(c => {
+                    const curColor = currentEquipped.color ?? ACCESSORY_DEFAULT_COLOR[currentEquipped.type]
+                    return (
+                      <button key={c.hex} title={c.name} aria-label={`Tint accessory ${c.name}`} aria-pressed={curColor === c.hex}
+                        className={`h-6 w-6 rounded-full border shadow-inner transition-transform duration-150 hover:scale-110 ${curColor === c.hex ? 'border-neutral-700 ring-2 ring-neutral-300' : 'border-black/10'}`}
+                        style={{ background: c.hex }}
+                        onClick={() => setActiveSlotColor(c.hex)} />
+                    )
+                  })}
                   <button className="text-[11px] text-muted-foreground underline underline-offset-4 hover:text-foreground"
-                    onClick={() => set('accessoryColor', ACCESSORY_DEFAULT_COLOR[draft.accessory as Exclude<Accessory, 'None'>])}>
+                    onClick={() => setActiveSlotColor(ACCESSORY_DEFAULT_COLOR[currentEquipped.type])}>
                     Reset tint
                   </button>
                 </div>
                 <div className="mt-3 flex flex-col gap-2 border-t border-border/60 pt-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <p className="text-[11px] font-semibold text-foreground">Accessory position</p>
+                    <p className="text-[11px] font-semibold text-foreground">{currentEquipped.type} position</p>
                     <p className="text-[10px] text-muted-foreground">Drag on the preview or nudge with these controls.</p>
                   </div>
-                  <NudgeControls label={draft.accessory} onMove={nudgeAccessory} onReset={resetAccessoryPosition} />
+                  <NudgeControls label={currentEquipped.type} onMove={nudgeAccessory} onReset={resetAccessoryPosition} />
                 </div>
               </div>
             )}
-            <button className="mt-3 text-[12px] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-pressed={draft.accessory === 'None'}
+            <button className="mt-3 text-[12px] text-muted-foreground underline underline-offset-4 hover:text-foreground" aria-pressed={equippedSlots.length === 0}
               onClick={() => pickAccessory('None')}>
-              {draft.accessory === 'None' ? '✓ No accessory selected' : 'No accessory'}
+              {equippedSlots.length === 0 ? '✓ No accessories selected' : 'Clear all accessories'}
             </button>
           </div>
 

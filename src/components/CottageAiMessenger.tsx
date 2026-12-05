@@ -19,6 +19,7 @@ import {
   type PetChatTrigger,
   type PetContextSnapshot,
 } from '@/lib/aiProvider'
+import { maybeExtractMemoryFromChat } from '@/lib/memoryEngine'
 
 export default function CottageAiMessenger({
   pet,
@@ -133,6 +134,7 @@ export default function CottageAiMessenger({
       return
     }
     setDraft('')
+    maybeExtractMemoryFromChat(clean, petRef.current.custom.name)
     const userMessage = makeChatMessage('user', clean, 'reply')
     const nextHistory = writePetChatHistory([...historyRef.current, userMessage])
     setHistory(nextHistory)

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality, UiTheme } from '../types/pet'
-import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
+import type { AccessorySlot, AppState, DecorItem, DecorType, EquippedAccessory, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality, UiTheme } from '../types/pet'
+import { ACCESSORY_LIST, accessoryPositionFor, accessorySlotFor, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
 import { advancePetState, createRetention, normalizeRetention, normalizeTimestamp } from './petTime'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_MEADOW_TRAIL_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
@@ -118,13 +118,38 @@ function normalizeState(raw: unknown): AppState {
   const rawCustom = saved.custom && typeof saved.custom === 'object' ? saved.custom as Record<string, unknown> : {}
   const rawTraits = Array.isArray(rawCustom.traits) ? rawCustom.traits : base.custom.traits
   const traits = [0, 1, 2, 3].map(index => clampPercent(rawTraits[index], base.custom.traits[index])) as PetCustom['traits']
-  const accessory = ['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip', 'None'].includes(String(rawCustom.accessory))
-    ? rawCustom.accessory as PetCustom['accessory']
-    : base.custom.accessory
+  const validAccessories: string[] = [...ACCESSORY_LIST.map(a => a.id), 'None']
+  const rawAcc = String(rawCustom.accessory ?? '')
+  const accessory: PetCustom['accessory'] = validAccessories.includes(rawAcc)
+    ? (rawAcc as PetCustom['accessory'])
+    : (rawAcc === 'Soft scarf' || rawAcc === 'Red scarf' ? 'None' : base.custom.accessory)
   const rawPos = rawCustom.accessoryPos && typeof rawCustom.accessoryPos === 'object' ? rawCustom.accessoryPos as Record<string, unknown> : {}
   const accessoryPos = {
     x: Number.isFinite(Number(rawPos.x)) ? Math.max(-1, Math.min(1, Number(rawPos.x))) : base.custom.accessoryPos.x,
     y: Number.isFinite(Number(rawPos.y)) ? Math.max(0, Math.min(1, Number(rawPos.y))) : base.custom.accessoryPos.y,
+  }
+  let accessories: Partial<Record<AccessorySlot, EquippedAccessory>> | undefined
+  if (rawCustom.accessories && typeof rawCustom.accessories === 'object') {
+    const parsedAcc: Partial<Record<AccessorySlot, EquippedAccessory>> = {}
+    for (const slot of ['hats', 'glasses', 'clips'] as const) {
+      const entry = (rawCustom.accessories as Record<string, unknown>)[slot]
+      if (!entry || typeof entry !== 'object') continue
+      const e = entry as Record<string, unknown>
+      const typeStr = String(e.type ?? '')
+      if (!validAccessories.includes(typeStr) || typeStr === 'None') continue
+      const typed = typeStr as Exclude<PetCustom['accessory'], 'None'>
+      if (accessorySlotFor(typed) !== slot) continue
+      const ePos = e.pos && typeof e.pos === 'object' ? e.pos as Record<string, unknown> : {}
+      parsedAcc[slot] = {
+        type: typed,
+        color: typeof e.color === 'string' ? hex(e.color, '#c96f4a') : undefined,
+        pos: {
+          x: Number.isFinite(Number(ePos.x)) ? Math.max(-1, Math.min(1, Number(ePos.x))) : 0,
+          y: Number.isFinite(Number(ePos.y)) ? Math.max(0, Math.min(1, Number(ePos.y))) : 0.8,
+        },
+      }
+    }
+    accessories = parsedAcc
   }
   const bonds: Record<string, number> = {}
   if (saved.bonds && typeof saved.bonds === 'object') {
@@ -220,6 +245,7 @@ function normalizeState(raw: unknown): AppState {
       accessory,
       accessoryColor: rawCustom.accessoryColor === undefined ? undefined : hex(rawCustom.accessoryColor, base.custom.color),
       accessoryPos: upgradeLegacyDefault && accessory !== 'None' ? accessoryPositionFor('MochiCalico', accessory) : accessoryPos,
+      ...(accessories !== undefined ? { accessories } : {}),
       size: Number.isFinite(Number(rawCustom.size)) ? Math.max(0.7, Math.min(1.4, Number(rawCustom.size))) : base.custom.size,
       pronouns: ['they / them', 'she / her', 'he / him', 'use name only'].includes(String(rawCustom.pronouns))
         ? rawCustom.pronouns as PetCustom['pronouns']
@@ -340,7 +366,7 @@ function load(): AppState {
       // migrate: traits 1..4 → 0..100; accessories renamed; add size / room / desktop
       const base = initial()
       const c = saved.custom ?? {}
-      const mapAcc = (a: string) => (a === 'Bell collar' ? 'Star clip' : a === 'Soft scarf' ? 'Soft scarf' : a === 'Knit hat' ? 'Knit hat' : 'None')
+      const mapAcc = (a: string): PetCustom['accessory'] => (a === 'Bell collar' ? 'Star clip' : a === 'Knit hat' ? 'Knit hat' : 'None')
       return advancePetState({
         ...base,
         fullness: saved.fullness ?? 30,

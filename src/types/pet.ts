@@ -11,7 +11,75 @@ export const CUSTOMIZE_SPECIES: Species[] = [
   'MochiSamoyed', 'MochiCorgi', 'MochiCocoaPup',
   'MochiLopBunny', 'MochiSnowBunny', 'MochiCreamBunny',
 ]
-export type Accessory = 'Knit hat' | 'Bow' | 'Round glasses' | 'Soft scarf' | 'Red scarf' | 'Star clip' | 'None'
+export type Accessory =
+  | 'Knit hat'
+  | 'Beret'
+  | 'Straw hat'
+  | 'Crown'
+  | 'Sprout'
+  | 'Flower crown'
+  | 'Round glasses'
+  | 'Heart glasses'
+  | 'Star shades'
+  | 'Cat-eye glasses'
+  | 'Square glasses'
+  | 'Bow'
+  | 'Star clip'
+  | 'None'
+
+export type AccessorySlot = 'hats' | 'glasses' | 'clips'
+export type AccessoryCategory = 'all' | AccessorySlot
+
+export interface EquippedAccessory {
+  type: Exclude<Accessory, 'None'>
+  color?: string
+  pos: AccessoryPos
+}
+
+export const ACCESSORY_LIST: Array<{ id: Exclude<Accessory, 'None'>; category: AccessorySlot }> = [
+  { id: 'Knit hat', category: 'hats' },
+  { id: 'Beret', category: 'hats' },
+  { id: 'Straw hat', category: 'hats' },
+  { id: 'Crown', category: 'hats' },
+  { id: 'Sprout', category: 'hats' },
+  { id: 'Flower crown', category: 'hats' },
+  { id: 'Round glasses', category: 'glasses' },
+  { id: 'Square glasses', category: 'glasses' },
+  { id: 'Heart glasses', category: 'glasses' },
+  { id: 'Star shades', category: 'glasses' },
+  { id: 'Cat-eye glasses', category: 'glasses' },
+  { id: 'Bow', category: 'clips' },
+  { id: 'Star clip', category: 'clips' },
+]
+
+export function isGlassesAccessory(a: string): boolean {
+  return a === 'Round glasses' || a === 'Heart glasses' || a === 'Star shades' || a === 'Cat-eye glasses' || a === 'Square glasses'
+}
+
+export function isHatAccessory(a: string): boolean {
+  return a === 'Knit hat' || a === 'Beret' || a === 'Straw hat' || a === 'Crown' || a === 'Sprout' || a === 'Flower crown'
+}
+
+export function accessorySlotFor(a: Exclude<Accessory, 'None'>): AccessorySlot {
+  if (isHatAccessory(a)) return 'hats'
+  if (isGlassesAccessory(a)) return 'glasses'
+  return 'clips'
+}
+
+export function getEquippedAccessories(custom: PetCustom): Partial<Record<AccessorySlot, EquippedAccessory>> {
+  if (custom.accessories) return custom.accessories
+  if (custom.accessory && custom.accessory !== 'None') {
+    const slot = accessorySlotFor(custom.accessory)
+    return {
+      [slot]: {
+        type: custom.accessory,
+        color: custom.accessoryColor,
+        pos: custom.accessoryPos ?? accessoryPositionFor(custom.species, custom.accessory),
+      },
+    }
+  }
+  return {}
+}
 export type Pronouns = 'they / them' | 'she / her' | 'he / him' | 'use name only'
 
 export type PartId = 'head' | 'body' | 'belly' | 'ears' | 'muzzle' | 'tail' | 'cheeks' | 'pillow' | 'accent' | 'fish' | 'eyes'
@@ -71,6 +139,8 @@ export interface PetCustom {
   /** custom tint for the accessory; falls back to each accessory's signature color */
   accessoryColor?: string
   accessoryPos: AccessoryPos
+  /** up to one equipped accessory per category slot (hats, glasses, clips) */
+  accessories?: Partial<Record<AccessorySlot, EquippedAccessory>>
   /** 0.7 – 1.4 */
   size: number
   pronouns: Pronouns
@@ -93,7 +163,12 @@ export interface Memory {
   petProfile?: PetCustom
 }
 
-export type DecorType = 'rug' | 'plant' | 'lamp' | 'bed' | 'shelf' | 'window' | 'poster' | 'ball' | 'bowl' | 'cushion'
+export type DecorType =
+  | 'rug' | 'plant' | 'lamp' | 'bed' | 'shelf' | 'window' | 'poster' | 'ball' | 'bowl' | 'cushion'
+  | 'sofa' | 'table' | 'desk' | 'fireplace' | 'clock' | 'mirror' | 'garland'
+  | 'hangingPlant' | 'vase' | 'catTree' | 'recordPlayer' | 'aquarium' | 'plushie'
+
+export type DecorCategory = 'all' | 'seating' | 'wall' | 'plants' | 'play'
 
 export interface DecorItem {
   id: string
@@ -256,77 +331,62 @@ export function speciesLabel(species: Species): string {
 
 export const DEFAULT_ACCESSORY_POS: Record<Exclude<Accessory, 'None'>, AccessoryPos> = {
   'Knit hat': { x: 0, y: 0.97 },
-  Bow: { x: 0.78, y: 0.97 },
+  Beret: { x: 0.06, y: 0.96 },
+  'Straw hat': { x: 0, y: 0.96 },
+  Crown: { x: 0, y: 0.97 },
+  Sprout: { x: 0, y: 0.98 },
+  'Flower crown': { x: 0, y: 0.92 },
   'Round glasses': { x: 0, y: 0.62 },
-  'Soft scarf': { x: 0.35, y: 0.32 },
-  'Red scarf': { x: 0, y: 0.34 },
+  'Heart glasses': { x: 0, y: 0.62 },
+  'Star shades': { x: 0, y: 0.62 },
+  'Cat-eye glasses': { x: 0, y: 0.62 },
+  'Square glasses': { x: 0, y: 0.62 },
+  Bow: { x: 0.78, y: 0.97 },
   'Star clip': { x: 0.6, y: 0.85 },
 }
 
-const MOCHI_HEAD_ACCESSORY_POS: Partial<Record<Species, Record<Exclude<Accessory, 'None'>, AccessoryPos>>> = {
-  MochiOrange: {
-    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
-    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCalico: {
-    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
-    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCocoa: {
-    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
-    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiLopBunny: {
-    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
-    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiSamoyed: {
-    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
-    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCocoaPup: {
-    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
-    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCheeseMouse: {
-    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
-    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiSilverMouse: {
-    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
-    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiBerryMouse: {
-    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
-    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiCorgi: {
-    'Knit hat': { x: 0, y: 0.80 }, Bow: { x: 0.52, y: 0.74 }, 'Star clip': { x: 0.46, y: 0.66 },
-    'Round glasses': { x: 0, y: 0.24 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiSnowBunny: {
-    'Knit hat': { x: 0, y: 0.70 }, Bow: { x: 0.44, y: 0.86 }, 'Star clip': { x: 0.42, y: 0.60 },
-    'Round glasses': { x: 0, y: 0.21 }, 'Soft scarf': { x: 0.16, y: 0.08 }, 'Red scarf': { x: 0, y: 0.08 },
-  },
-  MochiCreamBunny: {
-    'Knit hat': { x: 0, y: 0.70 }, Bow: { x: 0.44, y: 0.86 }, 'Star clip': { x: 0.42, y: 0.60 },
-    'Round glasses': { x: 0, y: 0.21 }, 'Soft scarf': { x: 0.16, y: 0.08 }, 'Red scarf': { x: 0, y: 0.08 },
-  },
+const MOCHI_SLOT_POS: Partial<Record<Species, { hat: AccessoryPos; glasses: AccessoryPos; bow: AccessoryPos; clip: AccessoryPos }>> = {
+  MochiOrange: { hat: { x: 0, y: 0.90 }, glasses: { x: 0, y: 0.28 }, bow: { x: 0.56, y: 0.86 }, clip: { x: 0.48, y: 0.76 } },
+  MochiCalico: { hat: { x: 0, y: 0.90 }, glasses: { x: 0, y: 0.28 }, bow: { x: 0.56, y: 0.86 }, clip: { x: 0.48, y: 0.76 } },
+  MochiCocoa: { hat: { x: 0, y: 0.90 }, glasses: { x: 0, y: 0.28 }, bow: { x: 0.56, y: 0.86 }, clip: { x: 0.48, y: 0.76 } },
+  MochiLopBunny: { hat: { x: 0, y: 0.94 }, glasses: { x: 0, y: 0.30 }, bow: { x: 0.56, y: 0.88 }, clip: { x: 0.48, y: 0.78 } },
+  MochiSamoyed: { hat: { x: 0, y: 0.94 }, glasses: { x: 0, y: 0.30 }, bow: { x: 0.56, y: 0.88 }, clip: { x: 0.48, y: 0.78 } },
+  MochiCocoaPup: { hat: { x: 0, y: 0.94 }, glasses: { x: 0, y: 0.30 }, bow: { x: 0.56, y: 0.88 }, clip: { x: 0.48, y: 0.78 } },
+  MochiCheeseMouse: { hat: { x: 0, y: 0.82 }, glasses: { x: 0, y: 0.25 }, bow: { x: 0.54, y: 0.76 }, clip: { x: 0.46, y: 0.68 } },
+  MochiSilverMouse: { hat: { x: 0, y: 0.82 }, glasses: { x: 0, y: 0.25 }, bow: { x: 0.54, y: 0.76 }, clip: { x: 0.46, y: 0.68 } },
+  MochiBerryMouse: { hat: { x: 0, y: 0.82 }, glasses: { x: 0, y: 0.25 }, bow: { x: 0.54, y: 0.76 }, clip: { x: 0.46, y: 0.68 } },
+  MochiCorgi: { hat: { x: 0, y: 0.80 }, glasses: { x: 0, y: 0.24 }, bow: { x: 0.52, y: 0.74 }, clip: { x: 0.46, y: 0.66 } },
+  MochiSnowBunny: { hat: { x: 0, y: 0.70 }, glasses: { x: 0, y: 0.21 }, bow: { x: 0.44, y: 0.86 }, clip: { x: 0.42, y: 0.60 } },
+  MochiCreamBunny: { hat: { x: 0, y: 0.70 }, glasses: { x: 0, y: 0.21 }, bow: { x: 0.44, y: 0.86 }, clip: { x: 0.42, y: 0.60 } },
 }
 
 export function accessoryPositionFor(species: Species, accessory: Exclude<Accessory, 'None'>): AccessoryPos {
   if (species === 'Bitsy' && accessory === 'Bow') return { x: 0.47, y: 0.64 }
   if (species === 'Bitsy' && accessory === 'Star clip') return { x: 0.47, y: 0.66 }
-  return MOCHI_HEAD_ACCESSORY_POS[species]?.[accessory] ?? DEFAULT_ACCESSORY_POS[accessory]
+  const slot = MOCHI_SLOT_POS[species]
+  if (slot) {
+    if (isHatAccessory(accessory)) return accessory === 'Beret' ? { x: 0.08, y: slot.hat.y } : { ...slot.hat }
+    if (isGlassesAccessory(accessory)) return { ...slot.glasses }
+    if (accessory === 'Bow') return { ...slot.bow }
+    return { ...slot.clip }
+  }
+  return DEFAULT_ACCESSORY_POS[accessory]
 }
 
 /** signature color per accessory (user can re-tint) */
 export const ACCESSORY_DEFAULT_COLOR: Record<Exclude<Accessory, 'None'>, string> = {
   'Knit hat': '#57575e',
-  Bow: '#c96f4a',
+  Beret: '#c96f55',
+  'Straw hat': '#e5c687',
+  Crown: '#eab949',
+  Sprout: '#74b559',
+  'Flower crown': '#f3a4b8',
   'Round glasses': '#2e2e33',
-  'Soft scarf': '#7d9168',
-  'Red scarf': '#d4604e',
+  'Square glasses': '#d9483b',
+  'Heart glasses': '#eb6b8b',
+  'Star shades': '#e8a838',
+  'Cat-eye glasses': '#5e4b6e',
+  Bow: '#c96f4a',
   'Star clip': '#d9a94a',
 }
 
@@ -359,22 +419,39 @@ export const FOODS: Array<{ type: 'fish' | 'apple' | 'biscuit'; name: string; ga
   { type: 'biscuit', name: 'Oat biscuit', gain: 15 },
 ]
 
-export const DECOR_CATALOG: Array<{ type: DecorType; name: string }> = [
-  { type: 'rug', name: 'Rug' },
-  { type: 'plant', name: 'Plant' },
-  { type: 'lamp', name: 'Lamp' },
-  { type: 'bed', name: 'Pet bed' },
-  { type: 'shelf', name: 'Shelf' },
-  { type: 'window', name: 'Window' },
-  { type: 'poster', name: 'Poster' },
-  { type: 'ball', name: 'Ball' },
-  { type: 'bowl', name: 'Bowl' },
-  { type: 'cushion', name: 'Cushion' },
+export const DECOR_CATALOG: Array<{ type: DecorType; name: string; category: Exclude<DecorCategory, 'all'> }> = [
+  { type: 'rug', name: 'Rug', category: 'plants' },
+  { type: 'plant', name: 'Plant', category: 'plants' },
+  { type: 'lamp', name: 'Lamp', category: 'wall' },
+  { type: 'bed', name: 'Pet bed', category: 'seating' },
+  { type: 'shelf', name: 'Shelf', category: 'wall' },
+  { type: 'window', name: 'Window', category: 'wall' },
+  { type: 'poster', name: 'Poster', category: 'wall' },
+  { type: 'ball', name: 'Ball', category: 'play' },
+  { type: 'bowl', name: 'Bowl', category: 'play' },
+  { type: 'cushion', name: 'Armchair', category: 'seating' },
+  { type: 'sofa', name: 'Loveseat', category: 'seating' },
+  { type: 'table', name: 'Tea table', category: 'seating' },
+  { type: 'desk', name: 'Writing desk', category: 'seating' },
+  { type: 'fireplace', name: 'Fireplace', category: 'wall' },
+  { type: 'clock', name: 'Wall clock', category: 'wall' },
+  { type: 'mirror', name: 'Arched mirror', category: 'wall' },
+  { type: 'garland', name: 'Fairy lights', category: 'wall' },
+  { type: 'hangingPlant', name: 'Hanging ivy', category: 'plants' },
+  { type: 'vase', name: 'Flower stand', category: 'plants' },
+  { type: 'catTree', name: 'Cat tree', category: 'play' },
+  { type: 'recordPlayer', name: 'Vinyl player', category: 'play' },
+  { type: 'aquarium', name: 'Fishbowl', category: 'play' },
+  { type: 'plushie', name: 'Bear plushie', category: 'play' },
 ]
 
 export const DEFAULT_ROOM: DecorItem[] = [
-  { id: 'd-rug', type: 'rug', x: 50, y: 82 },
-  { id: 'd-plant', type: 'plant', x: 12, y: 62 },
-  { id: 'd-window', type: 'window', x: 80, y: 26 },
-  { id: 'd-bed', type: 'bed', x: 84, y: 76 },
+  { id: 'd-window', type: 'window', x: 49, y: 26 },
+  { id: 'd-poster', type: 'poster', x: 27, y: 26 },
+  { id: 'd-shelf', type: 'shelf', x: 71, y: 34 },
+  { id: 'd-lamp', type: 'lamp', x: 24, y: 66 },
+  { id: 'd-cushion', type: 'cushion', x: 76, y: 70 },
+  { id: 'd-rug', type: 'rug', x: 50, y: 78 },
+  { id: 'd-plant', type: 'plant', x: 84, y: 80 },
+  { id: 'd-bed', type: 'bed', x: 30, y: 84 },
 ]

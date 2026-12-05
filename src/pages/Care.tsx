@@ -4,13 +4,14 @@ import { Link } from 'react-router'
 import { Apple, ArrowUpRight, Bone, Camera, Check, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import NudgeControls from '../components/NudgeControls'
-import RoomCanvas from '../components/RoomCanvas'
 import NamedPresets from '../components/NamedPresets'
+import Pseudo3DRoom from '../components/Pseudo3DRoom'
 import CottageAiMessenger from '../components/CottageAiMessenger'
 import { savePreset } from '../lib/presets'
 import { emitPetCareEvent } from '../lib/aiProvider'
 import { saveScenePhoto } from '../lib/photo'
 import { playSound } from '../lib/sound'
+import { rememberMoment } from '../lib/memoryEngine'
 import { usePet } from '../lib/store'
 import { isHungry } from '../lib/hunger'
 import { recordRest, useCarePreferences, writeCarePreferences } from '../lib/care-preferences'
@@ -20,7 +21,7 @@ import { FLOOR_THEMES, WALL_COLORS } from '../three/desktopRoom'
 import { canRotateRoomDecor, isRoomDecorPositionFree } from '../three/room'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
 import { WORLD_ZONES } from '../world/worldData'
-import type { DecorItem, DecorType } from '../types/pet'
+import type { DecorCategory, DecorItem, DecorType } from '../types/pet'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 const FOOD_ICON = { fish: Fish, apple: Apple, biscuit: Cookie }
@@ -71,6 +72,7 @@ export default function Care() {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
   const [foodOpen, setFoodOpen] = useState(false)
+  const [decorCategory, setDecorCategory] = useState<DecorCategory>('all')
   const [eating, setEating] = useState<Food | null>(null)
   const feedingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const feedingBusy = useRef(false)
@@ -94,8 +96,32 @@ export default function Care() {
       feedingBusy.current = false
       feedingTimer.current = null
       toast(`${state.custom.name} enjoyed the ${food.name.toLowerCase()}. Fullness ${before}% → ${Math.min(100, before + food.gain)}%.`)
+      rememberMoment({
+        text: `Shared ${food.name.toLowerCase()} together in the sunlit cottage.`,
+        category: 'cozy',
+        weight: 3,
+        source: 'care',
+      })
       emitPetCareEvent('feed', food.name)
     }, 3000)
+  }
+
+  const handleHotspot = (hotspot: 'tea' | 'window' | 'lamp') => {
+    if (hotspot === 'tea') {
+      toast(`${state.custom.name} poured a warm cup of herbal tea by the armchair.`)
+      rememberMoment({
+        text: `Enjoyed a cozy afternoon tea break with ${state.custom.name} by the cottage window.`,
+        category: 'cozy',
+        weight: 3.4,
+        source: 'care',
+      })
+      emitPetCareEvent('proactive', 'We just started a cozy tea break together in the cottage.')
+    } else if (hotspot === 'window') {
+      toast('Soft breeze drifts in from Sunny Meadow outside the arched window.')
+      emitPetCareEvent('proactive', 'Your owner peeked out the cottage window toward Sunny Meadow.')
+    } else {
+      toast('Toggled the warm ceramic bedside lamp.')
+    }
   }
   const [decorating, setDecorating] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
@@ -238,14 +264,27 @@ export default function Care() {
               decorCount: state.room.length,
             }}
             stage={
-              <div ref={roomFrame} className="relative h-[min(520px,calc(100dvh-210px))] min-h-[380px] bg-[#edf1fa]">
-                <RoomCanvas custom={state.custom} room={displayRoom} mood={state.energy < 25 ? 'sleepy' : 'happy'} reduced={state.motion || state.quiet}
-                  brightness={roomLight === 'night' ? 0.48 : roomLight === 'dusk' ? 0.76 : 1} lightweight={state.renderQuality === 'performance'}
-                  sleeping={sleeping} feeding={eating?.type} decorating={decorating} theme={state.roomTheme} wallColor={state.roomWallColor} floorTone={state.roomFloorTone} onPet={eating || sleeping ? undefined : petIt} onDecorMove={moveRoomItem} onDecorSelect={setSelectedDecor} onDecorBlocked={showBlockedPlacement}
-                  className="absolute inset-0" label={`${state.custom.name}'s little room`} />
-                <div aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-[#25334d]/20 transition-opacity duration-700 motion-reduce:transition-none ${sleeping ? 'opacity-100' : 'opacity-0'}`} />
+              <div ref={roomFrame} className="relative h-[min(520px,calc(100dvh-210px))] min-h-[380px] bg-[#d8e3c7]">
+                <Pseudo3DRoom
+                  custom={state.custom}
+                  room={displayRoom}
+                  mood={state.energy < 25 ? 'sleepy' : 'happy'}
+                  reduced={state.motion || state.quiet}
+                  sleeping={sleeping}
+                  brightness={roomLight === 'night' ? 0.56 : roomLight === 'dusk' ? 0.82 : 1}
+                  feeding={eating?.type}
+                  decorating={decorating}
+                  theme={state.roomTheme}
+                  wallColor={state.roomWallColor}
+                  floorTone={state.roomFloorTone}
+                  onPet={eating || sleeping ? undefined : petIt}
+                  onDecorMove={moveRoomItem}
+                  onDecorSelect={setSelectedDecor}
+                  onHotspot={handleHotspot}
+                  className="absolute inset-0"
+                  label={`${state.custom.name}'s little room`}
+                />
                 {hungry && !sleeping && !eating && <div role="status" className="neu-card absolute left-1/2 top-[38%] z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 text-[12px] text-foreground"><span aria-hidden="true" className="text-lg">🍽</span><span>{state.custom.name}: I’m hungry… Could you feed me?</span><button className="neu-btn-primary h-7 px-3 text-[11px]" onClick={() => setFoodOpen(true)}>Feed</button></div>}
-                {sleeping && <div className="pointer-events-none absolute left-1/2 top-[42%] z-20 -translate-x-1/2 rounded-full bg-[#25334d]/65 px-3 py-1 text-sm tracking-[.3em] text-white">z z Z</div>}
                 {sleeping && <button onClick={toggleRest} className="neu-btn-ghost absolute bottom-7 left-1/2 z-30 flex h-10 -translate-x-1/2 items-center gap-2 px-5 text-xs"><Sun size={14} /> Wake up {state.custom.name}</button>}
                 {hearts.map(id => (
                   <span key={id} className="pointer-events-none absolute left-1/2 top-[24%] z-30 -translate-x-1/2 animate-[heartup_1.2s_ease-out_both] text-[#7D53FC]">
@@ -279,7 +318,7 @@ export default function Care() {
                 </div>
                 {/* decor catalog */}
                 {decorating && selectedItem && (
-                  <div className="neu-card absolute bottom-[64px] left-1/2 z-30 flex w-max max-w-[94%] -translate-x-1/2 flex-col items-center gap-2 rounded-2xl px-3 py-2 sm:flex-row">
+                  <div className="neu-card absolute bottom-[102px] left-1/2 z-30 flex w-max max-w-[94%] -translate-x-1/2 flex-col items-center gap-2 rounded-2xl px-3 py-2 sm:flex-row">
                     <span className="text-[10px] font-semibold text-foreground">Adjust {selectedName}</span>
                     <NudgeControls
                       label={selectedName}
@@ -289,19 +328,45 @@ export default function Care() {
                   </div>
                 )}
                 {decorating && (
-                  <div className="neu-card absolute bottom-3 left-1/2 z-30 flex max-w-[94%] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full p-1.5">
-                    {selectedItem && (
-                      <button onClick={() => { rememberRoom(); removeDecor(selectedItem.id); setSelectedDecor(null) }}
-                        className="neu-btn-primary flex h-8 shrink-0 items-center gap-1 px-3 text-[11px]">
-                        <X size={11} /> Put away the {selectedName.toLowerCase()}
-                      </button>
-                    )}
-                    {DECOR_CATALOG.map(d => (
-                      <button key={d.type} onClick={() => addRoomItem(d.type)}
-                        className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-white/80 hover:text-[#5E8BFF]">
-                        + {d.name}
-                      </button>
-                    ))}
+                  <div className="neu-card absolute bottom-3 left-1/2 z-30 flex w-[94%] max-w-[680px] -translate-x-1/2 flex-col gap-1.5 rounded-2xl p-2">
+                    <div className="flex items-center justify-between gap-2 overflow-x-auto">
+                      <div className="flex items-center gap-1">
+                        {([
+                          ['all', `All (${DECOR_CATALOG.length})`],
+                          ['seating', 'Seating'],
+                          ['wall', 'Wall & Light'],
+                          ['plants', 'Plants & Rugs'],
+                          ['play', 'Pet & Fun'],
+                        ] as const).map(([cat, label]) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setDecorCategory(cat)}
+                            className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold transition-colors ${
+                              decorCategory === cat
+                                ? 'bg-[#ff7c6e] text-white shadow-sm'
+                                : 'text-muted-foreground hover:bg-white/70 hover:text-foreground'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      {selectedItem && (
+                        <button onClick={() => { rememberRoom(); removeDecor(selectedItem.id); setSelectedDecor(null) }}
+                          className="neu-btn-primary flex h-7 shrink-0 items-center gap-1 px-2.5 text-[10.5px]">
+                          <X size={11} /> Put away the {selectedName.toLowerCase()}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                      {DECOR_CATALOG.filter(d => decorCategory === 'all' || d.category === decorCategory).map(d => (
+                        <button key={d.type} onClick={() => addRoomItem(d.type)}
+                          className="shrink-0 rounded-full bg-white/55 px-3 py-1 text-[11px] font-medium text-foreground/85 transition-colors hover:bg-white hover:text-[#ff7c6e]">
+                          + {d.name}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
