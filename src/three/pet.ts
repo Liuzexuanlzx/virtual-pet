@@ -949,7 +949,7 @@ export class PetScene {
   private canvas: HTMLCanvasElement
   private host: Window
   private meal: MealRig | null = null
-  private mealElapsed = 0
+  private mealStartedAt = 0
 
   constructor(canvas: HTMLCanvasElement, interactive = true, groundShadow = true) {
     this.canvas = canvas
@@ -1001,6 +1001,7 @@ export class PetScene {
       disposeRig(this.rig.root)
     }
     this.rig = buildPetRig(custom)
+    this.rig.root.rotation.reorder('YXZ')
     this.rig.root.userData.species = custom.species
     this.rotTarget = prevSpecies === custom.species ? prevRotation : (this.rig.defaultRotationY ?? 0.12)
     this.rig.root.rotation.y = this.rotTarget
@@ -1045,12 +1046,20 @@ export class PetScene {
     if (this.meal) {
       this.meal.group.removeFromParent()
       this.meal.dispose()
+      if (this.rig) {
+        const feedingPivot = this.rig.chubby ? this.rig.root : this.rig.head
+        feedingPivot.rotation.x = 0
+        this.rig.root.position.y = 0
+      }
     }
     this.meal = type ? createMealStage(type, 0) : null
-    this.mealElapsed = 0
+    this.mealStartedAt = this.clock.getElapsed()
     if (this.meal) {
-      this.meal.group.position.set(0.25, 0, Math.max(0.68, (this.rig?.frame?.depth ?? 1) * 0.62))
-      for (const spark of this.meal.sparks) spark.mesh.visible = false
+      this.anim.hopT = -1
+      const scale = this.rig?.root.scale.x ?? 1
+      const distance = Math.max(0.60, (this.rig?.frame?.depth ?? 1) * 0.58 * scale)
+      const yaw = this.rig?.root.rotation.y ?? 0
+      this.meal.group.position.set(Math.sin(yaw) * distance, 0, Math.cos(yaw) * distance)
       this.scene.add(this.meal.group)
     }
   }
@@ -1187,13 +1196,20 @@ export class PetScene {
       if (!this.dragging) this.rotTarget += ((rig.defaultRotationY ?? 0.12) - this.rotTarget) * 0.02
       rig.root.rotation.y += (this.rotTarget - rig.root.rotation.y) * 0.08
       if (this.meal) {
-        this.mealElapsed += dt
-        const progress = THREE.MathUtils.smoothstep(this.mealElapsed, 0.45, 2.45)
-        this.meal.foodPivot.scale.setScalar(Math.max(0.01, 1 - Math.floor(progress * 4) / 4))
-        if (!this.reduced) {
-          const head = rig.chubby ? rig.body : rig.head
-          head.rotation.x += Math.sin(Math.PI * progress) * (0.12 + 0.05 * Math.sin(this.mealElapsed * 20))
-        }
+        const elapsed = t - this.mealStartedAt
+        const bitePhase = (elapsed - 0.55) / 0.55
+        const bites = THREE.MathUtils.clamp(Math.floor(bitePhase + 0.5), 0, 3)
+        const remaining = 1 - bites / 3
+        this.meal.foodPivot.visible = remaining > 0
+        this.meal.foodPivot.scale.setScalar(remaining)
+
+        const lean = THREE.MathUtils.smoothstep(elapsed, 0.18, 0.55)
+          * (1 - THREE.MathUtils.smoothstep(elapsed, 2.12, 2.48))
+        const nibble = (1 - Math.cos(Math.PI * 2 * Math.max(0, bitePhase))) * 0.5
+        const feedingPivot = rig.chubby ? rig.root : rig.head
+        // Set the pitch for this frame so successive bites cannot accumulate into a spin.
+        feedingPivot.rotation.x = this.reduced ? 0 : lean * (0.31 + 0.15 * nibble)
+        rig.root.position.y = 0
       }
     }
     this.renderer.render(this.scene, this.camera)
