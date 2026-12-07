@@ -117,6 +117,7 @@ def subtitle(doc, text):
 
 
 def heading1(doc, text, *, page_break_before=False):
+    text = text.upper()
     p = doc.add_paragraph()
     _para_format(p, before=16, after=3, line=11.25, justified=False, keep_next=True)
     if page_break_before:
@@ -259,11 +260,16 @@ def bullets(doc, items):
 def caption(doc, text, *, kind="figure"):
     p = doc.add_paragraph()
     if kind == "figure":
-        _para_format(p, before=3, after=9, line=10, justified=False, center=True)
+        _para_format(p, before=3, after=9, line=10, justified=False, center=False)
     else:
         _para_format(p, before=9, after=6, line=10, justified=False, center=True,
                      keep_next=True)
-    _set_run_fonts(p.add_run(text), SANS, 8)
+    m = re.match(r"^((?:Fig\.|Table)\s+\d+\.)\s*(.*)$", text)
+    if m:
+        _set_run_fonts(p.add_run(m.group(1) + " "), SERIF, 8.5, bold=True)
+        _set_run_fonts(p.add_run(m.group(2)), SERIF, 8.5)
+    else:
+        _set_run_fonts(p.add_run(text), SERIF, 8.5)
     return p
 
 
@@ -315,6 +321,25 @@ def consent(doc, spec):
             _set_run_fonts(p.add_run(line), SERIF, 9, bold=bool(line))
 
 
+def _set_acm_table_borders(table):
+    tblPr = table._tbl.tblPr
+    existing = tblPr.find(qn("w:tblBorders"))
+    if existing is not None:
+        tblPr.remove(existing)
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = OxmlElement(f"w:{edge}")
+        if edge in ("top", "bottom", "insideH"):
+            border.set(qn("w:val"), "single")
+            border.set(qn("w:sz"), "4")
+            border.set(qn("w:space"), "0")
+            border.set(qn("w:color"), "808080")
+        else:
+            border.set(qn("w:val"), "nil")
+        borders.append(border)
+    tblPr.append(borders)
+
+
 def _shade(cell, hexcolor):
     tcPr = cell._tc.get_or_add_tcPr()
     shd = OxmlElement("w:shd")
@@ -353,6 +378,7 @@ def table(doc, spec):
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     t.autofit = False
+    _set_acm_table_borders(t)
 
     hdr = t.rows[0].cells
     for i, c in enumerate(cols):
@@ -360,7 +386,6 @@ def table(doc, spec):
         p = hdr[i].paragraphs[0]
         _para_format(p, before=1, after=1, line=11, justified=False)
         _set_run_fonts(p.add_run(c), SERIF, 8, bold=True)
-        _shade(hdr[i], "F2F2F2")
         # repeat the header row when a table breaks across pages
         trPr = t.rows[0]._tr.get_or_add_trPr()
         th = OxmlElement("w:tblHeader")

@@ -4,10 +4,15 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
 import acm_style as S
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt
 from pypdf import PdfReader
 
 ROOT = Path(__file__).resolve().parent
@@ -18,9 +23,13 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 TITLE = "Momo: From a Low-Effort Desktop Companion to a Shared Virtual World"
 SUBTITLE = (
-    "CSC 4130 Introduction to Human-Computer Interaction | Final Report | "
-    "Team 1 (Undergraduate) | Fall 2026"
+    "CSC 4130 Introduction to Human-Computer Interaction, Final Report, "
+    "Team 1 (Undergraduate), Fall 2026"
 )
+AUTHORS = [
+    "XIHUA YANG (124090797), YIHAN ZHANG (124090894), YINGYING GUO (123090142)",
+    "YUNZE SHI (124090567), ZEXUAN LIU (124090402)",
+]
 
 TEAM_ROWS = [
     ("1", "Xihua Yang", "124090797"),
@@ -31,9 +40,105 @@ TEAM_ROWS = [
 ]
 
 
+def _add_page_field(paragraph):
+    run = paragraph.add_run()
+    S._set_run_fonts(run, S.SERIF, 8.5)
+    begin = OxmlElement("w:fldChar")
+    begin.set(qn("w:fldCharType"), "begin")
+    run._r.append(begin)
+
+    instr_run = paragraph.add_run()
+    S._set_run_fonts(instr_run, S.SERIF, 8.5)
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = r" PAGE \* MERGEFORMAT "
+    instr_run._r.append(instr)
+
+    sep_run = paragraph.add_run()
+    S._set_run_fonts(sep_run, S.SERIF, 8.5)
+    sep = OxmlElement("w:fldChar")
+    sep.set(qn("w:fldCharType"), "separate")
+    sep_run._r.append(sep)
+
+    value_run = paragraph.add_run("1")
+    S._set_run_fonts(value_run, S.SERIF, 8.5)
+
+    end_run = paragraph.add_run()
+    S._set_run_fonts(end_run, S.SERIF, 8.5)
+    end = OxmlElement("w:fldChar")
+    end.set(qn("w:fldCharType"), "end")
+    end_run._r.append(end)
+
+
+def _remove_table_borders(table):
+    tblPr = table._tbl.tblPr
+    existing = tblPr.find(qn("w:tblBorders"))
+    if existing is not None:
+        tblPr.remove(existing)
+    borders = OxmlElement("w:tblBorders")
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = OxmlElement(f"w:{edge}")
+        border.set(qn("w:val"), "nil")
+        borders.append(border)
+    tblPr.append(borders)
+
+
+def _furniture_table(container, left_text, include_page=False):
+    table = container.add_table(rows=1, cols=2, width=Inches(6.12))
+    table.autofit = False
+    _remove_table_borders(table)
+    table.columns[0].width = Inches(5.15)
+    table.columns[1].width = Inches(0.97)
+    for cell, width in zip(table.rows[0].cells, (Inches(5.15), Inches(0.97))):
+        cell.width = width
+    left = table.cell(0, 0).paragraphs[0]
+    S._para_format(left, before=0, after=0, line=9, justified=False)
+    S._set_run_fonts(left.add_run(left_text), S.SERIF, 8.5)
+    if include_page:
+        right = table.cell(0, 1).paragraphs[0]
+        S._para_format(right, before=0, after=0, line=9, justified=False)
+        right.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        _add_page_field(right)
+
+
+def _minimize_paragraph(paragraph):
+    paragraph.text = ""
+    S._para_format(paragraph, before=0, after=0, line=1, justified=False)
+
+
+def add_page_furniture(sec):
+    sec.different_first_page_header_footer = True
+
+    _minimize_paragraph(sec.first_page_header.paragraphs[0])
+    _minimize_paragraph(sec.first_page_footer.paragraphs[0])
+    _furniture_table(sec.first_page_footer, "Manuscript submitted to ACM", include_page=True)
+
+    _minimize_paragraph(sec.header.paragraphs[0])
+    _furniture_table(
+        sec.header,
+        "Momo: Desktop Companion to a Shared Virtual World",
+        include_page=True,
+    )
+
+    _minimize_paragraph(sec.footer.paragraphs[0])
+    footer = sec.footer.add_paragraph()
+    S._para_format(footer, before=0, after=0, line=9, justified=False)
+    S._set_run_fonts(footer.add_run("Manuscript submitted to ACM"), S.SERIF, 8.5)
+
+
+def add_title_block(doc):
+    S.title(doc, TITLE)
+    for line in AUTHORS:
+        p = doc.add_paragraph()
+        S._para_format(p, before=2, after=0, line=11.5, justified=False)
+        S._set_run_fonts(p.add_run(line), S.SANS, 9.4)
+    S.subtitle(doc, SUBTITLE)
+
 def add_abstract(doc):
-    S.heading1(doc, "Abstract")
-    S.para(
+    label = doc.add_paragraph()
+    S._para_format(label, before=12, after=3, line=11.25, justified=False, keep_next=True)
+    S._set_run_fonts(label.add_run("ABSTRACT"), S.SANS, 9, bold=True)
+    abstract = S.para(
         doc,
         "Long work and study sessions create a need for brief, emotionally restorative breaks, "
         "yet many virtual pets become another service to manage: they demand attention, require "
@@ -52,12 +157,15 @@ def add_abstract(doc):
         "a bounded, legible vertical slice. The final application demonstrates the intended value "
         "end to end while retaining explicit limits around device coverage, content scale, and "
         "production operations.",
+        first_indent=False,
     )
+    for run in abstract.runs:
+        run.font.size = Pt(8)
 
 
 def add_intro(doc):
     S.heading1(doc, "1 Introduction")
-    S.heading2(doc, "1.1 Background and motivation")
+    S.heading2(doc, "1.1 Background and Motivation")
     S.para(
         doc,
         "Students and office workers already spend much of the day at a computer. A companion that "
@@ -66,7 +174,10 @@ def add_intro(doc):
         "procedural characters, and social simulation games each contain part of the desired experience "
         "[1-7]. Those products also reveal the risks. A persistently visible character can become a "
         "source of clutter; progression systems can turn affection into maintenance; social presence can "
-        "create pressure to reply; and memory can feel helpful in one moment and intrusive in another.",
+        "create pressure to reply; and memory can feel helpful in one moment and intrusive in another. "
+        "Research on long-term relational agents shows that continuity depends on a coherent interaction "
+        "history rather than on continuous talk [8]. Work on peripheral interaction similarly argues that "
+        "digital information is most useful when it can remain at the edge of attention until needed [9].",
     )
     S.para(
         doc,
@@ -77,7 +188,7 @@ def add_intro(doc):
         "occupies, with optional social activity and continuity that rewards shared moments without "
         "punishing absence.",
     )
-    S.heading2(doc, "1.2 Target users and problem statement")
+    S.heading2(doc, "1.2 Target Users and Problem Statement")
     S.para(
         doc,
         "The primary users are university students and knowledge workers who spend long periods at a "
@@ -96,7 +207,7 @@ def add_intro(doc):
         "multi-agent system. It instead treats attention, continuity, identity, and trust as the core "
         "design materials.",
     )
-    S.heading2(doc, "1.3 Final solution at a glance")
+    S.heading2(doc, "1.3 Final Solution at a Glance")
     S.para(
         doc,
         "The final application has two connected spaces. Home is a private, low-friction room with a "
@@ -123,7 +234,7 @@ def add_intro(doc):
 
 def add_needfinding(doc):
     S.heading1(doc, "2 Needfinding and Problem Definition")
-    S.heading2(doc, "2.1 Research process and participants")
+    S.heading2(doc, "2.1 Research Process and Participants")
     S.para(
         doc,
         "We used a questionnaire and nine semi-structured interviews to understand prior virtual-pet use, "
@@ -146,7 +257,7 @@ def add_needfinding(doc):
         "clusters. The later clusters described underlying concerns such as value, obligation, ownership, "
         "permission, continuity, initiative, social noise, and limited access.",
     )
-    S.heading2(doc, "2.2 Key findings")
+    S.heading2(doc, "2.2 Key Findings")
     S.para(
         doc,
         "The strongest finding was that usefulness and character identity had to coexist. Participants P02, "
@@ -218,7 +329,7 @@ def add_needfinding(doc):
             ],
         },
     )
-    S.heading2(doc, "2.3 Problem definition")
+    S.heading2(doc, "2.3 Problem Definition")
     S.para(
         doc,
         "The final problem definition combined the six insights into one experience claim: a virtual pet should "
@@ -233,7 +344,7 @@ def add_needfinding(doc):
 
 def add_ideation(doc):
     S.heading1(doc, "3 Ideation and Concept Development")
-    S.heading2(doc, "3.1 From points of view to alternatives")
+    S.heading2(doc, "3.1 From Points of View to Alternatives")
     S.para(
         doc,
         "We converted the findings into three points of view. The first concerned a recognizable character: "
@@ -254,7 +365,7 @@ def add_ideation(doc):
         "team from folding every interesting idea into an unmanageable product. It also made the trade-off between "
         "ambient companionship, narrative distance, memory intimacy, and social play explicit.",
     )
-    S.heading2(doc, "3.2 Concept selection")
+    S.heading2(doc, "3.2 Concept Selection")
     S.para(
         doc,
         "The concept matrix weighted personality expression and social experience at 20 percent each, low "
@@ -264,14 +375,15 @@ def add_ideation(doc):
         "Stories received 4.30 each, and Memory Companion received 3.80. The result was close. Social Playground "
         "won because it made personality observable in a bounded situation that could be demonstrated in a small "
         "prototype, but its weakest criterion was long-term continuity. That weakness directly shaped the next "
-        "design step: the final concept needed a private, everyday core, not only a sequence of social mini-games.",
+        "design step: the final concept needed a private, everyday core, not only a sequence of social mini-games. "
+        "Table 2 reports the weighted matrix used for this decision.",
     )
     S.table(
         doc,
         {
             "caption": "Table 2. Weighted concept-selection matrix from Assignment 1.",
             "cols": ["Criterion", "Weight", "Neighborhood", "Quiet Stories", "Memory", "Playground"],
-            "widths": [2.25, 0.62, 0.82, 0.82, 0.72, 0.82],
+            "widths": [1.88, 0.62, 1.10, 0.80, 0.65, 0.95],
             "rows": [
                 ("Personality expression", "20%", "5", "4", "4", "5"),
                 ("Social experience", "20%", "5", "4", "2", "5"),
@@ -283,7 +395,7 @@ def add_ideation(doc):
             ],
         },
     )
-    S.heading2(doc, "3.3 Reframing the selected concept")
+    S.heading2(doc, "3.3 Reframing the Selected Concept")
     S.para(
         doc,
         "Assignment 1 proposed a Pet Social Playground in which two pets would build a tower, respond differently "
@@ -310,14 +422,15 @@ def add_ideation(doc):
         "self-care and small adventures [3,4], while Peridot and The Sims demonstrate procedural character identity "
         "and social relationships [5-7]. We took interaction immediacy and visible personality from these patterns. "
         "We did not adopt mission-heavy routines, always-on social obligation, or product claims that require a "
-        "large live-service team. The differentiation is the combination of a quiet desktop core, optional social "
-        "play, state continuity, and explicit boundaries around attention and data.",
+        "large live-service team. Social play is used as a voluntary interaction frame, not as an extrinsic "
+        "reward layer that replaces the relationship [10]. The differentiation is the combination of a quiet "
+        "desktop core, optional social play, state continuity, and explicit boundaries around attention and data.",
     )
 
 
 def add_evolution(doc):
     S.heading1(doc, "4 Design Evolution")
-    S.heading2(doc, "4.1 Sketches and paper prototype")
+    S.heading2(doc, "4.1 Sketches and Paper Prototype")
     S.para(
         doc,
         "The first design phase produced ten sketches, five for each alternative. Alternative A placed the pet "
@@ -337,7 +450,7 @@ def add_evolution(doc):
         "persistent state, no transitions, and no reliable indication of the current frame. Those limitations set the "
         "requirements for the interactive mid-fidelity prototype.",
     )
-    S.heading2(doc, "4.2 Interactive mid-fidelity")
+    S.heading2(doc, "4.2 Interactive Mid-Fidelity")
     S.para(
         doc,
         "The mid-fidelity prototype was built in Figma as 20 frames plus a style guide at 1440 x 900. It added "
@@ -357,7 +470,7 @@ def add_evolution(doc):
         "distance. The visual direction therefore changed again in high fidelity, while the information architecture "
         "and task set remained stable.",
     )
-    S.heading2(doc, "4.3 Stateful high-fidelity prototype")
+    S.heading2(doc, "4.3 Stateful High-Fidelity Prototype")
     S.para(
         doc,
         "The next prototype moved from Figma to a running React application. React, TypeScript, Vite, Three.js, "
@@ -392,20 +505,21 @@ def add_evolution(doc):
         "versioned local and cloud saves; the park became an interest-managed WebSocket world; nearby interaction "
         "became server-validated distance, permission, and target locking; and reflection became a shared rendering "
         "and accessibility budget. This translation is where the largest technical effort occurred and where the "
-        "final application differs most from the Assignment 2 deliverable.",
+        "final application differs most from the Assignment 2 deliverable. Fig. 1 summarizes the progression "
+        "across the four design representations.",
     )
     S.figure(
         doc,
         {
             "path": str(FIG / "fig1_design_evolution.jpg"),
             "caption": (
-                "Figure 1. Design evolution across the course: paper sketches, interactive Figma mid-fidelity, "
+                "Fig. 1. Design evolution across the course: paper sketches, interactive Figma mid-fidelity, "
                 "stateful high-fidelity prototype, and the final shared application."
             ),
             "width": 5.10,
         },
     )
-    S.heading2(doc, "4.4 From prototype to final application")
+    S.heading2(doc, "4.4 From Prototype to Final Application")
     S.para(
         doc,
         "The final phase preserved the design logic but changed the technical scope. Home retained the quiet "
@@ -429,10 +543,11 @@ def add_evolution(doc):
 
 def add_refinement(doc):
     S.heading1(doc, "5 Refinement and Iteration")
-    S.heading2(doc, "5.1 Heuristic evaluation")
+    S.heading2(doc, "5.1 Heuristic Evaluation")
     S.para(
         doc,
-        "Four team members independently evaluated the mid-fidelity prototype in two passes. In the first pass, "
+        "Following a consolidated heuristic-evaluation procedure [12], four team members independently evaluated "
+        "the mid-fidelity prototype in two passes. In the first pass, "
         "they completed the three task flows as users. In the second, they checked the interface against the course's "
         "twelve heuristics. The four individual lists contained 68 findings. The team consolidated them by screen "
         "and control into 26 violations: 2 cosmetic, 16 minor, 8 major, and none at severity 4. Eight severity-3 "
@@ -449,7 +564,7 @@ def add_refinement(doc):
         "was mouse-only. Nine findings were independently reported by all four evaluators, which increased confidence "
         "that they represented real interaction problems rather than stylistic preference.",
     )
-    S.heading2(doc, "5.2 Design responses")
+    S.heading2(doc, "5.2 Design Responses")
     S.para(
         doc,
         "The first structural response was one state model and one write path. Friendship, diary content, and saved "
@@ -464,7 +579,8 @@ def add_refinement(doc):
         "Accessibility became a build requirement rather than a cleanup pass. Interactive elements became native "
         "buttons, inputs, and sliders; the companion became keyboard focusable; progress values were exposed; status "
         "changes used a polite live region; and quiet mode or reduced-motion preferences could stop decorative "
-        "animation while preserving information. These changes directly addressed the finding that mouse-only "
+        "animation while preserving information. The accessibility baseline follows the perceivable, operable, "
+        "understandable, and robust principles of WCAG 2.2 [11]. These changes directly addressed the finding that mouse-only "
         "interaction blocked every flow. Table 3 connects the main pre-implementation findings to the evidence that "
         "the final application retained the fix.",
     )
@@ -502,7 +618,7 @@ def add_refinement(doc):
             ],
         },
     )
-    S.heading2(doc, "5.3 Iteration after implementation")
+    S.heading2(doc, "5.3 Iteration After Implementation")
     S.para(
         doc,
         "Implementation exposed problems that a visual prototype could not. Real browser sessions revealed state "
@@ -533,7 +649,7 @@ def add_refinement(doc):
         "available. These choices are not a claim of legal completeness, but they make the prototype's trust "
         "posture visible and testable.",
     )
-    S.heading2(doc, "5.4 What remained stable")
+    S.heading2(doc, "5.4 What Remained Stable")
     S.para(
         doc,
         "Across four representations - paper, Figma, high-fidelity React, and the final multiplayer application - "
@@ -548,14 +664,15 @@ def add_refinement(doc):
 
 def add_final_application(doc):
     S.heading1(doc, "6 Final Application")
-    S.heading2(doc, "6.1 Target context and supported flows")
+    S.heading2(doc, "6.1 Target Context and Supported Flows")
     S.para(
         doc,
         "The target device is a desktop or laptop browser with WebGL enabled. The tested desktop viewport is "
         "1440 x 900, with responsive support down to a 390 x 844 mobile viewport. Desktop users rely on keyboard and "
         "pointer input; mobile users receive on-screen movement, jump, map, chat, and camera controls. The context is "
         "a short break during work or study, plus an optional longer exploration session. The application is "
-        "reviewable locally with npm ci and npm run dev:world, and guest play remains available without an account.",
+        "reviewable locally with npm ci and npm run dev:world, and guest play remains available without an account. "
+        "Table 4 maps the four core flows to their observable completion states.",
     )
     S.table(
         doc,
@@ -587,18 +704,48 @@ def add_final_application(doc):
             ],
         },
     )
+    S.para(
+        doc,
+        "The supported interaction model is intentionally narrow. The browser client requires WebGL and a "
+        "current desktop browser; desktop input uses a keyboard, pointer, and pointer lock, while the mobile "
+        "layout provides touch movement, jump, map, chat, and camera controls at a 390 x 844 viewport. Guest "
+        "play is available without setup. Account mode adds the same save through a configured identity service, "
+        "but the review path remains functional when email, OAuth, or Postgres credentials are absent.",
+    )
+    S.para(
+        doc,
+        "Functional scope is defined by observable completion rather than by screen count. A care action must "
+        "change a named state, customization must survive reload and world entry, exploration must create a "
+        "persistent Field Note, and a social action must receive a server response or an explicit local-fallback "
+        "response. These conditions make the final application reviewable without requiring external production "
+        "infrastructure.",
+    )
+    S.para(
+        doc,
+        "The persistence boundary is equally explicit. A guest save is local and immediately removable; an "
+        "authenticated save is versioned on the server. Every cloud write carries a revision, and a stale write "
+        "returns a conflict instead of silently overwriting another device. The account path stores no password, "
+        "uses HttpOnly SameSite cookies and CSRF checks, and treats chat bodies as transient rather than as "
+        "cloud-save content.",
+    )
+    S.para(
+        doc,
+        "Fig. 2 shows the two sides of the entry boundary: private care remains visible in Home, while the "
+        "world-entry screen exposes the state that will persist into the shared space.",
+        keep_next=True,
+    )
     S.figure(
         doc,
         {
             "path": str(FIG / "fig2_home_entry.jpg"),
             "caption": (
-                "Figure 2. Home presents care at a glance, while the world-entry screen shows that appearance, "
+                "Fig. 2. Home presents care at a glance, while the world-entry screen shows that appearance, "
                 "Fullness, Energy, and Field Notes are carried into the shared meadow."
             ),
             "width": 6.05,
         },
     )
-    S.heading2(doc, "6.2 Home: care without a dashboard")
+    S.heading2(doc, "6.2 Home: Care Without a Dashboard")
     S.para(
         doc,
         "Home opens with one large scene, one care card, and three low-commitment routes: customize, take the pet "
@@ -617,7 +764,7 @@ def add_final_application(doc):
         "studio frames changes as an optional act of expression. The same data then travels into the shared world, "
         "which is the strongest continuity proof in the final application.",
     )
-    S.heading2(doc, "6.3 Sunny Meadow: a shared world with a legible edge")
+    S.heading2(doc, "6.3 Sunny Meadow: A Shared World With a Legible Edge")
     S.para(
         doc,
         "The shared world is one logical public meadow rather than a room list or host model. It spans roughly "
@@ -636,19 +783,39 @@ def add_final_application(doc):
         "a memory on completion, and can be replayed without deleting the earlier record. This is a deliberate attempt "
         "to make progress feel like a story of exploration rather than a generic checklist.",
     )
+    S.para(
+        doc,
+        "Navigation feedback is duplicated across map and world coordinates. The minimap, full map, player "
+        "arrow, pet marker, waypoint line, and destination ring read from one coordinate model; selecting a "
+        "point of interest changes the same waypoint state used by the HUD. This avoids the common failure in "
+        "prototypes where the map, scene, and objective card disagree about the user's current location.",
+    )
+    S.para(
+        doc,
+        "The authored trail adds a finite objective without converting exploration into a daily obligation. Each "
+        "step is visible, can be marked as the next waypoint, and is recoverable through normal play or demo "
+        "travel. Completion writes a memory and offers replay without deleting the previous record, so progress "
+        "supports continuity while remaining revisitable.",
+    )
+    S.para(
+        doc,
+        "Fig. 3 illustrates the exploration-to-connection sequence. A nearby target is selected before "
+        "interaction, and the resulting panel exposes distance, permission, and the currently available actions.",
+        keep_next=True,
+    )
     S.figure(
         doc,
         {
             "path": str(FIG / "fig3_world_social.jpg"),
             "caption": (
-                "Figure 3. The shared world supports first-person exploration and nearby social awareness. "
+                "Fig. 3. The shared world supports first-person exploration and nearby social awareness. "
                 "Interaction controls are shown only after selection, include distance and permission state, "
                 "and report server outcomes in the scene."
             ),
             "width": 6.05,
         },
     )
-    S.heading2(doc, "6.4 Social interaction and safety")
+    S.heading2(doc, "6.4 Social Interaction and Safety")
     S.para(
         doc,
         "A nearby list and clickable 3D entities reveal another player or pet before action. The interface shows "
@@ -668,7 +835,7 @@ def add_final_application(doc):
         "team reports these limits directly because social trust depends on clarity about what the system can and "
         "cannot guarantee.",
     )
-    S.heading2(doc, "6.5 Accounts, persistence, and recovery")
+    S.heading2(doc, "6.5 Accounts, Persistence, and Recovery")
     S.para(
         doc,
         "Guest play uses local storage and remains the fastest path to the experience. Signing in through an email "
@@ -686,7 +853,7 @@ def add_final_application(doc):
         "label exposes connecting, reconnecting, offline, and auth-required states. The UI never pretends that the "
         "local fallback has the same security or capacity properties as the server.",
     )
-    S.heading2(doc, "6.6 Seasonal content and visual identity")
+    S.heading2(doc, "6.6 Seasonal Content and Visual Identity")
     S.para(
         doc,
         "Four authored destinations extend the world without changing its interaction model: Spring Art Studio, "
@@ -696,18 +863,22 @@ def add_final_application(doc):
         "soft 3D world with restrained interface chrome, a few hero props, and color concentrated in the pet and "
         "environment rather than in buttons.",
     )
+    S.para(
+        doc,
+        "Fig. 4 shows the four seasonal destinations using the same map, pet identity, and interaction grammar.",
+    )
     S.figure(
         doc,
         {
             "path": str(FIG / "fig4_seasonal.jpg"),
             "caption": (
-                "Figure 4. Seasonal destinations broaden exploration while keeping one map, one pet identity, "
+                "Fig. 4. Seasonal destinations broaden exploration while keeping one map, one pet identity, "
                 "and one interaction grammar."
             ),
             "width": 6.05,
         },
     )
-    S.heading2(doc, "6.7 Implementation architecture")
+    S.heading2(doc, "6.7 Implementation Architecture")
     S.para(
         doc,
         "The client uses React 19 and TypeScript with Vite. Three.js renders Home and the shared world, with GLB "
@@ -726,7 +897,7 @@ def add_final_application(doc):
         "player-following shadows keep the scene within a frame budget. The world data contract, collision manifest, "
         "map, POIs, residents, routes, weather, and chat limits are checked before a build is accepted.",
     )
-    S.heading2(doc, "6.8 Technical decisions and challenges")
+    S.heading2(doc, "6.8 Technical Decisions and Challenges")
     S.para(
         doc,
         "The hardest continuity problem was identity transfer. The final world does not use separate pet assets; "
@@ -751,9 +922,9 @@ def add_final_application(doc):
         "build, runtime asset policy, auth and cloud-save smoke tests, movement and session tests, moderation, "
         "accessibility, device emulation, load, performance, and a 30-minute soak harness. The requirement matrix "
         "records 248 verifiable requirements: 185 implemented, 34 partial, and 29 design or future items at the time "
-        "of writing. That matrix is more useful to a reviewer than an unsupported claim of completeness.",
+        "of writing. Table 5 summarizes the resulting evidence and its remaining boundary conditions.",
     )
-    S.heading2(doc, "6.9 Verification and quality evidence")
+    S.heading2(doc, "6.9 Verification and Quality Evidence")
     S.para(
         doc,
         "During final preparation, the production build completed successfully, the world-data checker passed with "
@@ -762,6 +933,37 @@ def add_final_application(doc):
         "external props passed validation. Code lint passed when the ignored local scratch directory was excluded. "
         "The repository also contains smoke tests for the task flows, multiplayer, accounts, save conflicts, "
         "moderation, accessibility, mobile emulation, interest management, rendering, movement, and long-run soak.",
+    )
+    S.para(
+        doc,
+        "The verification strategy is layered. Static contracts check world identifiers, bounds, POIs, routes, "
+        "weather, collision manifests, and chat limits before runtime. Asset validation reads GLB geometry, skin "
+        "accessors, bone counts, animation clips, material counts, texture dimensions, and triangle budgets. "
+        "Production builds then run browser smokes for care, customization, map, multiplayer, accounts, cloud "
+        "saves, moderation, accessibility, and reconnect behavior.",
+    )
+    S.para(
+        doc,
+        "Two categories of evidence remain separate. Reproducible repository tests establish that implemented "
+        "behavior works in the tested environment. Operator evidence establishes whether external email, OAuth, "
+        "TLS, a managed database, real iOS and Android hardware, and long-running deployment remain healthy. "
+        "The report does not convert the first category into a claim about the second; this separation is "
+        "necessary for a credible course prototype and for any later publication or deployment review.",
+    )
+    S.para(
+        doc,
+        "The resulting gate is cumulative. A passing build does not compensate for a failed data contract, and "
+        "a successful local account flow does not establish managed-database recovery. Each row in the final "
+        "evidence matrix therefore records both what was demonstrated and the boundary that remains, which lets "
+        "a reviewer make a narrower and more reliable judgment than a single aggregate readiness claim.",
+    )
+    S.para(
+        doc,
+        "All quantitative claims in this section come from repository commands run against the reported source "
+        "revision. Build output, collision and data manifests, asset checks, and performance samples are stored as "
+        "reproducible artifacts rather than inferred from the interface. If a command cannot be executed in a "
+        "reviewer's environment, the corresponding claim is treated as environment-specific and is not promoted "
+        "to a general performance or reliability result.",
     )
     break_para = doc.add_paragraph()
     break_para.paragraph_format.page_break_before = True
@@ -786,7 +988,7 @@ def add_final_application(doc):
 
 def add_reflection(doc):
     S.heading1(doc, "7 Reflection")
-    S.heading2(doc, "7.1 What the process changed")
+    S.heading2(doc, "7.1 What the Process Changed")
     S.para(
         doc,
         "The most important change was not the addition of 3D or multiplayer. It was the recognition that the "
@@ -813,7 +1015,7 @@ def add_reflection(doc):
         "improved the design. It forced the team to separate the core value - a short, caring break with optional "
         "social discovery - from attractive but unsupported claims about scale, safety, or production readiness.",
     )
-    S.heading2(doc, "7.2 Strengths and limitations")
+    S.heading2(doc, "7.2 Strengths and Limitations")
     S.para(
         doc,
         "The final solution has four main strengths. It implements a complete emotional and functional loop rather "
@@ -833,7 +1035,7 @@ def add_reflection(doc):
         "jurisdiction-specific retention remain operator responsibilities. The scene is visually ambitious for a "
         "course project but still below commercial asset, animation, physics, and accessibility benchmarks.",
     )
-    S.heading2(doc, "7.3 Lessons learned")
+    S.heading2(doc, "7.3 Lessons Learned")
     S.para(
         doc,
         "First, a companion product needs restraint as a feature. The most valuable design decisions often removed "
@@ -902,7 +1104,7 @@ def add_conclusion(doc):
 
 
 def add_links(doc):
-    S.heading1(doc, "10 Team Process and Deliverable Links")
+    S.heading1(doc, "10 Project Documentation and Reproducibility")
     S.para(
         doc,
         "The project followed a weekly human-centered design process. Assignment 1 contains the questionnaire, "
@@ -915,7 +1117,7 @@ def add_links(doc):
         "and review; the earlier reports document specific assignment contributions, while the repository history "
         "records the final implementation milestones.",
     )
-    S.link_para(doc, "Final application and source", "https://github.com/Liuzexuanlzx/virtual-pet", "GitHub repository")
+    S.link_para(doc, "Final application, source, and evidence", "https://github.com/Liuzexuanlzx/virtual-pet", "GitHub repository")
     S.link_para(doc, "README", "https://github.com/Liuzexuanlzx/virtual-pet/blob/main/README.md", "setup, device, context, controls, and verification")
     S.link_para(
         doc,
@@ -923,7 +1125,7 @@ def add_links(doc):
         "https://cuhko365-my.sharepoint.com/:f:/g/personal/124090402_link_cuhk_edu_cn/IgA8CxNeD6h9SpC3t3DIJ7tkAb6aXCCv6GO7pB8cAS7tJos?e=Wath2G",
         "weekly team process folder",
     )
-    S.heading2(doc, "10.1 Suggested reviewer path")
+    S.heading2(doc, "10.1 Reproducibility and Review Procedure")
     S.bullets(
         doc,
         [
@@ -933,39 +1135,84 @@ def add_links(doc):
             "In Settings, enable local development sign-in to inspect versioned cloud saves, conflict handling, account export, deletion, and the moderation entry point for an authorized operator.",
         ],
     )
+    S.para(
+        doc,
+        "The deliverables are intentionally separated by purpose. The GitHub repository contains the runnable "
+        "application, source code, verification scripts, requirement matrix, deployment notes, and reading guide. "
+        "The OneDrive Team Process record contains the questionnaire, consent forms, interview summaries, sketches, "
+        "paper prototype material, Figma evidence, violation workbook, weekly reflection, and presentation work. "
+        "This report cites those artifacts at the level needed to reproduce the design decisions.",
+    )
+    S.para(
+        doc,
+        "The repository history is part of the evidence. Major changes are grouped by design phase and include "
+        "the corresponding tests or acceptance notes, while the requirement matrix distinguishes complete, partial, "
+        "and future work. A reviewer can therefore reproduce the current build, inspect the recorded design process, "
+        "and verify that claims in the report do not rely on undocumented external services.",
+    )
+
+
+def _reference_entry(doc, label, text):
+    p = doc.add_paragraph()
+    S._para_format(
+        p,
+        before=0,
+        after=2,
+        line=10,
+        first_line=-16,
+        justified=False,
+    )
+    p.paragraph_format.left_indent = Pt(16)
+    p.paragraph_format.first_line_indent = Pt(-16)
+    S._set_run_fonts(p.add_run(label + " "), S.SERIF, 8)
+    for part in re.split(r"(\*[^*]+\*)", text):
+        if not part:
+            continue
+        if part.startswith("*") and part.endswith("*"):
+            S._set_run_fonts(p.add_run(part[1:-1]), S.SERIF, 8, italic=True)
+        else:
+            _set_run_fonts_or_links(p, part)
+
+
+def _set_run_fonts_or_links(paragraph, text):
+    pos = 0
+    for match in S.URL_RE.finditer(text):
+        if match.start() > pos:
+            S._set_run_fonts(paragraph.add_run(text[pos:match.start()]), S.SERIF, 8)
+        S._add_hyperlink(paragraph, match.group(0), match.group(0), size_pt=8, font=S.SERIF)
+        pos = match.end()
+    if pos < len(text):
+        S._set_run_fonts(paragraph.add_run(text[pos:]), S.SERIF, 8)
 
 
 def add_references(doc):
     S.heading1(doc, "References", page_break_before=True)
     refs = [
-        ("[1]", "VPet-Simulator. Developer-maintained Steam listing. https://store.steampowered.com/app/1920960/VPet/"),
-        ("[2]", "Desktop Mate. Official Steam listing and multi-character beta announcement. https://store.steampowered.com/app/3301060/Desktop_Mate/ and https://store.steampowered.com/news/app/3301060/view/491589016220601546"),
-        ("[3]", "Finch. New User Guide. https://help.finchcare.com/hc/en-us/articles/42149821015693-New-User-Guide"),
-        ("[4]", "Finch. Going on an Adventure. https://help.finchcare.com/hc/en-us/articles/37779979512845-Going-on-an-Adventure"),
-        ("[5]", "Niantic Spatial. Saying Goodbye to the Peridot Mobile Game. https://playperidot.com/news/peridot-mobile-sunset"),
-        ("[6]", "Peridot Help Center. Getting Started, Foraging for Food and Feeding Your Dot, and Hatch-a-Dot. https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/707-getting-started/; https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/700-foraging-for-food-and-feeding-your-dot/; https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/705-hatch-a-dot/"),
-        ("[7]", "Electronic Arts. Family Matters in The Sims 4 Growing Together Expansion Pack. https://www.ea.com/ea-play/news/the-sims-4-grow-together-guided-tour"),
-        ("[8]", "World Wide Web Consortium. Web Content Accessibility Guidelines (WCAG) 2.2. https://www.w3.org/TR/WCAG22/"),
+        ("[1]", "VPet-Simulator. 2026. Steam store listing. Retrieved December 8, 2026 from https://store.steampowered.com/app/1920960/VPet/"),
+        ("[2]", "Desktop Mate. 2026. Steam store listing and multi-character beta announcement. Retrieved December 8, 2026 from https://store.steampowered.com/app/3301060/Desktop_Mate/ and https://store.steampowered.com/news/app/3301060/view/491589016220601546"),
+        ("[3]", "Finch. 2026. New User Guide. Retrieved December 8, 2026 from https://help.finchcare.com/hc/en-us/articles/42149821015693-New-User-Guide"),
+        ("[4]", "Finch. 2026. Going on an Adventure. Retrieved December 8, 2026 from https://help.finchcare.com/hc/en-us/articles/37779979512845-Going-on-an-Adventure"),
+        ("[5]", "Niantic Spatial. 2026. Saying Goodbye to the Peridot Mobile Game. Retrieved December 8, 2026 from https://playperidot.com/news/peridot-mobile-sunset"),
+        ("[6]", "Peridot Help Center. 2026. Getting Started, Foraging for Food and Feeding Your Dot, and Hatch-a-Dot. Retrieved December 8, 2026 from https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/707-getting-started/ and https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/700-foraging-for-food-and-feeding-your-dot/ and https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/705-hatch-a-dot/"),
+        ("[7]", "Electronic Arts. 2026. Family Matters in The Sims 4 Growing Together Expansion Pack. Retrieved December 8, 2026 from https://www.ea.com/ea-play/news/the-sims-4-grow-together-guided-tour"),
+        ("[8]", "Timothy W. Bickmore and Rosalind W. Picard. 2005. Establishing and maintaining long-term human-computer relationships. *ACM Transactions on Computer-Human Interaction* 12, 2 (June 2005), 293-327. https://doi.org/10.1145/1067860.1067867"),
+        ("[9]", "Saskia Bakker, Elise van den Hoven, and Berry Eggen. 2015. Peripheral interaction: characteristics and considerations. *Personal and Ubiquitous Computing* 19, 1 (2015), 239-254. https://doi.org/10.1007/s00779-014-0775-2"),
+        ("[10]", "Sebastian Deterding, Dan Dixon, Rilla Khaled, and Lennart Nacke. 2011. From game design elements to gamefulness: Defining gamification. In *Proceedings of the 15th International Academic MindTrek Conference: Envisioning Future Media Environments*. ACM, New York, NY, USA, 9-15. https://doi.org/10.1145/2181037.2181040"),
+        ("[11]", "World Wide Web Consortium. 2023. Web Content Accessibility Guidelines (WCAG) 2.2. Retrieved December 8, 2026 from https://www.w3.org/TR/WCAG22/"),
+        ("[12]", "Jakob Nielsen. 1994. Heuristic Evaluation. In Usability Inspection Methods, Jakob Nielsen and Robert L. Mack (Eds.). John Wiley & Sons, New York, NY, USA, 25-62."),
     ]
     for label, text in refs:
-        S.para(doc, f"{label} {text}", first_indent=False, justified=False)
+        _reference_entry(doc, label, text)
 
 
 def build_docx(path: Path):
     doc, sec = S.new_document()
-    S.page_number_footer(sec)
-    S.title(doc, TITLE)
-    S.subtitle(doc, SUBTITLE)
-    S.heading1(doc, "Team Information")
-    S.table(
-        doc,
-        {
-            "caption": "Team members in alphabetical order.",
-            "cols": ["Order", "Student name", "Student ID"],
-            "widths": [0.85, 2.45, 1.65],
-            "rows": [list(row) for row in TEAM_ROWS],
-        },
-    )
+    doc.core_properties.title = TITLE
+    doc.core_properties.author = "CSC 4130 Team 1"
+    doc.core_properties.subject = "Final report for CSC 4130 Introduction to Human-Computer Interaction"
+    doc.core_properties.comments = ""
+    add_page_furniture(sec)
+    add_title_block(doc)
     add_abstract(doc)
     add_intro(doc)
     add_needfinding(doc)
