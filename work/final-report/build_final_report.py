@@ -514,8 +514,8 @@ def add_evolution(doc):
         {
             "path": str(FIG / "fig1_design_evolution.jpg"),
             "caption": (
-                "Fig. 1. Design evolution across the course: paper sketches, interactive Figma mid-fidelity, "
-                "stateful high-fidelity prototype, and the final shared application."
+                "Fig. 1. Design evolution: (a) paper sketches and alternatives; (b) interactive Figma "
+                "mid-fidelity; (c) stateful high-fidelity prototype; and (d) the final shared application."
             ),
             "width": 5.10,
         },
@@ -740,8 +740,9 @@ def add_final_application(doc):
         {
             "path": str(FIG / "fig2_home_entry.jpg"),
             "caption": (
-                "Fig. 2. Home presents care at a glance, while the world-entry screen shows that appearance, "
-                "Fullness, Energy, and Field Notes are carried into the shared meadow."
+                "Fig. 2. State continuity across the entry boundary: (a) Home exposes care at a glance; "
+                "(b) the world-entry screen previews the appearance, Fullness, Energy, and Field Notes carried "
+                "into Sunny Meadow."
             ),
             "width": 6.05,
         },
@@ -809,9 +810,8 @@ def add_final_application(doc):
         {
             "path": str(FIG / "fig3_world_social.jpg"),
             "caption": (
-                "Fig. 3. The shared world supports first-person exploration and nearby social awareness. "
-                "Interaction controls are shown only after selection, include distance and permission state, "
-                "and report server outcomes in the scene."
+                "Fig. 3. Shared-world interaction: (a) first-person exploration and field-note discovery; "
+                "(b) a selected nearby pet with distance, permission state, available actions, and server response."
             ),
             "width": 6.05,
         },
@@ -873,8 +873,8 @@ def add_final_application(doc):
         {
             "path": str(FIG / "fig4_seasonal.jpg"),
             "caption": (
-                "Fig. 4. Seasonal destinations broaden exploration while keeping one map, one pet identity, "
-                "and one interaction grammar."
+                "Fig. 4. Seasonal destinations: (a) Spring Art Studio; (b) Autumn Maple Island; "
+                "(c) Winter Hot Spring; and (d) Sakura Waterside Room."
             ),
             "width": 6.05,
         },
