@@ -131,7 +131,7 @@ export default function Customize() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="meadow-workspace space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div>
           <p className="kicker mb-3">{tr("A companion, your way")}</p>
@@ -152,12 +152,12 @@ export default function Customize() {
 
       <div className="grid gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">
         {/* ——— live preview ——— */}
-        <aside className="card-soft self-start p-6 text-center lg:sticky lg:top-24">
+        <aside className="card-soft meadow-paper self-start p-6 text-center lg:sticky lg:top-24">
           <p className="kicker">{tr("Your little companion")}</p>
-          <div className={`neu-inset relative mt-4 h-[280px] overflow-hidden rounded-[22px] bg-[radial-gradient(100%_90%_at_50%_20%,#ffffff_0%,#edf2fb_75%,#e4eaf6_100%)] ${draft.accessory !== 'None' ? 'cursor-grab active:cursor-grabbing' : ''}`}>
+          <div className={`meadow-fitting-stage relative mt-4 h-[280px] overflow-hidden rounded-[18px] ${draft.accessory !== 'None' ? 'cursor-grab active:cursor-grabbing' : ''}`}>
             <PetCanvas custom={draft} mode={draft.accessory !== 'None' ? 'accessory' : 'spin'} cameraZoom={previewZoom} onCameraZoomChange={setPreviewZoom}
               onAccessoryMove={pos => set('accessoryPos', pos)} className="absolute inset-0" />
-            <div className="neu-card absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full p-1">
+            <div className="meadow-paper absolute right-2 top-2 z-10 flex items-center gap-1 rounded-full border p-1 shadow-sm">
               <button type="button" aria-label="Zoom out" title="Zoom out" className="grid h-7 w-7 place-items-center rounded-full text-foreground/75 hover:bg-white/80 hover:text-[#5E8BFF]"
                 onClick={() => setPreviewZoom(z => Math.max(0.65, z / 1.15))}><ZoomOut size={14} /></button>
               <span className="min-w-[38px] text-[10px] font-semibold tabular-nums text-foreground/80">{Math.round(previewZoom * 100)}%</span>
@@ -167,7 +167,7 @@ export default function Customize() {
                 onClick={() => setPreviewZoom(1)}><RotateCcw size={12} /></button>
             </div>
             {draft.accessory !== 'None' && (
-              <span className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#26314D]/80 px-3 py-1 text-[10px] font-medium tracking-wide text-white">
+              <span className="pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 rounded-full border border-[#d8cbb7] bg-[#fbf7ed]/95 px-3 py-1 text-[10px] font-medium text-[#46382d] shadow-sm">
                 Drag to place the {draft.accessory.toLowerCase()}
               </span>
             )}
@@ -217,7 +217,7 @@ export default function Customize() {
         </aside>
 
         {/* ——— editor ——— */}
-        <section className="card-soft p-6 md:p-8" aria-label="Customize your companion">
+        <section className="card-soft meadow-paper p-6 md:p-8" aria-label="Customize your companion">
           {/* species + name */}
           <div>
             <h3 className="text-[14px] font-semibold">{tr("Choose your companion")}</h3>

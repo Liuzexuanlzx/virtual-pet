@@ -197,8 +197,8 @@ export default function WorldMap({
 
   return (
     <div ref={dialogRef} className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17352f]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
-      <section className="flex h-full max-h-[860px] w-full max-w-[1180px] flex-col overflow-hidden rounded-[30px] border border-white/45 bg-[#f7f2e8] shadow-[0_30px_100px_-20px_rgba(10,40,33,.6)]">
-        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#d8d1c2] bg-[#fbf8f1]/95 px-5 py-4 md:px-7">
+      <section className="meadow-paper flex h-full max-h-[860px] w-full max-w-[1180px] flex-col overflow-hidden rounded-[30px] border shadow-[0_30px_100px_-20px_rgba(10,40,33,.6)]">
+        <header className="meadow-paper flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 md:px-7">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#69766d]">One shared world</p>
             <h2 className="font-display text-[27px] italic leading-tight text-[#203b35]">The Sunny Meadow map</h2>

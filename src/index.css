@@ -1,6 +1,71 @@
 @import "tailwindcss";
 @config "../tailwind.config.js";
 
+.meadow-paper,
+.meadow-workspace {
+  --meadow-paper: #fbf7ed;
+  --meadow-paper-deep: #f1e8d8;
+  --meadow-border: #d8cbb7;
+  --meadow-ink: #46382d;
+  --meadow-green: #365647;
+  --meadow-green-deep: #294537;
+  color: var(--meadow-ink);
+}
+
+.meadow-paper {
+  border-color: var(--meadow-border);
+  background: var(--meadow-paper);
+}
+
+.meadow-workspace .card-soft {
+  border-color: var(--meadow-border);
+  background: var(--meadow-paper);
+  box-shadow: 0 12px 28px -22px #59432c75;
+}
+
+.meadow-workspace .btn-ink {
+  background: var(--meadow-green);
+  box-shadow: 0 5px 12px -7px var(--meadow-green-deep);
+}
+
+.meadow-workspace .btn-ink:not(:disabled):hover {
+  background: var(--meadow-green-deep);
+}
+
+.meadow-workspace .btn-ghost,
+.meadow-workspace .meadow-field {
+  color: var(--meadow-ink);
+  border: 1px solid var(--meadow-border);
+  background: #fffdf6;
+  box-shadow: none;
+}
+
+.meadow-workspace .btn-ghost:not(:disabled):hover {
+  background: var(--meadow-paper-deep);
+}
+
+.meadow-workspace :is(a, button, select, input):focus-visible {
+  outline: 2px solid var(--meadow-green);
+  outline-offset: 3px;
+}
+
+.meadow-fitting-stage {
+  background:
+    radial-gradient(ellipse at 34% 16%, #fff9e8 0%, transparent 60%),
+    linear-gradient(180deg, #f3e5cf 0 74%, #dac19f 74%, #ecd9ba 100%);
+  border: 1px solid #d8cbb7;
+}
+
+.meadow-sketch-paper {
+  border-color: #d8cbb7;
+  background: repeating-linear-gradient(0deg, #9274500c 0 1px, transparent 1px 24px), #fffaf0;
+}
+
+.meadow-workspace .meadow-scene-card[aria-pressed='true'] {
+  border-color: var(--meadow-green);
+  box-shadow: inset 0 0 0 1px var(--meadow-green);
+}
+
 @layer base {
   :root {
     --background: 222 44% 95%;

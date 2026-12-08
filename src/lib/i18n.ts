@@ -311,6 +311,8 @@ const messages: Record<string, string> = {
   "Draw an animal": "\u753b\u4e00\u53ea\u52a8\u7269",
   "Detect skeleton": "\u8bc6\u522b\u9aa8\u67b6",
   "Check the skeleton": "\u786e\u8ba4\u9aa8\u67b6",
+  "Release into {scene}": "\u653e\u8fdb{scene}",
+  "Head": "\u5934\u90e8",
   "Head direction": "\u5934\u90e8\u671d\u5411",
   "Head on the left": "\u5934\u5728\u5de6\u8fb9",
   "Head on the right": "\u5934\u5728\u53f3\u8fb9",

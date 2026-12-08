@@ -65,6 +65,7 @@ export default function DoodlePark() {
   const [strokes, setStrokes] = useState<Stroke[]>([])
   const [color, setColor] = useState(palette[0])
   const [rig, setRig] = useState<Rig | null>(null)
+  const [activeJoint, setActiveJoint] = useState<Joint | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [animals, setAnimals] = useState(loadAnimals)
   const [scene, setScene] = useState<DoodleScene>(readScene)
@@ -113,7 +114,7 @@ export default function DoodlePark() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT)
     trace(ctx, strokes)
     if (stage !== 'review' || !rig) return
-    ctx.strokeStyle = '#176c71'
+    ctx.strokeStyle = '#365647'
     ctx.lineWidth = 3
     ctx.setLineDash([5, 4])
     const line = (points: Point[]) => {
@@ -124,20 +125,24 @@ export default function DoodlePark() {
     line(rig.spine)
     rig.legs.forEach(({ root, tip }) => line([root, tip]))
     ctx.setLineDash([])
-    for (const { point } of joints(rig)) {
+    for (const { key, point } of joints(rig)) {
+      const selected = activeJoint && ('spine' in key
+        ? 'spine' in activeJoint && key.spine === activeJoint.spine
+        : 'bone' in activeJoint && key.bone === activeJoint.bone && key.end === activeJoint.end)
       ctx.beginPath()
       ctx.arc(point.x, point.y, 6, 0, Math.PI * 2)
-      ctx.fillStyle = '#f8fffd'
+      ctx.fillStyle = selected ? '#e79c81' : '#fffaf0'
       ctx.fill()
       ctx.stroke()
     }
     const [start, , end] = rig.spine
     const headIsStart = (start.x <= end.x) === (headSideOf(strokes, rig) === 'left')
     const head = headIsStart ? start : end
-    ctx.fillStyle = '#176c71'
+    ctx.fillStyle = '#365647'
     ctx.font = 'bold 16px sans-serif'
-    ctx.fillText('Head', Math.max(6, Math.min(WIDTH - 46, head.x - 12)), head.y >= 25 ? head.y - 12 : head.y + 26)
-  }, [stage, strokes, rig])
+    const headLabel = tr('Head')
+    ctx.fillText(headLabel, Math.max(6, Math.min(WIDTH - ctx.measureText(headLabel).width - 6, head.x - 12)), head.y >= 25 ? head.y - 12 : head.y + 26)
+  }, [stage, strokes, rig, activeJoint, tr])
 
   const coordinate = (event: PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -163,6 +168,7 @@ export default function DoodlePark() {
       const joint = joints(rig).sort((a, b) => distance(a.point, point) - distance(b.point, point))[0]
       if (distance(joint.point, point) > limit) return
       drag.current = { pointer: event.pointerId, joint: joint.key }
+      setActiveJoint(joint.key)
     } else {
       if (strokes.length >= STROKE_LIMIT) return
       drag.current = { pointer: event.pointerId, stroke: [point] }
@@ -181,7 +187,9 @@ export default function DoodlePark() {
     setStrokes(value => [...value.slice(0, -1), { points, color }])
   }
   const stop = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (drag.current?.pointer === event.pointerId) drag.current = null
+    if (drag.current?.pointer !== event.pointerId) return
+    drag.current = null
+    setActiveJoint(null)
   }
   const newDrawing = () => {
     setName('')
@@ -250,7 +258,7 @@ export default function DoodlePark() {
   const eater = meal && animals.find(animal => animal.id === meal.eater)
   const eaten = meal?.prey ? animals.find(animal => animal.id === meal.prey) : undefined
   const title = (animal: Animal) => animal.name ?? tr(speciesLabel[animalSpecies(animal)])
-  return <div className="mx-auto max-w-6xl space-y-5">
+  return <div className="meadow-workspace mx-auto max-w-6xl space-y-5">
     <Link className="text-sm text-muted-foreground underline underline-offset-4" to="/">{ tr("Back to my room")}</Link>
     <h1 className="font-display text-4xl md:text-5xl">{tr("Doodle Park")}</h1>
     <p className="text-sm text-muted-foreground">{tr("Your animals are saved in this browser.")}</p>
@@ -262,7 +270,7 @@ export default function DoodlePark() {
           return <li key={scene.id}>
             <button type="button" aria-pressed={scene.id === selectedSceneId} aria-controls="doodle-scene-view"
               onClick={() => selectScene(scene)} aria-labelledby={`${scene.id}-title`}
-              className="card-soft group flex h-full w-full items-center gap-3 p-4 text-left aria-pressed:ring-2 aria-pressed:ring-foreground/50 focus-visible:outline-2 focus-visible:outline-offset-2">
+              className="card-soft meadow-scene-card group flex h-full w-full items-center gap-3 p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2">
               <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${style}`}>
                 <Icon aria-hidden="true" size={22} />
               </span>
@@ -283,15 +291,15 @@ export default function DoodlePark() {
         {stage === 'habitat' && <button className="btn-ink ml-auto" onClick={newDrawing}>{tr('Draw an animal')}</button>}
       </div>
     </div>
-    {stage !== 'habitat' && <section ref={editor} className="card-soft scroll-mt-20 space-y-4 p-4 sm:p-6">
+    {stage !== 'habitat' && <section ref={editor} className="card-soft meadow-paper scroll-mt-20 space-y-4 p-4 sm:p-6">
       <p className="text-sm text-muted-foreground">{tr('Selected scene')} · {tr(scene.title)}</p>
       <h2 className="font-display text-2xl">{stage === 'draw' ? tr("Draw an animal") : tr("Check the skeleton")}</h2>
       <p className="text-sm text-muted-foreground">{stage === 'draw'
-        ? 'Draw a side view. Leave space between the legs, or draw a fish with a clear head and tail.'
-        : 'Drag the joints to match your drawing. Add or remove legs if needed.'}</p>
+        ? tr('Draw a side view. Leave space between the legs, or draw a fish with a clear head and tail.')
+        : tr('Drag the joints to match your drawing. Add or remove legs if needed.')}</p>
       <canvas ref={drawing} width={WIDTH} height={HEIGHT} aria-label={ tr("Animal drawing canvas")}
         onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
-        className={`block h-auto w-full touch-none rounded-2xl border bg-[#fffdf7] ${stage === 'draw' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`} />
+        className={`meadow-sketch-paper block h-auto w-full touch-none rounded-[18px] border ${stage === 'draw' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`} />
       {stage === 'draw' ? <>
         <div className="flex flex-wrap items-center gap-2">
           {palette.map((ink, index) => <button key={ink} type="button" aria-pressed={color === ink} aria-label={['Black', 'Brown', 'Blue', 'Green'][index]}
@@ -315,15 +323,15 @@ export default function DoodlePark() {
       </> : rig && <>
         <div className="flex flex-wrap items-center gap-2">
           <label className="grid gap-1 text-sm">{tr('Animal name')}
-            <input className="rounded border bg-background p-2" value={name} maxLength={NAME_LIMIT} required onChange={event => setName(event.target.value)} />
+            <input className="meadow-field rounded-lg p-2" value={name} maxLength={NAME_LIMIT} required onChange={event => setName(event.target.value)} />
           </label>
           <label className="grid gap-1 text-sm">{tr('Animal species')}
-            <select className="rounded border bg-background p-2" value={kind} onChange={event => selectSpecies(event.target.value as Species)}>
+            <select className="meadow-field rounded-lg p-2" value={kind} onChange={event => selectSpecies(event.target.value as Species)}>
               {species.map(item => <option key={item} value={item}>{tr(speciesLabel[item])}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-2 text-sm">{ tr("Head direction")}
-            <select className="rounded border p-2" value={headSideOf(strokes, rig)} onChange={event => setRig({ ...rig, headSide: event.target.value as HeadSide })}>
+            <select className="meadow-field rounded-lg p-2" value={headSideOf(strokes, rig)} onChange={event => setRig({ ...rig, headSide: event.target.value as HeadSide })}>
               <option value="left">{'Head on the left'}</option><option value="right">{'Head on the right'}</option>
             </select>
           </label>
@@ -347,7 +355,9 @@ export default function DoodlePark() {
         </details>
         <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={() => { setStage(editingId ? 'habitat' : 'draw'); setEditingId(null) }}>{editingId ? tr("Cancel") : 'Edit drawing'}</button>
-          <button className="btn-ink" disabled={!ready || !name.trim() || (!editingId && animals.length >= ANIMAL_LIMIT)} onClick={release}>{editingId ? tr("Save changes") : tr('Release into scene')}</button>
+          <button className="btn-ink" disabled={!ready || !name.trim() || (!editingId && animals.length >= ANIMAL_LIMIT)} onClick={release}>
+            {editingId ? tr("Save changes") : tr('Release into {scene}').replace('{scene}', tr(scene.title))}
+          </button>
         </div>
         {!ready && <p className="text-sm text-muted-foreground">{'Add or separate the joints before confirming.'}</p>}
         {!editingId && animals.length >= ANIMAL_LIMIT && <p role="status" className="text-sm">This park has reached its {ANIMAL_LIMIT}-animal limit.</p>}
