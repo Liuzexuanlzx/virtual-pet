@@ -49,13 +49,13 @@ INK = RGBColor(0x00, 0x00, 0x00)
 
 # twips, straight from the template's sectPr
 PAGE_W, PAGE_H = 12240, 15840
-TEXT_WIDTH_IN = (12240 - 1440 - 1990) / 1440.0   # 6.12"
+TEXT_WIDTH_IN = (12240 - 1440 - 2040) / 1440.0   # 6.083"
 # Measured from the ACM-published rendered sample
 # (uist.acm.org/2025/.../word-one-column-submission-sample.pdf):
 # text box 6.12" x 9.25", i.e. L 1.00", R 1.38", T 1.27", B 0.49".
 # The template's sectPr lists a 1.97" bottom margin, but that reserves space for
 # the first-page copyright block and does not match the rendered output.
-MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM, MARGIN_LEFT = 1830, 1990, 706, 1440
+MARGIN_TOP, MARGIN_RIGHT, MARGIN_BOTTOM, MARGIN_LEFT = 1760, 2040, 2840, 1440
 
 
 def _set_run_fonts(run, font, size_pt, bold=False, italic=False):
@@ -205,7 +205,7 @@ def _para_with_links(doc, text, *, first_indent=True, keep_next=False,
     link out of the PDF yields a usable URL.
     """
     p = doc.add_paragraph()
-    _para_format(p, before=0, after=0, line=13.0,
+    _para_format(p, before=0, after=0, line=13.5,
                  first_line=12 if first_indent else 0,
                  keep_next=keep_next, justified=justified)
 
@@ -234,7 +234,7 @@ def link_para(doc, label, url, display=None):
     hyperlink target stays the full address.
     """
     p = doc.add_paragraph()
-    _para_format(p, before=0, after=0, line=13.0, first_line=0, justified=False)
+    _para_format(p, before=0, after=0, line=13.5, first_line=0, justified=False)
     _set_run_fonts(p.add_run(f"{label}: "), SERIF, 9)
     _add_hyperlink(p, url, display or url, size_pt=9)
     return p
@@ -243,7 +243,7 @@ def link_para(doc, label, url, display=None):
 def bullets(doc, items):
     for i, item in enumerate(items):
         p = doc.add_paragraph()
-        _para_format(p, before=0, after=0, line=13.0, first_line=0)
+        _para_format(p, before=0, after=0, line=13.5, first_line=0)
         p.paragraph_format.left_indent = Pt(18)
         p.paragraph_format.first_line_indent = Pt(-9)
         _set_run_fonts(p.add_run("\u2022\t"), SERIF, 9)
@@ -266,10 +266,10 @@ def caption(doc, text, *, kind="figure"):
                      keep_next=True)
     m = re.match(r"^((?:Fig\.|Table)\s+\d+\.)\s*(.*)$", text)
     if m:
-        _set_run_fonts(p.add_run(m.group(1) + " "), SERIF, 8.5, bold=True)
-        _set_run_fonts(p.add_run(m.group(2)), SERIF, 8.5)
+        _set_run_fonts(p.add_run(m.group(1) + " "), SERIF, 8, bold=True)
+        _set_run_fonts(p.add_run(m.group(2)), SERIF, 8)
     else:
-        _set_run_fonts(p.add_run(text), SERIF, 8.5)
+        _set_run_fonts(p.add_run(text), SERIF, 8)
     return p
 
 
@@ -396,7 +396,7 @@ def table(doc, spec):
         for i, val in enumerate(row):
             cells[i].text = ""
             p = cells[i].paragraphs[0]
-            _para_format(p, before=0.5, after=0.5, line=9.5, justified=False)
+            _para_format(p, before=0.5, after=0.5, line=11, justified=False)
             _set_run_fonts(p.add_run(val), SERIF, 8)
 
     for row in t.rows:

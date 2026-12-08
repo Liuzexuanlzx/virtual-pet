@@ -42,29 +42,29 @@ TEAM_ROWS = [
 
 def _add_page_field(paragraph):
     run = paragraph.add_run()
-    S._set_run_fonts(run, S.SERIF, 8.5)
+    S._set_run_fonts(run, S.SERIF, 9)
     begin = OxmlElement("w:fldChar")
     begin.set(qn("w:fldCharType"), "begin")
     run._r.append(begin)
 
     instr_run = paragraph.add_run()
-    S._set_run_fonts(instr_run, S.SERIF, 8.5)
+    S._set_run_fonts(instr_run, S.SERIF, 9)
     instr = OxmlElement("w:instrText")
     instr.set(qn("xml:space"), "preserve")
     instr.text = r" PAGE \* MERGEFORMAT "
     instr_run._r.append(instr)
 
     sep_run = paragraph.add_run()
-    S._set_run_fonts(sep_run, S.SERIF, 8.5)
+    S._set_run_fonts(sep_run, S.SERIF, 9)
     sep = OxmlElement("w:fldChar")
     sep.set(qn("w:fldCharType"), "separate")
     sep_run._r.append(sep)
 
     value_run = paragraph.add_run("1")
-    S._set_run_fonts(value_run, S.SERIF, 8.5)
+    S._set_run_fonts(value_run, S.SERIF, 9)
 
     end_run = paragraph.add_run()
-    S._set_run_fonts(end_run, S.SERIF, 8.5)
+    S._set_run_fonts(end_run, S.SERIF, 9)
     end = OxmlElement("w:fldChar")
     end.set(qn("w:fldCharType"), "end")
     end_run._r.append(end)
@@ -84,16 +84,16 @@ def _remove_table_borders(table):
 
 
 def _furniture_table(container, left_text, include_page=False):
-    table = container.add_table(rows=1, cols=2, width=Inches(6.12))
+    table = container.add_table(rows=1, cols=2, width=Inches(6.08))
     table.autofit = False
     _remove_table_borders(table)
-    table.columns[0].width = Inches(5.15)
+    table.columns[0].width = Inches(5.11)
     table.columns[1].width = Inches(0.97)
-    for cell, width in zip(table.rows[0].cells, (Inches(5.15), Inches(0.97))):
+    for cell, width in zip(table.rows[0].cells, (Inches(5.11), Inches(0.97))):
         cell.width = width
     left = table.cell(0, 0).paragraphs[0]
     S._para_format(left, before=0, after=0, line=9, justified=False)
-    S._set_run_fonts(left.add_run(left_text), S.SERIF, 8.5)
+    S._set_run_fonts(left.add_run(left_text), S.SERIF, 8)
     if include_page:
         right = table.cell(0, 1).paragraphs[0]
         S._para_format(right, before=0, after=0, line=9, justified=False)
@@ -123,7 +123,7 @@ def add_page_furniture(sec):
     _minimize_paragraph(sec.footer.paragraphs[0])
     footer = sec.footer.add_paragraph()
     S._para_format(footer, before=0, after=0, line=9, justified=False)
-    S._set_run_fonts(footer.add_run("Manuscript submitted to ACM"), S.SERIF, 8.5)
+    S._set_run_fonts(footer.add_run("Manuscript submitted to ACM"), S.SERIF, 7)
 
 
 def add_title_block(doc):
@@ -159,6 +159,7 @@ def add_abstract(doc):
         "production operations.",
         first_indent=False,
     )
+    abstract.paragraph_format.line_spacing = Pt(12.5)
     for run in abstract.runs:
         run.font.size = Pt(8)
 
@@ -965,8 +966,6 @@ def add_final_application(doc):
         "reviewer's environment, the corresponding claim is treated as environment-specific and is not promoted "
         "to a general performance or reliability result.",
     )
-    break_para = doc.add_paragraph()
-    break_para.paragraph_format.page_break_before = True
     S.table(
         doc,
         {
@@ -1186,14 +1185,14 @@ def _set_run_fonts_or_links(paragraph, text):
 
 
 def add_references(doc):
-    S.heading1(doc, "References", page_break_before=True)
+    S.heading1(doc, "References")
     refs = [
         ("[1]", "VPet-Simulator. 2026. Steam store listing. Retrieved December 8, 2026 from https://store.steampowered.com/app/1920960/VPet/"),
-        ("[2]", "Desktop Mate. 2026. Steam store listing and multi-character beta announcement. Retrieved December 8, 2026 from https://store.steampowered.com/app/3301060/Desktop_Mate/ and https://store.steampowered.com/news/app/3301060/view/491589016220601546"),
+        ("[2]", "Desktop Mate. 2026. Steam store listing. Retrieved December 8, 2026 from https://store.steampowered.com/app/3301060/Desktop_Mate/"),
         ("[3]", "Finch. 2026. New User Guide. Retrieved December 8, 2026 from https://help.finchcare.com/hc/en-us/articles/42149821015693-New-User-Guide"),
         ("[4]", "Finch. 2026. Going on an Adventure. Retrieved December 8, 2026 from https://help.finchcare.com/hc/en-us/articles/37779979512845-Going-on-an-Adventure"),
         ("[5]", "Niantic Spatial. 2026. Saying Goodbye to the Peridot Mobile Game. Retrieved December 8, 2026 from https://playperidot.com/news/peridot-mobile-sunset"),
-        ("[6]", "Peridot Help Center. 2026. Getting Started, Foraging for Food and Feeding Your Dot, and Hatch-a-Dot. Retrieved December 8, 2026 from https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/707-getting-started/ and https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/700-foraging-for-food-and-feeding-your-dot/ and https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/705-hatch-a-dot/"),
+        ("[6]", "Peridot Help Center. 2026. Getting Started and Foraging. Retrieved December 8, 2026 from https://nianticspatial.helpshift.com/hc/en/4-peridot/faq/707-getting-started/"),
         ("[7]", "Electronic Arts. 2026. Family Matters in The Sims 4 Growing Together Expansion Pack. Retrieved December 8, 2026 from https://www.ea.com/ea-play/news/the-sims-4-grow-together-guided-tour"),
         ("[8]", "Timothy W. Bickmore and Rosalind W. Picard. 2005. Establishing and maintaining long-term human-computer relationships. *ACM Transactions on Computer-Human Interaction* 12, 2 (June 2005), 293-327. https://doi.org/10.1145/1067860.1067867"),
         ("[9]", "Saskia Bakker, Elise van den Hoven, and Berry Eggen. 2015. Peripheral interaction: characteristics and considerations. *Personal and Ubiquitous Computing* 19, 1 (2015), 239-254. https://doi.org/10.1007/s00779-014-0775-2"),
