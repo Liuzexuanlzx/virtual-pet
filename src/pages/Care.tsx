@@ -203,9 +203,7 @@ export default function Care() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
-          <p className="kicker mb-2">{tr("The everyday, a little softer")}</p>
-          <h1 className="font-display text-[24px] leading-tight md:text-[28px]">{tr("A little pause.")} {tr("A little")} {state.custom.name}.</h1>
-          <p className="mt-1 text-[12px] text-muted-foreground">{tr("A small moment of care can make the day feel different.")}</p>
+          <h1 className="font-display text-3xl leading-tight md:text-4xl">{tr('My room')}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="ui-accent-pill hidden items-center gap-2 rounded-full px-3.5 py-2 text-[11px] font-semibold sm:inline-flex">
@@ -219,8 +217,7 @@ export default function Care() {
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to="/doodle-park" className="btn-ghost"><Pencil size={14} /> {tr("Doodle Park")} <ArrowUpRight size={13} /></Link>
-        <Link to="/park-date" className="btn-ghost">{tr("Park activities")} <ArrowUpRight size={13} /></Link>
+        <Link to="/park-date" className="btn-ghost"><Heart aria-hidden="true" size={16} /> {tr("Park activities")}</Link>
       </div>
       {/* ——— First-screen Hero: 3D Cottage + Compact Care Panel immediately visible ——— */}
       <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
@@ -254,7 +251,7 @@ export default function Care() {
                 ))}
                 {/* room chrome */}
                 <div className="pointer-events-none absolute left-0 right-0 top-0 z-30 flex items-start justify-between gap-3 p-4 md:p-5">
-                  <div className="rounded-2xl border border-white/80 bg-white/85 px-3.5 py-2 shadow-sm">
+                  <div className="ui-hud-panel px-3.5 py-2">
                     <div className="flex items-center gap-2">
                       <h1 className="font-display text-[17px] leading-none text-foreground">{state.custom.name}’s little room</h1>
                       <span className="ui-accent-pill hidden rounded-full px-2 py-0.5 text-[9.5px] font-semibold sm:inline-flex">

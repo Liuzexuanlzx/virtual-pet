@@ -24,6 +24,7 @@ export const PET_MOTION_PROFILES: Record<Species, PetMotionProfile> = {
   Boo: { style: 'hover', speedMultiplier: 0.94, gaitRate: 3.1, bobHeight: 0.052, swayAmount: 0.016, leanAmount: 0.035, floatHeight: 0.09, turnRate: 7, tailRate: 2.1 },
   Wisp: { style: 'hover', speedMultiplier: 1.0, gaitRate: 2.7, bobHeight: 0.038, swayAmount: 0.022, leanAmount: 0.04, floatHeight: 0.12, turnRate: 6.5, tailRate: 2.7 },
   Axolotl: { style: 'wriggle', speedMultiplier: 0.98, gaitRate: 6.2, bobHeight: 0.022, swayAmount: 0.072, leanAmount: 0.06, floatHeight: 0, turnRate: 9, tailRate: 6.8 },
+  Fish: { style: 'wriggle', speedMultiplier: 0.86, gaitRate: 6.8, bobHeight: 0.015, swayAmount: 0.06, leanAmount: 0.035, floatHeight: 0, turnRate: 8, tailRate: 7.4 },
   Bitsy: { style: 'scurry', speedMultiplier: 1.24, gaitRate: 12.2, bobHeight: 0.026, swayAmount: 0.018, leanAmount: 0.038, floatHeight: 0, turnRate: 16, tailRate: 9.2 },
   MochiOrange: { style: 'prowl', speedMultiplier: 1.04, gaitRate: 7.4, bobHeight: 0.044, swayAmount: 0.042, leanAmount: 0.045, floatHeight: 0, turnRate: 13.5, tailRate: 6.2 },
   MochiCalico: { style: 'prowl', speedMultiplier: 1.02, gaitRate: 7.2, bobHeight: 0.046, swayAmount: 0.044, leanAmount: 0.045, floatHeight: 0, turnRate: 13.5, tailRate: 6.4 },

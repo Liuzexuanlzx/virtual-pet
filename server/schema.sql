@@ -50,6 +50,16 @@ CREATE TABLE IF NOT EXISTS user_saves (
   updated_at timestamptz NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS shared_doodles (
+  user_id uuid NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
+  doodle_id text NOT NULL,
+  drawing jsonb NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, doodle_id)
+);
+
+CREATE INDEX IF NOT EXISTS shared_doodles_zone_idx ON shared_doodles ((drawing->>'worldZoneId'), updated_at DESC);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id bigserial PRIMARY KEY,
   user_id uuid REFERENCES app_users(id) ON DELETE CASCADE,

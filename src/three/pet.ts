@@ -426,7 +426,58 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec, options: PetRigOptions): 
   return rig
 }
 
+function buildFishRig(custom: PetCustom): Rig {
+  const root = new THREE.Group()
+  root.scale.setScalar(custom.size ?? 1)
+  const body = new THREE.Group()
+  const tail = new THREE.Group()
+  tail.position.set(0, 0.3, -0.41)
+  body.add(tail)
+  root.add(body)
+  const scales = partMat(resolvePart(custom, 'body'), 0.62)
+  const fins = partMat(resolvePart(custom, 'tail'), 0.64)
+  const belly = mat(lighten(custom.color, 24), 0.66)
+  const sphere = new THREE.SphereGeometry(1, 24, 18)
+  const add = (parent: THREE.Object3D, material: THREE.Material, x: number, y: number, z: number, rx: number, ry: number, rz: number) =>
+    addMesh(sphere, material, parent, [x, y, z], [rx, ry, rz])
+
+  add(body, scales, 0, 0.31, 0, 0.25, 0.27, 0.49)
+  add(body, belly, 0, 0.185, 0.12, 0.2, 0.146, 0.34)
+  add(body, fins, 0, 0.55, -0.12, 0.045, 0.12, 0.2).rotation.x = -0.35
+  add(tail, fins, 0, 0.095, -0.185, 0.055, 0.13, 0.23).rotation.x = 0.46
+  add(tail, fins, 0, -0.09, -0.185, 0.055, 0.12, 0.2).rotation.x = -0.44
+  const eyeMaterial = mat('#342a37')
+  const glint = mat('#fff9ee')
+  const eyes = [-1, 1].map(side => {
+    add(body, fins, side * 0.22, 0.26, 0.015, 0.045, 0.09, 0.16).rotation.y = -side * 0.32
+    const eye = new THREE.Group()
+    eye.position.set(side * 0.168, 0.375, 0.32)
+    eye.userData.bx = eye.position.x
+    body.add(eye)
+    add(eye, eyeMaterial, 0, 0, 0, 0.048, 0.052, 0.037)
+    add(eye, glint, side * 0.024, 0.019, 0.015, 0.016, 0.016, 0.016)
+    return eye
+  })
+  const head = new THREE.Group()
+  const accessoryAnchor = new THREE.Group()
+  accessoryAnchor.scale.setScalar(0.7)
+  root.add(head, accessoryAnchor)
+  buildAccessoryRig(custom.accessory, accessoryAnchor, addMesh, custom.accessoryColor)
+  const rig: Rig = {
+    root, body, head, tail, eyes, ears: [], accessoryAnchor, accessoryType: custom.accessory,
+    species: 'Fish', chubby: true, frame: { width: 0.55, height: 0.68, depth: 1.34 }, defaultRotationY: 0.8,
+  }
+  root.rotation.y = rig.defaultRotationY!
+  if (custom.accessory !== 'None') layoutAccessoryOn(rig, custom.accessoryPos)
+  return rig
+}
+
 export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig {
+  if (custom.species === 'Fish') {
+    const rig = buildFishRig(custom)
+    if (options.forWorld) rig.root.rotation.y = 0
+    return rig
+  }
   if (isMochiSpecies(custom.species)) {
     const root = new THREE.Group()
     root.scale.setScalar(custom.size ?? 1)
@@ -967,12 +1018,12 @@ export class PetScene {
     this.camera.position.set(0, 1.35, 4.7)
     this.camera.lookAt(0, 0.92, 0)
 
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xd8d5d0, 1.0)
+    const hemi = new THREE.HemisphereLight(0xfff8f1, 0xdbcaed, 1.13)
     this.scene.add(hemi)
-    const key = new THREE.DirectionalLight(0xffffff, 1.9)
+    const key = new THREE.DirectionalLight(0xfff3e6, 1.72)
     key.position.set(2.6, 4.2, 2.8)
     this.scene.add(key)
-    const rim = new THREE.DirectionalLight(0xffffff, 0.8)
+    const rim = new THREE.DirectionalLight(0xece0ff, 0.92)
     rim.position.set(-2.4, 2.2, -2.6)
     this.scene.add(rim)
     const fill = new THREE.DirectionalLight(0xf2f0ee, 0.45)

@@ -166,12 +166,12 @@ export function buildRichAccessoryRig(
     const silkBump = silkBumpTexture()
     const bowMat = new THREE.MeshPhysicalMaterial({
       color: col,
-      roughness: 0.34,
+      roughness: 0.54,
       metalness: 0.02,
-      sheen: 0.95,
+      sheen: 0.65,
       sheenRoughness: 0.32,
       sheenColor: new THREE.Color(lighten(col, 24)),
-      clearcoat: 0.2,
+      clearcoat: 0.08,
       clearcoatRoughness: 0.35,
       bumpMap: silkBump,
       bumpScale: 0.006,
@@ -327,11 +327,11 @@ export function buildRichAccessoryRig(
     })
     const enamelMat = new THREE.MeshPhysicalMaterial({
       color: col,
-      roughness: 0.12,
+      roughness: 0.35,
       metalness: 0.05,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      iridescence: 0.72,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.28,
+      iridescence: 0.22,
       iridescenceIOR: 1.38,
     })
     const gemMat = new THREE.MeshPhysicalMaterial({

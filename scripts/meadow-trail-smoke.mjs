@@ -20,14 +20,11 @@ async function enterWorld(name) {
   await page.getByTestId('meadow-trail').waitFor({ state: 'visible', timeout: 10000 })
 }
 
-async function travelViaMap(landmark, alreadySelected = false) {
+async function travelViaMap(landmark) {
   await page.getByTitle('Open map (M)').click()
   const dialog = page.getByRole('dialog', { name: 'Virtual Pet world map' })
   await dialog.waitFor({ state: 'visible' })
-  if (!alreadySelected) {
-    await dialog.locator('aside').getByRole('button', { name: new RegExp(landmark, 'i') }).first().click()
-  }
-  const travel = page.getByRole('button', { name: 'Demo travel' })
+  const travel = dialog.getByRole('button', { name: `Travel to ${landmark}`, exact: true })
   await travel.waitFor({ state: 'visible' })
   await travel.click()
   await dialog.waitFor({ state: 'hidden' })
@@ -53,7 +50,7 @@ try {
   }
   await page.getByTestId('meadow-trail-waypoint').click()
 
-  await travelViaMap('Wildflower Rise', true)
+  await travelViaMap('Wildflower Rise')
   await waitForStep(1)
 
   await travelViaMap('Great Oak')

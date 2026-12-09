@@ -503,15 +503,13 @@ if (!onlineText.includes('18 online')) throw new Error(`Expected two live tabs t
 await pageA.getByTitle('Open map (M)').click()
 await pageA.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible' })
 await capture(pageA, '03-map.png')
-await pageA.getByRole('button', { name: 'Set destination to Fetch field' }).click()
-await pageA.getByRole('button', { name: 'Demo travel' }).click()
+await pageA.getByRole('button', { name: 'Travel to Fetch field' }).click()
 await pageA.waitForTimeout(testTimeout(900))
 await pageB.bringToFront()
 await pageB.waitForTimeout(testTimeout(300))
 await pageB.getByTitle('Open map (M)').click()
 await pageB.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible' })
-await pageB.getByRole('button', { name: 'Set destination to Fetch field' }).click()
-await pageB.getByRole('button', { name: 'Demo travel' }).click()
+await pageB.getByRole('button', { name: 'Travel to Fetch field' }).click()
 await pageB.waitForTimeout(testTimeout(1200))
 await pageA.bringToFront()
 await pageA.waitForTimeout(testTimeout(1200))
@@ -652,7 +650,7 @@ const nightState = await pageA.evaluate(() => window.__virtualPetWorldScene.debu
 if (!nightState.environment.firefliesVisible || nightState.environment.rainVisible) {
   throw new Error(`Night weather did not switch to the expected effects: ${JSON.stringify(nightState.environment)}`)
 }
-if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 27) {
+if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 30) {
   throw new Error(`Night lighting or POI coverage is invalid: ${JSON.stringify(nightState.environment)}`)
 }
 if (nightState.environment.ambientResidents < 7) throw new Error(`Static ambient residents are missing: ${nightState.environment.ambientResidents}`)

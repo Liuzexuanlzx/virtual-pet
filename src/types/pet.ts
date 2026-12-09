@@ -1,5 +1,5 @@
 export type Species =
-  | 'Rabbit' | 'Fox' | 'Bear' | 'Chubby' | 'Calico' | 'Boo' | 'Wisp' | 'Bunny' | 'Axolotl' | 'Bitsy'
+  | 'Rabbit' | 'Fox' | 'Bear' | 'Chubby' | 'Calico' | 'Boo' | 'Wisp' | 'Bunny' | 'Axolotl' | 'Bitsy' | 'Fish'
   | 'MochiOrange' | 'MochiCalico' | 'MochiCocoa'
   | 'MochiCheeseMouse' | 'MochiSilverMouse' | 'MochiBerryMouse'
   | 'MochiSamoyed' | 'MochiCorgi' | 'MochiCocoaPup'
@@ -10,6 +10,7 @@ export const CUSTOMIZE_SPECIES: Species[] = [
   'MochiCheeseMouse', 'MochiSilverMouse', 'MochiBerryMouse',
   'MochiSamoyed', 'MochiCorgi', 'MochiCocoaPup',
   'MochiLopBunny', 'MochiSnowBunny', 'MochiCreamBunny',
+  'Fish',
 ]
 export type Accessory = 'Knit hat' | 'Bow' | 'Round glasses' | 'Soft scarf' | 'Red scarf' | 'Star clip' | 'None'
 export type Pronouns = 'they / them' | 'she / her' | 'he / him' | 'use name only'
@@ -32,6 +33,7 @@ export const SPECIES_PARTS: Record<Species, PartId[]> = {
   Boo: ['body'],
   Wisp: ['body'],
   Axolotl: ['body', 'accent'],
+  Fish: ['body', 'tail'],
   Bitsy: ['body', 'eyes'],
   MochiOrange: ['body', 'tail'],
   MochiCalico: ['body', 'tail'],
@@ -127,10 +129,10 @@ export const UI_THEMES: Array<{
   },
   {
     id: 'mochi-clay',
-    label: 'Mochi Clay',
-    tagline: 'Plump peachy-cream Claymorphism matching soft squishy mochi companions.',
-    badge: 'Soft & squishy',
-    swatches: ['#FAF1EC', '#FF8E72', '#F472B6'],
+    label: 'Toy Box',
+    tagline: 'Lavender, peach and mint with soft molded edges.',
+    badge: 'Playful',
+    swatches: ['#8054AE', '#F9DFD2', '#D7EDBF'],
   },
   {
     id: 'meadow-cream',
@@ -220,6 +222,7 @@ export const SPECIES_DEFAULT_COLOR: Record<Species, string> = {
   Wisp: '#d2e7ce',
   Bunny: '#fdf1da',
   Axolotl: '#ff9ed4',
+  Fish: '#efa767',
   Bitsy: '#e8e4de',
   MochiOrange: '#ffffff',
   MochiCalico: '#ffffff',

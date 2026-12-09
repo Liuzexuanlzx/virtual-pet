@@ -1,36 +1,11 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ModelLayer } from './doodleResidents'
+import { lake, lakeDistance, ground } from '../../server/doodle-habitats.mjs'
 
 const size = 12
 const edge = size / 2
 const divisions = 116
-const lake = { x: 2.05, z: 4.03, rx: 3.42, rz: 2.48, y: 0.08 }
-const lakeDistance = (x: number, z: number) =>
-  Math.hypot((x - lake.x) / lake.rx, (z - lake.z) / lake.rz) + Math.sin(x * 1.5 + z * 1.2) * 0.045
-
-const peaks = [
-  [-2.2, -4.35, 6.45, 3.05, 3.7], [-0.68, -4.77, 6.0, 2.65, 3.15],
-  [-3.9, -4.88, 4.25, 2.62, 3.21], [1.05, -4.04, 4.5, 2.7, 3.3],
-  [2.67, -4.7, 3.7, 2.45, 3.4], [4.2, -4.45, 3.19, 2.36, 2.92],
-  [5.67, -3.72, 2.48, 2.7, 2.8],
-]
-
-function ground(x: number, z: number) {
-  const foothill = 0.3 + 1.12 * Math.exp(-((x + 0.6) ** 2 / 42 + (z + 1.72) ** 2 / 8))
-  let ridge = 0
-  for (const [cx, cz, height, rx, rz] of peaks) {
-    const dx = (x - cx) / rx
-    const dz = (z - cz) / rz
-    const angle = Math.atan2(dz, dx)
-    const distance = Math.hypot(dx, dz) * (1 + Math.sin(angle * 5 + cx) * 0.18 + Math.cos(angle * 3) * 0.1)
-    const slope = height * Math.max(0, 1 - distance) ** 1.17
-    ridge = Math.max(ridge, slope)
-  }
-  const ridges = (Math.sin(x * 3.8 + z * 1.16) * 0.16 + Math.cos(x * 7.65 - z * 1.25) * 0.092)
-    * T.MathUtils.smoothstep(ridge, 0.6, 2.9)
-  return T.MathUtils.lerp(-0.32, foothill + ridge + ridges, T.MathUtils.smoothstep(lakeDistance(x, z), 0.7, 1.12))
-}
 
 export function mountAlpineModel(canvas: HTMLCanvasElement, still: boolean, onLoss: () => void, populate?: ModelLayer) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
@@ -64,6 +39,75 @@ export function mountAlpineModel(canvas: HTMLCanvasElement, still: boolean, onLo
   sun.shadow.normalBias = 0.038
   scene.add(sun)
 
+  const model = buildAlpineModel()
+  scene.add(model.root)
+  const layer = populate?.(scene, camera, model.layout)
+  let running = true
+  let time = 0
+  const paint = (dt = 0) => {
+    if (!running) return
+    layer?.update(time, dt)
+    renderer.render(scene, camera)
+  }
+  const redraw = () => paint()
+  const resize = new ResizeObserver(() => {
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    if (!width || !height) return
+    const halfHeight = Math.max(7.02, 8.53 * height / width)
+    const halfWidth = halfHeight * width / height
+    Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight })
+    camera.updateProjectionMatrix()
+    renderer.setSize(width, height, false)
+    paint()
+  })
+  resize.observe(canvas)
+  controls.addEventListener('change', redraw)
+  const handleLoss = (event: Event) => {
+    event.preventDefault()
+    running = false
+    renderer.setAnimationLoop(null)
+    onLoss()
+  }
+  canvas.addEventListener('webglcontextlost', handleLoss)
+  model.update(0)
+  renderer.shadowMap.needsUpdate = true
+  const setMotion = (moving: boolean) => {
+    if (!running) return
+    if (!moving) {
+      renderer.setAnimationLoop(null)
+      redraw()
+      return
+    }
+    let previous: number | undefined
+    renderer.setAnimationLoop(now => {
+      const dt = Math.min(0.05, (now - (previous ?? now)) / 1000)
+      previous = now
+      time += dt
+      model.update(time)
+      paint(dt)
+    })
+  }
+  setMotion(!still)
+  return {
+    reset, redraw, setMotion,
+    dispose() {
+      running = false
+      renderer.setAnimationLoop(null)
+      resize.disconnect()
+      controls.removeEventListener('change', redraw)
+      layer?.dispose()
+      controls.dispose()
+      canvas.removeEventListener('webglcontextlost', handleLoss)
+      model.dispose()
+      sun.shadow.dispose()
+      renderer.dispose()
+    },
+  }
+}
+
+export function buildAlpineModel() {
+  const scene = new T.Group()
   let seed = 8679
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const mat = (color: string) => new T.MeshStandardMaterial({ color, roughness: 0.96 })
@@ -290,73 +334,22 @@ export function mountAlpineModel(canvas: HTMLCanvasElement, still: boolean, onLo
   const firelight = new T.PointLight('#ffae63', 3, 3, 2)
   firelight.position.set(fireX, fireY + 0.35, fireZ)
   scene.add(firelight)
-
-  const layer = populate?.(scene, camera, {
+  const layout = {
     terrainHeight: ground,
+    walkable: (x: number, z: number) => lakeDistance(x, z) > 1.04,
     water: { x: lake.x, z: lake.z, rx: lake.rx * 0.79, rz: lake.rz * 0.71, y: lake.y },
     land: { x: -4.85, z: 4.22, width: 3.15, depth: 1.25 },
-  })
-  let running = true
-  let time = 0
-  const paint = (dt = 0) => {
-    if (!running) return
-    layer?.update(time, dt)
-    renderer.render(scene, camera)
   }
-  const redraw = () => paint()
-  const resize = new ResizeObserver(() => {
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
-    if (!width || !height) return
-    const halfHeight = Math.max(7.02, 8.53 * height / width)
-    const halfWidth = halfHeight * width / height
-    Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight })
-    camera.updateProjectionMatrix()
-    renderer.setSize(width, height, false)
-    paint()
-  })
-  resize.observe(canvas)
-  controls.addEventListener('change', redraw)
-  const handleLoss = (event: Event) => {
-    event.preventDefault()
-    running = false
-    renderer.setAnimationLoop(null)
-    onLoss()
+  const update = (time: number) => {
+    moveWater(time)
+    flame.scale.y = 0.23 + Math.sin(time * 11 + 0.1) * 0.037 + Math.cos(time * 17) * 0.014
+    flame.rotation.z = Math.sin(time * 9) * 0.18
+    firelight.intensity = 2.7 + Math.sin(time * 12) * 0.55
   }
-  canvas.addEventListener('webglcontextlost', handleLoss)
-  moveWater(0)
-  renderer.shadowMap.needsUpdate = true
-  const setMotion = (moving: boolean) => {
-    if (!running) return
-    if (!moving) {
-      renderer.setAnimationLoop(null)
-      redraw()
-      return
-    }
-    let previous: number | undefined
-    renderer.setAnimationLoop(now => {
-      const dt = Math.min(0.05, (now - (previous ?? now)) / 1000)
-      previous = now
-      time += dt
-      const t = time
-      moveWater(t)
-      flame.scale.y = 0.23 + Math.sin(t * 11) * 0.037 + Math.cos(t * 17) * 0.014
-      flame.rotation.z = Math.sin(t * 9) * 0.18
-      firelight.intensity = 2.7 + Math.sin(t * 12) * 0.55
-      paint(dt)
-    })
-  }
-  setMotion(!still)
   return {
-    reset, redraw, setMotion,
+    root: scene, layout, update,
     dispose() {
-      running = false
-      renderer.setAnimationLoop(null)
-      resize.disconnect()
-      controls.removeEventListener('change', redraw)
-      layer?.dispose()
-      controls.dispose()
-      canvas.removeEventListener('webglcontextlost', handleLoss)
+      scene.removeFromParent()
       const geometries = new Set<T.BufferGeometry>()
       const materials = new Set<T.Material>()
       scene.traverse(object => {
@@ -366,10 +359,8 @@ export function mountAlpineModel(canvas: HTMLCanvasElement, still: boolean, onLo
           if (object.material instanceof T.Material) materials.add(object.material)
         }
       })
-      geometries.forEach(geometry => geometry.dispose())
-      materials.forEach(material => material.dispose())
-      sun.shadow.dispose()
-      renderer.dispose()
+      geometries.forEach(item => item.dispose())
+      materials.forEach(item => item.dispose())
     },
   }
 }

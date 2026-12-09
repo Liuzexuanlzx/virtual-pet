@@ -1,16 +1,9 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ModelLayer } from './doodleResidents'
+import { waterLevel, pondBounds, pondDistance, height } from '../../server/doodle-habitats.mjs'
 
 const radius = 6
-const waterLevel = 0.1
-const pondBounds = { x: 2.7, z: 1.45, radiusX: 2.47, radiusZ: 1.95 }
-const pondDistance = (x: number, z: number) =>
-  Math.hypot((x - pondBounds.x) / pondBounds.radiusX, (z - pondBounds.z) / pondBounds.radiusZ)
-const hill = (x: number, z: number) => 0.39 + 0.19 * Math.sin(x * 0.43 + z * 0.31)
-  + 0.84 * Math.exp(-((x + 2.4) ** 2 + (z + 3.65) ** 2) / 8)
-  + 0.23 * Math.exp(-((x - 4.1) ** 2 + (z + 2.7) ** 2) / 6)
-const height = (x: number, z: number) => T.MathUtils.lerp(-0.29, hill(x, z), T.MathUtils.smoothstep(pondDistance(x, z), 0.69, 1.2))
 const pathX = (z: number) => -2.5 + 0.43 * Math.sin(z * 0.81) + z * 0.095
 const pathDistance = (x: number, z: number) => Math.abs(x - pathX(z))
 
@@ -47,6 +40,77 @@ export function mountMeadowModel(canvas: HTMLCanvasElement, still: boolean, onLo
   sun.shadow.radius = 3
   scene.add(sun)
 
+  const model = buildMeadowModel(true)
+  scene.add(model.root)
+  const layer = populate?.(scene, camera, model.layout)
+  let time = 0
+  let lost = false
+  const paint = (dt = 0) => {
+    if (lost) return
+    layer?.update(time, dt)
+    renderer.render(scene, camera)
+  }
+  const redraw = () => paint()
+  const observer = new ResizeObserver(() => {
+    const width = canvas.clientWidth
+    const size = canvas.clientHeight
+    if (!width || !size) return
+    const half = Math.max(6.42, 9.15 * size / width)
+    camera.left = -half * width / size
+    camera.right = half * width / size
+    camera.top = half
+    camera.bottom = -half
+    camera.updateProjectionMatrix()
+    renderer.setSize(width, size, false)
+    paint()
+  })
+  observer.observe(canvas)
+  controls.addEventListener('change', redraw)
+  const handleLoss = (event: Event) => {
+    event.preventDefault()
+    lost = true
+    renderer.setAnimationLoop(null)
+    onLoss()
+  }
+  canvas.addEventListener('webglcontextlost', handleLoss)
+  renderer.shadowMap.needsUpdate = true
+  model.update(0)
+  const setMotion = (moving: boolean) => {
+    if (lost) return
+    if (!moving) {
+      renderer.setAnimationLoop(null)
+      redraw()
+      return
+    }
+    let previous: number | undefined
+    renderer.setAnimationLoop(now => {
+      const dt = Math.min(0.05, (now - (previous ?? now)) / 1000)
+      previous = now
+      time += dt
+      model.update(time)
+      paint(dt)
+    })
+  }
+  setMotion(!still)
+  return {
+    reset, redraw, setMotion,
+    dispose() {
+      renderer.setAnimationLoop(null)
+      observer.disconnect()
+      controls.removeEventListener('change', redraw)
+      layer?.dispose()
+      controls.dispose()
+      canvas.removeEventListener('webglcontextlost', handleLoss)
+      model.dispose()
+      sun.shadow.dispose()
+      renderer.dispose()
+      if (lost) scene.clear()
+    },
+  }
+}
+
+export function buildMeadowModel(preview = false) {
+  const scene = new T.Group()
   let seed = 14623
   const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const material = (color: string) => new T.MeshStandardMaterial({ color, roughness: 0.95 })
@@ -257,100 +321,50 @@ export function mountMeadowModel(canvas: HTMLCanvasElement, still: boolean, onLo
     }
   }
 
-  const shadowCanvas = document.createElement('canvas')
-  shadowCanvas.width = shadowCanvas.height = 128
-  const shadowCtx = shadowCanvas.getContext('2d')!
-  const fade = shadowCtx.createRadialGradient(64, 64, 22, 64, 64, 64)
-  fade.addColorStop(0, '#41453855')
-  fade.addColorStop(1, '#41453800')
-  shadowCtx.fillStyle = fade
-  shadowCtx.fillRect(0, 0, 128, 128)
-  const shadowTexture = new T.CanvasTexture(shadowCanvas)
-  const shadow = add(new T.PlaneGeometry(24, 24).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), 0, -1.225, 0, 1, 1, 1)
-  shadow.castShadow = false
-  const layer = populate?.(scene, camera, {
+  let shadowTexture: T.CanvasTexture | undefined
+  if (preview) {
+    const shadowCanvas = document.createElement('canvas')
+    shadowCanvas.width = shadowCanvas.height = 128
+    const shadowCtx = shadowCanvas.getContext('2d')!
+    const fade = shadowCtx.createRadialGradient(64, 64, 22, 64, 64, 64)
+    fade.addColorStop(0, '#41453855')
+    fade.addColorStop(1, '#41453800')
+    shadowCtx.fillStyle = fade
+    shadowCtx.fillRect(0, 0, 128, 128)
+    shadowTexture = new T.CanvasTexture(shadowCanvas)
+    const shadow = add(new T.PlaneGeometry(24, 24).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false }), 0, -1.225, 0, 1, 1, 1)
+    shadow.castShadow = false
+  }
+  const layout = {
     terrainHeight: height,
+    walkable: (x: number, z: number) => pondDistance(x, z) > 1.04,
     water: { x: pondBounds.x, z: pondBounds.z, rx: pondBounds.radiusX * 0.87, rz: pondBounds.radiusZ * 0.87, y: waterLevel },
     land: { x: -4.35, z: 1.75, width: 3.9, depth: 2.65 },
-  })
-  let time = 0
-  let lost = false
-  const paint = (dt = 0) => {
-    if (lost) return
-    layer?.update(time, dt)
-    renderer.render(scene, camera)
   }
-  const redraw = () => paint()
-  const observer = new ResizeObserver(() => {
-    const width = canvas.clientWidth
-    const size = canvas.clientHeight
-    if (!width || !size) return
-    const half = Math.max(6.42, 9.15 * size / width)
-    camera.left = -half * width / size
-    camera.right = half * width / size
-    camera.top = half
-    camera.bottom = -half
-    camera.updateProjectionMatrix()
-    renderer.setSize(width, size, false)
-    paint()
-  })
-  observer.observe(canvas)
-  controls.addEventListener('change', redraw)
-  const handleLoss = (event: Event) => {
-    event.preventDefault()
-    lost = true
-    renderer.setAnimationLoop(null)
-    onLoss()
-  }
-  canvas.addEventListener('webglcontextlost', handleLoss)
-  renderer.shadowMap.needsUpdate = true
-  rotor.rotation.z = 0.37
-  const setMotion = (moving: boolean) => {
-    if (lost) return
-    if (!moving) {
-      renderer.setAnimationLoop(null)
-      redraw()
-      return
-    }
-    let previous: number | undefined
-    renderer.setAnimationLoop(now => {
-      const dt = Math.min(0.05, (now - (previous ?? now)) / 1000)
-      previous = now
-      time += dt
-      rotor.rotation.z = 0.37 + time * 0.29
-      ripples.forEach(({ mesh, x, z, phase }) => {
-        mesh.position.x = x + Math.cos(time * 0.62 + phase) * 0.08
-        mesh.position.z = z + Math.sin(time * 0.7 + phase) * 0.035
-      })
-      paint(dt)
+  const update = (time: number) => {
+    rotor.rotation.z = 0.37 + time * 0.29
+    ripples.forEach(({ mesh, x, z, phase }) => {
+      mesh.position.x = x + Math.cos(time * 0.62 + phase) * 0.08
+      mesh.position.z = z + Math.sin(time * 0.7 + phase) * 0.035
     })
   }
-  setMotion(!still)
   return {
-    reset, redraw, setMotion,
+    root: scene, layout, update,
     dispose() {
-      renderer.setAnimationLoop(null)
-      observer.disconnect()
-      controls.removeEventListener('change', redraw)
-      layer?.dispose()
-      controls.dispose()
-      canvas.removeEventListener('webglcontextlost', handleLoss)
+      scene.removeFromParent()
       const geometries = new Set<T.BufferGeometry>()
-      const mats = new Set<T.Material>()
-      scene.traverse(item => {
-        if (item instanceof T.InstancedMesh) item.dispose()
-        if (item instanceof T.Mesh) {
-          geometries.add(item.geometry)
-          if (item.material instanceof T.Material) mats.add(item.material)
+      const materials = new Set<T.Material>()
+      scene.traverse(object => {
+        if (object instanceof T.InstancedMesh) object.dispose()
+        if (object instanceof T.Mesh) {
+          geometries.add(object.geometry)
+          if (object.material instanceof T.Material) materials.add(object.material)
         }
       })
       geometries.forEach(item => item.dispose())
-      mats.forEach(item => item.dispose())
-      shadowTexture.dispose()
-      sun.shadow.dispose()
-      renderer.dispose()
-      if (lost) scene.clear()
+      materials.forEach(item => item.dispose())
+      shadowTexture?.dispose()
     },
   }
 }

@@ -4,6 +4,8 @@ import { WebSocketServer, WebSocket } from 'ws'
 import { createAuthService } from './auth-service.mjs'
 import { createAuthStore } from './auth-store.mjs'
 import { loadWorldCollisionAuthority } from './world-collision.mjs'
+import { MAP_TRAVEL_RADIUS, travelPointFor } from './world-travel.mjs'
+import { canPetSwim, swimAreaAt } from './world-water.mjs'
 import { normalizePlayerName, sanctionIsActive } from './moderation.mjs'
 import { createParkDateHandler } from './park-date.mjs'
 import { handleAiHttp } from './ai-relay.mjs'
@@ -476,15 +478,17 @@ function applyAuthoritativeCollision(next) {
   const seated = Boolean(next.player.seatedSeatId)
   const playerStatic = collisionAuthority.resolve(next.player.position, 0.34, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
   const petRadius = petCollisionRadius(next)
-  const petStatic = collisionAuthority.resolve(next.pet.position, petRadius)
+  const swimmer = canPetSwim(next.pet.custom.species)
+  const petStatic = collisionAuthority.resolve(next.pet.position, petRadius, { swimmer })
   const playerDynamic = seated
     ? { position: playerStatic.position, corrected: false }
     : resolveDynamicActorCollision(next.sessionId, playerStatic.position, 0.34, 'player')
   const petDynamic = resolveDynamicActorCollision(next.sessionId, petStatic.position, petRadius, 'pet')
   const playerResult = collisionAuthority.resolve(playerDynamic.position, 0.34, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
-  const petResult = collisionAuthority.resolve(petDynamic.position, petRadius)
+  const petResult = collisionAuthority.resolve(petDynamic.position, petRadius, { swimmer })
   const playerGround = collisionAuthority.surfaceHeightAt(playerResult.position.x, playerResult.position.z)
-  const petGround = collisionAuthority.surfaceHeightAt(petResult.position.x, petResult.position.z)
+  const petGround = Math.max(collisionAuthority.surfaceHeightAt(petResult.position.x, petResult.position.z),
+    swimmer ? swimAreaAt(petResult.position.x, petResult.position.z)?.y ?? 0 : 0)
   const playerY = Math.max(playerGround, Math.min(playerResult.position.y, playerGround + MAX_JUMP_HEIGHT))
   const petY = Math.max(petGround, Math.min(petResult.position.y, petGround + 0.45))
   const verticalCorrected = playerY !== playerResult.position.y || petY !== petResult.position.y
@@ -511,7 +515,7 @@ function zoneTeleportAllowed(previous, next) {
   return Math.hypot(next.player.position.x - zone.center.x, next.player.position.z - zone.center.z) <= zone.radius + 18
 }
 
-function applyMovementEnvelope(previous, next, now) {
+function applyMovementEnvelope(previous, next, now, travelPoiId) {
   const collision = applyAuthoritativeCollision(next)
   const resolvedNext = collision.presence
   if (!previous) {
@@ -541,7 +545,16 @@ function applyMovementEnvelope(previous, next, now) {
     return { presence: resolvedNext, corrected: collision.collisionCorrected, reason: collision.collisionCorrected ? 'collision' : null }
   }
   const zoneChanged = previous.player.zoneId !== resolvedNext.player.zoneId
-  if (zoneChanged && playerDistance <= MAX_TELEPORT_DISTANCE && now - movement.lastTeleportAt >= TELEPORT_COOLDOWN_MS && zoneTeleportAllowed(previous, resolvedNext)) {
+  const travelPoint = travelPointFor(travelPoiId)
+  const mapTravelAllowed = travelPoint
+    && !next.player.seatedSeatId
+    && collisionAuthority.isKnownZone(next.player.zoneId)
+    && zoneTeleportAllowed(previous, resolvedNext)
+    && pointDistance(next.player.position, travelPoint) <= MAP_TRAVEL_RADIUS
+    && pointDistance(next.player.position, next.pet.position) <= 6
+  const zoneTravelAllowed = zoneChanged && playerDistance <= MAX_TELEPORT_DISTANCE
+    && now - movement.lastTeleportAt >= TELEPORT_COOLDOWN_MS && zoneTeleportAllowed(previous, resolvedNext)
+  if (mapTravelAllowed || zoneTravelAllowed) {
     movement.at = now
     movement.lastTeleportAt = now
     movementBySession.set(next.sessionId, movement)
@@ -897,7 +910,7 @@ wss.on('connection', (socket, request) => {
       client.sessionId = incomingPresence.sessionId
       client.lastPresenceAt = now
       const previousPresence = presenceBySession.get(incomingPresence.sessionId)
-      const movementResult = applyMovementEnvelope(previousPresence, incomingPresence, now)
+      const movementResult = applyMovementEnvelope(previousPresence, incomingPresence, now, packet.travelPoiId)
       const presence = movementResult.presence
       sessionClients.set(presence.sessionId, client)
       presenceBySession.set(presence.sessionId, presence)
@@ -1080,7 +1093,7 @@ httpServer.on('error', error => {
   process.exit(1)
 })
 
-httpServer.listen(PORT, '0.0.0.0', () => {
+httpServer.listen(PORT, process.env.WORLD_SERVER_HOST || '0.0.0.0', () => {
   console.log(`Virtual Pet world server listening on ws://localhost:${PORT}/world`)
   console.log(`Health check: http://localhost:${PORT}/health`)
   const authStatus = authService.status()

@@ -3,6 +3,9 @@
   "generatedAt": "2026-12-01T09:19:23.721Z",
   "bounds": 84,
   "zones": [
+    { "id": "meadow-model", "name": "Meadow", "center": { "x": -36, "y": 0, "z": 7 }, "radius": 9 },
+    { "id": "alpine-model", "name": "Mountain Campsite", "center": { "x": 48, "y": 0, "z": -56 }, "radius": 9 },
+    { "id": "coast-model", "name": "Lighthouse Coast", "center": { "x": 40, "y": 0, "z": 65 }, "radius": 9 },
     {
       "id": "plaza",
       "name": "Welcome Plaza",

@@ -1,6 +1,10 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { SaveConflictError } from './auth-store.mjs'
 import { normalizePlayerName, publicModerationReport } from './moderation.mjs'
+import { loadWorldCollisionAuthority } from './world-collision.mjs'
+import { DOODLE_BODY_LIMIT, sharedDoodle } from './shared-doodles.mjs'
+
+const doodleWorld = loadWorldCollisionAuthority()
 
 const SESSION_COOKIE = 'vp_session'
 const OAUTH_COOKIE = 'vp_oauth_state'
@@ -691,6 +695,28 @@ export async function createAuthService({ store, env = process.env, onSessionsRe
         await store.audit(user.id, 'moderation-sanction-revoke', { sanctionId: sanction.id })
         await onModerationAction({ action: 'revoke-sanction', sanction })
         sendJson(res, 200, { ok: true, sanction })
+        return true
+      }
+
+      if (pathname === '/api/shared-doodles' && req.method === 'GET') {
+        const sceneId = url.searchParams.get('scene')
+        if (!doodleWorld.isKnownZone(sceneId)) throw new HttpError(400, 'invalid-scene', 'Choose a Sunny Meadow landmark.')
+        sendJson(res, 200, { animals: await store.listSharedDoodles(sceneId) })
+        return true
+      }
+
+      const doodleMatch = pathname.match(/^\/api\/shared-doodles\/([a-z0-9][a-z0-9_-]{0,119})$/i)
+      if (doodleMatch && (req.method === 'PUT' || req.method === 'DELETE')) {
+        const { session, user } = await requireAccount(req)
+        requireCsrf(req, session)
+        const localId = doodleMatch[1]
+        const id = createHash('sha256').update(JSON.stringify([user.id, localId])).digest('hex')
+        const drawing = req.method === 'PUT' ? sharedDoodle(await readBody(req, DOODLE_BODY_LIMIT), id, zone => doodleWorld.isKnownZone(zone)) : null
+        if (req.method === 'PUT' && !drawing) throw new HttpError(400, 'invalid-doodle', 'This drawing could not be shared. Check its skeleton and use at most 4,000 pen points.')
+        const result = await store.writeSharedDoodle(user.id, localId, drawing)
+        if (result === 'scene') throw new HttpError(409, 'doodle-scene-full', 'This landmark is full. Choose another landmark or save your drawing privately.')
+        if (result !== 'ok') throw new HttpError(409, 'doodle-limit', 'You can share up to 20 animals.')
+        sendJson(res, 200, { ok: true })
         return true
       }
 

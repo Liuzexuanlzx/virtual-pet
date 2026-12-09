@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { dryHabitatPosition, habitatColliders, habitatSurfaceAt } from './doodle-habitats.mjs'
+import { swimAreaAt } from './world-water.mjs'
 
 const manifestPath = fileURLToPath(new URL('./world-collision-map.json', import.meta.url))
 const DEFAULT_CELL_SIZE = 8
@@ -73,7 +75,9 @@ export class WorldCollisionAuthority {
     this.zones = Array.isArray(rawManifest.zones) ? rawManifest.zones.map(normalizeZone).filter(Boolean) : []
     this.surfaces = Array.isArray(rawManifest.surfaces) ? rawManifest.surfaces.map(normalizeSurface).filter(Boolean) : []
     for (const zone of this.zones) this.zoneIds.add(zone.id)
-    for (const raw of Array.isArray(rawManifest.colliders) ? rawManifest.colliders : []) {
+    const colliders = Array.isArray(rawManifest.colliders) ? rawManifest.colliders : []
+    const included = new Set(colliders.map(collider => `${collider?.x}:${collider?.z}`))
+    for (const raw of [...colliders, ...habitatColliders.filter(collider => !included.has(`${collider.x}:${collider.z}`))]) {
       const collider = normalizeCollider(raw)
       if (!collider) continue
       const id = this.entries.size
@@ -113,7 +117,7 @@ export class WorldCollisionAuthority {
   }
 
   surfaceHeightAt(x, z) {
-    let height = 0
+    let height = habitatSurfaceAt(x, z)
     for (const surface of this.surfaces) {
       const dx = x - surface.x
       const dz = z - surface.z
@@ -147,7 +151,7 @@ export class WorldCollisionAuthority {
     return this.zoneIds.size === 0 || this.zoneIds.has(zoneId)
   }
 
-  resolve(position, radius = 0.34, { preserveY = true, ignoreKinds = [] } = {}) {
+  resolve(position, radius = 0.34, { preserveY = true, ignoreKinds = [], swimmer = false } = {}) {
     const next = {
       x: Math.max(-this.bounds + radius, Math.min(this.bounds - radius, Number(position.x))),
       y: finite(position.y) ? Number(position.y) : 0,
@@ -180,7 +184,7 @@ export class WorldCollisionAuthority {
       let deepestNormalZ = 0
       for (const collider of this.near(next.x, next.z, radius + 0.6)) {
         if (ignoreKinds.includes(collider.kind)) continue
-        if (collider.kind === 'water' && this.surfaceHeightAt(next.x, next.z) > 0.1) continue
+        if (collider.kind === 'water' && (this.surfaceHeightAt(next.x, next.z) > 0.1 || (swimmer && swimAreaAt(collider.x, collider.z)))) continue
         if (collider.kind !== 'water' && next.y > collider.height + 0.06) continue
         const dx = next.x - collider.x
         const dz = next.z - collider.z
@@ -201,13 +205,19 @@ export class WorldCollisionAuthority {
           deepestNormalZ = nz
         }
       }
+      const shore = swimmer ? null : dryHabitatPosition(next.x, next.z)
+      if (shore) {
+        next.x = shore.x
+        next.z = shore.z
+        continue
+      }
       if (!collisions) break
       next.x += pushX / Math.max(1, collisions) * 1.2 + deepestNormalX * deepestDepth * 0.22
       next.z += pushZ / Math.max(1, collisions) * 1.2 + deepestNormalZ * deepestDepth * 0.22
       pushOut(deepestX, deepestZ, deepestRadius)
     }
 
-    const surfaceHeight = this.surfaceHeightAt(next.x, next.z)
+    const surfaceHeight = Math.max(this.surfaceHeightAt(next.x, next.z), swimmer ? swimAreaAt(next.x, next.z)?.y ?? 0 : 0)
     if (!preserveY) next.y = 0
     if (surfaceHeight > next.y) next.y = surfaceHeight
     return {
