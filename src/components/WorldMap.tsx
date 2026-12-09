@@ -161,6 +161,8 @@ export default function WorldMap({
   const previewHeading = useRef<HTMLHeadingElement>(null)
   const drawingHeading = useRef<HTMLHeadingElement>(null)
 
+  const [previousFocus] = useState(() => document.activeElement instanceof HTMLElement ? document.activeElement : null)
+
   useEffect(() => {
     if (!previewId) {
       closeButtonRef.current?.focus()
@@ -188,8 +190,6 @@ export default function WorldMap({
   }, [onClose])
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    closeButtonRef.current?.focus()
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -216,7 +216,7 @@ export default function WorldMap({
       document.removeEventListener('keydown', handleKeyDown)
       previousFocus?.focus()
     }
-  }, [])
+  }, [previousFocus])
 
   const setZoomClamped = (next: number) => {
     const clamped = Math.max(1, Math.min(2.6, next))

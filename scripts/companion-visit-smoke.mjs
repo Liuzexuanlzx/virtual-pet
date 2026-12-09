@@ -27,8 +27,7 @@ async function enter() {
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: 35000 })
   await page.waitForFunction(() => document.querySelector('[data-testid="world-transport"]')?.textContent === 'websocket')
   await page.getByTitle('Open map (M)').click()
-  await page.getByRole('button', { name: 'Set destination to Fetch field' }).click()
-  await page.getByRole('button', { name: 'Demo travel' }).click()
+  await page.getByRole('button', { name: 'Travel to Fetch field' }).click()
   return page
 }
 
