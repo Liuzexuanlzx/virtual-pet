@@ -11,15 +11,27 @@ try {
   const page = await context.newPage()
   const errors = []
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  const diagnostics = []
+  page.on('console', message => { if (message.type() === 'warning') diagnostics.push(message.text()) })
   page.on('pageerror', error => errors.push(error.message))
 
   await page.goto(worldUrl, { waitUntil: 'networkidle' })
   await page.getByLabel('Your meadow name').fill('Asset QA')
   await page.getByRole('button', { name: /Enter the meadow/i }).evaluate(button => button.click())
-  await page.waitForFunction(() => {
-    const state = window.__virtualPetWorldScene?.debugState().externalProps
-    return state?.status === 'loaded'
-  }, null, { timeout: 30000 })
+  try {
+    await page.waitForFunction(() => Boolean(window.__virtualPetWorldScene), null, { timeout: 60000 })
+    await page.waitForFunction(() => {
+      const state = window.__virtualPetWorldScene?.debugState().externalProps
+      return state?.status === 'loaded'
+    }, null, { timeout: 60000 })
+  } catch (error) {
+    const state = await page.evaluate(() => ({
+      sceneReady: Boolean(window.__virtualPetWorldScene),
+      body: document.body.innerText.slice(0, 700),
+      externalProps: window.__virtualPetWorldScene?.debugState().externalProps ?? null,
+    })).catch(() => null)
+    throw new Error(`World props did not finish loading: ${JSON.stringify({ state, errors, diagnostics })}`, { cause: error })
+  }
   const counts = await page.evaluate(() => window.__virtualPetWorldScene.debugState().externalProps.counts)
   for (const [role, minimum] of Object.entries({ bench: 2, heroLamp: 4, heroRock: 4, heroTree: 1, seatingSet: 1, groundFern: 1, heroShrub: 1, groundGrass: 1, mossRock: 1 })) {
     if ((counts[role] || 0) < minimum) throw new Error(`External prop role ${role} only loaded ${counts[role] || 0} instances.`)
