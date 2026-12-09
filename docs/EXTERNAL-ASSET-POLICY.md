@@ -29,7 +29,7 @@ External art is used selectively. It improves close-range material quality witho
 
 The lamp and rock are hero assets because their silhouette or surface response is visible from the main first-person route. Ordinary benches, rocks, and lamps outside those focal areas continue to use batched procedural geometry.
 
-`Island Tree 02` is downloaded at roughly 1.76 million source polygons and simplified during ingestion to about 57k runtime triangles. It now supplies five deliberate focal trees while the surrounding forest remains instanced procedural geometry. Full geometry ends at 20m, followed by the four-view impostor and then the procedural fallback.
+`Island Tree 02` is downloaded at roughly 1.76 million source polygons and simplified during ingestion to about 57k runtime triangles. Five deliberate focal trees retain full geometry within 20m. An eight-view, 512px-per-view atlas generated from the same CC0 asset now supplies one instanced camera-facing forest for 105 ordinary and seasonal trees; green, purple, autumn and sakura canopy variants share one draw call. The procedural tree hierarchy remains as the failure fallback and is removed from the render graph only after the atlas is ready.
 
 The optimized leaf atlas has a black background rather than alpha. Runtime materials therefore discard black pixels by luminance instead of rendering the full rectangular leaf cards; those cards do not cast rectangular shadows.
 

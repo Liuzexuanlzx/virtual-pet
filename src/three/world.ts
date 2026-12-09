@@ -61,11 +61,13 @@ import { CollisionGrid } from './collision'
 import { NavigationGrid } from './navigation'
 import { petMotionFor, PET_ACTION_LIBRARY } from './petMotion'
 import {
+  createAmbientTreeBillboards,
   createHeroTreeImpostor,
   HERO_TREE_LOD,
   loadExternalWorldProps,
   orientHeroTreeImpostor,
   placeExternalProp,
+  updateAmbientTreeBillboards,
   type ExternalWorldPropRole,
   type ExternalWorldProps,
 } from './worldProps'
@@ -454,8 +456,10 @@ export class WorldScene {
     heroShrub: 0,
     groundGrass: 0,
     mossRock: 0,
+    ambientTrees: 0,
   }
   private externalLods: ExternalHeroTreeLod[] = []
+  private ambientTreeBillboards: THREE.InstancedMesh | null = null
   private detailedPlayerIds = new Set<string>()
   private detailedPetIds = new Set<string>()
   private speech = new Map<string, { sprite: THREE.Sprite; until: number }>()
@@ -777,6 +781,7 @@ export class WorldScene {
           this.externalPropCounts[role] += 1
         }
       }
+      this.installAmbientTreeForest(templates.heroTreeImpostor)
       this.updateHeroTreeLodLighting()
       if (!navigator.webdriver) {
         for (const template of Object.values(templates)) {
@@ -788,6 +793,23 @@ export class WorldScene {
       this.externalPropsStatus = 'failed'
       console.warn('External CC0 props failed to load; keeping procedural fallbacks', error)
     })
+  }
+
+  private installAmbientTreeForest(source: THREE.Texture | null) {
+    const billboards = createAmbientTreeBillboards(
+      this.environment.root,
+      source,
+      this.environment.ambientTreeAnchors,
+    )
+    if (!billboards) return
+    this.ambientTreeBillboards = billboards
+    this.externalPropCounts.ambientTrees = this.environment.ambientTreeAnchors.length
+    this.environment.ambientTreeFallbackRoot.visible = false
+    this.environment.ambientTreeFallbackRoot.removeFromParent()
+    for (const leaves of this.environment.ambientTreeLeafMeshes) {
+      leaves.visible = false
+      leaves.removeFromParent()
+    }
   }
 
   private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
@@ -1621,7 +1643,23 @@ export class WorldScene {
             ? Math.min(...willowAudits.map(tree => tree.foliageCardCount))
             : 0,
         },
-        foliage: this.environment.foliage,
+        ambientTreeBillboards: this.ambientTreeBillboards
+          ? {
+              count: this.environment.ambientTreeAnchors.length,
+              views: HERO_TREE_LOD.views,
+              tileSize: HERO_TREE_LOD.tileSize,
+              triangles: Number(this.ambientTreeBillboards.userData.triangles) || 0,
+              fallbackVisible: this.environment.ambientTreeFallbackRoot.visible,
+            }
+          : null,
+        foundationAudits: this.environment.foundationAudits,
+        foliage: {
+          cardMeshes: this.environment.foliage.cardMeshes,
+          cards: this.environment.foliage.cards,
+          instanceTinted: this.environment.foliage.instanceTinted,
+          alphaToCoverage: this.environment.foliage.alphaToCoverage,
+          ambientCardMeshes: this.environment.ambientTreeLeafMeshes.length,
+        },
         bakedGroundAoResolution: ((this.environment.bakedGroundAo.material as THREE.MeshBasicMaterial).map?.image as { width?: number } | undefined)?.width ?? 0,
         textureResolution: this.environment.textureResolution,
         shadowMapSize: this.shadowMapSize,
@@ -1705,6 +1743,8 @@ export class WorldScene {
       const material = lod.mid?.material as THREE.MeshBasicMaterial | undefined
       material?.color.copy(tint)
     }
+    const ambientMaterial = this.ambientTreeBillboards?.material as THREE.MeshBasicMaterial | undefined
+    ambientMaterial?.color.copy(tint)
   }
 
   debugMovePetBehind(distance = 10) {
@@ -4399,6 +4439,9 @@ export class WorldScene {
     this.updateExternalLods(this.players.get(this.localPlayerId)?.group.position ?? this.camera.position)
     if (this.environmentProbeDirty && this.frameCounter >= 2 && now - this.lastEnvironmentProbeBake > 1200) this.bakeEnvironmentProbe()
     this.updateCamera(dt)
+    if (this.ambientTreeBillboards) {
+      updateAmbientTreeBillboards(this.ambientTreeBillboards, this.camera.position, this.clock.getElapsed())
+    }
     this.updatePointLights()
     this.updateFirstPersonVisibility()
     this.updateSelectionRing()

@@ -139,6 +139,20 @@ if (!externalLodsFar.some(lod => lod.level === 'impostor' && lod.midVisible && !
 if (!externalLodsWithoutImpostor.some(lod => lod.level === 'fallback' && lod.fallbackVisible && !lod.midVisible)) {
   throw new Error(`Hero-tree procedural fallback failed: ${JSON.stringify(externalLodsWithoutImpostor)}`)
 }
+const ambientTreeBillboards = firstView.environment.ambientTreeBillboards
+if (!ambientTreeBillboards || ambientTreeBillboards.count < 80 || ambientTreeBillboards.views !== 8 ||
+  ambientTreeBillboards.tileSize !== 512 || ambientTreeBillboards.fallbackVisible ||
+  firstView.externalProps.counts.ambientTrees !== ambientTreeBillboards.count) {
+  throw new Error(`Ambient-tree atlas forest failed: ${JSON.stringify({
+    ambientTreeBillboards,
+    externalProps: firstView.externalProps,
+  })}`)
+}
+const foundationAudits = firstView.environment.foundationAudits ?? []
+const unsettledFoundations = foundationAudits.filter(foundation => foundation.gap > 0.12)
+if (foundationAudits.length < 7 || unsettledFoundations.length) {
+  throw new Error(`World foundation audit failed: ${JSON.stringify({ foundationAudits, unsettledFoundations })}`)
+}
 await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(0, 0))
 if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
 if (firstView.firstPersonHands.fingerGroups < 8 || firstView.firstPersonHands.handMeshes < 18 || firstView.firstPersonHands.surfaceDetail.normalMapped < 2) {

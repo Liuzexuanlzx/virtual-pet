@@ -195,23 +195,24 @@ Current triangle budget:
 | Player | ~34k |
 | Pet | ~23k |
 
-### Hero-tree LOD
+### Tree LOD and scene-wide atlas forest
 
-`Island Tree 02` now has a generated impostor tier in addition to its authored LOD0:
+`Island Tree 02` now drives both the five true 3D focal trees and a scene-wide instanced atlas forest for ordinary and seasonal trees:
 
 | Tier | Runtime cost | Use |
 |---|---:|---|
-| Authored LOD0 | 57,151 triangles | within 24 m |
-| Four-view impostor | 2 triangles + 1024x256 RGBA atlas | beyond 24 m |
-| Procedural fallback | low-poly tree | atlas missing, or beyond 48 m in Detail quality |
+| Authored LOD0 | 57,151 triangles | five focal trees within 20 m |
+| Eight-view impostor | 2 triangles per hero tree | focal trees beyond 20 m |
+| Instanced atlas forest | 2 triangles per tree, one draw call for all 105 instances | ordinary, jacaranda, maple, plum and sakura trees |
+| Procedural fallback | low-poly tree | atlas missing or failed |
 
-The atlas contains camera-relative 0/90/180/270-degree views at 256 px per view. It is baked offline from the existing runtime GLB, so the browser does not simplify geometry or run neural inference. Regenerate it with:
+The atlas contains eight camera-relative views at 45-degree intervals and 512 px per view (`4096x512` RGBA). It is baked offline from the existing runtime GLB, so the browser does not simplify geometry or run neural inference. Regenerate it with:
 
 ```bash
 npm run assets:hero-lod
 ```
 
-The impostor faces the camera around the upright axis and selects the matching view tile. It does not cast shadows. `npm run validate:assets` enforces the 1024x256 RGBA layout and a 512 KiB budget; `smoke:world` checks high, impostor, distant-impostor and procedural-fallback states, including the measured triangle drop.
+The atlas billboard faces the camera around the upright axis and selects the matching view tile. A small shader grades the canopy for green broadleaf, purple jacaranda, autumn maple and sakura variants while preserving the authored branch texture. The forest does not cast dynamic shadows; baked ground-contact AO keeps tree feet visually planted. `npm run validate:assets` enforces the `4096x512` RGBA layout and a 3 MiB budget; `smoke:world` checks hero high/impostor/fallback states, the 105-instance canopy forest, building foundation contacts and the measured triangle budget.
 
 Current source and export locations:
 

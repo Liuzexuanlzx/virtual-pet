@@ -270,7 +270,7 @@ async function validateExternalAssets() {
       if (path.basename(impostor.output) !== impostor.output || !impostor.output.endsWith('.png')) {
         throw new Error(`${asset.id}: unsafe impostor LOD filename.`)
       }
-      if (impostor.views !== 4 || impostor.tileSize !== 256) throw new Error(`${asset.id}: unexpected impostor atlas layout.`)
+      if (impostor.views !== 8 || impostor.tileSize !== 512) throw new Error(`${asset.id}: unexpected impostor atlas layout.`)
       const lodFile = path.join(root, 'public/models/world/props', impostor.output)
       const lodInfo = await stat(lodFile)
       if (lodInfo.size < 32 * 1024 || lodInfo.size > impostor.maxBytes) {

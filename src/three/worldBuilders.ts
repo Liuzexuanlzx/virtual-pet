@@ -39,6 +39,25 @@ export interface TreeAudit {
   foliageCardCount: number
 }
 
+export interface AmbientTreeAnchor {
+  x: number
+  z: number
+  height: number
+  rotation: number
+  phase: number
+  tone: number
+  season: number
+}
+
+export interface FoundationAudit {
+  name: string
+  surfaceY: number
+  bottomY: number
+  gap: number
+  x: number
+  z: number
+}
+
 interface WindUniforms {
   time: { value: number }
   strength: { value: number }
@@ -49,8 +68,12 @@ interface WorldBuildContext {
   colliders: WorldCollider[]
   surfaces: WalkableSurface[]
   treeAudits: TreeAudit[]
+  ambientTreeAnchors: AmbientTreeAnchor[]
+  foundationAudits: FoundationAudit[]
   seats: SeatInfo[]
   leafBuckets: THREE.Matrix4[][]
+  ambientLeafBuckets: THREE.Matrix4[][]
+  ambientTreeRoot: THREE.Group
   windUniforms: WindUniforms[]
   barkMaterial: THREE.MeshStandardMaterial
   stoneMaterial: THREE.MeshStandardMaterial
@@ -88,6 +111,38 @@ function registerWalkableSurface(
   height: number,
 ) {
   activeBuild?.surfaces.push({ id, kind, x, z, width, depth, rotation, height })
+}
+
+function settleFoundation(root: THREE.Group, group: THREE.Group, surfaceY: number, name: string) {
+  const build = activeBuild
+  if (!build) return
+  group.updateMatrixWorld(true)
+  const bounds = new THREE.Box3().setFromObject(group)
+  const gap = Math.max(0, bounds.min.y - surfaceY)
+  const center = bounds.getCenter(new THREE.Vector3())
+  if (gap > 0.08) {
+    const size = bounds.getSize(new THREE.Vector3())
+    addBox(
+      root,
+      build.stoneMaterial,
+      center.x,
+      surfaceY + (gap + 0.08) * 0.5 - 0.02,
+      center.z,
+      Math.max(0.8, size.x * 0.82),
+      gap + 0.12,
+      Math.max(0.8, size.z * 0.82),
+    )
+  }
+  group.updateMatrixWorld(true)
+  const settledBottom = new THREE.Box3().setFromObject(group).min.y
+  build.foundationAudits.push({
+    name,
+    surfaceY,
+    bottomY: settledBottom,
+    gap: Math.max(0, settledBottom - surfaceY),
+    x: center.x,
+    z: center.z,
+  })
 }
 
 function registerLinearCollider(
@@ -1036,9 +1091,10 @@ function makeSign(root: THREE.Group, label: string, x: number, z: number, rotati
   return sprite
 }
 
-function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) {
+function makeTree(_root: THREE.Group, x: number, z: number, scale = 1, tone = 0) {
   const build = activeBuild
   if (!build) return
+  const treeRoot = build.ambientTreeRoot
   const seed = Math.floor(pseudoRandom(x * 1.83 + z * 3.17 + tone * 7.1 + 419) * 1_000_000)
   const random = (offset: number) => pseudoRandom(seed + offset)
   const variant = Math.abs(Math.round(x * 0.31 + z * 0.47 + tone * 2)) % 3
@@ -1061,7 +1117,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
   }
   positions.needsUpdate = true
   trunkGeometry.computeVertexNormals()
-  const trunk = addMesh(root, trunkGeometry, build.barkMaterial, V3(x, trunkHeight / 2, z))
+  const trunk = addMesh(treeRoot, trunkGeometry, build.barkMaterial, V3(x, trunkHeight / 2, z))
   trunk.castShadow = true
   trunk.receiveShadow = true
 
@@ -1072,7 +1128,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
       0.035,
       z + Math.sin(angle) * (0.42 + random(rootIndex + 41) * 0.34) * scale,
     )
-    addBeamBetween(root, build.barkMaterial, V3(x, 0.32 * scale, z), end, (0.07 + random(rootIndex + 51) * 0.035) * scale, 7)
+    addBeamBetween(treeRoot, build.barkMaterial, V3(x, 0.32 * scale, z), end, (0.07 + random(rootIndex + 51) * 0.035) * scale, 7)
   }
 
   const canopySpread = ((variant === 1 ? 0.92 : 0.74) + random(61) * 0.18) * 1.08
@@ -1088,7 +1144,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
       trunkHeight + (0.05 + random(branchIndex + 101) * 0.47) * scale,
       z + Math.sin(angle) * reach,
     )
-    addBeamBetween(root, build.barkMaterial, start, end, (0.075 + random(branchIndex + 111) * 0.035) * scale, 8)
+    addBeamBetween(treeRoot, build.barkMaterial, start, end, (0.075 + random(branchIndex + 111) * 0.035) * scale, 8)
     const mid = start.clone().lerp(end, 0.58)
     const forkAngle = angle + (random(branchIndex + 121) - 0.5) * 1.1
     const forkEnd = mid.clone().add(V3(
@@ -1096,7 +1152,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
       (0.25 + random(branchIndex + 131) * 0.28) * scale,
       Math.sin(forkAngle) * 0.34 * scale,
     ))
-    addBeamBetween(root, build.barkMaterial, mid, forkEnd, (0.035 + random(branchIndex + 141) * 0.018) * scale, 6)
+    addBeamBetween(treeRoot, build.barkMaterial, mid, forkEnd, (0.035 + random(branchIndex + 141) * 0.018) * scale, 6)
     for (let twigIndex = 0; twigIndex < 2; twigIndex++) {
       const twigBase = mid.clone().lerp(forkEnd, 0.48 + twigIndex * 0.24)
       const twigAngle = forkAngle + (twigIndex === 0 ? -0.9 : 0.9) + (random(branchIndex + twigIndex + 151) - 0.5) * 0.35
@@ -1105,14 +1161,14 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
         (0.12 + random(branchIndex + twigIndex + 171) * 0.14) * scale,
         Math.sin(twigAngle) * (0.16 + random(branchIndex + twigIndex + 181) * 0.12) * scale,
       ))
-      addBeamBetween(root, build.barkMaterial, twigBase, twigEnd, (0.014 + random(branchIndex + twigIndex + 191) * 0.01) * scale, 5)
+      addBeamBetween(treeRoot, build.barkMaterial, twigBase, twigEnd, (0.014 + random(branchIndex + twigIndex + 191) * 0.01) * scale, 5)
       centers.push(twigEnd)
     }
     centers.push(end, forkEnd)
   }
   centers.push(V3(x, trunkHeight + 0.42 * scale, z))
 
-  const leafIndex = (tone + variant) % build.leafBuckets.length
+  const leafIndex = (tone + variant) % build.ambientLeafBuckets.length
   const cardCount = 7 + variant * 2
   const canopyBottoms: number[] = []
   centers.forEach((center, centerIndex) => {
@@ -1122,7 +1178,7 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
     const clusterScaleZ = 0.98 + random(centerIndex + 201) * 0.26
     const coreIndex = (leafIndex + centerIndex) % build.leafCoreMaterials.length
     const core = addMesh(
-      root,
+      treeRoot,
       organicCanopyGeometry(clusterRadius, seed + centerIndex * 97),
       build.leafCoreMaterials[coreIndex],
       center,
@@ -1141,8 +1197,8 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
         random(cardIndex + 271 + seed % 983) * Math.PI,
       ))
       const cardScale = (1.05 + random(cardIndex + 281 + seed % 977) * 0.9) * scale
-      const bucketIndex = (leafIndex + (cardIndex % 7 === 0 ? 1 : cardIndex % 11 === 0 ? 2 : 0)) % build.leafBuckets.length
-      build.leafBuckets[bucketIndex].push(new THREE.Matrix4().compose(center.clone().add(offset), quaternion, V3(cardScale, cardScale, cardScale)))
+      const bucketIndex = (leafIndex + (cardIndex % 7 === 0 ? 1 : cardIndex % 11 === 0 ? 2 : 0)) % build.ambientLeafBuckets.length
+      build.ambientLeafBuckets[bucketIndex].push(new THREE.Matrix4().compose(center.clone().add(offset), quaternion, V3(cardScale, cardScale, cardScale)))
     }
   })
 
@@ -1154,6 +1210,16 @@ function makeTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) 
     canopyBottom: Math.min(...canopyBottoms),
     canopyCoreCount: centers.length,
     foliageCardCount: centers.length * cardCount,
+  })
+  const canopyTop = Math.max(...centers.map(center => center.y + scale * 0.92))
+  build.ambientTreeAnchors.push({
+    x,
+    z,
+    height: Math.max(2.8, canopyTop),
+    rotation: random(991) * Math.PI * 2,
+    phase: random(997) * Math.PI * 2,
+    tone: tone % 3,
+    season: 0,
   })
 
   registerCollider(x, z, trunkRadius * 1.35, 'tree', canopySpread * scale * 1.2, trunkHeight + 1.2 * scale)
@@ -1247,27 +1313,33 @@ function addLeafCardInstances(root: THREE.Group, build: WorldBuildContext) {
   let cards = 0
   let instanceTinted = false
   let alphaToCoverage = true
-  build.leafBuckets.forEach((matrices, index) => {
-    if (!matrices.length) return
-    const leaves = new THREE.InstancedMesh(geometry, build.leafMaterials[index], matrices.length)
-    leaves.name = `leaf-cards-${index}`
-    matrices.forEach((matrix, matrixIndex) => {
-      leaves.setMatrixAt(matrixIndex, matrix)
-      leaves.setColorAt(matrixIndex, tintPalette[(matrixIndex + index * 3) % tintPalette.length])
+  const ambientTreeLeafMeshes: THREE.InstancedMesh[] = []
+  const addBuckets = (buckets: THREE.Matrix4[][], prefix: string, ambient: boolean) => {
+    buckets.forEach((matrices, index) => {
+      if (!matrices.length) return
+      const leaves = new THREE.InstancedMesh(geometry, build.leafMaterials[index], matrices.length)
+      leaves.name = `${prefix}-${index}`
+      matrices.forEach((matrix, matrixIndex) => {
+        leaves.setMatrixAt(matrixIndex, matrix)
+        leaves.setColorAt(matrixIndex, tintPalette[(matrixIndex + index * 3) % tintPalette.length])
+      })
+      leaves.instanceMatrix.needsUpdate = true
+      if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true
+      cardMeshes += 1
+      cards += matrices.length
+      instanceTinted ||= !!leaves.instanceColor
+      alphaToCoverage &&= build.leafMaterials[index].alphaToCoverage
+      leaves.castShadow = false
+      leaves.receiveShadow = false
+      leaves.frustumCulled = false
+      leaves.computeBoundingSphere()
+      if (ambient) ambientTreeLeafMeshes.push(leaves)
+      root.add(leaves)
     })
-    leaves.instanceMatrix.needsUpdate = true
-    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true
-    cardMeshes += 1
-    cards += matrices.length
-    instanceTinted ||= !!leaves.instanceColor
-    alphaToCoverage &&= build.leafMaterials[index].alphaToCoverage
-    leaves.castShadow = false
-    leaves.receiveShadow = false
-    leaves.frustumCulled = false
-    leaves.computeBoundingSphere()
-    root.add(leaves)
-  })
-  return { cardMeshes, cards, instanceTinted, alphaToCoverage }
+  }
+  addBuckets(build.ambientLeafBuckets, 'ambient-tree-leaf-cards', true)
+  addBuckets(build.leafBuckets, 'leaf-cards', false)
+  return { cardMeshes, cards, instanceTinted, alphaToCoverage, ambientTreeLeafMeshes }
 }
 
 function addLeafBurst(center: THREE.Vector3, radius: number, leafIndex: number, count: number, seed: number) {
@@ -1759,6 +1831,10 @@ export interface WorldEnvironment {
   surfaces: WalkableSurface[]
   seats: SeatInfo[]
   treeAudits: TreeAudit[]
+  ambientTreeAnchors: AmbientTreeAnchor[]
+  ambientTreeFallbackRoot: THREE.Group
+  ambientTreeLeafMeshes: THREE.InstancedMesh[]
+  foundationAudits: FoundationAudit[]
   foliage: {
     cardMeshes: number
     cards: number
@@ -2125,7 +2201,7 @@ function mergeStaticWorldGeometry(root: THREE.Group) {
 }
 
 function makeJacarandaTree(
-  root: THREE.Group,
+  _root: THREE.Group,
   x: number,
   z: number,
   scale: number,
@@ -2135,12 +2211,14 @@ function makeJacarandaTree(
   forcePlacement = false,
 ): boolean {
   if (!forcePlacement && !placementClear(x, z, 0.42 * scale, 'tree')) return false
-  const bark = activeBuild?.barkMaterial ?? standardMaterial('#71533f', 1)
-  const trunk = addCylinder(root, bark, x, 2.5 * scale, z, 0.2 * scale, 0.32 * scale, 5 * scale, 14)
+  const build = activeBuild
+  const treeRoot = build?.ambientTreeRoot ?? _root
+  const bark = build?.barkMaterial ?? standardMaterial('#71533f', 1)
+  const trunk = addCylinder(treeRoot, bark, x, 2.5 * scale, z, 0.2 * scale, 0.32 * scale, 5 * scale, 14)
   trunk.castShadow = true
   for (const [angle, reach] of [[0.2, 1.15], [1.3, 0.95], [2.4, 1.2], [3.7, 1.0], [5.1, 1.15]] as const) {
     const branch = addMesh(
-      root,
+      treeRoot,
       new THREE.CylinderGeometry(0.08 * scale, 0.16 * scale, reach * scale, 10),
       bark,
       V3(x + Math.cos(angle) * reach * 0.28 * scale, 3.5 * scale, z + Math.sin(angle) * reach * 0.28 * scale),
@@ -2164,7 +2242,7 @@ function makeJacarandaTree(
   ]
   clusters.forEach(([dx, y, dz, size], index) => {
     const canopy = addMesh(
-      root,
+      treeRoot,
       new THREE.IcosahedronGeometry(size * scale, 1),
       index % 2 ? canopyA : canopyB,
       V3(x + dx * scale, y * scale, z + dz * scale),
@@ -2173,6 +2251,22 @@ function makeJacarandaTree(
     canopy.castShadow = index < (dense ? 5 : 3)
   })
   registerCollider(x, z, 0.34 * scale, 'tree', 2.2 * scale, 5.5 * scale)
+  if (build) {
+    const colorA = (canopyA as THREE.MeshStandardMaterial).color
+    const colorB = (canopyB as THREE.MeshStandardMaterial).color
+    const season = colorA.b > colorA.r * 1.15
+      ? 1
+      : colorB.b < colorB.r * 0.55 ? 2 : colorB.r > colorB.g * 1.05 && colorB.b > colorB.g * 1.02 ? 3 : 0
+    build.ambientTreeAnchors.push({
+      x,
+      z,
+      height: 5.9 * scale,
+      rotation: pseudoRandom(x * 1.91 + z * 3.07 + 811) * Math.PI * 2,
+      phase: pseudoRandom(x * 2.17 + z * 4.31 + 827) * Math.PI * 2,
+      tone: Math.abs(Math.round(x + z)) % 3,
+      season,
+    })
+  }
   return true
 }
 
@@ -2491,6 +2585,8 @@ function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials
     ).castShadow = false
   }
 
+  settleFoundation(root, studio, 0, 'spring-art-studio-building')
+
   return {
     levels: 3,
     easels: 1,
@@ -2674,6 +2770,7 @@ function makeHexPavilion(
     addCylinder(group, materials.marble, 0, columnHeight + 1.0, 0, 0.035, 0.07, 0.3, 8)
     addMesh(group, new THREE.ConeGeometry(0.09, 0.24, 6), materials.marble, V3(0, columnHeight + 1.26, 0))
   }
+  settleFoundation(root, group, 0.067, group.name)
 }
 
 function makeAutumnMapleIsland(root: THREE.Group, materials: AutumnMapleMaterials): AutumnMapleAudit {
@@ -2994,6 +3091,7 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
   addOrganicPatch(root, snowFlat, centerX + 0.3, 0.021, centerZ + 0.2, 7.9, 1.1, 0.78, 11.4)
 
   const house = new THREE.Group()
+  house.name = 'winter-hot-spring-house'
   house.position.set(-69.7, 0, -64.4)
   house.rotation.y = Math.PI / 2
   root.add(house)
@@ -3033,6 +3131,7 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
   materials.lampLights[materials.lampLights.length - 1].position.set(-68.1, 1.8, -64.4)
   root.add(materials.lampLights[materials.lampLights.length - 1])
   registerCollider(-69.7, -64.4, 2.25, 'structure', 2.5, 4.3)
+  settleFoundation(root, house, 0, house.name)
 
   addMesh(root, new THREE.TorusGeometry(2.22, 0.2, 9, 48), build.stoneMaterial, V3(poolX, 0.09, poolZ), V3(1.1, 0.9, 1), new THREE.Euler(Math.PI / 2, 0, 0))
   const poolWater = addMesh(root, new THREE.CircleGeometry(2.06, 64), water, V3(poolX, 0.115, poolZ), V3(1.1, 0.9, 1), new THREE.Euler(-Math.PI / 2, 0, 0))
@@ -3203,12 +3302,13 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   const blossomColors: THREE.Color[] = []
   const dummy = new THREE.Object3D()
   const palette = ['#fff4f7', '#ffd4e1', '#f8b8cb', '#ef9eb8']
+  const treeRoot = build.ambientTreeRoot
   treeData.forEach(([x, z, scale], treeIndex) => {
-    addCylinder(root, build.barkMaterial, x, 2.15 * scale, z, 0.14 * scale, 0.24 * scale, 4.3 * scale, 12)
+    addCylinder(treeRoot, build.barkMaterial, x, 2.15 * scale, z, 0.14 * scale, 0.24 * scale, 4.3 * scale, 12)
     for (let branch = 0; branch < 5; branch++) {
       const angle = branch / 5 * Math.PI * 2 + treeIndex * 0.4
       addBeamBetween(
-        root,
+        treeRoot,
         build.barkMaterial,
         V3(x, 2.3 * scale, z),
         V3(x + Math.cos(angle) * 1.35 * scale, (3.6 + branch % 2 * 0.35) * scale, z + Math.sin(angle) * 1.35 * scale),
@@ -3217,6 +3317,15 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
       )
     }
     registerCollider(x, z, 0.31 * scale, 'tree', 1.7 * scale, 5.1 * scale)
+    build.ambientTreeAnchors.push({
+      x,
+      z,
+      height: 5.3 * scale,
+      rotation: pseudoRandom(x * 1.73 + z * 2.91 + 8101) * Math.PI * 2,
+      phase: pseudoRandom(x * 2.29 + z * 3.77 + 8111) * Math.PI * 2,
+      tone: treeIndex % 3,
+      season: 3,
+    })
     for (let blossom = 0; blossom < 80; blossom++) {
       const ring = Math.floor(blossom / 28)
       const angle = pseudoRandom(blossom + treeIndex * 311 + 5401) * Math.PI * 2
@@ -3244,6 +3353,7 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   root.add(blossoms)
 
   const house = new THREE.Group()
+  house.name = 'sakura-waterside-house'
   house.position.set(64, 0, -31.2)
   root.add(house)
   addBox(house, build.stoneMaterial, 0, 0.1, 0, 6.3, 0.2, 4.2)
@@ -3279,6 +3389,7 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   addMesh(house, new THREE.TorusGeometry(0.58, 0.055, 8, 28), materials.wood, V3(-1.9, 1.75, 2.04))
   addMesh(house, new THREE.CircleGeometry(0.51, 28), warm, V3(-1.9, 1.75, 2.0))
   registerCollider(64, -31.2, 2.9, 'structure', 3.2, 4.0)
+  settleFoundation(root, house, 0, house.name)
 
   for (let plank = 0; plank < 13; plank++) {
     addBox(root, materials.wood, 64, 0.09 + Math.sin(plank / 12 * Math.PI) * 0.1, -23.8 - plank * 0.32, 2.3, 0.09, 0.3)
@@ -3510,13 +3621,20 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   })
   const shoreFoam: THREE.Mesh[] = []
   const waterRipples: THREE.Mesh[] = []
+  const ambientTreeRoot = new THREE.Group()
+  ambientTreeRoot.name = 'ambient-tree-procedural-fallback'
+  root.add(ambientTreeRoot)
   const build: WorldBuildContext = {
     textures,
     colliders: [],
     surfaces: [],
     treeAudits: [],
+    ambientTreeAnchors: [],
+    foundationAudits: [],
     seats: [],
     leafBuckets: [[], [], []],
+    ambientLeafBuckets: [[], [], []],
+    ambientTreeRoot,
     windUniforms,
     barkMaterial,
     stoneMaterial: stone,
@@ -4858,8 +4976,35 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   const landmarkWall = standardMaterial('#f4ede0', 0.92)
   const landmarkRoof = standardMaterial('#c97a63', 0.88)
   const landmarkTimber = standardMaterial('#8b6242', 0.88)
+  const addLandmarkCrag = (x: number, z: number, topY: number, topRadius: number, seed: number) => {
+    const height = topY + 0.18
+    const geometry = new THREE.CylinderGeometry(topRadius, topRadius * 2.8, height, 14, 4)
+    const positions = geometry.getAttribute('position') as THREE.BufferAttribute
+    for (let index = 0; index < positions.count; index++) {
+      const px = positions.getX(index)
+      const py = positions.getY(index)
+      const pz = positions.getZ(index)
+      const radius = Math.hypot(px, pz)
+      if (radius < 0.01 || Math.abs(py) > height * 0.48) continue
+      const angle = Math.atan2(pz, px)
+      const ripple = 1 + Math.sin(angle * 5 + py * 0.9 + seed) * 0.09 + (vertexNoise(seed, px, py, pz) - 0.5) * 0.12
+      positions.setX(index, px * ripple)
+      positions.setZ(index, pz * ripple)
+    }
+    positions.needsUpdate = true
+    geometry.computeVertexNormals()
+    const crag = addMesh(root, geometry, innerHillMatA, V3(x, (topY - 0.18) * 0.5, z))
+    crag.name = `landmark-crag-${seed}`
+    crag.castShadow = false
+    crag.receiveShadow = false
+    const shelf = addMesh(root, new THREE.CircleGeometry(topRadius * 0.96, 24), innerHillMatB, V3(x, topY + 0.006, z), undefined, new THREE.Euler(-Math.PI / 2, 0, 0))
+    shelf.castShadow = false
+    shelf.receiveShadow = false
+  }
   // 1) North-West hilltop windmill
+  addLandmarkCrag(-78, -76, 9.5, 5.4, 701)
   const millGroup = new THREE.Group()
+  millGroup.name = 'northwest-hilltop-windmill'
   millGroup.position.set(-78, 9.5, -76)
   millGroup.rotation.y = Math.PI / 4
   addCylinder(millGroup, landmarkWall, 0, 5.2, 0, 1.9, 2.8, 10.4, 12).castShadow = false
@@ -4870,9 +5015,12 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     sail.castShadow = false
   }
   root.add(millGroup)
+  settleFoundation(root, millGroup, 9.506, millGroup.name)
 
   // 2) North-East sunlit lookout bell tower
+  addLandmarkCrag(74, -82, 8.5, 4.8, 709)
   const towerGroup = new THREE.Group()
+  towerGroup.name = 'northeast-hilltop-bell-tower'
   towerGroup.position.set(74, 8.5, -82)
   addBox(towerGroup, landmarkWall, 0, 5.5, 0, 3.2, 11, 3.2).castShadow = false
   addBox(towerGroup, landmarkRoof, 0, 11.4, 0, 3.8, 0.6, 3.8).castShadow = false
@@ -4880,6 +5028,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   const beacon = addMesh(towerGroup, new THREE.SphereGeometry(0.65, 10, 8), plazaLanternGlow, V3(0, 12.6, 0))
   beacon.castShadow = false
   root.add(towerGroup)
+  settleFoundation(root, towerGroup, 8.506, towerGroup.name)
 
   const clouds: THREE.Group[] = []
   for (const [x, y, z, scale, phase] of [
@@ -4911,6 +5060,8 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   addStorybookGroundDetails(root)
   const ambientResidents = addAmbientLife(root)
   const foliage = addLeafCardInstances(root, build)
+  mergeStaticWorldGeometry(ambientTreeRoot)
+  ambientTreeRoot.userData.keepDynamic = true
   simplifyStaticEnvironmentMaterials(root)
   mergeStaticWorldGeometry(root)
   const bakedGroundAo = makeBakedGroundAo(root, build.colliders)
@@ -4959,6 +5110,10 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     surfaces: build.surfaces,
     treeAudits: build.treeAudits,
     seats: build.seats,
+    ambientTreeAnchors: build.ambientTreeAnchors,
+    ambientTreeFallbackRoot: ambientTreeRoot,
+    ambientTreeLeafMeshes: foliage.ambientTreeLeafMeshes,
+    foundationAudits: build.foundationAudits,
     foliage,
     bakedGroundAo,
     textureResolution: TEXTURE_SIZE,
