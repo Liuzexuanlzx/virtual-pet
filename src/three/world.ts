@@ -1,4 +1,10 @@
 import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { dryHabitatPosition, habitats, habitatColliders, habitatSurfaceAt, habitatWaterAt } from '../../server/doodle-habitats.mjs'
+import { travelPointFor } from '../../server/world-travel.mjs'
+import { canPetSwim, swimAreaAt, swimAreas } from '../../server/world-water.mjs'
+import { buildWorldDoodleHabitats } from './worldDoodleHabitats'
+import type { Animal } from '../lib/doodle'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
@@ -385,34 +391,6 @@ const CrispShader = {
   `,
 }
 
-const POI_TRAVEL_POINTS: Record<string, Vec3> = {
-  'map-board': { x: 0, y: 0, z: 4.2 },
-  fountain: { x: 0, y: 0, z: -5.2 },
-  'fetch-field': { x: -11, y: 0, z: -5.8 },
-  'rest-canopy': { x: 11, y: 0, z: -7.1 },
-  pond: { x: 0, y: 0, z: -18.5 },
-  stage: { x: 0, y: 0, z: 5.8 },
-  'photo-corner': { x: 14, y: 0, z: 3.8 },
-  grove: { x: -15, y: 0, z: 4.5 },
-  'wildflower-rise': { x: -21, y: 0, z: 14.8 },
-  'sunset-orchard': { x: 21, y: 0, z: -22 },
-  'great-oak': { x: 20, y: 0, z: 13.5 },
-  'willow-creek': { x: -21, y: 0, z: -23 },
-  'moon-lake': { x: 0, y: 0, z: -50.5 },
-  'sunset-hill': { x: -38, y: 0, z: 30.5 },
-  'market-lane': { x: 39, y: 0, z: 29.5 },
-  'moss-gate': { x: -38, y: 0, z: -41.5 },
-  'festival-green': { x: 2, y: 0, z: 51.2 },
-  'lavender-farm': { x: -52.4, y: 0, z: 4.2 },
-  'sunrise-terrace': { x: 50.1, y: 0, z: 8.2 },
-  'crystal-falls': { x: 23.4, y: 0, z: -50.8 },
-  'jacaranda-station': { x: 57.5, y: 0, z: 31.5 },
-  'spring-art-studio': { x: -58.2, y: 0, z: 31.2 },
-  'autumn-maple-island': { x: -60.7, y: 0, z: -24.2 },
-  'winter-hot-spring': { x: -59.5, y: 0, z: -61.5 },
-  'sakura-waterside-room': { x: 64, y: 0, z: -22.6 },
-}
-
 const POI_CAMERA_YAW: Record<string, number> = {
   'lavender-farm': Math.PI / 2,
   'sunrise-terrace': -Math.PI / 2,
@@ -451,6 +429,7 @@ export class WorldScene {
   private environment: WorldEnvironment
   private collisionGrid: CollisionGrid
   private navigationGrid: NavigationGrid
+  private swimNavigationGrid: NavigationGrid
   private canvas: HTMLCanvasElement
   private options: WorldSceneOptions
   private players = new Map<string, PlayerEntity>()
@@ -568,6 +547,7 @@ export class WorldScene {
   private lastEnvironmentProbeBake = -5000
   private frameCounter = 0
   private initTimings: Record<string, number> = {}
+  private readonly doodleHabitats: ReturnType<typeof buildWorldDoodleHabitats>
 
   constructor(canvas: HTMLCanvasElement, options: WorldSceneOptions) {
     this.canvas = canvas
@@ -630,6 +610,8 @@ export class WorldScene {
     this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
     const startedAt = performance.now()
     this.environment = buildWorldEnvironment(this.scene)
+    this.environment.colliders.push(...habitatColliders)
+    this.doodleHabitats = buildWorldDoodleHabitats(this.scene, this.camera, (x, z) => this.groundHeightAt(x, z))
     this.initTimings.environment = Math.round(performance.now() - startedAt)
     this.environment.root.traverse(object => {
       if (!(object instanceof THREE.PointLight) || object.distance <= 0) return
@@ -639,6 +621,7 @@ export class WorldScene {
     if (this.qualityMode === 'performance' || this.mobileDevice) this.environment.sun.shadow.mapSize.set(this.softwareRenderer ? 256 : 512, this.softwareRenderer ? 256 : 512)
     this.collisionGrid = new CollisionGrid(this.environment.colliders)
     this.navigationGrid = new NavigationGrid(this.environment.colliders, this.environment.surfaces)
+    this.swimNavigationGrid = new NavigationGrid(this.environment.colliders, this.environment.surfaces, 1.5, true)
     this.initTimings.navigation = Math.round(performance.now() - startedAt)
     this.loadBakedZoneScenes()
     if (!this.softwareRenderer) this.loadExternalProps()
@@ -1063,7 +1046,7 @@ export class WorldScene {
   }
 
   private onKeyDown = (event: KeyboardEvent) => {
-    if (this.isTyping()) return
+    if (event.defaultPrevented || this.isTyping() || document.activeElement?.closest('[aria-modal="true"]')) return
     if (event.code === 'Space') {
       event.preventDefault()
       if (!event.repeat) this.requestJump()
@@ -1776,6 +1759,50 @@ export class WorldScene {
     return this.capture(3840, 2160)
   }
 
+  syncSharedDoodles(animals: Animal[]) {
+    this.doodleHabitats.sync(animals)
+  }
+
+  previewLandmark(poiId: string, canvas: HTMLCanvasElement) {
+    const poi = poiById(poiId)
+    const ctx = canvas.getContext('2d')
+    if (!poi || !ctx) return
+    const zone = WORLD_ZONES.find(item => item.id === poi.zoneId)
+    const radius = zone?.radius ?? 8
+    const center = zone?.center ?? poi.position
+    const camera = new THREE.OrthographicCamera(-radius * 1.6, radius * 1.6, radius, -radius, 0.1, 100)
+    camera.position.set(center.x + radius * 1.45, radius * 1.8, center.z + radius * 1.75)
+    const controls = new OrbitControls(camera, canvas)
+    controls.target.set(center.x, 0, center.z)
+    controls.enablePan = false
+    controls.minZoom = 0.8
+    controls.maxZoom = 2.5
+    controls.minPolarAngle = 0.3
+    controls.maxPolarAngle = 1.3
+    controls.update()
+    const draw = () => {
+      if (this.disposed) return
+      const chunks = Object.values(this.environment.zoneChunks)
+      const visibility = chunks.map(chunk => chunk.group.visible)
+      const hands = this.firstPersonView.group.visible
+      const shadowUpdate = this.renderer.shadowMap.needsUpdate
+      try {
+        for (const chunk of chunks) chunk.group.visible = true
+        this.firstPersonView.group.visible = false
+        this.renderer.render(this.scene, camera)
+        ctx.drawImage(this.canvas, 0, 0, canvas.width, canvas.height)
+      } finally {
+        chunks.forEach((chunk, index) => { chunk.group.visible = visibility[index] })
+        this.firstPersonView.group.visible = hands
+        this.renderer.shadowMap.needsUpdate = shadowUpdate
+        this.renderFrame()
+      }
+    }
+    draw()
+    controls.addEventListener('change', draw)
+    return () => controls.dispose()
+  }
+
   syncRemotePeers(peers: PeerPresence[]) {
     const incoming = new Set(peers.map(peer => peer.sessionId))
     for (const sessionId of [...this.remoteSessions]) {
@@ -1878,8 +1905,8 @@ export class WorldScene {
     this.renderer.shadowMap.needsUpdate = true
     const daytime = weather === 'day' || weather === 'sunset'
     const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
-      day: { background: '#cfe4de', fog: '#d4e2d9', hemiSky: '#f7f3dd', hemiGround: '#638560', sun: '#fff4d2', hemi: 1.65, sunIntensity: 2.8 },
-      sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe2bc', hemiGround: '#775f4a', sun: '#ffb876', hemi: 1.35, sunIntensity: 2.5 },
+      day: { background: '#cfe4de', fog: '#d4e2d9', hemiSky: '#fff5e7', hemiGround: '#7c8c87', sun: '#fff4df', hemi: 1.65, sunIntensity: 2.65 },
+      sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe8d5', hemiGround: '#827092', sun: '#ffc595', hemi: 1.35, sunIntensity: 2.5 },
       rain: { background: '#9eafb3', fog: '#aab9bb', hemiSky: '#dce7e8', hemiGround: '#566b5d', sun: '#dce7e8', hemi: 1.0, sunIntensity: 0.7 },
       night: { background: '#243947', fog: '#2d4451', hemiSky: '#b9d0df', hemiGround: '#344940', sun: '#d7e3ff', hemi: 1.05, sunIntensity: 0.72 },
     }
@@ -1922,16 +1949,17 @@ export class WorldScene {
       this.waypointRing.visible = false
       return
     }
-    this.waypointRing.position.set(poi.position.x, 0.085, poi.position.z)
+    this.waypointRing.position.set(poi.position.x, this.groundHeightAt(poi.position.x, poi.position.z) + 0.085, poi.position.z)
     this.waypointRing.visible = true
   }
 
   teleportToPoi(poiId: string) {
     const poi = poiById(poiId)
-    if (!poi) return
+    if (!poi) return false
     const player = this.players.get(this.localPlayerId)
-    if (!player) return
-    const travel = POI_TRAVEL_POINTS[poi.id] ?? { x: poi.position.x, y: 0, z: poi.position.z - 5 }
+    if (!player) return false
+    const habitat = habitats.find(item => item.id === poi.id)
+    const travel = travelPointFor(poi.id) ?? { x: poi.position.x, y: 0, z: poi.position.z - 5 }
     const hash = hashId(this.localPlayerId)
     const remotePositions = [...this.players.values()]
       .filter(candidate => !candidate.isLocal && candidate.group.visible)
@@ -1939,7 +1967,7 @@ export class WorldScene {
     const preferred = hash % 12
     let target = new THREE.Vector3(travel.x, 0, travel.z)
     let bestScore = Number.NEGATIVE_INFINITY
-    for (let index = 0; index < 12; index++) {
+    for (let index = 0; !habitat && index < 12; index++) {
       const angle = (index / 12) * Math.PI * 2
       const radius = 1.15 + (index % 3) * 0.45
       const candidate = new THREE.Vector3(travel.x + Math.cos(angle) * radius, 0, travel.z + Math.sin(angle) * radius)
@@ -1955,13 +1983,18 @@ export class WorldScene {
     if (POI_CAMERA_YAW[poi.id] !== undefined) this.cameraYaw = POI_CAMERA_YAW[poi.id]
     if (POI_CAMERA_DISTANCE[poi.id] !== undefined) this.cameraDistance = Math.max(this.cameraDistance, POI_CAMERA_DISTANCE[poi.id])
     if (POI_CAMERA_PITCH[poi.id] !== undefined) this.cameraPitch = POI_CAMERA_PITCH[poi.id]
+    if (habitat) this.cameraYaw = 0
     this.resolveActorPosition(this.localPlayerId, target, 0.4)
+    target.y = this.groundHeightAt(target.x, target.z)
     player.group.position.copy(target)
     player.target.copy(target)
     this.localVelocity.set(0, 0, 0)
+    this.keys.clear()
+    this.correctionTargetPlayer = null
+    this.correctionTargetPet = null
+    player.seatedSeat = null
     this.verticalVelocity = 0
     this.grounded = true
-    player.group.position.y = 0
     player.zoneId = zoneAt(plain(player.group.position)).id
     player.action = 'idle'
     player.actionUntil = 0
@@ -1975,6 +2008,7 @@ export class WorldScene {
         ? firstPersonCompanionPoint(target, this.cameraYaw, FIRST_PERSON_PET_FORWARD, FIRST_PERSON_PET_RIGHT)
         : new THREE.Vector3(target.x + 1.1, 0, target.z + 0.8))
       this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
+      pet.group.position.y = this.petGroundHeight(pet)
       pet.target.copy(pet.group.position)
       pet.zoneId = player.zoneId
       pet.action = 'idle'
@@ -1985,6 +2019,7 @@ export class WorldScene {
     this.updatePointLights(true)
     this.snapshotAt = 0
     this.emitSnapshot(performance.now())
+    return true
   }
 
   recallPet() {
@@ -2045,7 +2080,7 @@ export class WorldScene {
     const pet = this.pets.get(this.localPetId)
     if (pet) {
       pet.target.set(seat.position.x + 1.15, 0, seat.position.z + 0.65)
-      this.resolvePosition(pet.target, pet.collisionRadius)
+      this.resolvePosition(pet.target, pet.collisionRadius, canPetSwim(pet.custom.species))
     }
     return true
   }
@@ -2365,17 +2400,25 @@ export class WorldScene {
   }
 
   private groundHeightAt(x: number, z: number) {
-    return this.walkableSurfaceAt(x, z)?.height ?? 0
+    return Math.max(this.walkableSurfaceAt(x, z)?.height ?? 0, habitatSurfaceAt(x, z))
   }
 
-  private snapEntityToGround(entity: { group: THREE.Group }, airborne = false) {
-    if (airborne) return
-    const ground = this.groundHeightAt(entity.group.position.x, entity.group.position.z)
-    const delta = ground - entity.group.position.y
-    if (Math.abs(delta) <= 0.42) entity.group.position.y = ground
+  private petGroundHeight(pet: PetEntity) {
+    const { x, z } = pet.group.position
+    return Math.max(this.groundHeightAt(x, z), canPetSwim(pet.custom.species) ? swimAreaAt(x, z)?.y ?? 0 : 0)
   }
 
-  private resolvePosition(position: THREE.Vector3, radius = 0.28) {
+  private snapPetToGround(pet: PetEntity, dt: number) {
+    const position = pet.group.position
+    const ground = this.petGroundHeight(pet)
+    if (canPetSwim(pet.custom.species)) {
+      position.y = THREE.MathUtils.damp(position.y, ground, 14, dt)
+    } else if ((!pet.isRemote || position.y <= 0.5) && Math.abs(ground - position.y) <= 0.42) {
+      position.y = ground
+    }
+  }
+
+  private resolvePosition(position: THREE.Vector3, radius = 0.28, swimmer = false) {
     position.x = THREE.MathUtils.clamp(position.x, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
     position.z = THREE.MathUtils.clamp(position.z, -WORLD_BOUNDS + radius, WORLD_BOUNDS - radius)
     const pushOut = (centerX: number, centerZ: number, obstacleRadius: number) => {
@@ -2400,7 +2443,7 @@ export class WorldScene {
       let deepestNormalX = 1
       let deepestNormalZ = 0
       for (const collider of this.collisionGrid.near(position.x, position.z, radius + 0.6)) {
-        if (collider.kind === 'water' && this.groundHeightAt(position.x, position.z) > 0.1) continue
+        if (collider.kind === 'water' && (this.groundHeightAt(position.x, position.z) > 0.1 || (swimmer && swimAreaAt(collider.x, collider.z)))) continue
         if (collider.kind !== 'water' && position.y > (collider.height ?? 1.4) + 0.06) continue
         const dx = position.x - collider.x
         const dz = position.z - collider.z
@@ -2420,6 +2463,12 @@ export class WorldScene {
           deepestNormalX = nx
           deepestNormalZ = nz
         }
+      }
+      const shore = swimmer ? null : dryHabitatPosition(position.x, position.z)
+      if (shore) {
+        position.x = shore.x
+        position.z = shore.z
+        continue
       }
       if (!collisions) break
       position.x += pushX / Math.max(1, collisions) * 1.2 + deepestNormalX * deepestDepth * 0.22
@@ -2453,11 +2502,12 @@ export class WorldScene {
   }
 
   private resolveActorPosition(id: string, position: THREE.Vector3, radius: number) {
+    const swimmer = canPetSwim(this.pets.get(id)?.custom.species ?? '')
     for (let pass = 0; pass < 3; pass++) {
-      this.resolvePosition(position, radius)
+      this.resolvePosition(position, radius, swimmer)
       this.resolveDynamicOverlap(id, position, radius)
     }
-    this.resolvePosition(position, radius)
+    this.resolvePosition(position, radius, swimmer)
     return position
   }
 
@@ -2467,6 +2517,7 @@ export class WorldScene {
       group: THREE.Group
       radius: number
       locked: boolean
+      swimmer?: boolean
     }
     const agents: Agent[] = [
       ...[...this.players.values()]
@@ -2474,7 +2525,7 @@ export class WorldScene {
         .map(player => ({ id: player.id, group: player.group, radius: player.collisionRadius, locked: player.isLocal })),
       ...[...this.pets.values()]
         .filter(pet => pet.group.visible)
-        .map(pet => ({ id: pet.id, group: pet.group, radius: pet.collisionRadius, locked: false })),
+        .map(pet => ({ id: pet.id, group: pet.group, radius: pet.collisionRadius, locked: false, swimmer: canPetSwim(pet.custom.species) })),
     ]
     for (let pass = 0; pass < 3; pass++) {
       let corrected = false
@@ -2504,8 +2555,8 @@ export class WorldScene {
           left.group.position.z -= nz * overlap * leftShare
           right.group.position.x += nx * overlap * rightShare
           right.group.position.z += nz * overlap * rightShare
-          this.resolvePosition(left.group.position, left.radius)
-          this.resolvePosition(right.group.position, right.radius)
+          this.resolvePosition(left.group.position, left.radius, left.swimmer)
+          this.resolvePosition(right.group.position, right.radius, right.swimmer)
           corrected = true
         }
       }
@@ -2513,11 +2564,12 @@ export class WorldScene {
     }
   }
 
-  private minStaticClearance(position: THREE.Vector3, radius: number, ignoreKinds: string[] = []) {
+  private minStaticClearance(position: THREE.Vector3, radius: number, ignoreKinds: string[] = [], swimmer = false) {
+    if (!swimmer && habitatWaterAt(position.x, position.z)) return -radius
     let clearance = Number.POSITIVE_INFINITY
     for (const collider of this.collisionGrid.near(position.x, position.z, radius + 0.6)) {
       if (ignoreKinds.includes(collider.kind)) continue
-      if (collider.kind === 'water' && this.groundHeightAt(position.x, position.z) > 0.1) continue
+      if (collider.kind === 'water' && (this.groundHeightAt(position.x, position.z) > 0.1 || (swimmer && swimAreaAt(collider.x, collider.z)))) continue
       if (collider.kind !== 'water' && position.y > (collider.height ?? 1.4) + 0.06) continue
       const distance = Math.hypot(position.x - collider.x, position.z - collider.z)
       clearance = Math.min(clearance, distance - collider.radius - radius)
@@ -2763,7 +2815,7 @@ export class WorldScene {
     return false
   }
 
-  private steerDirection(position: THREE.Vector3, target: THREE.Vector3, radius: number, previousOffset: number) {
+  private steerDirection(position: THREE.Vector3, target: THREE.Vector3, radius: number, previousOffset: number, swimmer = false) {
     const desired = target.clone().sub(position)
     desired.y = 0
     if (desired.lengthSq() < 0.0001) return { direction: desired, offset: 0 }
@@ -2771,7 +2823,7 @@ export class WorldScene {
     const targetDistance = position.distanceTo(target)
     const probe = Math.min(1.25, Math.max(0.62, targetDistance * 0.35))
     const directProbe = position.clone().addScaledVector(desired, probe)
-    const directClearance = this.minStaticClearance(directProbe, radius + 0.08) ?? Number.POSITIVE_INFINITY
+    const directClearance = this.minStaticClearance(directProbe, radius + 0.08, [], swimmer) ?? Number.POSITIVE_INFINITY
     if (directClearance > 0.03) return { direction: desired, offset: 0 }
 
     const dx = target.x - position.x
@@ -2781,6 +2833,7 @@ export class WorldScene {
     const midpointX = (position.x + target.x) * 0.5
     const midpointZ = (position.z + target.z) * 0.5
     for (const collider of this.collisionGrid.near(midpointX, midpointZ, targetDistance * 0.5 + 4)) {
+      if (swimmer && collider.kind === 'water' && swimAreaAt(collider.x, collider.z)) continue
       const t = THREE.MathUtils.clamp(((collider.x - position.x) * dx + (collider.z - position.z) * dz) / segmentLengthSq, 0, 1)
       if (t < 0.02 || t > 0.98) continue
       const nearestX = position.x + dx * t
@@ -2814,7 +2867,7 @@ export class WorldScene {
     for (const offset of [0.28, -0.28, 0.55, -0.55, 0.85, -0.85, 1.2, -1.2, 1.55, -1.55]) {
       candidate.copy(desired).applyAxisAngle(Y_AXIS, offset)
       candidateProbe.copy(position).addScaledVector(candidate, probe)
-      const clearance = this.minStaticClearance(candidateProbe, radius) ?? Number.POSITIVE_INFINITY
+      const clearance = this.minStaticClearance(candidateProbe, radius, [], swimmer) ?? Number.POSITIVE_INFINITY
       const score = clearance - Math.abs(offset) * 0.22 - Math.abs(offset - previousOffset) * 0.08 + candidate.dot(desired) * 0.18
       if (score > bestScore) {
         bestScore = score
@@ -2825,20 +2878,20 @@ export class WorldScene {
     return { direction: bestDirection, offset: bestOffset }
   }
 
-  private pathHasClearance(from: THREE.Vector3, to: THREE.Vector3, radius: number) {
+  private pathHasClearance(from: THREE.Vector3, to: THREE.Vector3, radius: number, swimmer = false) {
     for (let step = 1; step <= 6; step++) {
       const t = step / 7
       const x = THREE.MathUtils.lerp(from.x, to.x, t)
       const z = THREE.MathUtils.lerp(from.z, to.z, t)
-      const clearance = this.minStaticClearance(this.visibilityProbe.set(x, 0, z), radius) ?? Number.POSITIVE_INFINITY
+      const clearance = this.minStaticClearance(this.visibilityProbe.set(x, 0, z), radius, [], swimmer) ?? Number.POSITIVE_INFINITY
       if (clearance < -0.025) return false
     }
     return true
   }
 
-  private reachableCompanionTarget(owner: THREE.Vector3, preferred: THREE.Vector3, radius: number) {
+  private reachableCompanionTarget(owner: THREE.Vector3, preferred: THREE.Vector3, radius: number, swimmer = false) {
     const preferredDistance = owner.distanceTo(preferred)
-    if ((this.minStaticClearance(preferred, radius) ?? Number.POSITIVE_INFINITY) > 0.04 && this.pathHasClearance(owner, preferred, radius)) {
+    if ((this.minStaticClearance(preferred, radius, [], swimmer) ?? Number.POSITIVE_INFINITY) > 0.04 && this.pathHasClearance(owner, preferred, radius, swimmer)) {
       return preferred
     }
     const offset = preferred.clone().sub(owner)
@@ -2850,8 +2903,8 @@ export class WorldScene {
       for (const angleOffset of [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1.0, -1.0, 1.3, -1.3]) {
         const angle = preferredAngle + angleOffset
         const candidate = new THREE.Vector3(owner.x + Math.cos(angle) * distance, 0, owner.z + Math.sin(angle) * distance)
-        const clearance = this.minStaticClearance(candidate, radius) ?? Number.POSITIVE_INFINITY
-        if (clearance < 0.04 || !this.pathHasClearance(owner, candidate, radius)) continue
+        const clearance = this.minStaticClearance(candidate, radius, [], swimmer) ?? Number.POSITIVE_INFINITY
+        if (clearance < 0.04 || !this.pathHasClearance(owner, candidate, radius, swimmer)) continue
         const score = clearance * 0.16 - Math.abs(angleOffset) * 0.9 - Math.abs(distance - preferredDistance) * 0.22
         if (score > bestScore) {
           bestScore = score
@@ -2873,10 +2926,32 @@ export class WorldScene {
         .addScaledVector(facing, -pet.wellbeing.followDistance)
         .addScaledVector(side, 0.7)
     preferred.y = 0
-    return this.reachableCompanionTarget(player.group.position, preferred, pet.collisionRadius)
+    return this.reachableCompanionTarget(player.group.position, preferred, pet.collisionRadius, canPetSwim(pet.custom.species))
+  }
+
+  private chooseSwimTarget(owner: THREE.Vector3, target: THREE.Vector3, time: number) {
+    let nearest: (typeof swimAreas)[number] | undefined
+    let nearestShore = 4.2
+    for (const area of swimAreas) {
+      const dx = owner.x - area.x
+      const dz = owner.z - area.z
+      const relative = Math.hypot(dx / area.rx, dz / area.rz)
+      const shoreDistance = relative > 1 ? Math.hypot(dx, dz) * (1 - 1 / relative) : 0
+      if (shoreDistance < nearestShore) {
+        nearest = area
+        nearestShore = shoreDistance
+      }
+    }
+    if (!nearest) return false
+    const towardOwner = Math.atan2((owner.z - nearest.z) / nearest.rz, (owner.x - nearest.x) / nearest.rx)
+    const angle = towardOwner + Math.sin(time * 0.84) * 0.48
+    const radius = 0.69 + Math.cos(time * 0.69) * 0.14
+    target.set(nearest.x + Math.cos(angle) * nearest.rx * radius, 0, nearest.z + Math.sin(angle) * nearest.rz * radius)
+    return true
   }
 
   private chooseExploreTarget(pet: PetEntity, player: PlayerEntity) {
+    const swimmer = canPetSwim(pet.custom.species)
     const range = 9 + pet.wellbeing.curiosity / 100 * 8 + pet.wellbeing.independence / 100 * 4
     const margin = pet.collisionRadius + 1.5
     let best: THREE.Vector3 | null = null
@@ -2889,9 +2964,9 @@ export class WorldScene {
         0,
         THREE.MathUtils.clamp(player.group.position.z + Math.sin(angle) * distance, -WORLD_BOUNDS + margin, WORLD_BOUNDS - margin),
       )
-      this.resolvePosition(candidate, pet.collisionRadius)
-      const clearance = this.minStaticClearance(candidate, pet.collisionRadius) ?? Number.POSITIVE_INFINITY
-      if (clearance < 0.08 || !this.pathHasClearance(pet.group.position, candidate, pet.collisionRadius)) continue
+      this.resolvePosition(candidate, pet.collisionRadius, swimmer)
+      const clearance = this.minStaticClearance(candidate, pet.collisionRadius, [], swimmer) ?? Number.POSITIVE_INFINITY
+      if (clearance < 0.08 || !this.pathHasClearance(pet.group.position, candidate, pet.collisionRadius, swimmer)) continue
       const score = clearance * 0.2 + Math.random() * 0.35 - Math.abs(candidate.distanceTo(player.group.position) - 14) * 0.035
       if (score > bestScore) {
         bestScore = score
@@ -2905,8 +2980,8 @@ export class WorldScene {
         0,
         pet.group.position.z + Math.sin(fallbackAngle) * 5.5,
       )
-      this.resolvePosition(fallback, pet.collisionRadius)
-      best = this.reachableCompanionTarget(pet.group.position, fallback, pet.collisionRadius)
+      this.resolvePosition(fallback, pet.collisionRadius, swimmer)
+      best = this.reachableCompanionTarget(pet.group.position, fallback, pet.collisionRadius, swimmer)
     }
     pet.wanderTarget.copy(best)
     pet.wanderAt = Date.now() + 9000 + Math.random() * 5000
@@ -2943,10 +3018,10 @@ export class WorldScene {
     material.opacity = THREE.MathUtils.clamp((pet.locatorUntil - nowMs) / 700, 0, 1)
   }
 
-  private navigationTarget(position: THREE.Vector3, goal: THREE.Vector3, radius: number, state: NavState, now: number, force = false) {
+  private navigationTarget(position: THREE.Vector3, goal: THREE.Vector3, radius: number, state: NavState, now: number, force = false, swimmer = false) {
     const goalChanged = !state.goal || state.goal.distanceTo(goal) > 0.85
     if (force || goalChanged || now >= state.replanAt || state.path.length === 0) {
-      state.path = this.navigationGrid.findPath(position, goal, radius)
+      state.path = (swimmer ? this.swimNavigationGrid : this.navigationGrid).findPath(position, goal, radius)
       state.goal = goal.clone()
       state.replanAt = now + 2600 + (hashId(`${position.x}:${position.z}`) % 900)
     }
@@ -3079,7 +3154,9 @@ export class WorldScene {
       const travelled = Math.hypot(player.group.position.x - startX, player.group.position.z - startZ)
       if (travelled < distance * 0.18) this.localVelocity.multiplyScalar(0.25)
       const movedGroundY = this.groundHeightAt(player.group.position.x, player.group.position.z)
-      if (player.group.position.y < movedGroundY - 0.1) {
+      const habitatRise = habitatSurfaceAt(player.group.position.x, player.group.position.z) > habitatSurfaceAt(startX, startZ)
+      const stepHeight = habitatRise ? Math.max(0.1, distance * 0.85) : 0.1
+      if (habitatWaterAt(player.group.position.x, player.group.position.z) || player.group.position.y < movedGroundY - stepHeight) {
         player.group.position.x = startX
         player.group.position.z = startZ
         this.localVelocity.multiplyScalar(0.15)
@@ -3483,12 +3560,14 @@ export class WorldScene {
 
   private updatePets(dt: number, nowMs: number) {
     const localPlayer = this.players.get(this.localPlayerId)
+    const time = this.clock.getElapsed()
     for (const pet of this.pets.values()) {
+      const swimmer = canPetSwim(pet.custom.species)
       const detailed = pet.isLocal || this.detailedPetIds.has(pet.id)
       if (!detailed) {
         if (pet.isRemote) this.interpolateRemoteMotion(pet, dt)
         this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
-        this.snapEntityToGround(pet, pet.isRemote && pet.group.position.y > 0.5)
+        this.snapPetToGround(pet, dt)
         pet.zoneId = zoneAt(plain(pet.group.position)).id
         continue
       }
@@ -3523,7 +3602,7 @@ export class WorldScene {
             if (tooFar) {
               const towardOwner = localPlayer.group.position.clone().sub(pet.group.position).setY(0).normalize()
               pet.wanderTarget.copy(pet.group.position).addScaledVector(towardOwner, Math.min(10, ownerDistance - 8)).setY(0)
-              this.resolvePosition(pet.wanderTarget, pet.collisionRadius)
+              this.resolvePosition(pet.wanderTarget, pet.collisionRadius, swimmer)
               pet.wanderAt = nowMs + 6000
               desired.copy(pet.wanderTarget)
               pet.action = 'run'
@@ -3591,8 +3670,11 @@ export class WorldScene {
             else pet.action = 'walk'
           }
         }
-        if (pet.travelMode !== 'exploring') {
-          desired.copy(this.reachableCompanionTarget(localPlayer.group.position, desired, pet.collisionRadius))
+        if (swimmer && pet.travelMode === 'companion' && !busy && !pet.wellbeing.sleeping && !localPlayer.seatedSeat
+          && this.chooseSwimTarget(localPlayer.group.position, desired, time)) {
+          pet.action = 'walk'
+        } else if (pet.travelMode !== 'exploring') {
+          desired.copy(this.reachableCompanionTarget(localPlayer.group.position, desired, pet.collisionRadius, swimmer))
         }
         desired.setY(0)
       } else if (!pet.isRemote) {
@@ -3609,15 +3691,14 @@ export class WorldScene {
       }
 
       this.updatePetMicroAction(pet, nowMs)
-      const navTarget = pet.isRemote ? pet.target : this.navigationTarget(pet.group.position, pet.target, pet.collisionRadius, pet.navigation, nowMs)
+      const navTarget = pet.isRemote ? pet.target : this.navigationTarget(pet.group.position, pet.target, pet.collisionRadius, pet.navigation, nowMs, false, swimmer)
       if (pet.isRemote) {
         this.interpolateRemoteMotion(pet, dt)
         this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
-        this.snapEntityToGround(pet, pet.group.position.y > 0.5)
       } else {
-        const distance = pet.group.position.distanceTo(navTarget)
+        const distance = distance2D(plain(pet.group.position), plain(navTarget))
         if (distance > 0.15) {
-          const steering = this.steerDirection(pet.group.position, navTarget, pet.collisionRadius, pet.steerOffset)
+          const steering = this.steerDirection(pet.group.position, navTarget, pet.collisionRadius, pet.steerOffset, swimmer)
           pet.steerOffset = steering.offset
           const direction = steering.direction.add(this.separationDirection(pet.id, pet.group.position, pet.collisionRadius).multiplyScalar(0.65)).normalize()
           const baseSpeed = (pet.action === 'fetch' ? 4.6 : pet.isLocal ? 4.4 : 3.4) * motionProfile.speedMultiplier
@@ -3642,8 +3723,8 @@ export class WorldScene {
           pet.steerOffset = THREE.MathUtils.damp(pet.steerOffset, 0, 7, dt)
           pet.catchUpBoost = THREE.MathUtils.damp(pet.catchUpBoost, 1, 8, dt)
         }
-        this.snapEntityToGround(pet)
       }
+      this.snapPetToGround(pet, dt)
       if (pet.busyUntil > 0 && nowMs > pet.busyUntil) {
         pet.busyUntil = 0
         pet.action = 'idle'
@@ -3660,6 +3741,7 @@ export class WorldScene {
       }
       const petGazeTarget = this.petGazeTarget(pet)
       const petMoving = pet.action === 'walk' || pet.action === 'run' || pet.action === 'fetch'
+      const swimming = swimmer && swimAreaAt(pet.group.position.x, pet.group.position.z)
       tickWorldPetRig(
         pet.rig,
         pet.anim,
@@ -3671,6 +3753,11 @@ export class WorldScene {
         petMoving,
         pet.action === 'run' || pet.action === 'fetch',
       )
+      if (swimming && !this.reduced) {
+        pet.rig.root.position.y = Math.sin(time * 5.2) * 0.023
+        pet.rig.root.rotation.y += Math.sin(time * 5.2) * 0.13
+        if (pet.rig.tail) pet.rig.tail.rotation.y = Math.sin(time * 9) * 0.57
+      }
       if (petGazeTarget && pet.rig.head) {
         const desired = Math.atan2(petGazeTarget.x - pet.group.position.x, petGazeTarget.z - pet.group.position.z) - pet.group.rotation.y
         const wrapped = Math.atan2(Math.sin(desired), Math.cos(desired))
@@ -3683,7 +3770,7 @@ export class WorldScene {
         else if (pet.microAction === 'sniff') pet.rig.head.rotation.x += envelope * 0.16
         else if (pet.microAction === 'ear-flick') pet.rig.ears.forEach((ear, index) => { ear.rotation.z += (index === 0 ? 1 : -1) * envelope * 0.2 })
       }
-      if (petMoving && petDistance < 28 && nowMs > pet.footstepAt) {
+      if (!swimming && petMoving && petDistance < 28 && nowMs > pet.footstepAt) {
         pet.footstepAt = nowMs + (pet.action === 'fetch' ? 170 : 310)
         const foot = pet.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.28, 0.02, (Math.random() - 0.5) * 0.28))
         this.spawnDust(foot, pet.custom.color, 1)
@@ -3698,7 +3785,7 @@ export class WorldScene {
         const particlePosition = pet.group.position.clone().add(new THREE.Vector3(0, 0.58, 0))
         this.spawnSparkles(particlePosition, particleColor, 1)
       }
-      pet.model.position.y = 0.035
+      pet.model.position.y = THREE.MathUtils.damp(pet.model.position.y, swimming ? -0.13 : 0.035, 12, dt)
     }
   }
 
@@ -4076,8 +4163,9 @@ export class WorldScene {
       const detailed = pet.isLocal || this.detailedPetIds.has(pet.id)
       const visible = detailed && (pet.isLocal || distance <= ACTOR_VISIBLE_RADIUS)
       pet.model.visible = visible && !near
-      pet.aura.visible = visible && !near
-      pet.shadow.visible = visible && !near
+      const swimming = canPetSwim(pet.custom.species) && swimAreaAt(pet.group.position.x, pet.group.position.z)
+      pet.aura.visible = visible && !near && !swimming
+      pet.shadow.visible = visible && !near && !swimming
     }
   }
 
@@ -4262,6 +4350,7 @@ export class WorldScene {
     }
     this.frameCounter += 1
     this.updateLocalPlayer(dt)
+    this.doodleHabitats.update(this.players.get(this.localPlayerId)?.group.position ?? this.camera.position, now / 1000, dt)
     this.refreshDetailBudgets()
     for (const player of this.players.values()) {
       this.updateRemotePlayer(player, dt)
@@ -4371,6 +4460,7 @@ export class WorldScene {
       this.scene.remove(leaf.sprite)
       leaf.sprite.material.dispose()
     }
+    this.doodleHabitats.dispose()
     disposeObject(this.scene)
     this.composer.dispose()
     this.environmentProbe?.dispose()

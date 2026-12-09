@@ -3,6 +3,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import pg from 'pg'
+import { DOODLE_LIMIT, HABITAT_DOODLE_LIMIT } from './shared-doodles.mjs'
 import { REPORT_STATUSES, createModerationReport, createModerationSanction, moderationReportIsOpen, publicModerationReport, sanctionIsActive } from './moderation.mjs'
 
 const { Pool } = pg
@@ -26,6 +27,7 @@ function emptyData() {
     tokens: {},
     oauthAccounts: {},
     saves: {},
+    sharedDoodles: {},
     audits: [],
     reports: {},
     sanctions: {},
@@ -44,6 +46,7 @@ function normalizeData(raw) {
     tokens: raw.tokens && typeof raw.tokens === 'object' ? raw.tokens : {},
     oauthAccounts: raw.oauthAccounts && typeof raw.oauthAccounts === 'object' ? raw.oauthAccounts : {},
     saves: raw.saves && typeof raw.saves === 'object' ? raw.saves : {},
+    sharedDoodles: raw.sharedDoodles && typeof raw.sharedDoodles === 'object' ? raw.sharedDoodles : {},
     audits: Array.isArray(raw.audits) ? raw.audits.slice(-2000) : [],
     reports: raw.reports && typeof raw.reports === 'object' ? raw.reports : {},
     sanctions: raw.sanctions && typeof raw.sanctions === 'object' ? raw.sanctions : {},
@@ -246,6 +249,7 @@ export class FileAuthStore {
     }
     delete this.data.saves[userId]
     delete this.data.usersByEmail[user.email]
+    delete this.data.sharedDoodles[userId]
     delete this.data.users[userId]
     this.data.audits = this.data.audits.filter(item => item.userId !== userId)
     for (const report of Object.values(this.data.reports)) {
@@ -264,6 +268,7 @@ export class FileAuthStore {
     return {
       user: publicUser(user),
       providers: await this.providersForUser(userId),
+      sharedDoodles: Object.values(this.data.sharedDoodles[userId] ?? {}).map(item => item.drawing),
       save: this.data.saves[userId] ? structuredClone(this.data.saves[userId]) : null,
       reports: (await this.listReports({ reporterUserId: userId, limit: 500 })).map(publicModerationReport),
     }
@@ -273,6 +278,25 @@ export class FileAuthStore {
     this.data.audits.push({ userId, action, metadata, at: Date.now() })
     if (this.data.audits.length > 2000) this.data.audits = this.data.audits.slice(-2000)
     await this.persist()
+  }
+
+  listSharedDoodles(sceneId) {
+    return Object.values(this.data.sharedDoodles).flatMap(Object.values)
+      .filter(item => item.drawing.worldZoneId === sceneId)
+      .sort((a, b) => b.updatedAt - a.updatedAt).slice(0, HABITAT_DOODLE_LIMIT)
+      .map(item => item.drawing)
+  }
+
+  async writeSharedDoodle(userId, id, drawing) {
+    if (!this.data.users[userId]) return 'account'
+    const items = this.data.sharedDoodles[userId] ??= Object.create(null)
+    if (drawing && !Object.hasOwn(items, id) && Object.keys(items).length >= DOODLE_LIMIT) return 'account'
+    if (drawing && items[id]?.drawing?.worldZoneId !== drawing.worldZoneId &&
+      this.listSharedDoodles(drawing.worldZoneId).length >= HABITAT_DOODLE_LIMIT) return 'scene'
+    if (drawing) items[id] = { drawing, updatedAt: Date.now() }
+    else delete items[id]
+    await this.persist()
+    return 'ok'
   }
 
   async createReport(input) {
@@ -621,12 +645,56 @@ export class PostgresAuthStore {
       user,
       providers: await this.providersForUser(userId),
       save: await this.getSave(userId),
+      sharedDoodles: (await this.pool.query('SELECT drawing FROM shared_doodles WHERE user_id = $1', [userId])).rows.map(row => row.drawing),
       reports: (await this.listReports({ reporterUserId: userId, limit: 500 })).map(publicModerationReport),
     }
   }
 
   async audit(userId, action, metadata = {}) {
     await this.pool.query('INSERT INTO audit_log (user_id, action, metadata) VALUES ($1, $2, $3)', [userId, action, metadata])
+  }
+
+  async listSharedDoodles(sceneId) {
+    const result = await this.pool.query(
+      "SELECT drawing FROM shared_doodles WHERE drawing->>'worldZoneId' = $1 ORDER BY updated_at DESC, user_id, doodle_id LIMIT $2",
+      [sceneId, HABITAT_DOODLE_LIMIT],
+    )
+    return result.rows.map(row => row.drawing)
+  }
+
+  async writeSharedDoodle(userId, id, drawing) {
+    if (!drawing) {
+      await this.pool.query('DELETE FROM shared_doodles WHERE user_id = $1 AND doodle_id = $2', [userId, id])
+      return 'ok'
+    }
+    const client = await this.pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query('SELECT id FROM app_users WHERE id = $1 FOR UPDATE', [userId])
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1), 12429)', [drawing.worldZoneId])
+      const scene = await client.query(
+        "SELECT COUNT(*)::int AS count FROM shared_doodles WHERE drawing->>'worldZoneId' = $1 AND (user_id, doodle_id) <> ($2, $3)",
+        [drawing.worldZoneId, userId, id],
+      )
+      if (scene.rows[0].count >= HABITAT_DOODLE_LIMIT) {
+        await client.query('ROLLBACK')
+        return 'scene'
+      }
+      const result = await client.query(
+        `INSERT INTO shared_doodles (user_id, doodle_id, drawing)
+         SELECT $1, $2, $3 WHERE EXISTS (SELECT 1 FROM shared_doodles WHERE user_id = $1 AND doodle_id = $2)
+          OR (SELECT COUNT(*) FROM shared_doodles WHERE user_id = $1) < $4
+         ON CONFLICT (user_id, doodle_id) DO UPDATE SET drawing = $3, updated_at = NOW()`,
+        [userId, id, drawing, DOODLE_LIMIT],
+      )
+      await client.query('COMMIT')
+      return result.rowCount > 0 ? 'ok' : 'account'
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
   }
 
   async createReport(input) {

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality, UiTheme } from '../types/pet'
-import { accessoryPositionFor, DEFAULT_ROOM } from '../types/pet'
+import { accessoryPositionFor, CUSTOMIZE_SPECIES, DEFAULT_ROOM } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
 import { advancePetState, createRetention, normalizeRetention, normalizeTimestamp } from './petTime'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_MEADOW_TRAIL_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
@@ -16,10 +16,7 @@ const EXPORT_FORMAT = 'virtual-pet-save'
 const EXPORT_VERSION = 1
 const ACTIVE_SPECIES: PetCustom['species'][] = [
   'Rabbit', 'Fox', 'Bear', 'Chubby', 'Calico', 'Boo', 'Wisp', 'Bunny', 'Axolotl', 'Bitsy',
-  'MochiOrange', 'MochiCalico', 'MochiCocoa',
-  'MochiCheeseMouse', 'MochiSilverMouse', 'MochiBerryMouse',
-  'MochiSamoyed', 'MochiCorgi', 'MochiCocoaPup',
-  'MochiLopBunny', 'MochiSnowBunny', 'MochiCreamBunny',
+  ...CUSTOMIZE_SPECIES,
 ]
 const savedSpecies = (value: unknown): PetCustom['species'] =>
   ACTIVE_SPECIES.includes(value as PetCustom['species']) ? value as PetCustom['species'] : 'Chubby'
@@ -191,8 +188,8 @@ function normalizeState(raw: unknown): AppState {
   let upgradeUiTheme = false
   if (isRealBrowser) {
     try {
-      if (!localStorage.getItem('virtual-pet:ui-theme-mochi-v1')) {
-        localStorage.setItem('virtual-pet:ui-theme-mochi-v1', '1')
+      if (!localStorage.getItem('virtual-pet:ui-theme-toy-box-v1')) {
+        localStorage.setItem('virtual-pet:ui-theme-toy-box-v1', '1')
         upgradeUiTheme = true
       }
     } catch {

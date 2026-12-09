@@ -31,14 +31,12 @@ async function travelToSpring(page) {
   await mapButton.waitFor({ state: 'visible', timeout: testTimeout(60000) })
   await mapButton.click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible', timeout: testTimeout(10000) })
-  await page.getByRole('button', { name: 'Set destination to Winter Hot Spring' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
-  await page.getByRole('button', { name: 'Demo travel' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
+  await page.getByRole('button', { name: 'Travel to Winter Hot Spring' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.waitForFunction(
     () => window.__virtualPetWorldScene.debugState().players.find(player => player.local)?.zoneId === 'winter-hot-spring',
     null,
     { timeout: testTimeout(15000) },
   )
-  await page.locator('[aria-label="Close world map"]').click().catch(() => page.keyboard.press('Escape'))
   await page.waitForTimeout(400)
 }
 
@@ -80,7 +78,7 @@ try {
     }
   })
   if (state.zoneId !== 'winter-hot-spring') throw new Error(`Winter Hot Spring was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 27 || state.colliders < 360) throw new Error(`Winter world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 30 || state.colliders < 360) throw new Error(`Winter world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.winterHotSpring?.springs !== 1 || state.winterHotSpring?.lanterns !== 4 || state.winterHotSpring?.snowDrifts !== 3) {
     throw new Error(`Winter scene landmark contract failed: ${JSON.stringify(state.winterHotSpring)}`)
   }

@@ -1,6 +1,42 @@
 @import "tailwindcss";
 @config "../tailwind.config.js";
 
+.meadow-paper {
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+  background: hsl(var(--card));
+}
+
+.meadow-fitting-stage {
+  background:
+    radial-gradient(ellipse at 34% 16%, #fff9e8 0%, transparent 60%),
+    linear-gradient(180deg, #f3e5cf 0 74%, #dac19f 74%, #ecd9ba 100%);
+  border: 1px solid hsl(var(--border));
+}
+
+.meadow-sketch-paper {
+  border-color: hsl(var(--border));
+  background: radial-gradient(circle, #9c79b230 1px, transparent 1.5px) 0 0 / 18px 18px, #fffaf0;
+}
+
+.meadow-workspace .meadow-scene-card[aria-pressed='true'] {
+  border-color: var(--ui-accent);
+  background: var(--ui-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--ui-accent), 0 4px 0 hsl(var(--border));
+}
+
+.meadow-field {
+  color: hsl(var(--foreground));
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+
+.btn-ghost.park-icon-button {
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+}
+
 @layer base {
   :root {
     --background: 222 44% 95%;
@@ -61,49 +97,50 @@
 
   :root[data-ui-theme="mochi-clay"] {
     --background: 24 55% 96%;
-    --foreground: 18 28% 24%;
-    --card: 24 65% 98%;
-    --card-foreground: 18 28% 24%;
-    --popover: 24 65% 98%;
-    --popover-foreground: 18 28% 24%;
-    --primary: 8 88% 68%;
+    --foreground: 266 30% 24%;
+    --card: 36 100% 98%;
+    --card-foreground: 266 30% 24%;
+    --popover: 36 100% 98%;
+    --popover-foreground: 266 30% 24%;
+    --primary: 265 46% 45%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 22 44% 92%;
-    --secondary-foreground: 18 24% 28%;
-    --muted: 22 36% 92%;
-    --muted-foreground: 18 14% 46%;
-    --accent: 332 82% 68%;
-    --accent-foreground: 0 0% 100%;
-    --border: 22 42% 90%;
-    --input: 22 36% 89%;
-    --ring: 8 88% 68%;
+    --secondary: 266 52% 92%;
+    --secondary-foreground: 266 30% 24%;
+    --muted: 265 30% 93%;
+    --muted-foreground: 266 16% 39%;
+    --accent: 265 60% 91%;
+    --accent-foreground: 266 30% 24%;
+    --border: 266 31% 84%;
+    --input: 266 31% 84%;
+    --ring: 265 46% 45%;
     --radius: 1.5rem;
 
     --ui-bg: radial-gradient(circle at 12% 8%, #FFFDFB 0%, #FAF0E9 48%, #F4E6DD 100%);
     --ui-header-bg: #FAF0E9;
-    --ui-rail-bg: rgba(255, 248, 243, 0.97);
-    --ui-surface: linear-gradient(145deg, #FFFDFB 0%, #F9EBE3 100%);
-    --ui-surface-hover: linear-gradient(145deg, #FFFFFF 0%, #FCF0E8 100%);
-    --ui-inset: #F4E5DC;
-    --ui-dialog-bg: #FAF1EB;
-    --ui-hud-bg: rgba(255, 248, 243, 0.96);
-    --ui-shadow-dark: rgba(212, 166, 144, 0.34);
-    --ui-shadow-light: rgba(255, 255, 255, 0.96);
-    --ui-card-inner: inset 0 3px 8px rgba(255, 255, 255, 0.92), inset 0 -5px 12px rgba(232, 189, 168, 0.28);
+    --ui-rail-bg: #fffbf6;
+    --ui-surface: #fffbf6;
+    --ui-surface-hover: #f6edff;
+    --ui-inset: #eee4f6;
+    --ui-dialog-bg: #fffbf6;
+    --ui-hud-bg: #fffbf6f5;
+    --ui-shadow-dark: #62428526;
+    --ui-shadow-light: #ffffff80;
+    --ui-card-inner: inset 0 1px 0 #fff;
     --ui-card-radius: 28px;
-    --ui-cta-gradient: linear-gradient(135deg, #FF8E72 0%, #F472B6 100%);
-    --ui-cta-secondary: linear-gradient(135deg, #FFB88C 0%, #FF8E72 100%);
-    --ui-cta-violet: linear-gradient(135deg, #F9A8D4 0%, #C084FC 100%);
-    --ui-cta-shadow: rgba(244, 114, 182, 0.48);
-    --ui-accent: #EC6A64;
-    --ui-accent-2: #DB5B9B;
-    --ui-accent-soft: #FFF0EB;
-    --ui-track: #EEDBD0;
-    --ui-bar-1: linear-gradient(90deg, #FF8E72 0%, #F9A8D4 100%);
-    --ui-bar-2: linear-gradient(90deg, #FFB88C 0%, #F472B6 100%);
-    --ui-bar-3: linear-gradient(90deg, #F472B6 0%, #C084FC 100%);
-    --ui-selection-bg: #FF8E72;
-    --ui-focus-ring: rgba(255, 142, 114, 0.52);
+    --ui-cta-gradient: linear-gradient(180deg, #8054ae, #70469f);
+    --ui-cta-secondary: #d7edbf;
+    --ui-cta-violet: #e6d6f7;
+    --ui-cta-shadow: #55367750;
+    --ui-accent: #70469f;
+    --ui-accent-2: #8d4d57;
+    --ui-accent-soft: #f0e5fa;
+    --ui-track: #e7dbef;
+    --ui-bar-1: #8c60b8;
+    --ui-bar-2: #6f9b66;
+    --ui-bar-3: #c57577;
+    --ui-selection-bg: #70469f;
+    --ui-focus-ring: #8054ae;
+    --toy-lift: 0 3px 0 #dcccdf, 0 8px 15px -10px #42275b75;
   }
 
   :root[data-ui-theme="meadow-cream"] {
@@ -152,6 +189,33 @@
     --ui-selection-bg: #4F9D7A;
     --ui-focus-ring: rgba(79, 157, 122, 0.52);
   }
+}
+
+:root[data-ui-theme="mochi-clay"] .font-display {
+  font-family: ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
+}
+
+:root[data-ui-theme="mochi-clay"] :is(.card-soft, .neu-card, .ui-shell-rail, .ui-hud-panel, .world-icon-button, .selection-action, .icon-btn, .seg-pill, .btn-ghost, .neu-btn-ghost) {
+  border-color: hsl(var(--border));
+  box-shadow: var(--toy-lift);
+}
+
+:root[data-ui-theme="mochi-clay"] .neu-inset {
+  border-color: hsl(var(--border));
+  box-shadow: inset 0 2px 0 #dac8e7;
+}
+
+:root[data-ui-theme="mochi-clay"] :is(.btn-ink, .neu-btn-primary, .ui-gradient-cta, .seg-pill:has(:checked)) {
+  box-shadow: 0 3px 0 #523275, inset 0 1px 0 #ffffff38;
+}
+
+:root[data-ui-theme="mochi-clay"] button:is(.btn-ink, .neu-btn-primary, .ui-gradient-cta):enabled:active {
+  box-shadow: inset 0 2px 0 #523275;
+}
+
+:root[data-ui-theme="mochi-clay"] :is(.ui-gradient-sec, .ui-gradient-alt) {
+  color: hsl(var(--foreground));
+  box-shadow: inset 0 -2px 0 #39244917;
 }
 
 @layer base {

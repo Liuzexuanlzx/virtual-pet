@@ -1,9 +1,9 @@
 import { distance, type Animal, type Point, type Rig } from './doodle'
 
-export const species = ['fish', 'duck', 'sheep', 'rabbit', 'fox', 'wolf', 'other'] as const
+export const species = ['fish', 'duck', 'cat', 'sheep', 'rabbit', 'fox', 'wolf', 'other'] as const
 export type Species = typeof species[number]
 export const speciesLabel: Record<Species, string> = {
-  fish: 'Fish', duck: 'Duck', sheep: 'Sheep', rabbit: 'Rabbit', fox: 'Fox', wolf: 'Wolf', other: 'Other land animal',
+  fish: 'Fish', duck: 'Duck', cat: 'Cat', sheep: 'Sheep', rabbit: 'Rabbit', fox: 'Fox', wolf: 'Wolf', other: 'Other land animal',
 }
 
 export const parkPond = { x: 659, y: 407, width: 177, height: 93 }

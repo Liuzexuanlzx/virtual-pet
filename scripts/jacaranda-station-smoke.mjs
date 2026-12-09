@@ -29,14 +29,12 @@ async function enter(name) {
 async function travelToStation(page) {
   await page.getByTitle('Open map (M)').click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible', timeout: testTimeout(10000) })
-  await page.getByRole('button', { name: 'Set destination to Jacaranda Station' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
-  await page.getByRole('button', { name: 'Demo travel' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
+  await page.getByRole('button', { name: 'Travel to Jacaranda Station' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.waitForFunction(
     () => window.__virtualPetWorldScene.debugState().players.find(player => player.local)?.zoneId === 'jacaranda-station',
     null,
     { timeout: testTimeout(15000) },
   )
-  await page.locator('[aria-label="Close world map"]').click().catch(() => page.keyboard.press('Escape'))
   await page.waitForTimeout(400)
 }
 
@@ -66,7 +64,7 @@ try {
     }
   })
   if (state.zoneId !== 'jacaranda-station') throw new Error(`Station zone was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 27 || state.colliders < 265) throw new Error(`Station contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 30 || state.colliders < 265) throw new Error(`Station contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.transport !== 'websocket') throw new Error(`Station transport failed: ${JSON.stringify(state)}`)
   if (pageB && state.remoteSessions !== 1) throw new Error(`Station multiplayer presence failed: ${JSON.stringify(state)}`)
   if (screenshotPath) await pageA.screenshot({ path: screenshotPath, fullPage: true, animations: 'disabled', timeout: testTimeout(20000) })

@@ -31,14 +31,12 @@ async function travelToIsland(page) {
   await mapButton.waitFor({ state: 'visible', timeout: testTimeout(60000) })
   await mapButton.click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible', timeout: testTimeout(10000) })
-  await page.getByRole('button', { name: 'Set destination to Autumn Maple Island' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
-  await page.getByRole('button', { name: 'Demo travel' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
+  await page.getByRole('button', { name: 'Travel to Autumn Maple Island' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.waitForFunction(
     () => window.__virtualPetWorldScene.debugState().players.find(player => player.local)?.zoneId === 'autumn-maple-island',
     null,
     { timeout: testTimeout(15000) },
   )
-  await page.locator('[aria-label="Close world map"]').click().catch(() => page.keyboard.press('Escape'))
   await page.waitForTimeout(400)
 }
 
@@ -70,7 +68,7 @@ try {
     }
   })
   if (state.zoneId !== 'autumn-maple-island') throw new Error(`Autumn Maple Island was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 27 || state.colliders < 300) throw new Error(`Autumn island world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 30 || state.colliders < 300) throw new Error(`Autumn island world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.autumnMaple?.pavilions !== 2 || state.autumnMaple?.pavilionTiers !== 3 || state.autumnMaple?.mapleTrees < 5) {
     throw new Error(`Autumn pavilion or maple contract failed: ${JSON.stringify(state.autumnMaple)}`)
   }

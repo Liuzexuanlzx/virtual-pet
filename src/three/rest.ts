@@ -8,6 +8,7 @@ export const REST_POSE: Record<Species, { roll: number; flatten: number }> = {
   Calico: { roll: 0, flatten: .80 }, Boo: { roll: 0, flatten: .78 },
   Wisp: { roll: 0, flatten: .80 }, Bunny: { roll: 0, flatten: .80 },
   Axolotl: { roll: 0, flatten: .78 }, Bitsy: { roll: 0, flatten: .74 },
+  Fish: { roll: 0, flatten: .9 },
   MochiOrange: { roll: 0, flatten: .78 }, MochiCalico: { roll: 0, flatten: .78 }, MochiCocoa: { roll: 0, flatten: .78 },
   MochiCheeseMouse: { roll: 0, flatten: .78 }, MochiSilverMouse: { roll: 0, flatten: .78 }, MochiBerryMouse: { roll: 0, flatten: .78 },
   MochiSamoyed: { roll: 0, flatten: .78 }, MochiCorgi: { roll: 0, flatten: .78 }, MochiCocoaPup: { roll: 0, flatten: .78 },

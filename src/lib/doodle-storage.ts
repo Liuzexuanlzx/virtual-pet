@@ -37,6 +37,9 @@ function isAnimal(value: unknown): value is Animal {
   if (value.name !== undefined && (typeof value.name !== 'string' || !value.name.trim() || value.name.length > NAME_LIMIT)) return false
   if (value.species !== undefined && !species.some(kind => kind === value.species)) return false
   if (value.eaten !== undefined && typeof value.eaten !== 'boolean') return false
+  if (value.shared !== undefined && typeof value.shared !== 'boolean') return false
+  if (value.worldZoneId !== undefined && (typeof value.worldZoneId !== 'string' || value.worldZoneId.length > 70)) return false
+  if (value.publishedBy !== undefined && (typeof value.publishedBy !== 'string' || value.publishedBy.length > 120)) return false
   if (value.sceneId !== undefined && !doodleScenes.some(scene => scene.id === value.sceneId)) return false
   const { kind, headSide, spine, legs } = value.rig
   return (kind === 'walker' || kind === 'fish') &&

@@ -43,7 +43,7 @@ try {
     element.dispatchEvent(new Event('change', { bubbles: true }))
   })
   await page.getByRole('button', { name: /Save companion/i }).click()
-  await page.getByText(/Saved profile/).waitFor({ state: 'visible' })
+  await page.getByText(/Companion saved/).waitFor({ state: 'visible' })
 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('virtual-pet-v1') || '{}').custom)
   if (saved.name !== 'QA Mouse' || saved.species !== 'MochiCheeseMouse' || saved.accessory !== 'Knit hat') throw new Error(`Customize save lost identity fields: ${JSON.stringify(saved)}`)

@@ -29,14 +29,12 @@ async function enter(name) {
 async function travelToStudio(page) {
   await page.getByTitle('Open map (M)').click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.getByRole('dialog', { name: 'Virtual Pet world map' }).waitFor({ state: 'visible', timeout: testTimeout(10000) })
-  await page.getByRole('button', { name: 'Set destination to Spring Art Studio' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
-  await page.getByRole('button', { name: 'Demo travel' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
+  await page.getByRole('button', { name: 'Travel to Spring Art Studio' }).click({ force: true, noWaitAfter: true, timeout: testTimeout(30_000) })
   await page.waitForFunction(
     () => window.__virtualPetWorldScene.debugState().players.find(player => player.local)?.zoneId === 'spring-art-studio',
     null,
     { timeout: testTimeout(15000) },
   )
-  await page.locator('[aria-label="Close world map"]').click().catch(() => page.keyboard.press('Escape'))
   await page.waitForTimeout(400)
 }
 
@@ -62,7 +60,7 @@ try {
     }
   })
   if (state.zoneId !== 'spring-art-studio') throw new Error(`Spring studio was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 27 || state.colliders < 270) throw new Error(`Spring studio world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 30 || state.colliders < 270) throw new Error(`Spring studio world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.springStudio?.levels !== 3 || state.springStudio?.easels !== 1 || state.springStudio?.domeRibs !== 8) {
     throw new Error(`Spring studio landmark contract failed: ${JSON.stringify(state.springStudio)}`)
   }

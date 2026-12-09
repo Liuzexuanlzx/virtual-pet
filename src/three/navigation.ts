@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { WORLD_BOUNDS } from '../world/worldData'
 import { CollisionGrid } from './collision'
 import type { WalkableSurface, WorldCollider } from './worldBuilders'
+import { habitatWaterAt } from '../../server/doodle-habitats.mjs'
+import { swimAreaAt } from '../../server/world-water.mjs'
 
 interface Cell {
   x: number
@@ -58,13 +60,15 @@ export class NavigationGrid {
   private readonly width: number
   private readonly collisionGrid: CollisionGrid
   private readonly surfaces: WalkableSurface[]
+  private readonly swimmer: boolean
   private readonly blockedCache = new Map<number, Uint8Array>()
 
-  constructor(colliders: WorldCollider[], surfaces: WalkableSurface[], cellSize = 1.5) {
+  constructor(colliders: WorldCollider[], surfaces: WalkableSurface[], cellSize = 1.5, swimmer = false) {
     this.cellSize = cellSize
     this.width = Math.ceil((WORLD_BOUNDS * 2) / cellSize)
     this.collisionGrid = new CollisionGrid(colliders, 6)
     this.surfaces = surfaces
+    this.swimmer = swimmer
   }
 
   private index(cellX: number, cellZ: number) {
@@ -104,9 +108,10 @@ export class NavigationGrid {
 
   private isBlockedAt(x: number, z: number, radius: number) {
     if (Math.abs(x) > WORLD_BOUNDS - radius || Math.abs(z) > WORLD_BOUNDS - radius) return true
+    if (!this.swimmer && habitatWaterAt(x, z)) return true
     const surfaceHeight = this.surfaceHeightAt(x, z)
     for (const collider of this.collisionGrid.near(x, z, radius + 0.75)) {
-      if (collider.kind === 'water' && surfaceHeight > 0.1) continue
+      if (collider.kind === 'water' && (surfaceHeight > 0.1 || (this.swimmer && swimAreaAt(collider.x, collider.z)))) continue
       const clearance = Math.hypot(x - collider.x, z - collider.z) - collider.radius - radius
       if (clearance < 0.035) return true
     }

@@ -99,6 +99,7 @@ try {
 
   await page.getByTestId('world-mobile-tools-button').evaluate(button => button.click())
   await page.getByTestId('world-mobile-tools').waitFor({ state: 'visible', timeout: testTimeout(3000) })
+  await page.locator('.world-shell[data-transport="websocket"]').waitFor({ state: 'visible', timeout: testTimeout(10000) })
   const metrics = await page.evaluate(() => {
     const rect = selector => {
       const element = document.querySelector(selector)

@@ -1,30 +1,18 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { swimAreaForZone } from '../../server/world-water.mjs'
 import { useTranslation } from '../lib/i18n'
-import { Link } from 'react-router'
-import { Check, Mountain, Trees, Waves } from 'lucide-react'
-import { doodleScenes, type DoodleScene } from '../lib/doodle-scenes'
-import MeadowModel from './MeadowModel'
+import { useAuth } from '../lib/auth'
+import { apiJson } from '../lib/api'
+import type { WorldPoi } from '../world/worldData'
+import { doodleScenes } from '../lib/doodle-scenes'
+import MeadowModel from '../pages/MeadowModel'
 import { usePet } from '../lib/store'
 import { createUuid } from '../lib/uuid'
 import { ANIMAL_LIMIT, NAME_LIMIT, POINT_LIMIT, STROKE_LIMIT, loadAnimals, saveAnimal, setAnimalEaten } from '../lib/doodle-storage'
 import { HEIGHT, WIDTH, bounds, distance, headSideOf, recognize, trace, type Animal, type HeadSide, type Point, type Rig, type Stroke } from '../lib/doodle'
 import { animalSpecies, species, speciesLabel, suggestedSpecies, type ParkMeal, type Species } from '../lib/doodle-ecosystem'
 
-const sceneKey = 'virtual-pet-doodle-scene'
-const defaultScene = doodleScenes[0]
-const sceneCardAppearance = {
-  meadow: { Icon: Trees, style: 'bg-[#e5eddd] text-[#46614c]' },
-  alpine: { Icon: Mountain, style: 'bg-[#f2e5db] text-[#77523f]' },
-  coast: { Icon: Waves, style: 'bg-[#deedeb] text-[#38646a]' },
-}
-
-function readScene() {
-  try {
-    return doodleScenes.find(scene => scene.id === localStorage.getItem(sceneKey)) ?? defaultScene
-  } catch {
-    return defaultScene
-  }
-}
+const defaultSceneId = doodleScenes[0].id
 
 const palette = ['#292623', '#9b492e', '#436878', '#44734d']
 type Joint = { bone: number; end: 'root' | 'tip' } | { spine: 0 | 1 | 2 }
@@ -59,53 +47,36 @@ function joints(rig: Rig): { key: Joint; point: Point }[] {
   ]
 }
 
-export default function DoodlePark() {
+export default function AnimalDrawingPanel({ landmark, onSaved }: { landmark: WorldPoi; onSaved: () => void }) {
   const tr = useTranslation()
+  const { user, csrfToken } = useAuth()
   const { state } = usePet()
   const [strokes, setStrokes] = useState<Stroke[]>([])
   const [color, setColor] = useState(palette[0])
   const [rig, setRig] = useState<Rig | null>(null)
+  const [activeJoint, setActiveJoint] = useState<Joint | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [animals, setAnimals] = useState(loadAnimals)
-  const [scene, setScene] = useState<DoodleScene>(readScene)
   const [kind, setKind] = useState<Species>('other')
   const [name, setName] = useState('')
+  const [shareWithWorld, setShareWithWorld] = useState(false)
   const [exampleKind, setExampleKind] = useState<Species | null>(null)
-  const [meal, setMeal] = useState<ParkMeal | null>(null)
-  const [stage, setStage] = useState<'draw' | 'review' | 'habitat'>('habitat')
+  const [stage, setStage] = useState<'draw' | 'review' | 'library'>('draw')
   const [saveError, setSaveError] = useState(false)
-  const [paused, setPaused] = useState(false)
-  const [reduced, setReduced] = useState(false)
+  const [publishError, setPublishError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const savingRef = useRef(false)
   const drawing = useRef<HTMLCanvasElement>(null)
-  const modelPanel = useRef<HTMLDivElement>(null)
   const editor = useRef<HTMLElement>(null)
   const drag = useRef<{ pointer: number; stroke?: Point[]; joint?: Joint } | null>(null)
   const box = bounds(strokes)
   const canReview = box.width >= 24 && box.height >= 14
-  const selectedSceneId = scene.id
-  const sceneAnimals = animals.filter(animal => (animal.sceneId ?? defaultScene.id) === selectedSceneId)
-  const selectScene = (next: DoodleScene) => {
-    if (next.id === selectedSceneId) return
-    setScene(next)
-    setMeal(null)
-    if (editingId) {
-      setEditingId(null)
-      setStage('habitat')
-    }
-    try {
-      localStorage.setItem(sceneKey, next.id)
-    } catch {
-      // The active scene remains selected for this visit.
-    }
-  }
-
-  useEffect(() => {
-    const preference = matchMedia('(prefers-reduced-motion: reduce)')
-    const sync = () => setReduced(preference.matches)
-    sync()
-    preference.addEventListener('change', sync)
-    return () => preference.removeEventListener('change', sync)
-  }, [])
+  const zoneId = landmark.zoneId
+  const habitat = doodleScenes.find(item => item.id === zoneId)
+  const fishAllowed = kind !== 'fish' || Boolean(swimAreaForZone(zoneId))
+  const sceneId = habitat?.id ?? defaultSceneId
+  const sceneAnimals = animals.filter(animal => (animal.worldZoneId ?? animal.sceneId ?? defaultSceneId) === zoneId)
 
   useEffect(() => {
     const ctx = drawing.current?.getContext('2d')
@@ -113,7 +84,7 @@ export default function DoodlePark() {
     ctx.clearRect(0, 0, WIDTH, HEIGHT)
     trace(ctx, strokes)
     if (stage !== 'review' || !rig) return
-    ctx.strokeStyle = '#176c71'
+    ctx.strokeStyle = '#664483'
     ctx.lineWidth = 3
     ctx.setLineDash([5, 4])
     const line = (points: Point[]) => {
@@ -124,20 +95,24 @@ export default function DoodlePark() {
     line(rig.spine)
     rig.legs.forEach(({ root, tip }) => line([root, tip]))
     ctx.setLineDash([])
-    for (const { point } of joints(rig)) {
+    for (const { key, point } of joints(rig)) {
+      const selected = activeJoint && ('spine' in key
+        ? 'spine' in activeJoint && key.spine === activeJoint.spine
+        : 'bone' in activeJoint && key.bone === activeJoint.bone && key.end === activeJoint.end)
       ctx.beginPath()
       ctx.arc(point.x, point.y, 6, 0, Math.PI * 2)
-      ctx.fillStyle = '#f8fffd'
+      ctx.fillStyle = selected ? '#f1ae94' : '#fffcf8'
       ctx.fill()
       ctx.stroke()
     }
     const [start, , end] = rig.spine
     const headIsStart = (start.x <= end.x) === (headSideOf(strokes, rig) === 'left')
     const head = headIsStart ? start : end
-    ctx.fillStyle = '#176c71'
+    ctx.fillStyle = '#664483'
     ctx.font = 'bold 16px sans-serif'
-    ctx.fillText('Head', Math.max(6, Math.min(WIDTH - 46, head.x - 12)), head.y >= 25 ? head.y - 12 : head.y + 26)
-  }, [stage, strokes, rig])
+    const headLabel = tr('Head')
+    ctx.fillText(headLabel, Math.max(6, Math.min(WIDTH - ctx.measureText(headLabel).width - 6, head.x - 12)), head.y >= 25 ? head.y - 12 : head.y + 26)
+  }, [stage, strokes, rig, activeJoint, tr])
 
   const coordinate = (event: PointerEvent<HTMLCanvasElement>) => {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -163,6 +138,7 @@ export default function DoodlePark() {
       const joint = joints(rig).sort((a, b) => distance(a.point, point) - distance(b.point, point))[0]
       if (distance(joint.point, point) > limit) return
       drag.current = { pointer: event.pointerId, joint: joint.key }
+      setActiveJoint(joint.key)
     } else {
       if (strokes.length >= STROKE_LIMIT) return
       drag.current = { pointer: event.pointerId, stroke: [point] }
@@ -181,7 +157,9 @@ export default function DoodlePark() {
     setStrokes(value => [...value.slice(0, -1), { points, color }])
   }
   const stop = (event: PointerEvent<HTMLCanvasElement>) => {
-    if (drag.current?.pointer === event.pointerId) drag.current = null
+    if (drag.current?.pointer !== event.pointerId) return
+    drag.current = null
+    setActiveJoint(null)
   }
   const newDrawing = () => {
     setName('')
@@ -189,6 +167,9 @@ export default function DoodlePark() {
     setStrokes([])
     setRig(null)
     setEditingId(null)
+    setShareWithWorld(false)
+    setPublishError('')
+    setSaveError(false)
     setStage('draw')
     requestAnimationFrame(() => editor.current?.scrollIntoView({ block: 'start' }))
   }
@@ -198,41 +179,71 @@ export default function DoodlePark() {
     setStrokes(animal.strokes)
     setRig(animal.rig)
     setEditingId(animal.id)
+    setShareWithWorld(animal.shared === true && Boolean(animal.publishedBy) && animal.publishedBy === user?.id)
+    setPublishError('')
     setSaveError(false)
     setStage('review')
     requestAnimationFrame(() => editor.current?.scrollIntoView({ block: 'start' }))
   }
   const ready = rig && (rig.kind === 'fish' ? distance(rig.spine[0], rig.spine[2]) > 8 : rig.legs.length > 0 && rig.legs.every(leg => distance(leg.root, leg.tip) > 5))
-  const release = () => {
-    if (!ready || !rig || !name.trim()) return
+  const release = async () => {
+    if (!ready || !rig || !name.trim() || savingRef.current) return
+    const previous = animals.find(animal => animal.id === editingId)
+    const share = shareWithWorld && fishAllowed
+    const animal: Animal = {
+      id: editingId ?? createUuid(), rig: { ...rig, headSide: headSideOf(strokes, rig) },
+      strokes, name: name.trim(), species: kind, sceneId,
+      worldZoneId: zoneId, shared: previous?.shared, publishedBy: previous?.publishedBy,
+    }
     setSaveError(false)
-    const animal: Animal = { id: editingId ?? createUuid(), rig: { ...rig, headSide: headSideOf(strokes, rig) }, strokes, name: name.trim(), species: kind, sceneId: selectedSceneId }
+    setPublishError('')
+    savingRef.current = true
+    setSaving(true)
     try {
       setAnimals(saveAnimal(animal, editingId !== null))
+      setEditingId(animal.id)
+      if (share || previous?.publishedBy) {
+        if (!user || (previous?.publishedBy && previous.publishedBy !== user.id)) {
+          setPublishError('Sign in with the account that owns this shared drawing.')
+          return
+        }
+        try {
+          const path = '/api/shared-doodles/' + encodeURIComponent(animal.id)
+          if (share) {
+            await apiJson(path, 'PUT', { ...animal, shared: true, publishedBy: undefined }, csrfToken)
+          } else {
+            await apiJson(path, 'DELETE', undefined, csrfToken)
+          }
+        } catch (error) {
+          setPublishError(error instanceof Error ? error.message : 'Could not update sharing. Try again.')
+          return
+        }
+      }
+      setAnimals(saveAnimal({ ...animal, shared: share, publishedBy: share ? user?.id : undefined }, true))
       setEditingId(null)
-      setStage('habitat')
-      requestAnimationFrame(() => modelPanel.current?.scrollIntoView({ block: 'start' }))
+      setStage('library')
+      onSaved()
     } catch {
       setSaveError(true)
+    } finally {
+      savingRef.current = false
+      setSaving(false)
     }
   }
 
-  const onMeal = useCallback((event: ParkMeal) => {
-    if (event.prey) {
-      try {
-        setAnimals(setAnimalEaten(event.prey, true))
-      } catch {
-        setSaveError(true)
-        return false
-      }
+  const recordMeal = (meal: ParkMeal) => {
+    if (!meal.prey) return true
+    try {
+      setAnimals(setAnimalEaten(meal.prey, true))
+      return true
+    } catch {
+      setSaveError(true)
+      return false
     }
-    setMeal(event)
-    return true
-  }, [])
+  }
   const restore = (id: string) => {
     try {
       setAnimals(setAnimalEaten(id, false))
-      setMeal(null)
       setSaveError(false)
     } catch {
       setSaveError(true)
@@ -247,51 +258,16 @@ export default function DoodlePark() {
     const mode = next === 'fish' ? 'fish' : 'walker'
     if (rig?.kind !== mode) setRig({ ...recognize(strokes, mode), headSide: rig?.headSide })
   }
-  const eater = meal && animals.find(animal => animal.id === meal.eater)
-  const eaten = meal?.prey ? animals.find(animal => animal.id === meal.prey) : undefined
   const title = (animal: Animal) => animal.name ?? tr(speciesLabel[animalSpecies(animal)])
-  return <div className="mx-auto max-w-6xl space-y-5">
-    <Link className="text-sm text-muted-foreground underline underline-offset-4" to="/">{ tr("Back to my room")}</Link>
-    <h1 className="font-display text-4xl md:text-5xl">{tr("Doodle Park")}</h1>
-    <p className="text-sm text-muted-foreground">{tr("Your animals are saved in this browser.")}</p>
-    <section aria-labelledby="doodle-scenes-heading" className="space-y-3">
-      <h2 id="doodle-scenes-heading" className="font-display text-2xl">{tr('Scenes')}</h2>
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {doodleScenes.map(scene => {
-          const { Icon, style } = sceneCardAppearance[scene.color]
-          return <li key={scene.id}>
-            <button type="button" aria-pressed={scene.id === selectedSceneId} aria-controls="doodle-scene-view"
-              onClick={() => selectScene(scene)} aria-labelledby={`${scene.id}-title`}
-              className="card-soft group flex h-full w-full items-center gap-3 p-4 text-left aria-pressed:ring-2 aria-pressed:ring-foreground/50 focus-visible:outline-2 focus-visible:outline-offset-2">
-              <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${style}`}>
-                <Icon aria-hidden="true" size={22} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span id={`${scene.id}-title`} className="block font-medium group-hover:underline">{tr(scene.title)}</span>
-                <span className="block text-sm text-muted-foreground">{tr(scene.description)}</span>
-              </span>
-              {scene.id === selectedSceneId && <Check aria-hidden="true" size={17} className="shrink-0 text-muted-foreground" />}
-            </button>
-          </li>
-        })}
-      </ul>
-    </section>
-    <div id="doodle-scene-view" ref={modelPanel} className="card-soft scroll-mt-20 space-y-4 p-4 sm:p-6">
-      <MeadowModel scene={scene} residents={{ animals: sceneAnimals, still: paused || reduced || state.motion, onMeal }} />
-      <div className="flex flex-wrap gap-2">
-        <button className="btn-ghost" aria-pressed={paused} disabled={reduced || state.motion} onClick={() => setPaused(value => !value)}>{paused ? 'Resume motion' : 'Pause motion'}</button>
-        {stage === 'habitat' && <button className="btn-ink ml-auto" onClick={newDrawing}>{tr('Draw an animal')}</button>}
-      </div>
-    </div>
-    {stage !== 'habitat' && <section ref={editor} className="card-soft scroll-mt-20 space-y-4 p-4 sm:p-6">
-      <p className="text-sm text-muted-foreground">{tr('Selected scene')} · {tr(scene.title)}</p>
+  return <div className="meadow-workspace mx-auto max-w-6xl space-y-5">
+    {stage !== 'library' && <section ref={editor} className="card-soft meadow-paper scroll-mt-20 space-y-4 p-4 sm:p-6">
       <h2 className="font-display text-2xl">{stage === 'draw' ? tr("Draw an animal") : tr("Check the skeleton")}</h2>
       <p className="text-sm text-muted-foreground">{stage === 'draw'
-        ? 'Draw a side view. Leave space between the legs, or draw a fish with a clear head and tail.'
-        : 'Drag the joints to match your drawing. Add or remove legs if needed.'}</p>
+        ? tr('Draw a side view. Leave space between the legs, or draw a fish with a clear head and tail.')
+        : tr('Drag the joints to match your drawing. Add or remove legs if needed.')}</p>
       <canvas ref={drawing} width={WIDTH} height={HEIGHT} aria-label={ tr("Animal drawing canvas")}
         onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
-        className={`block h-auto w-full touch-none rounded-2xl border bg-[#fffdf7] ${stage === 'draw' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`} />
+        className={`meadow-sketch-paper block h-auto w-full touch-none rounded-[18px] border ${stage === 'draw' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`} />
       {stage === 'draw' ? <>
         <div className="flex flex-wrap items-center gap-2">
           {palette.map((ink, index) => <button key={ink} type="button" aria-pressed={color === ink} aria-label={['Black', 'Brown', 'Blue', 'Green'][index]}
@@ -310,24 +286,31 @@ export default function DoodlePark() {
             setRig(detected)
             setKind(exampleKind ?? suggestedSpecies(detected))
             setStage('review') }}>{ tr("Detect skeleton")}</button>
-          <button className="btn-ghost" onClick={() => setStage('habitat')}>{tr('Cancel')}</button>
+          <button className="btn-ghost" onClick={() => setStage('library')}>My animals ({sceneAnimals.length})</button>
         </div>
       </> : rig && <>
         <div className="flex flex-wrap items-center gap-2">
           <label className="grid gap-1 text-sm">{tr('Animal name')}
-            <input className="rounded border bg-background p-2" value={name} maxLength={NAME_LIMIT} required onChange={event => setName(event.target.value)} />
+            <input className="meadow-field rounded-lg p-2" value={name} maxLength={NAME_LIMIT} required onChange={event => setName(event.target.value)} />
           </label>
           <label className="grid gap-1 text-sm">{tr('Animal species')}
-            <select className="rounded border bg-background p-2" value={kind} onChange={event => selectSpecies(event.target.value as Species)}>
+            <select className="meadow-field rounded-lg p-2" value={kind} onChange={event => selectSpecies(event.target.value as Species)}>
               {species.map(item => <option key={item} value={item}>{tr(speciesLabel[item])}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-2 text-sm">{ tr("Head direction")}
-            <select className="rounded border p-2" value={headSideOf(strokes, rig)} onChange={event => setRig({ ...rig, headSide: event.target.value as HeadSide })}>
+            <select className="meadow-field rounded-lg p-2" value={headSideOf(strokes, rig)} onChange={event => setRig({ ...rig, headSide: event.target.value as HeadSide })}>
               <option value="left">{'Head on the left'}</option><option value="right">{'Head on the right'}</option>
             </select>
           </label>
           <p role="status" className="text-sm">{rig.kind === 'fish' ? '1 spine' : `${rig.legs.length} legs · 1 spine`}</p>
+          <label className="flex max-w-md items-start gap-2 rounded-xl border border-[#c8d4b8] bg-white/55 p-3 text-sm">
+            <input type="checkbox" className="mt-1 accent-[#57734f]" checked={shareWithWorld && fishAllowed} disabled={saving || !user || !fishAllowed} onChange={event => setShareWithWorld(event.target.checked)} />
+            <span><span className="font-semibold">Share in Sunny Meadow</span><span className="mt-0.5 block text-xs opacity-75">{!user
+              ? 'Sign in to share this drawing. You can save it privately now.'
+              : !fishAllowed ? 'Choose a landmark with a pond, lake or coast to share your fish.'
+              : 'Other players can meet this animal. You can turn sharing off later.'}</span></span>
+          </label>
           {rig.kind === 'walker' && <button className="btn-ghost" disabled={rig.legs.length >= 8} onClick={() => {
             const x = box.left + box.width * (0.2 + (rig.legs.length % 4) * 0.16)
             setRig({ ...rig, legs: [...rig.legs, { root: { x, y: box.top + box.height * 0.6 }, tip: { x, y: box.bottom } }] })
@@ -346,15 +329,26 @@ export default function DoodlePark() {
           </div>)}
         </details>
         <div className="flex flex-wrap gap-2">
-          <button className="btn-ghost" onClick={() => { setStage(editingId ? 'habitat' : 'draw'); setEditingId(null) }}>{editingId ? tr("Cancel") : 'Edit drawing'}</button>
-          <button className="btn-ink" disabled={!ready || !name.trim() || (!editingId && animals.length >= ANIMAL_LIMIT)} onClick={release}>{editingId ? tr("Save changes") : tr('Release into scene')}</button>
+          <button className="btn-ghost" disabled={saving} onClick={() => {
+            setStage(editingId ? 'library' : 'draw')
+            setEditingId(null)
+          }}>{editingId ? tr("Cancel") : 'Edit drawing'}</button>
+          <button className="btn-ink" disabled={saving || !ready || !name.trim() || (!editingId && animals.length >= ANIMAL_LIMIT)} onClick={() => void release()}>
+            {saving ? 'Saving…' : editingId ? tr("Save changes") : 'Save animal'}
+          </button>
         </div>
         {!ready && <p className="text-sm text-muted-foreground">{'Add or separate the joints before confirming.'}</p>}
-        {!editingId && animals.length >= ANIMAL_LIMIT && <p role="status" className="text-sm">This park has reached its {ANIMAL_LIMIT}-animal limit.</p>}
+        {!editingId && animals.length >= ANIMAL_LIMIT && <p role="status" className="text-sm">Your local collection has reached its {ANIMAL_LIMIT}-animal limit.</p>}
         {saveError && <p role="alert" className="text-sm">{'Could not save this animal. Try again.'}</p>}
+        {publishError && <p role="alert" className="text-sm">{publishError}</p>}
       </>}
     </section>}
-    {stage === 'habitat' && <section className="card-soft space-y-4 p-4 sm:p-6" aria-label={tr('Animals in this scene')}>
+    {stage === 'library' && <section className="card-soft space-y-4 p-4 sm:p-6" aria-label={tr('Animals in this scene')}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-display text-2xl">My animals</h2>
+        <button type="button" className="btn-ink" onClick={newDrawing}>{tr('Draw an animal')}</button>
+      </div>
+      {!sceneAnimals.length && <p className="text-sm text-muted-foreground">You have no saved animals at this landmark yet.</p>}
       <div className="flex flex-wrap gap-2">
         {sceneAnimals.filter(animal => !animal.eaten).map(animal => {
           const box = bounds(animal.strokes)
@@ -362,14 +356,17 @@ export default function DoodlePark() {
             <svg aria-hidden="true" width="32" height="24" viewBox={`${box.left - 4} ${box.top - 4} ${box.width + 8} ${box.height + 8}`}>
               {animal.strokes.map(({ points, color }, i) => <polyline key={i} points={points.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke={color} strokeWidth="1.3" vectorEffect="non-scaling-stroke" />)}
             </svg>
-            {title(animal)} <span className="text-xs opacity-70">{tr('Edit animal')}</span>
+            {title(animal)} <span className="text-xs opacity-70">{animal.publishedBy ? 'Shared' : 'Private'}</span>
           </button>
         })}
       </div>
-        <p className="text-sm text-muted-foreground">{tr('Sheep and rabbits eat grass. Ducks eat fish. Foxes and wolves hunt on land.')}</p>
-        {eater && <p role="status" className="text-sm">{eaten
-          ? title(eater) + ' ' + tr('ate') + ' ' + title(eaten)
-          : title(eater) + ' ' + tr('grazed on grass')}</p>}
+        {habitat && sceneAnimals.some(animal => !animal.eaten && !animal.publishedBy) && <details className="rounded-xl border p-3" onToggle={event => setPreviewOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer text-sm">Preview my private animals</summary>
+          {previewOpen && <div className="mt-3">
+            <MeadowModel scene={habitat} compact residents={{ animals: sceneAnimals.filter(animal => !animal.publishedBy), still: state.motion, onMeal: recordMeal }} />
+            <p className="text-sm text-muted-foreground">{tr('Sheep and rabbits eat grass. Ducks eat fish. Foxes and wolves hunt on land.')}</p>
+          </div>}
+        </details>}
         {sceneAnimals.some(animal => animal.eaten) && <details className="rounded-xl border p-3 text-sm">
           <summary>{tr('Eaten animals')}</summary>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -377,7 +374,7 @@ export default function DoodlePark() {
               <button key={animal.id} type="button" className="btn-ghost" onClick={() => restore(animal.id)}>{tr('Restore animal')} {title(animal)}</button>)}
           </div>
         </details>}
-        {saveError && <p role="alert" className="text-sm">{tr('Could not save park changes.')}</p>}
+        {saveError && <p role="alert" className="text-sm">Could not save animal changes.</p>}
     </section>}
   </div>
 }

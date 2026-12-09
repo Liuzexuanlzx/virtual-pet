@@ -7,12 +7,12 @@ export type DoodleLayout = {
   water: { x: number; z: number; rx: number; rz: number; y: number }
   land: { x: number; z: number; width: number; depth: number }
 }
-export type ModelLayer = (scene: T.Scene, camera: T.OrthographicCamera, layout: DoodleLayout) => {
+export type ModelLayer = (scene: T.Object3D, camera: T.Camera, layout: DoodleLayout) => {
   update: (time: number, dt: number) => void
   dispose: () => void
 }
 
-export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCamera, layout: DoodleLayout) {
+export function createDoodleResidents(scene: T.Object3D, camera: T.Camera, layout: DoodleLayout, landOnly = false) {
   const world = createEcosystem()
   const root = new T.Group()
   scene.add(root)
@@ -33,7 +33,7 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
   }
   const grassGeometry = new T.ConeGeometry(0.13, 0.28, 5)
   const grassMaterial = new T.MeshStandardMaterial({ color: '#657b39', roughness: 1 })
-  const patches = meadowGrass.map(point => {
+  const patches = (landOnly ? [] : meadowGrass).map(point => {
     const { x, z } = place(point.x, point.y)
     const patch = new T.Mesh(grassGeometry, grassMaterial)
     patch.position.set(x, layout.terrainHeight(x, z) + 0.1, z)
@@ -41,6 +41,18 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
     return patch
   })
   const screenRight = new T.Vector3()
+  const shadowCanvas = document.createElement('canvas')
+  shadowCanvas.width = shadowCanvas.height = 64
+  const shadowCtx = shadowCanvas.getContext('2d')!
+  const falloff = shadowCtx.createRadialGradient(32, 32, 0, 32, 32, 32)
+  falloff.addColorStop(0, '#3830266b')
+  falloff.addColorStop(1, '#38302600')
+  shadowCtx.fillStyle = falloff
+  shadowCtx.fillRect(0, 0, 64, 64)
+  const shadowTexture = new T.CanvasTexture(shadowCanvas)
+  shadowTexture.colorSpace = T.SRGBColorSpace
+  const shadowGeometry = new T.PlaneGeometry(1, 1)
+  const shadowMaterial = new T.MeshBasicMaterial({ map: shadowTexture, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1 })
   let time = 0
   let translate = (text: string) => text
   let handleMeal: (meal: ParkMeal) => boolean = () => false
@@ -65,7 +77,9 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
     labelTexture.colorSpace = T.SRGBColorSpace
     const label = new T.Sprite(new T.SpriteMaterial({ map: labelTexture, transparent: true, depthWrite: false, toneMapped: false }))
     label.center.set(0.5, 0)
-    root.add(art, label)
+    const shadow = new T.Mesh(shadowGeometry, shadowMaterial)
+    shadow.rotation.x = -Math.PI / 2
+    root.add(shadow, art, label)
     let lastLabel = ''
     const labelText = (text: string) => {
       if (text === lastLabel) return
@@ -77,15 +91,18 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
       const width = Math.min(name.width - 4, labelCtx.measureText(text).width + 35)
       labelCtx.beginPath()
       labelCtx.roundRect((name.width - width) / 2, 4, width, 56, 23)
-      labelCtx.fillStyle = '#fff4d9'
+      labelCtx.fillStyle = '#fffbf6'
       labelCtx.fill()
-      labelCtx.fillStyle = '#24382d'
+      labelCtx.lineWidth = 2
+      labelCtx.strokeStyle = '#b9a2cf'
+      labelCtx.stroke()
+      labelCtx.fillStyle = '#3c2b50'
       labelCtx.fillText(text, name.width / 2, 32, width - 24)
       labelTexture.needsUpdate = true
     }
     labelText(title)
     return {
-      animal, title, art, label, box, ctx, texture, labelText, canvas, longestSide, inkWidth, padding,
+      animal, title, art, label, shadow, box, ctx, texture, labelText, canvas, longestSide, inkWidth, padding,
       ink: animal.strokes.map(stroke => ({
         ...stroke,
         color: new T.Color(stroke.color).multiplyScalar(0.46).getStyle(),
@@ -93,7 +110,7 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
       outline: animal.strokes.map(stroke => ({ ...stroke, color: '#fff7e7' })),
       head: headSideOf(animal.strokes, animal.rig),
       dispose() {
-        root.remove(art, label)
+        root.remove(shadow, art, label)
         texture.dispose()
         labelTexture.dispose()
         art.material.dispose()
@@ -131,14 +148,23 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
       patches.forEach((patch, index) => { patch.scale.y = time < world.growingUntil[index] ? 0.23 : 1 })
       for (const [id, sprite] of sprites) {
         const resident = world.residents.get(id)
-        const { art, label, canvas, ctx, box, animal, head, texture, title, longestSide, inkWidth, padding } = sprite
+        const { art, label, shadow, canvas, ctx, box, animal, head, texture, title, longestSide, inkWidth, padding } = sprite
         art.visible = label.visible = !!resident
-        if (!resident) continue
-        const { x, z } = place(resident.position.x, resident.position.y)
+        if (!resident) {
+          shadow.visible = false
+          continue
+        }
         const fish = resident.kind === 'fish'
-        const swimming = fish || (resident.kind === 'duck' && inParkPond(resident.position))
+        const swimming = !landOnly && (fish || (resident.kind === 'duck' && inParkPond(resident.position)))
+        const { x, z } = fish && swimming ? {
+          x: water.x + (resident.position.x - parkPond.x) / parkPond.width * water.rx,
+          z: water.z + (resident.position.y - parkPond.y) / parkPond.height * water.rz,
+        } : place(landOnly ? Math.min(resident.position.x, 473) : resident.position.x, resident.position.y)
         const y = swimming ? Math.max(water.y, layout.terrainHeight(x, z)) + 0.055 : layout.terrainHeight(x, z)
         const scale = (fish ? 0.6888 : 0.8774) / longestSide
+        shadow.visible = !swimming
+        shadow.position.set(x, y + 0.025, z)
+        shadow.scale.set(Math.max(0.35, box.width * scale), 0.38, 1)
         const facing = movementFacing(head, resident.facing * (screenRight.x < 0 ? -1 : 1))
         art.position.set(x, y + (swimming ? 0.05 : 0.12), z)
         art.scale.set(canvas.width * scale, canvas.height * scale, 1)
@@ -162,6 +188,9 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
       root.removeFromParent()
       grassGeometry.dispose()
       grassMaterial.dispose()
+      shadowGeometry.dispose()
+      shadowMaterial.dispose()
+      shadowTexture.dispose()
     },
   }
 }

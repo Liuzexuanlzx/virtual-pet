@@ -136,11 +136,7 @@ export default function SettingsPage() {
               <Palette size={19} />
             </span>
             <div>
-              <p className="kicker">Visual atmosphere</p>
               <h2 id="ui-skin-title" className="font-display mt-1 text-[22px]">Interface skin</h2>
-              <p className="mt-1 max-w-[680px] text-[11.5px] leading-relaxed text-muted-foreground">
-                Switch the entire companion app, cottage overlays, and Shared Meadow HUD anytime to match your mood.
-              </p>
             </div>
           </div>
           <span className="neu-inset rounded-full px-3.5 py-1.5 text-[10px] font-semibold text-foreground">

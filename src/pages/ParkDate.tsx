@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { ArrowLeft, Puzzle } from 'lucide-react'
 import OnlinePark from '../components/OnlinePark'
 import ParkPuzzle from '../components/ParkPuzzle'
 import { FRIENDS } from '../types/pet'
@@ -19,10 +20,13 @@ export default function ParkDate() {
   const lastVisit = visits.at(-1)
   const activities = [...new Set(visits.map(memory => memory.activity))]
   return <div className="mx-auto max-w-3xl space-y-5">
-    <Link className="text-sm underline" to="/world">{tr("Back to the shared meadow")}</Link>
+    <Link className="btn-ghost" to="/world"><ArrowLeft aria-hidden="true" size={16} /> Sunny Meadow</Link>
     <h1 className="font-display text-4xl">{tr("Park activities")}</h1>
     <section className="card-soft space-y-4 p-5">
-      <h2 className="font-display text-2xl">{tr("Puzzle with a friend")}</h2>
+      <h2 className="font-display flex items-center gap-2 text-2xl">
+        <span className="ui-gradient-sec grid size-9 place-items-center rounded-xl"><Puzzle aria-hidden="true" size={19} /></span>
+        {tr("Puzzle with a friend")}
+      </h2>
       <label className="flex items-center gap-2 text-sm">Friend
         <select className="rounded border p-2" value={friend} disabled={puzzle !== null} onChange={event => { setFriend(event.target.value); setCompleted(false) }}>
           {Object.keys(FRIENDS).map(name => <option key={name}>{name}</option>)}
@@ -47,7 +51,9 @@ export default function ParkDate() {
           setCompleted(true)
         }} />
         <button className="btn-ghost" onClick={() => setPuzzle(null)}>{tr("Cancel puzzle")}</button>
-      </> : <button className="btn-ink" onClick={() => { setCompleted(false); setPuzzle(createUuid()) }}>{tr("Start puzzle")}</button>}
+      </> : <button className="btn-ink" onClick={() => { setCompleted(false); setPuzzle(createUuid()) }}>
+        <Puzzle aria-hidden="true" size={17} /> {tr("Start puzzle")}
+      </button>}
       {completed && <p role="status">{tr("Puzzle complete. Memory saved.")}</p>}
     </section>
     <div className="card-soft p-5"><OnlinePark /></div>
