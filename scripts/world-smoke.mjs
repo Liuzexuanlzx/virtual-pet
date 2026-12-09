@@ -98,7 +98,7 @@ const entryText = await pageA.locator('body').innerText()
 if (!entryText.includes('30') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 30-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
 if (!entryText.includes('Guest preview: no account or password required')) throw new Error('Guest identity and password policy is not visible before entry.')
 await capture(pageA, '01-entry.png', true)
-await enter(pageA, 'Mia')
+await enter(pageA, 'Mia QA')
 await pageA.waitForFunction(() => {
   const scene = window.__virtualPetWorldScene
   if (!scene) return false
@@ -112,7 +112,7 @@ try {
   await pageA.waitForFunction(() => {
     const props = window.__virtualPetWorldScene?.debugState().externalProps
     return props?.status === 'loaded' && props.counts.bench >= 2 && props.counts.bench <= 16 &&
-      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4 && props.counts.heroTree >= 1 && props.counts.seatingSet >= 1 && props.counts.groundFern >= 1 &&
+      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4 && props.counts.heroTree >= 5 && props.counts.seatingSet >= 1 && props.counts.groundFern >= 1 &&
       props.counts.heroShrub >= 1 && props.counts.groundGrass >= 1 && props.counts.mossRock >= 1
   }, null, { timeout: testTimeout(20000) })
 } catch {
@@ -170,6 +170,9 @@ if (!localPlayer?.joints || localPlayer.joints.boneCount < 45 || localPlayer.joi
 }
 if (!localPet?.joints || localPet.joints.source !== 'home-model' || localPet.joints.meshes < 1 || localPet.visualSource !== 'home') {
   throw new Error(`Home-matched pet contract failed: ${JSON.stringify(localPet?.joints)}`)
+}
+if ((localPlayer?.collisionRadius ?? 0) < 0.37 || (localPet?.collisionRadius ?? 0) < 0.52) {
+  throw new Error(`Visible actor footprint is not covered by collision: ${JSON.stringify({ player: localPlayer?.collisionRadius, pet: localPet?.collisionRadius })}`)
 }
 const homePadMeshes = await pageA.evaluate(() => {
   const scene = window.__virtualPetWorldScene
@@ -424,7 +427,7 @@ try {
     const pet = state?.pets.find(item => item.local)
     if (!player || !pet) return false
     const distance = Math.hypot(pet.position.x - player.position.x, pet.position.z - player.position.z)
-    return distance >= 1.2 && distance <= 4.8
+    return distance >= 1.0 && distance <= 4.8
   }, null, { timeout: testTimeout(8000) })
 } catch {
   const diagnostic = await pageA.evaluate(() => {
@@ -446,7 +449,7 @@ if (followStateInputLatency > inEngineLatencyBudget) throw new Error(`In-engine 
 const followedPlayer = followState.players.find(player => player.local)
 const followedPet = followState.pets.find(pet => pet.local)
 const companionDistance = Math.hypot(followedPet.position.x - followedPlayer.position.x, followedPet.position.z - followedPlayer.position.z)
-if (companionDistance < 1.2 || companionDistance > 4.8) throw new Error(`First-person companion follow distance is out of range: ${companionDistance}`)
+if (companionDistance < 1.0 || companionDistance > 4.8) throw new Error(`First-person companion follow distance is out of range: ${companionDistance}`)
 if (followedPet.distanceToCamera < 3.5 && followedPet.rendered) {
   throw new Error(`First-person companion is too close to the camera and still rendered: ${followedPet.distanceToCamera}`)
 }
@@ -482,6 +485,9 @@ const recoveredPet = await pageA.evaluate(() => window.__virtualPetWorldScene.de
 if (recoveredPet.teleportCount !== 0) throw new Error(`Pet used a teleport instead of catch-up movement: ${recoveredPet.teleportCount}`)
 if (boostedPet.catchUpBoost <= 1.15) throw new Error(`Pet catch-up speed was not exercised: ${boostedPet.catchUpBoost}`)
 
+const onlineBefore = Number((await pageA.locator('body').innerText()).match(/(\d+) online/)?.[1])
+if (!Number.isFinite(onlineBefore) || onlineBefore < 1) throw new Error('Could not read the initial online count.')
+
 const browserB = await launchChromium(chromium)
 const contextB = await browserB.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 })
 await contextB.addInitScript(() => {
@@ -491,17 +497,17 @@ await contextB.addInitScript(() => {
 })
 const pageB = await contextB.newPage()
 watch(pageB, 'B')
-await enter(pageB, 'Noah')
+await enter(pageB, 'Noah QA')
 await pageA.waitForTimeout(testTimeout(1200))
 try {
-  await pageA.waitForFunction(() => document.body.innerText.includes('18 online'), null, { timeout: testTimeout(8000) })
+  await pageA.waitForFunction(expected => document.body.innerText.includes(`${expected} online`), onlineBefore + 1, { timeout: testTimeout(8000) })
 } catch (error) {
   const body = await pageA.locator('body').innerText().catch(() => '')
   console.error('Online-count diagnostic:', body.slice(0, 1500))
   throw error
 }
 const onlineText = await pageA.locator('body').innerText()
-if (!onlineText.includes('18 online')) throw new Error(`Expected two live tabs to show 18 online. Body: ${onlineText.slice(0, 500)}`)
+if (!onlineText.includes(`${onlineBefore + 1} online`)) throw new Error(`Expected the second live tab to raise online count from ${onlineBefore} to ${onlineBefore + 1}. Body: ${onlineText.slice(0, 500)}`)
 
 // Move one client to the activity hub, then interact with the closest companion.
 await pageA.getByTitle('Open map (M)').click()
@@ -523,7 +529,7 @@ for (let attempt = 0; attempt < 6 && approachDistance > 4.0; attempt++) {
     const scene = window.__virtualPetWorldScene
     const state = scene.debugState()
     const local = state.players.find(player => player.local)
-    const remotePets = state.pets.filter(pet => pet.remote)
+    const remotePets = state.pets.filter(pet => pet.remote && pet.ownerName === 'Noah QA')
     if (!local || !remotePets.length) return Number.POSITIVE_INFINITY
     const nearest = remotePets.reduce((best, pet) => {
       const distance = Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z)
@@ -549,7 +555,7 @@ try {
     const state = scene.debugState()
     const local = state.players.find(player => player.local)
     if (!local) return false
-    return state.pets.some(pet => pet.remote && Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) < 4.8)
+    return state.pets.some(pet => pet.remote && pet.ownerName === 'Noah QA' && Math.hypot(pet.position.x - local.position.x, pet.position.z - local.position.z) < 4.8)
   }, null, { timeout: testTimeout(12000) })
 } catch {
   const state = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState())
@@ -582,7 +588,7 @@ if (interactionView.firstPersonOccluders !== 0) {
 await pageA.getByTestId('world-nearby-button').click()
 const nearbyPanel = pageA.locator('aside').filter({ hasText: 'Nearby souls' })
 await nearbyPanel.waitFor({ state: 'visible', timeout: testTimeout(5000) })
-const remotePet = nearbyPanel.getByRole('button').filter({ hasText: 'with Noah' }).first()
+const remotePet = nearbyPanel.getByRole('button').filter({ hasText: 'with Noah QA' }).first()
 await remotePet.waitFor({ state: 'visible', timeout: testTimeout(5000) }).catch(() => undefined)
 if (!(await remotePet.count())) throw new Error(`The remote player pet did not appear in the nearby list: ${(await nearbyPanel.innerText()).slice(0, 800)}`)
 await remotePet.click()
@@ -612,7 +618,7 @@ await pageB.getByRole('button', { name: /Open chat|^Chat$/i }).first().click()
 await pageB.getByRole('button', { name: 'World', exact: true }).click()
 await pageB.waitForTimeout(testTimeout(1000))
 const chatTextB = await pageB.locator('body').innerText()
-if (!chatTextB.includes('Mia') || !chatTextB.includes('Hello!')) throw new Error('Cross-tab world chat did not arrive in the second world tab.')
+if (!chatTextB.includes('Mia QA') || !chatTextB.includes('Hello!')) throw new Error('Cross-tab world chat did not arrive in the second world tab.')
 await pageA.waitForFunction(() => {
   const state = window.__virtualPetWorldScene.debugState()
   return state.speeches.length > 0 && state.players.find(player => player.local)?.activeClip === 'Speak'

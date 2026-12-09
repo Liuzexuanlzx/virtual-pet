@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createGLTFLoader } from './gltfLoader'
+import { mergeStaticChildren } from './mergeStaticChildren'
 
 export type ExternalWorldPropRole =
   | 'bench'
@@ -26,7 +27,7 @@ export interface ExternalWorldProps extends Record<ExternalWorldPropRole, THREE.
 }
 
 export const HERO_TREE_LOD = {
-  highDistance: 24,
+  highDistance: 20,
   legacyHighDistance: 48,
   views: 4,
   tileSize: 256,
@@ -39,14 +40,28 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
   scene.traverse(object => {
     const mesh = object as THREE.Mesh
     if (!mesh.isMesh) return
-    mesh.castShadow = role !== 'seatingSet' && role !== 'groundFern' && role !== 'groundGrass' && role !== 'heroLamp'
-    mesh.receiveShadow = true
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    const leafMaterial = role === 'heroTree' && materials.some(material => /leaves/i.test(material?.name ?? ''))
+    mesh.castShadow = !leafMaterial && role !== 'seatingSet' && role !== 'groundFern' && role !== 'groundGrass' && role !== 'heroLamp'
+    mesh.receiveShadow = true
     for (const material of materials) {
       if (!(material as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue
       const standard = material as THREE.MeshStandardMaterial
+      if (leafMaterial && /leaves/i.test(standard.name ?? '')) {
+        standard.transparent = false
+        standard.depthWrite = true
+        standard.alphaTest = 0
+        standard.side = THREE.DoubleSide
+        standard.onBeforeCompile = shader => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>\nif (max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b) < 0.03) discard;`,
+          )
+        }
+        standard.customProgramCacheKey = () => 'island-tree-leaf-luminance-cutout-v1'
+      }
       if (
-        (role === 'groundGrass' || role === 'heroLamp' || role === 'heroTree') &&
+        (role === 'groundGrass' || role === 'heroLamp') &&
         standard.transparent &&
         standard.opacity >= 0.999
       ) {
@@ -71,6 +86,7 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
   scene.position.y -= bounds.min.y
   scene.updateMatrixWorld(true)
   scene.userData.rawSize = bounds.getSize(new THREE.Vector3()).toArray()
+  if (role === 'bench' || role === 'seatingSet') mergeStaticChildren(scene)
   return scene
 }
 

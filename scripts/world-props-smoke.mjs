@@ -37,7 +37,7 @@ try {
     console.log(JSON.stringify({ ok: true, skipped: 'software-renderer', assetBudgetsValidatedElsewhere: true }, null, 2))
   } else {
     const counts = externalProps.counts
-    for (const [role, minimum] of Object.entries({ bench: 2, heroLamp: 4, heroRock: 4, heroTree: 1, seatingSet: 1, groundFern: 1, heroShrub: 1, groundGrass: 1, mossRock: 1 })) {
+    for (const [role, minimum] of Object.entries({ bench: 2, heroLamp: 4, heroRock: 4, heroTree: 5, seatingSet: 1, groundFern: 1, heroShrub: 1, groundGrass: 1, mossRock: 1 })) {
       if ((counts[role] || 0) < minimum) throw new Error(`External prop role ${role} only loaded ${counts[role] || 0} instances.`)
     }
     console.log(JSON.stringify({ ok: true, counts }, null, 2))

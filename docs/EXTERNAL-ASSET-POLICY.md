@@ -17,10 +17,10 @@ External art is used selectively. It improves close-range material quality witho
 
 | Asset | Author | Role | Runtime triangles | GLB size | Textures | Runtime codecs |
 |---|---|---:|---:|---:|---:|---|
-| Painted Wooden Bench | Kirill Sannikov | 2 plaza/rest hero benches | 630 | 3.79 MiB | 3 x 2K PBR | 2 WebP + JPEG normal |
+| Painted Wooden Bench | Kirill Sannikov | Plaza/rest hero benches and three Great Oak ring seats | 630 | 3.79 MiB | 3 x 2K PBR | 2 WebP + JPEG normal |
 | Street Lamp 01 | Josh Dean | 5 fountain-area lamps | 30,610 | 0.74 MiB | 3 x 1K PBR | 2 WebP + JPEG normal |
 | Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 3.23 MiB | 3 x 2K PBR | 2 WebP + JPEG normal |
-| Island Tree 02 | Rob Tuytel, Rico Cilliers | 3 hero trees in the expanded north-west and south-east zones | 57,151 | 6.42 MiB | 9 x 1K PBR | 9 JPEG |
+| Island Tree 02 | Rob Tuytel, Rico Cilliers | Great Oak, Whisper Grove and three distant border focal trees | 57,151 | 6.42 MiB | 9 x 1K PBR | 9 JPEG |
 | Outdoor Table Chair Set 01 | James Ray Cock | 1 plaza/market seating set | 9,828 | 0.54 MiB | 6 x 1K PBR | 4 WebP + 2 JPEG normals |
 | Fern 02 | Rob Tuytel | Near-ground fern accents | 6,232 | 0.51 MiB | 3 x 1K PBR | 3 WebP |
 | Shrub 01 | Rico Cilliers | 3 flower-forward hero shrubs | 22,884 | 1.09 MiB | 3 x 1K PBR | 3 WebP |
@@ -29,7 +29,9 @@ External art is used selectively. It improves close-range material quality witho
 
 The lamp and rock are hero assets because their silhouette or surface response is visible from the main first-person route. Ordinary benches, rocks, and lamps outside those focal areas continue to use batched procedural geometry.
 
-`Island Tree 02` is downloaded at roughly 1.76 million source polygons and simplified during ingestion to about 57k runtime triangles. It is used only as a hero-tree replacement; the surrounding forest remains instanced procedural geometry.
+`Island Tree 02` is downloaded at roughly 1.76 million source polygons and simplified during ingestion to about 57k runtime triangles. It now supplies five deliberate focal trees while the surrounding forest remains instanced procedural geometry. Full geometry ends at 20m, followed by the four-view impostor and then the procedural fallback.
+
+The optimized leaf atlas has a black background rather than alpha. Runtime materials therefore discard black pixels by luminance instead of rendering the full rectangular leaf cards; those cards do not cast rectangular shadows.
 
 ## Rejected Candidates
 

@@ -51,6 +51,8 @@ The shared room, companion previews and world scenes follow one art direction do
 
 Water uses the stylized multi-layer surface documented in [WATER-SYSTEM.md](docs/WATER-SYSTEM.md), keeping Fresnel, animated roughness, foam and ripple detail inside the existing 60 FPS hardware profile.
 
+Visible actor geometry and collision footprints now share one contract, and focal oak trees use authored LOD assets. See [COLLISION-AND-LOD.md](docs/COLLISION-AND-LOD.md).
+
 Local mode returns the development sign-in link directly in the browser. Production requires `RESEND_API_KEY` and `AUTH_EMAIL_FROM` for email or GitHub OAuth credentials. See [Accounts And Cloud Saves](docs/ACCOUNTS-AND-CLOUD-SAVES.md) and [Identity And Password Management](docs/PM-CRITICAL-AUDIT-50.md#identity-and-password-management).
 
 ## Core Experience

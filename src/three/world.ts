@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { dryHabitatPosition, habitats, habitatColliders, habitatSurfaceAt, habitatWaterAt } from '../../server/doodle-habitats.mjs'
 import { travelPointFor } from '../../server/world-travel.mjs'
 import { canPetSwim, swimAreaAt, swimAreas } from '../../server/world-water.mjs'
+import { petCollisionRadius, PLAYER_COLLISION_RADIUS } from '../../server/actor-collision.mjs'
 import { buildWorldDoodleHabitats } from './worldDoodleHabitats'
 import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 import type { Animal } from '../lib/doodle'
@@ -255,7 +256,7 @@ function firstPersonCompanionPoint(playerPosition: THREE.Vector3, cameraYaw: num
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
 const FIRST_PERSON_REMOTE_PLAYER_HIDE_DISTANCE = 1.55
-const FIRST_PERSON_PET_HIDE_DISTANCE = 3.2
+const FIRST_PERSON_PET_HIDE_DISTANCE = 3.7
 const FIRST_PERSON_PET_FORWARD = 4.05
 const FIRST_PERSON_PET_RIGHT = 1.65
 const PET_LOCATOR_RETURN_GRACE_MS = 2500
@@ -863,7 +864,7 @@ export class WorldScene {
       remoteStartedAt: 0,
       remoteDuration: 0.18,
       lastPresenceAt: 0,
-      collisionRadius: config.isLocal ? 0.34 : 0.32,
+      collisionRadius: PLAYER_COLLISION_RADIUS,
       seatedSeat: null,
     }
     this.players.set(config.id, entity)
@@ -962,7 +963,7 @@ export class WorldScene {
       remoteStartedAt: 0,
       remoteDuration: 0.18,
       lastPresenceAt: 0,
-      collisionRadius: 0.2 + config.custom.size * 0.08,
+      collisionRadius: petCollisionRadius(config.custom),
       navigation: { path: [], goal: null, replanAt: 0, stuckFor: 0 },
     }
     this.pets.set(config.id, entity)
@@ -1474,6 +1475,7 @@ export class WorldScene {
         groundOffset: player.animated?.groundOffset ?? player.avatar.group.position.y,
         lowestFootHeight: player.animated?.lowestFootHeight ?? null,
         footReferenceHeight: player.animated?.footReferenceHeight ?? null,
+        collisionRadius: player.collisionRadius,
         staticClearance: this.minStaticClearance(player.group.position, player.collisionRadius, player.seatedSeat ? ['bench'] : []),
         dynamicClearance: this.minDynamicClearance(player.id, player.collisionRadius),
       })),
@@ -1506,6 +1508,7 @@ export class WorldScene {
         visualSpecies: pet.custom.species,
         visualSource: 'home',
         motionProfile: petMotionFor(pet.custom.species),
+        collisionRadius: pet.collisionRadius,
         staticClearance: this.minStaticClearance(pet.group.position, pet.collisionRadius),
         dynamicClearance: this.minDynamicClearance(pet.id, pet.collisionRadius),
         microAction: pet.microAction,
@@ -1715,6 +1718,9 @@ export class WorldScene {
       .addScaledVector(side, 0.7)
     this.resolveActorPosition(pet.id, pet.group.position, pet.collisionRadius)
     pet.target.copy(pet.group.position)
+    pet.travelMode = 'companion'
+    pet.wanderAt = 0
+    pet.action = 'run'
     pet.steerOffset = 0
     return true
   }

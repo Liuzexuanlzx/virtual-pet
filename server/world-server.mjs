@@ -6,6 +6,7 @@ import { createAuthStore } from './auth-store.mjs'
 import { loadWorldCollisionAuthority } from './world-collision.mjs'
 import { MAP_TRAVEL_RADIUS, travelPointFor } from './world-travel.mjs'
 import { canPetSwim, swimAreaAt } from './world-water.mjs'
+import { petCollisionRadius, PLAYER_COLLISION_RADIUS } from './actor-collision.mjs'
 import { normalizePlayerName, sanctionIsActive } from './moderation.mjs'
 import { createParkDateHandler } from './park-date.mjs'
 import { handleAiHttp } from './ai-relay.mjs'
@@ -427,10 +428,6 @@ function clampTravel(from, to, maxDistance) {
 const DYNAMIC_COLLISION_SKIN = 0.015
 const DYNAMIC_QUERY_RADIUS = 4
 
-function petCollisionRadius(presence) {
-  return 0.2 + Math.max(0.7, Math.min(1.4, Number(presence?.pet?.custom?.size) || 0.86)) * 0.08
-}
-
 function stablePairDirection(sessionId, otherSessionId) {
   return sessionId.localeCompare(otherSessionId) <= 0 ? 1 : -1
 }
@@ -445,8 +442,8 @@ function resolveDynamicActorCollision(sessionId, position, radius, kind) {
       const other = presenceBySession.get(otherSession)
       if (!other) continue
       const candidates = [
-        { kind: 'player', position: other.player.position, radius: 0.32 },
-        { kind: 'pet', position: other.pet.position, radius: petCollisionRadius(other) },
+        { kind: 'player', position: other.player.position, radius: PLAYER_COLLISION_RADIUS },
+        { kind: 'pet', position: other.pet.position, radius: petCollisionRadius(other?.pet?.custom) },
       ]
       for (const candidate of candidates) {
         const verticalGap = Math.abs(next.y - candidate.position.y)
@@ -476,15 +473,15 @@ function resolveDynamicActorCollision(sessionId, position, radius, kind) {
 
 function applyAuthoritativeCollision(next) {
   const seated = Boolean(next.player.seatedSeatId)
-  const playerStatic = collisionAuthority.resolve(next.player.position, 0.34, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
-  const petRadius = petCollisionRadius(next)
+  const playerStatic = collisionAuthority.resolve(next.player.position, PLAYER_COLLISION_RADIUS, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
+  const petRadius = petCollisionRadius(next?.pet?.custom)
   const swimmer = canPetSwim(next.pet.custom.species)
   const petStatic = collisionAuthority.resolve(next.pet.position, petRadius, { swimmer })
   const playerDynamic = seated
     ? { position: playerStatic.position, corrected: false }
-    : resolveDynamicActorCollision(next.sessionId, playerStatic.position, 0.34, 'player')
+    : resolveDynamicActorCollision(next.sessionId, playerStatic.position, PLAYER_COLLISION_RADIUS, 'player')
   const petDynamic = resolveDynamicActorCollision(next.sessionId, petStatic.position, petRadius, 'pet')
-  const playerResult = collisionAuthority.resolve(playerDynamic.position, 0.34, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
+  const playerResult = collisionAuthority.resolve(playerDynamic.position, PLAYER_COLLISION_RADIUS, { ignoreKinds: seated ? ['bench', 'structure'] : [] })
   const petResult = collisionAuthority.resolve(petDynamic.position, petRadius, { swimmer })
   const playerGround = collisionAuthority.surfaceHeightAt(playerResult.position.x, playerResult.position.z)
   const petGround = Math.max(collisionAuthority.surfaceHeightAt(petResult.position.x, petResult.position.z),

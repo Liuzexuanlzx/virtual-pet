@@ -1344,8 +1344,8 @@ function makeBench(root: THREE.Group, x: number, z: number, rotationY = 0, hero 
   return group
 }
 
-function makeHeroTreeFallback(root: THREE.Group, x: number, z: number, rotationY = 0, targetHeight = 6.4) {
-  if (!placementClear(x, z, 1.05, 'tree')) return null
+function makeHeroTreeFallback(root: THREE.Group, x: number, z: number, rotationY = 0, targetHeight = 6.4, trunkRadius = 0.55) {
+  if (!placementClear(x, z, trunkRadius * 1.7, 'tree')) return null
   const build = activeBuild
   if (!build) return null
   const group = new THREE.Group()
@@ -1355,7 +1355,7 @@ function makeHeroTreeFallback(root: THREE.Group, x: number, z: number, rotationY
   group.userData.externalReplacement = 'heroTree'
   group.userData.keepDynamic = true
   group.userData.targetHeight = targetHeight
-  addCylinder(group, build.barkMaterial, 0, targetHeight * 0.3, 0, 0.22, 0.34, targetHeight * 0.6, 14)
+  addCylinder(group, build.barkMaterial, 0, targetHeight * 0.3, 0, trunkRadius * 0.68, trunkRadius, targetHeight * 0.6, 18)
   for (const [ox, oy, oz, scale] of [
     [0, targetHeight * 0.68, 0, 1.45],
     [-1.2, targetHeight * 0.61, 0.3, 1.05],
@@ -1367,7 +1367,7 @@ function makeHeroTreeFallback(root: THREE.Group, x: number, z: number, rotationY
     core.castShadow = true
   }
   root.add(group)
-  registerCollider(x, z, 0.55, 'tree', 3.8, targetHeight)
+  registerCollider(x, z, trunkRadius, 'tree', Math.max(3.8, trunkRadius * 4.2), targetHeight)
   return group
 }
 
@@ -4056,23 +4056,11 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   makeBench(root, 17.9, -16.4, 0.2)
   makeBench(root, 24.1, -17.5, -0.2)
 
-  // Great Oak: a large old tree with a ring of stone and timber seats.
-  const oakTrunk = addCylinder(root, activeBuild?.barkMaterial ?? standardMaterial('#73533c', 1), 20, 3.1, 19, 1.35, 1.9, 6.2, 18)
-  oakTrunk.castShadow = true
-  registerCollider(20, 19, 2.05, 'tree')
-  for (const [angle, length] of [[0.2, 3.2], [1.7, 2.8], [3.1, 3.4], [4.5, 2.7], [5.7, 3.0]] as const) {
-    const branch = addMesh(root, new THREE.CylinderGeometry(0.28, 0.55, length, 12), activeBuild?.barkMaterial ?? standardMaterial('#75563f', 1), V3(20 + Math.cos(angle) * length * 0.25, 5.2 + Math.sin(angle) * 0.35, 19 + Math.sin(angle) * length * 0.25))
-    branch.rotation.z = Math.cos(angle) * 0.85
-    branch.rotation.x = Math.sin(angle) * 0.7
-  }
-  for (const [x, y, z, s] of [[18.5, 7.6, 19.6, 2.9], [21.8, 7.9, 18.4, 3.3], [20.1, 8.2, 21.3, 2.8], [22.7, 7.3, 20.8, 2.5], [17.4, 7.2, 17.9, 2.4]] as const) {
-    const crown = addMesh(root, new THREE.IcosahedronGeometry(s, 2), activeBuild?.leafCoreMaterials[0] ?? standardMaterial('#5f8a5d', 1), V3(x, y, z))
-    crown.scale.set(1.1, 0.8, 1)
-    addLeafBurst(V3(x, y, z), s * 1.05, 0, 24, Math.floor(x * 100 + z * 11))
-  }
+  // Great Oak: authored high-detail tree with a ring of stone and timber seats.
+  makeHeroTreeFallback(root, 20, 19, 0.35, 9.8, 1.15)
   for (let i = 0; i < 10; i++) {
     const angle = i * Math.PI * 2 / 10
-    makeBench(root, 20 + Math.cos(angle) * 4.6, 19 + Math.sin(angle) * 4.6, -angle + Math.PI / 2)
+    makeBench(root, 20 + Math.cos(angle) * 4.6, 19 + Math.sin(angle) * 4.6, -angle + Math.PI / 2, i === 0 || i === 4 || i === 8)
   }
   for (let i = 0; i < 18; i++) {
     const angle = i * 2.3
@@ -4606,8 +4594,9 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
 
   // Grove and background trees.
   addCircle(root, flatMaterial('#adc59d', 0.4), -15, 0.048, 10, 4.8, 48)
+  makeHeroTreeFallback(root, -17, 12, 0.4, 8.4, 0.72)
   for (const [x, z, scale, tone] of [
-    [-17, 12, 1.05, 0], [-12, 12.5, 0.92, 1], [-16, 6.5, 0.85, 2], [-10.5, 7.8, 1.1, 0], [-19, 16.5, 1.2, 1],
+    [-12, 12.5, 0.92, 1], [-16, 6.5, 0.85, 2], [-10.5, 7.8, 1.1, 0], [-19, 16.5, 1.2, 1],
     [-20, 2, 1.2, 0], [-18, -5, 0.9, 2], [-16, -11, 1.2, 1], [-10, -16, 1.0, 0],
     [19, -14, 1.1, 2], [16, -17, 1.0, 0], [20, 1, 1.2, 1], [18, 15, 1.0, 0],
     [6, 17, 1.1, 2], [-5, 18, 1.0, 1], [7, -19, 1.0, 0], [-7, -18, 1.1, 2], [21, 9, 1.1, 1], [-21, 11, 1, 0],
