@@ -95,7 +95,7 @@ if (typeof fullnessBefore !== 'number' || typeof fullnessAfter !== 'number' || f
 await pageA.goto(baseUrl, { waitUntil: 'networkidle' })
 await pageA.getByLabel('Your meadow name').waitFor({ state: 'visible', timeout: testTimeout(20000) })
 const entryText = await pageA.locator('body').innerText()
-if (!entryText.includes('27') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 27-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
+if (!entryText.includes('30') || !entryText.includes('16')) throw new Error(`Entry screen is missing the 30-zone / 16-resident summary: ${entryText.slice(0, 500)}`)
 if (!entryText.includes('Guest preview: no account or password required')) throw new Error('Guest identity and password policy is not visible before entry.')
 await capture(pageA, '01-entry.png', true)
 await enter(pageA, 'Mia')
@@ -112,7 +112,8 @@ try {
   await pageA.waitForFunction(() => {
     const props = window.__virtualPetWorldScene?.debugState().externalProps
     return props?.status === 'loaded' && props.counts.bench >= 2 && props.counts.bench <= 16 &&
-      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4 && props.counts.heroTree >= 1 && props.counts.seatingSet >= 1 && props.counts.groundFern >= 1
+      props.counts.heroLamp >= 4 && props.counts.heroRock >= 4 && props.counts.heroTree >= 1 && props.counts.seatingSet >= 1 && props.counts.groundFern >= 1 &&
+      props.counts.heroShrub >= 1 && props.counts.groundGrass >= 1 && props.counts.mossRock >= 1
   }, null, { timeout: testTimeout(20000) })
 } catch {
   const diagnostics = await pageA.evaluate(() => window.__virtualPetWorldScene?.debugState().externalProps)

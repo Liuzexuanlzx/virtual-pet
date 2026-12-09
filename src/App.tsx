@@ -192,7 +192,7 @@ export default function App() {
             <Route path="*" element={<Shell desktopTrigger={desktopTrigger} />} />
           </Routes>
         )}</FloatingCompanion>
-        <Toaster position="bottom-center" toastOptions={{ style: { background: 'var(--ui-dialog-bg)', color: 'hsl(var(--foreground))', border: '1px solid rgba(255,255,255,0.9)', borderRadius: '18px', boxShadow: '8px 8px 18px var(--ui-shadow-dark), -6px -6px 14px var(--ui-shadow-light)' } }} />
+        <Toaster position="top-center" toastOptions={{ style: { background: 'var(--ui-dialog-bg)', color: 'hsl(var(--foreground))', border: '1px solid rgba(255,255,255,0.9)', borderRadius: '18px', boxShadow: '8px 8px 18px var(--ui-shadow-dark), -6px -6px 14px var(--ui-shadow-light)' } }} />
       </PetProvider>
     </AuthProvider>
   )

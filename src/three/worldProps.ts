@@ -1,7 +1,16 @@
 import * as THREE from 'three'
 import { createGLTFLoader } from './gltfLoader'
 
-export type ExternalWorldPropRole = 'bench' | 'heroLamp' | 'heroRock' | 'heroTree' | 'seatingSet' | 'groundFern'
+export type ExternalWorldPropRole =
+  | 'bench'
+  | 'heroLamp'
+  | 'heroRock'
+  | 'heroTree'
+  | 'seatingSet'
+  | 'groundFern'
+  | 'heroShrub'
+  | 'groundGrass'
+  | 'mossRock'
 
 export interface ExternalWorldProps extends Record<ExternalWorldPropRole, THREE.Group> {
   bench: THREE.Group
@@ -10,6 +19,9 @@ export interface ExternalWorldProps extends Record<ExternalWorldPropRole, THREE.
   heroTree: THREE.Group
   seatingSet: THREE.Group
   groundFern: THREE.Group
+  heroShrub: THREE.Group
+  groundGrass: THREE.Group
+  mossRock: THREE.Group
   heroTreeImpostor: THREE.Texture | null
 }
 
@@ -27,7 +39,7 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
   scene.traverse(object => {
     const mesh = object as THREE.Mesh
     if (!mesh.isMesh) return
-    mesh.castShadow = role !== 'seatingSet' && role !== 'groundFern' && role !== 'heroLamp'
+    mesh.castShadow = role !== 'seatingSet' && role !== 'groundFern' && role !== 'groundGrass' && role !== 'heroLamp'
     mesh.receiveShadow = true
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     for (const material of materials) {
@@ -53,8 +65,13 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
 }
 
 async function loadProp(file: string) {
-  const gltf = await createGLTFLoader().loadAsync(`${assetBase}models/world/props/${file}`)
-  return gltf.scene as THREE.Group
+  const url = `${assetBase}models/world/props/${file}`
+  try {
+    const gltf = await createGLTFLoader().loadAsync(url)
+    return gltf.scene as THREE.Group
+  } catch (error) {
+    throw new Error(`Failed to load external world prop: ${url}`, { cause: error })
+  }
 }
 
 async function loadHeroTreeImpostor() {
@@ -71,13 +88,16 @@ async function loadHeroTreeImpostor() {
 }
 
 export async function loadExternalWorldProps(): Promise<ExternalWorldProps> {
-  const [bench, heroLamp, heroRock, heroTree, seatingSet, groundFern, heroTreeImpostor] = await Promise.all([
+  const [bench, heroLamp, heroRock, heroTree, seatingSet, groundFern, heroShrub, groundGrass, mossRock, heroTreeImpostor] = await Promise.all([
     loadProp('bench_painted.glb'),
     loadProp('street_lamp_01.glb'),
     loadProp('rock_07.glb'),
     loadProp('island_tree_02.glb'),
     loadProp('outdoor_table_chair_set_01.glb'),
     loadProp('fern_02.glb'),
+    loadProp('shrub_01.glb'),
+    loadProp('grass_medium_02.glb'),
+    loadProp('rock_09.glb'),
     loadHeroTreeImpostor(),
   ])
   return {
@@ -87,6 +107,9 @@ export async function loadExternalWorldProps(): Promise<ExternalWorldProps> {
     heroTree: prepareScene(heroTree, 'heroTree'),
     seatingSet: prepareScene(seatingSet, 'seatingSet'),
     groundFern: prepareScene(groundFern, 'groundFern'),
+    heroShrub: prepareScene(heroShrub, 'heroShrub'),
+    groundGrass: prepareScene(groundGrass, 'groundGrass'),
+    mossRock: prepareScene(mossRock, 'mossRock'),
     heroTreeImpostor,
   }
 }
@@ -103,13 +126,13 @@ export function placeExternalProp(
   wrapper.position.copy(fallback.position)
   wrapper.rotation.y = fallback.rotation.y
   wrapper.add(clone)
-  if (role === 'heroRock') {
+  if (role === 'heroRock' || role === 'mossRock') {
     const raw = template.userData.rawSize as number[]
     const diameter = Math.max(Number(fallback.userData.targetDiameter) || 0.8, 0.4)
     const scale = diameter / Math.max(raw[0] || 1, raw[2] || 1)
     clone.scale.setScalar(scale)
   }
-  if (role === 'heroTree' || role === 'seatingSet' || role === 'groundFern') {
+  if (role === 'heroTree' || role === 'seatingSet' || role === 'groundFern' || role === 'heroShrub' || role === 'groundGrass') {
     const fallbackHeight = Number(fallback.userData.targetHeight) || 0
     const raw = template.userData.rawSize as number[]
     if (fallbackHeight > 0) clone.scale.multiplyScalar(fallbackHeight / Math.max(raw[1] || 1, 0.1))

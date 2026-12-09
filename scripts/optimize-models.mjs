@@ -7,6 +7,7 @@ import path from 'node:path'
 
 const checkOnly = process.argv.includes('--check')
 const force = process.argv.includes('--force')
+const explicitFiles = process.argv.slice(2).filter(value => !value.startsWith('--')).map(value => path.resolve(value))
 const minimumBytes = 128 * 1024
 const modelRoot = path.resolve('public/models')
 
@@ -38,7 +39,7 @@ let beforeBytes = 0
 let afterBytes = 0
 let changed = 0
 const failures = []
-for (const file of (await walk(modelRoot)).sort()) {
+for (const file of (explicitFiles.length ? explicitFiles : (await walk(modelRoot)).sort())) {
   const info = await stat(file)
   if (info.size < minimumBytes) continue
   const bytes = await readFile(file)

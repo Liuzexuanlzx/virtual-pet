@@ -66,6 +66,34 @@
       "resolution": "1k",
       "output": "fern_02.glb",
       "role": "ground-fern"
+    },
+    {
+      "id": "shrub_01",
+      "name": "Shrub 01",
+      "author": "Rico Cilliers",
+      "source": "https://polyhaven.com/a/shrub_01",
+      "resolution": "1k",
+      "simplifyRatio": 0.15,
+      "output": "shrub_01.glb",
+      "role": "hero-shrub"
+    },
+    {
+      "id": "grass_medium_02",
+      "name": "Grass Medium 02",
+      "author": "Rico Cilliers",
+      "source": "https://polyhaven.com/a/grass_medium_02",
+      "resolution": "1k",
+      "output": "grass_medium_02.glb",
+      "role": "ground-grass"
+    },
+    {
+      "id": "rock_09",
+      "name": "Rock 09",
+      "author": "Jenelle van Heerden",
+      "source": "https://polyhaven.com/a/rock_09",
+      "resolution": "1k",
+      "output": "rock_09.glb",
+      "role": "moss-rock"
     }
   ]
 }

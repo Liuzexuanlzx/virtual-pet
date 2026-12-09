@@ -1,6 +1,6 @@
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { simplify } from '@gltf-transform/functions'
+import { simplify, weld } from '@gltf-transform/functions'
 import { MeshoptSimplifier } from 'meshoptimizer'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -57,11 +57,14 @@ for (const asset of assetsToProcess) {
   }
   const document = await io.read(mainPath)
   if (Number(asset.simplifyRatio) > 0) {
-    await document.transform(simplify({
-      simplifier: MeshoptSimplifier,
-      ratio: Math.max(0.005, Math.min(1, Number(asset.simplifyRatio))),
-      error: 0.002,
-    }))
+    await document.transform(
+      weld(),
+      simplify({
+        simplifier: MeshoptSimplifier,
+        ratio: Math.max(0.005, Math.min(1, Number(asset.simplifyRatio))),
+        error: 0.002,
+      }),
+    )
   }
   const output = path.join(outputRoot, asset.output)
   await io.write(output, document)

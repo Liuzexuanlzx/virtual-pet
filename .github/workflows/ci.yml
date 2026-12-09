@@ -125,6 +125,7 @@ jobs:
           APP_URL=http://127.0.0.1:3016 npm run smoke:home-controls
           APP_URL=http://127.0.0.1:3016 npm run smoke:ai-provider
           APP_URL=http://127.0.0.1:3016 npm run smoke:room-theme
+          WORLD_URL=http://127.0.0.1:3016/world npm run smoke:world-props
 
   season-smoke:
     name: World scene / ${{ matrix.scene }}

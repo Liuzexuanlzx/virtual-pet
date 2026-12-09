@@ -25,6 +25,7 @@
     "assets:textures:props": "node scripts/compress-textures.mjs public/models/world/props",
     "validate:assets": "node scripts/validate-world-assets.mjs",
     "smoke:world": "node scripts/validate-world-assets.mjs && node scripts/world-smoke.mjs",
+    "smoke:world-props": "node scripts/world-props-smoke.mjs",
     "smoke:character": "node scripts/character-smoke.mjs",
     "smoke:pet-adventure": "node scripts/pet-adventure-smoke.mjs",
     "smoke:resolution": "node scripts/resolution-smoke.mjs",

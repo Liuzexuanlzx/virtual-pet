@@ -22,6 +22,10 @@ External art is used selectively. It improves close-range material quality witho
 | Rock 07 | Jenelle van Heerden | 6 pond and lake bank rocks | 14,844 | 3.23 MiB | 3 x 2K PBR | 2 WebP + JPEG normal |
 | Island Tree 02 | Rob Tuytel, Rico Cilliers | 3 hero trees in the expanded north-west and south-east zones | 57,151 | 6.42 MiB | 9 x 1K PBR | 9 JPEG |
 | Outdoor Table Chair Set 01 | James Ray Cock | 1 plaza/market seating set | 9,828 | 0.54 MiB | 6 x 1K PBR | 4 WebP + 2 JPEG normals |
+| Fern 02 | Rob Tuytel | Near-ground fern accents | 6,232 | 0.51 MiB | 3 x 1K PBR | 3 WebP |
+| Shrub 01 | Rico Cilliers | 3 flower-forward hero shrubs | 22,884 | 1.09 MiB | 3 x 1K PBR | 3 WebP |
+| Grass Medium 02 | Rico Cilliers | 8 close-range grass clumps | 7,842 | 0.26 MiB | 3 x 1K PBR | 3 WebP |
+| Rock 09 | Jenelle van Heerden | 3 moss-and-stone accents | 12,416 | 0.94 MiB | 3 x 1K PBR | 3 WebP |
 
 The lamp and rock are hero assets because their silhouette or surface response is visible from the main first-person route. Ordinary benches, rocks, and lamps outside those focal areas continue to use batched procedural geometry.
 
@@ -31,6 +35,8 @@ The lamp and rock are hero assets because their silhouette or surface response i
 
 - `tree_small_02`: approximately 4.65 million triangles. The silhouette improvement does not justify the frame-time and memory cost.
 - `stone_01`: approximately 72,000 triangles. It is unsuitable for repeated shoreline placement under the current instancing and draw-call budget.
+- `rock_moss_set_02`: remained near 36,000 triangles after simplification and exceeded the moss-rock budget. `rock_09` provides the same visual role at 12,416 triangles.
+- `fir_sapling_medium`: approximately 78 MB of 1K source data and excessive mesh density for a repeated ground-cover role.
 
 ## Pipeline
 
@@ -39,7 +45,7 @@ npm run assets:external
 npm run validate:assets
 ```
 
-`assets:external` downloads the selected glTF source packages into `.cache/external-assets/`, writes self-contained GLBs to `public/models/world/props/`, and applies Meshopt compression. The cache is git-ignored; only the manifest, reproducible fetch script, and final runtime GLBs are committed.
+`assets:external` downloads the selected glTF source packages into `.cache/external-assets/`, writes self-contained GLBs to `public/models/world/props/`, welds vertices before simplification, and applies Meshopt compression. The cache is git-ignored; only the manifest, reproducible fetch script, and final runtime GLBs are committed.
 
 `validate:assets` rejects:
 
@@ -64,3 +70,7 @@ npm run validate:assets
 ## Ground Vegetation Extension
 
 `fern_02` is a 1K CC0 Poly Haven ground fern. It is budgeted at 20k triangles and 4 MiB, uses Meshopt compression, and is used as a non-shadow-casting near-ground accent. The downloader skips already complete cache files and supports `EXTERNAL_ASSET_IDS` for incremental fetches.
+
+The same extension now includes a flower-forward shrub, a close-range grass clump and a lower-cost moss rock. The procedural fallback for each slot is created before the asynchronous GLB swap, so the scene remains complete when a network request or decoder fails.
+
+`npm run smoke:world-props` enters the live world and verifies every external role, including the three vegetation additions, has at least one loaded runtime replacement. The full `smoke:world` run also includes those counts before exercising movement, chat and interaction.

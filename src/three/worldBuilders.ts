@@ -1398,6 +1398,143 @@ function makeFernFallback(root: THREE.Group, x: number, z: number, rotationY = 0
   return group
 }
 
+function makeShrubFallback(root: THREE.Group, x: number, z: number, rotationY = 0, targetHeight = 1.15) {
+  if (!placementClear(x, z, 0.72, 'structure')) return null
+  const build = activeBuild
+  if (!build) return null
+  const group = new THREE.Group()
+  group.name = 'hero-shrub-fallback'
+  group.position.set(x, 0, z)
+  group.rotation.y = rotationY
+  group.userData.externalReplacement = 'heroShrub'
+  group.userData.keepDynamic = true
+  group.userData.targetHeight = targetHeight
+  for (const [lx, ly, lz, scale] of [
+    [0, targetHeight * 0.45, 0, 0.58],
+    [-0.34, targetHeight * 0.36, 0.08, 0.42],
+    [0.32, targetHeight * 0.38, -0.08, 0.45],
+    [0.05, targetHeight * 0.62, 0.12, 0.36],
+  ] as const) {
+    const crown = addMesh(
+      group,
+      new THREE.IcosahedronGeometry(scale, 2),
+      build.leafCoreMaterials[1],
+      V3(lx, ly, lz),
+      V3(1.08, 0.8, 1),
+    )
+    crown.castShadow = true
+    crown.receiveShadow = true
+  }
+  for (let index = 0; index < 7; index++) {
+    const angle = index * Math.PI * 2 / 7 + 0.3
+    const blossom = addMesh(
+      group,
+      new THREE.SphereGeometry(0.045 + (index % 3) * 0.008, 8, 6),
+      index % 2 ? build.leafMaterials[1] : activeBuild?.woodMaterial ?? build.leafMaterials[0],
+      V3(Math.cos(angle) * 0.38, targetHeight * (0.48 + (index % 4) * 0.07), Math.sin(angle) * 0.3),
+    )
+    blossom.castShadow = false
+  }
+  root.add(group)
+  registerCollider(x, z, 0.58, 'structure', 0.85, targetHeight)
+  return group
+}
+
+function makeGrassPatchFallback(root: THREE.Group, x: number, z: number, rotationY = 0, targetHeight = 0.52) {
+  if (!placementClear(x, z, 0.34, 'structure')) return null
+  const build = activeBuild
+  if (!build) return null
+  const group = new THREE.Group()
+  group.name = 'ground-grass-fallback'
+  group.position.set(x, 0, z)
+  group.rotation.y = rotationY
+  group.userData.externalReplacement = 'groundGrass'
+  group.userData.keepDynamic = true
+  group.userData.targetHeight = targetHeight
+  for (let index = 0; index < 9; index++) {
+    const angle = index * 2.39996
+    const radius = 0.08 + (index % 4) * 0.055
+    const blade = addMesh(
+      group,
+      new THREE.PlaneGeometry(0.18 + (index % 3) * 0.035, targetHeight * (0.72 + (index % 4) * 0.07)),
+      build.grassDarkMaterial,
+      V3(Math.cos(angle) * radius, targetHeight * 0.38, Math.sin(angle) * radius),
+      undefined,
+      new THREE.Euler(0.06, -angle + Math.PI / 2, (index % 2 ? -1 : 1) * 0.14),
+    )
+    blade.castShadow = false
+  }
+  root.add(group)
+  return group
+}
+
+function makeMossRockFallback(root: THREE.Group, x: number, z: number, radius = 0.58, rotationY = 0) {
+  if (!placementClear(x, z, radius, 'rock')) return null
+  const build = activeBuild
+  if (!build) return null
+  const group = new THREE.Group()
+  group.name = 'moss-rock-fallback'
+  group.position.set(x, 0, z)
+  group.rotation.y = rotationY
+  group.userData.externalReplacement = 'mossRock'
+  group.userData.keepDynamic = true
+  group.userData.targetDiameter = radius * 2.25
+  const stone = addMesh(
+    group,
+    new THREE.DodecahedronGeometry(radius, 1),
+    build.stoneMaterial,
+    V3(0, radius * 0.72, 0),
+    V3(1.15, 0.72, 0.95),
+  )
+  stone.castShadow = true
+  stone.receiveShadow = true
+  const moss = addMesh(
+    group,
+    new THREE.SphereGeometry(radius * 0.7, 18, 10),
+    build.grassDarkMaterial,
+    V3(-radius * 0.08, radius * 1.08, 0),
+    V3(1.05, 0.18, 0.82),
+  )
+  moss.castShadow = true
+  moss.receiveShadow = true
+  root.add(group)
+  registerCollider(x, z, radius * 0.9, 'rock', radius, radius * 1.3)
+  return group
+}
+
+function addStorybookGroundDetails(root: THREE.Group) {
+  for (const [x, z, rotation, height] of [
+    [-58.5, 8.5, 0.4, 1.3],
+    [-24.5, 18.5, 1.1, 1.05],
+    [24.5, 17.5, 2.2, 1.2],
+    [42.5, 33.5, 0.8, 1.1],
+    [7.5, 53.5, 1.6, 1.25],
+    [60.5, 8.5, 2.8, 1.05],
+    [-63.5, 35.5, 0.2, 1.2],
+    [-62.5, -27.5, 1.9, 1.3],
+  ] as const) makeShrubFallback(root, x, z, rotation, height)
+
+  for (const [x, z, rotation, height] of [
+    [-23.5, 21.5, 0.2, 0.5],
+    [5.5, 52.5, 1.2, 0.46],
+    [-54.5, 8.5, 2.1, 0.56],
+    [-64.5, 33.5, 0.7, 0.5],
+    [2.5, -2.5, 1.8, 0.44],
+    [-66.5, 62.5, 2.6, 0.58],
+    [27.5, -54.5, 0.5, 0.48],
+    [55.5, -28.5, 1.4, 0.46],
+  ] as const) makeGrassPatchFallback(root, x, z, rotation, height)
+
+  for (const [x, z, radius, rotation] of [
+    [7.5, -38.5, 0.66, 0.4],
+    [29.5, -54.5, 0.52, 1.1],
+    [-16.5, -15.5, 0.48, 2.2],
+    [36.5, 60.5, 0.6, 0.8],
+    [-70.5, 65.5, 0.58, 1.5],
+    [65.5, -60.5, 0.5, 2.8],
+  ] as const) makeMossRockFallback(root, x, z, radius, rotation)
+}
+
 function makeSeatingSetFallback(root: THREE.Group, x: number, z: number, rotationY = 0) {
   if (!placementClear(x, z, 1.55, 'structure')) return null
   const build = activeBuild
@@ -4776,6 +4913,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   ball.userData.keepDynamic = true
   const fetchRing = poiRings.get('fetch-field')
   if (fetchRing) fetchRing.userData.keepDynamic = true
+  addStorybookGroundDetails(root)
   const ambientResidents = addAmbientLife(root)
   const foliage = addLeafCardInstances(root, build)
   simplifyStaticEnvironmentMaterials(root)

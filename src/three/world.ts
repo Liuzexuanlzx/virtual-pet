@@ -442,7 +442,17 @@ export class WorldScene {
   private windLeaves: WindLeaf[] = []
   private nextWindGustAt = performance.now() + 7000
   private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' | 'skipped-software-renderer' = 'idle'
-  private externalPropCounts = { bench: 0, heroLamp: 0, heroRock: 0, heroTree: 0, seatingSet: 0, groundFern: 0 }
+  private externalPropCounts = {
+    bench: 0,
+    heroLamp: 0,
+    heroRock: 0,
+    heroTree: 0,
+    seatingSet: 0,
+    groundFern: 0,
+    heroShrub: 0,
+    groundGrass: 0,
+    mossRock: 0,
+  }
   private externalLods: ExternalHeroTreeLod[] = []
   private detailedPlayerIds = new Set<string>()
   private detailedPetIds = new Set<string>()
@@ -731,6 +741,9 @@ export class WorldScene {
         heroTree: [],
         seatingSet: [],
         groundFern: [],
+        heroShrub: [],
+        groundGrass: [],
+        mossRock: [],
       }
       this.environment.root.traverse(object => {
         const role = object.userData.externalReplacement as ExternalWorldPropRole | undefined

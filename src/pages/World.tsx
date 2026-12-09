@@ -507,7 +507,7 @@ export default function World() {
       },
       onMovementCorrection: (player, pet, zoneId, reason) => {
         worldRef.current?.correctLocalPosition(player, pet, zoneId)
-        if (Date.now() - lastMovementCorrection.current > 1800) {
+        if (Date.now() - lastMovementCorrection.current > 6500) {
           lastMovementCorrection.current = Date.now()
           toast(reason === 'collision' ? 'The world server moved you clear of an obstacle.' : 'The world server corrected an impossible movement.')
         }
