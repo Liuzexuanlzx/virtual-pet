@@ -60,6 +60,7 @@ jobs:
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:loading
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:movement-feel
           WORLD_URL=http://127.0.0.1:3015/world npm run smoke:session
+          APP_URL=http://127.0.0.1:3015 npm run smoke:journey
 
   ui-safety-smoke:
     name: Safety, coach, renderer, and accessibility

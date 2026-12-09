@@ -37,6 +37,16 @@ Open `http://127.0.0.1:3000/`, care for the pet in My room, then open Shared mea
 
 The same browser build runs on Windows, macOS, Android and iPhone. Use `npm run dev:world:lan` for phone testing over Wi-Fi, or `npm run smoke:mobile` for the 390x844 touch and layout check. See [Windows, macOS and Mobile Support](docs/CROSS-PLATFORM.md) for requirements, safe-area behavior and firewall guidance.
 
+### The main journey
+
+The product is organized around one continuous loop rather than a collection of disconnected demos:
+
+```text
+Care at Home → Explore Sunny Meadow → Discover a field note → Share a moment → Keep it in Memories → Personalize the return
+```
+
+Home shows the next step and the current progress. Sunny Meadow carries the same pet, care state, outfit and field notes into the world. Memories turns those visits into a visible story, while Customize makes the same companion feel personal wherever it appears. See [MAIN-JOURNEY.md](docs/MAIN-JOURNEY.md) for the stage contract and acceptance checks.
+
 Local mode returns the development sign-in link directly in the browser. Production requires `RESEND_API_KEY` and `AUTH_EMAIL_FROM` for email or GitHub OAuth credentials. See [Accounts And Cloud Saves](docs/ACCOUNTS-AND-CLOUD-SAVES.md) and [Identity And Password Management](docs/PM-CRITICAL-AUDIT-50.md#identity-and-password-management).
 
 ## Core Experience

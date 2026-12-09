@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from '../lib/i18n'
 import { useLocation, useNavigate } from 'react-router'
-import { ArrowUpRight, BookOpen, Check, Footprints, Heart, Music, PawPrint, Trash2, Volleyball } from 'lucide-react'
+import { ArrowUpRight, BookOpen, Check, Flower2, Footprints, Globe2, Heart, Music, PawPrint, Sparkles, Trash2, Volleyball } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { useWorldDiscovery } from '../world/useWorldDiscovery'
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 const sharedPlayActivity = 'Shared play in Sunny Meadow'
@@ -12,6 +13,7 @@ const sharedPlayActivity = 'Shared play in Sunny Meadow'
 export default function Memories() {
   const tr = useTranslation()
   const { state, saveDiary, update } = usePet()
+  const { discovered } = useWorldDiscovery()
   const nav = useNavigate()
   const loc = useLocation()
   const [editId, setEditId] = useState<string | null>(null)
@@ -28,6 +30,14 @@ export default function Memories() {
     (!friend || memory.friend === friend) && (!activity || memory.activity === activity) &&
     (!query || [memory.note, memory.friend, memory.petName, memory.activity].some(value => value.toLocaleLowerCase().includes(query)))).reverse()
   const editing = state.memories.find(m => m.id === editId)
+  const journeySteps = [
+    { label: 'Care', done: state.onboarding.fed, icon: Sparkles },
+    { label: 'Explore', done: state.onboarding.enteredWorld, icon: Globe2 },
+    { label: 'Discover', done: state.onboarding.discovered, icon: Flower2 },
+    { label: 'Connect', done: state.onboarding.social, icon: Heart },
+  ]
+  const journeyDone = journeySteps.filter(step => step.done).length
+  const nextJourney = journeySteps.find(step => !step.done)
 
   const openFor = (id: string) => {
     const m = state.memories.find(x => x.id === id)
@@ -78,6 +88,36 @@ export default function Memories() {
           <BookOpen size={13} /> {state.memories.filter(m => m.diary).length} diary entries
         </span>
       </div>
+
+      <section className="card-soft overflow-hidden p-4 md:p-5" aria-label="Your story so far">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="ui-accent-text flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[0.18em]"><Footprints size={11} /> Your story so far</p>
+            <h2 className="font-display mt-1 text-[22px] leading-tight">One pet. One meadow. One book of days.</h2>
+            <p className="mt-1.5 max-w-[620px] text-[11.5px] leading-relaxed text-muted-foreground">Every visit starts at home, grows in the meadow, and returns here as a field note, a friendship, or a small memory.</p>
+          </div>
+          <span className="ui-accent-pill rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em]">{journeyDone}/4 story beats</span>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-4">
+          {journeySteps.map((step, index) => (
+            <div key={step.label} className={`flex items-center gap-2 rounded-2xl border px-3 py-2.5 ${step.done ? 'border-primary/20 bg-white/75' : 'border-border/70 bg-white/35'}`}>
+              <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${step.done ? 'ui-gradient-sec' : 'neu-inset text-muted-foreground'}`}>
+                {step.done ? <Check size={12} /> : <step.icon size={12} />}
+              </span>
+              <span>
+                <span className="block text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Step {index + 1}</span>
+                <strong className="block text-[11.5px] text-foreground">{step.label}</strong>
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/45 px-3.5 py-2.5">
+          <p className="text-[10.5px] text-muted-foreground">
+            <strong className="text-foreground">{discovered.length}</strong> field notes kept · <strong className="text-foreground">{state.memories.length}</strong> moments remembered
+          </p>
+          {nextJourney && <button type="button" className="btn-ghost" onClick={() => nav('/world')}>Continue with {nextJourney.label} <ArrowUpRight size={13} /></button>}
+        </div>
+      </section>
 
       {state.memories.length > 0 && <section className="card-soft flex flex-wrap items-end gap-3 p-4" aria-label={tr("Filter memories")}>
         <label className="grid gap-1 text-xs">Search memories

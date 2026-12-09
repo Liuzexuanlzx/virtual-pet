@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { useTranslation } from '../lib/i18n'
-import { useNavigate } from 'react-router'
-import { ArrowDown, ArrowUpDown, Check, Fish, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { Link, useNavigate } from 'react-router'
+import { ArrowDown, ArrowUpDown, ArrowUpRight, Check, Fish, Globe2, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { HexColorPicker } from 'react-colorful'
 import { toast } from 'sonner'
 import NudgeControls from '../components/NudgeControls'
@@ -134,7 +134,9 @@ export default function Customize() {
     <div className="meadow-workspace space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div>
-          <h1 className="font-display text-3xl leading-tight md:text-4xl">{tr('Customize')}</h1>
+          <p className="kicker">Make the journey yours</p>
+          <h1 className="font-display mt-1 text-3xl leading-tight md:text-4xl">{tr('Customize')}</h1>
+          <p className="mt-2 max-w-[680px] text-[12.5px] leading-relaxed text-muted-foreground">Shape the companion who appears in Home, walks through Sunny Meadow, and carries every saved memory with them.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           {dirty && <span className="ui-accent-pill rounded-full px-4 py-2 text-[11px] font-semibold">{tr('● Unsaved changes')}</span>}
@@ -144,6 +146,17 @@ export default function Customize() {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-white/85 bg-white/55 px-4 py-3 shadow-[0_10px_24px_rgba(78,108,92,0.08)]">
+        <div className="flex items-center gap-3">
+          <span className="ui-gradient-sec grid h-9 w-9 shrink-0 place-items-center rounded-full"><Globe2 size={16} /></span>
+          <div>
+            <p className="text-[11.5px] font-semibold text-foreground">This look travels with {draft.name || 'your companion'}.</p>
+            <p className="mt-0.5 text-[10.5px] text-muted-foreground">Colors, proportions and accessories appear on the same pet in the shared meadow.</p>
+          </div>
+        </div>
+        <Link to="/world" className="btn-ghost">See this look in the meadow <ArrowUpRight size={13} /></Link>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[330px_minmax(0,1fr)]">

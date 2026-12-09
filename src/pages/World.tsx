@@ -1674,11 +1674,11 @@ function EntryScreen({
             <ArrowLeft size={14} /> Back to your quiet room
           </button>
           <span className="ui-accent-text neu-inset inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]">
-            <Globe2 size={13} /> One shared world · live prototype
+            <Globe2 size={13} /> Today&apos;s shared chapter
           </span>
           <h1 className="font-display mt-6 text-[50px] leading-[0.98] tracking-[-0.04em] text-foreground md:text-[68px]">Virtual Pet<br /><span className="ui-accent-text">Sunny Meadow.</span></h1>
           <p className="mt-5 max-w-[480px] text-[14px] leading-relaxed text-muted-foreground">
-            Step into the meadow in first person, keep your companion at your side, meet other players and their pets, and share the same public social space.
+            This is where care becomes an adventure. Explore in first person with the same companion from Home, fill blank field notes, and turn one shared moment into a memory.
           </p>
           <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-3">
             <EntryStat value="1" label="shared world" />
@@ -1687,7 +1687,7 @@ function EntryScreen({
           </div>
           <div className="neu-card mt-4 max-w-[500px] rounded-[24px] p-4 text-[11px] text-muted-foreground">
             <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold uppercase tracking-[0.18em]">State carried from Home</span>
+              <span className="font-semibold uppercase tracking-[0.18em]">The same companion, carried from Home</span>
               <span className={wellbeing.readiness >= 55 ? 'ui-accent-text font-semibold' : 'ui-accent-2-text font-semibold'}>{wellbeing.readiness}% ready · {discoveredCount}/{WORLD_ZONES.length} notes</span>
             </div>
             <div className="mt-2.5 grid grid-cols-2 gap-2.5">

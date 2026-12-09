@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from '../lib/i18n'
 import { Link } from 'react-router'
-import { Apple, ArrowUpRight, Bone, Camera, Check, Cookie, Fish, Globe2, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
+import { Apple, ArrowUpRight, Bone, Camera, Cookie, Fish, Heart, Moon, Pencil, Sparkles, Sun, Undo2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import NudgeControls from '../components/NudgeControls'
 import RoomCanvas from '../components/RoomCanvas'
 import NamedPresets from '../components/NamedPresets'
 import CottageAiMessenger from '../components/CottageAiMessenger'
+import JourneyGuide from '../components/JourneyGuide'
 import { savePreset } from '../lib/presets'
 import { emitPetCareEvent } from '../lib/aiProvider'
 import { saveScenePhoto } from '../lib/photo'
@@ -168,42 +169,13 @@ export default function Care() {
     ? state.room.map(item => item.id === previewWall.id ? { ...item, wall: previewWall.wall } : item)
     : state.room
   const selectedName = selectedItem ? DECOR_CATALOG.find(d => d.type === selectedItem.type)?.name ?? selectedItem.type : ''
-  const onboardingSteps = [
-    { key: 'fed', label: `Feed ${state.custom.name}`, done: state.onboarding.fed },
-    { key: 'enteredWorld', label: 'Enter the meadow', done: state.onboarding.enteredWorld },
-    { key: 'discovered', label: 'Find one field note', done: state.onboarding.discovered },
-    { key: 'social', label: 'Share one social moment', done: state.onboarding.social },
-  ] as const
-  const onboardingDone = onboardingSteps.filter(step => step.done).length
-  const nextOnboardingIndex = onboardingSteps.findIndex(step => !step.done)
-  const nextOnboardingStep = nextOnboardingIndex >= 0 ? onboardingSteps[nextOnboardingIndex] : null
-  const onboardingStepNode = (step: (typeof onboardingSteps)[number], index: number) => {
-    const content = (
-      <>
-        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${step.done ? 'ui-gradient-sec' : 'neu-inset text-muted-foreground'}`}>
-          {step.done ? <Check size={12} /> : index + 1}
-        </span>
-        <span className="truncate text-[11.5px] font-semibold">{step.label}</span>
-        {!step.done && <ArrowUpRight size={13} className="ml-auto shrink-0 text-muted-foreground" />}
-      </>
-    )
-    return step.key === 'fed' ? (
-      <button key={step.key} type="button" disabled={step.done || sleeping || !!eating} onClick={() => setFoodOpen(true)}
-        className={`flex min-h-[44px] items-center gap-2 rounded-full px-3 text-left transition md:min-h-[40px] ${step.done ? 'neu-inset opacity-80' : 'neu-card hover:-translate-y-0.5 disabled:opacity-60'}`}>
-        {content}
-      </button>
-    ) : (
-      <Link key={step.key} to="/world" className={`flex min-h-[44px] items-center gap-2 rounded-full px-3 text-left transition md:min-h-[40px] ${step.done ? 'neu-inset opacity-80' : 'neu-card hover:-translate-y-0.5'}`}>
-        {content}
-      </Link>
-    )
-  }
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3 px-1">
         <div>
-          <h1 className="font-display text-3xl leading-tight md:text-4xl">{tr('My room')}</h1>
+          <p className="kicker">A day with {state.custom.name}</p>
+          <h1 className="font-display mt-1 text-3xl leading-tight md:text-4xl">Home is where the story starts.</h1>
+          <p className="mt-2 max-w-[680px] text-[12.5px] leading-relaxed text-muted-foreground">Care for one companion, explore one living meadow, and bring every small discovery back home.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="ui-accent-pill hidden items-center gap-2 rounded-full px-3.5 py-2 text-[11px] font-semibold sm:inline-flex">
@@ -211,14 +183,24 @@ export default function Care() {
           </span>
           {state.onboarding.completedAt && (
             <button type="button" className="btn-ghost" aria-expanded={showGuide} aria-controls="first-session-guide" onClick={() => setShowGuide(open => !open)}>
-              {showGuide ? 'Hide starter guide' : 'Review starter guide'}
+              {showGuide ? 'Hide journey' : 'Review journey'}
             </button>
           )}
         </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Link to="/park-date" className="btn-ghost"><Heart aria-hidden="true" size={16} /> {tr("Park activities")}</Link>
-      </div>
+      {(!state.onboarding.completedAt || showGuide) && (
+        <JourneyGuide
+          petName={state.custom.name}
+          onboarding={state.onboarding}
+          feedDisabled={sleeping || !!eating}
+          review={showGuide && !!state.onboarding.completedAt}
+          onFeed={() => setFoodOpen(true)}
+          onDismiss={() => {
+            setShowGuide(false)
+            update(s => { s.onboarding.completedAt ??= Date.now(); return s })
+          }}
+        />
+      )}
       {/* ——— First-screen Hero: 3D Cottage + Compact Care Panel immediately visible ——— */}
       <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
         {/* ——— the room (8 cols, immediate focal centerpiece) ——— */}
@@ -525,60 +507,6 @@ export default function Care() {
           </div>
         </DialogContent>
       </Dialog>
-      {(!state.onboarding.completedAt || showGuide) && (
-        <section id="first-session-guide" className="card-soft px-4 py-3.5 md:px-5" aria-labelledby="first-day-title" data-testid="first-session-guide">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="ui-accent-pill rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]">{onboardingDone}/4 complete</span>
-              <h2 id="first-day-title" className="text-[13px] font-semibold text-foreground">Starter checklist</h2>
-              <span className="hidden text-[11px] text-muted-foreground sm:inline">· Optional quick steps to try</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => { setShowGuide(false); update(s => { s.onboarding.completedAt = Date.now(); return s }) }}
-              className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground"
-              aria-label="Dismiss starter checklist"
-              title="Dismiss checklist"
-            >
-              <X size={13} />
-            </button>
-          </div>
-          <div className="mt-2.5 md:hidden">
-            <p className="mb-1.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Next step</p>
-            {nextOnboardingStep && onboardingStepNode(nextOnboardingStep, nextOnboardingIndex)}
-            <details className="neu-inset mt-2 rounded-2xl px-3 py-2">
-              <summary className="cursor-pointer list-none text-[10.5px] font-semibold text-muted-foreground">View all four steps</summary>
-              <div className="mt-2 grid gap-2">
-                {onboardingSteps.map((step, index) => onboardingStepNode(step, index))}
-              </div>
-            </details>
-          </div>
-          <div className="mt-2.5 hidden gap-2.5 md:grid md:grid-cols-2 xl:grid-cols-4">
-            {onboardingSteps.map((step, index) => onboardingStepNode(step, index))}
-          </div>
-        </section>
-      )}
-
-      <section aria-label="Quick destinations" className="grid gap-4 sm:grid-cols-3">
-        {[
-          { to: '/customize', icon: Sparkles, tint: 'ui-gradient-sec', title: 'Customize look', sub: 'Colors, companions & accessories' },
-          { to: '/world', icon: Globe2, tint: 'ui-gradient-cta', title: 'Visit Sunny Meadow', sub: 'Explore the shared 3D world' },
-          { to: '/memories', icon: Moon, tint: 'ui-gradient-alt', title: 'Shared memories', sub: 'Diary notes & meadow moments' },
-        ].map(c => (
-          <Link key={c.to} to={c.to}
-            className="card-soft group flex items-center gap-3.5 px-4 py-3.5 text-left transition-all duration-200 hover:-translate-y-0.5">
-            <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${c.tint}`}>
-              <c.icon size={17} strokeWidth={1.8} />
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[12.5px] font-semibold leading-snug">{c.title}</span>
-              <span className="mt-0.5 block truncate text-[10.5px] leading-snug text-muted-foreground">{c.sub}</span>
-            </span>
-            <ArrowUpRight size={14} className="ml-auto shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-          </Link>
-        ))}
-      </section>
-
       {/* ——— food dialog ——— */}
       <Dialog open={foodOpen} onOpenChange={setFoodOpen}>
         <DialogContent className="neu-card rounded-[26px] border-white/85 sm:max-w-[440px]">
