@@ -45,6 +45,16 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
     for (const material of materials) {
       if (!(material as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue
       const standard = material as THREE.MeshStandardMaterial
+      if (
+        (role === 'groundGrass' || role === 'heroLamp' || role === 'heroTree') &&
+        standard.transparent &&
+        standard.opacity >= 0.999
+      ) {
+        standard.transparent = false
+        standard.depthWrite = true
+        standard.alphaTest = Math.max(standard.alphaTest, role === 'heroLamp' ? 0.05 : 0.28)
+        standard.side = THREE.DoubleSide
+      }
       for (const map of [standard.map, standard.normalMap, standard.roughnessMap]) {
         if (map) map.anisotropy = 4
       }

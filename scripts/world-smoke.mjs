@@ -229,6 +229,9 @@ if (firstView.environment.clouds < 6 || firstView.environment.cloudPuffs < 48 ||
 if (firstView.environment.waterDepthLayer !== true || firstView.environment.waterOpacity >= 0.9) {
   throw new Error(`Water depth contract failed: ${JSON.stringify(firstView.environment)}`)
 }
+if (firstView.environment.storybookWaterMaterials < 5) {
+  throw new Error(`Stylized water material coverage is incomplete: ${JSON.stringify(firstView.environment)}`)
+}
 if (firstView.environment.environmentProbe !== true || firstView.environment.environmentProbeBakes < 1) {
   throw new Error(`Static environment probe is missing: ${JSON.stringify(firstView.environment)}`)
 }

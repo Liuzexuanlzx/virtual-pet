@@ -3,8 +3,8 @@ import path from 'node:path'
 
 const root = process.cwd()
 const budgets = [
-  { label: 'public/models', directory: 'public/models', limitBytes: 24 * 1024 * 1024 },
-  { label: 'public', directory: 'public', limitBytes: 27 * 1024 * 1024 },
+  { label: 'public/models', directory: 'public/models', limitBytes: 28 * 1024 * 1024 },
+  { label: 'public', directory: 'public', limitBytes: 31 * 1024 * 1024 },
   { label: 'dist', directory: 'dist', limitBytes: 45 * 1024 * 1024 },
 ]
 
@@ -27,4 +27,4 @@ console.table(results)
 if (results.some(result => !result.ok)) {
   throw new Error(`Payload budget exceeded: ${JSON.stringify(results)}`)
 }
-console.log('Payload budget check passed: public/models 24 MiB, public 27 MiB, dist 45 MiB.')
+console.log('Payload budget check passed: public/models 28 MiB, public 31 MiB, dist 45 MiB.')

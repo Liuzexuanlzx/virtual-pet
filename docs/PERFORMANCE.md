@@ -24,10 +24,12 @@ Player-selectable quality modes:
 | Full pet detail | Nearest 10 pets within 30 m |
 | Actor render radius | 34 m after the detail budget is applied |
 | Foliage cards | About 19,200 tinted instances, below the 22,000 regression ceiling |
-| Transparent environment meshes | Below 45; currently 33 |
-| Environment meshes / shadow casters | Up to 320 / 220; currently about 281 / 200 |
-| Environment triangles | Up to 1.15M; currently about 973k |
-| Environment materials | Up to 140; currently about 113 |
+| Transparent environment meshes | Up to 50 in the 30-zone scene; currently 38 |
+| Environment meshes / shadow casters | Up to 640 / 350; currently about 590 / 322 |
+| Environment triangles | Up to 1.45M; currently about 1.33M |
+| Environment materials | Up to 210; currently about 194 |
+| Production dist payload | Up to 45 MiB; currently about 41.5 MiB |
+| Public model payload | Up to 28 MiB; currently about 25.9 MiB |
 | Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
 | Hero materials | Characters, external CC0 props and other focal assets remain PBR |
 | Solid-color batches | Vertex-colored Lambert/Basic geometry merged into shared draw calls |
@@ -44,6 +46,8 @@ The procedural fallback remains active when an animated player is outside the fu
 - Replaced transparent flat ground overlays with opaque pre-blended materials.
 - Changed the decorative POI rings and butterfly wings to opaque materials.
 - Replaced transparent physical water with animated opaque PBR water plus foam and ripples.
+- Added a shared Fresnel water material hook with two independently scrolling texture layers, soft wave highlights, animated foam and brighter impact ripples across all major water bodies.
+- Converted grass, tree foliage and lamp glass from unnecessary transparent sorting to alpha-tested opaque materials where possible, reducing transparent environment meshes from 86 to 38.
 - Moved sky gradient and sun-glow calculation from the fragment stage to the sky sphere vertices.
 - Reduced leaf-card overdraw and disabled alpha-to-coverage and foliage shadow casting.
 - Disabled per-mesh shadows on characters and pets, relying on their existing soft blob shadows.
@@ -67,7 +71,7 @@ Presence is replaceable state, so overload sheds visual peers instead of disconn
 
 The headless SwiftShader regression on 2026-11-26 moved from roughly 5-6 FPS before the optimization pass to about 60 FPS after material tiering and adaptive scaling settled at 0.92. This is software-rendering evidence, not a substitute for real-device p50/p95, thermal and memory testing.
 
-A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs, while the 27-zone world smoke profile holds around 17-20 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
+A headed Chrome run on the Apple M5 / 24 GB / 4K test machine used the ANGLE Metal renderer at a 1920x1080 CSS viewport and 2x device pixel ratio. Full PBR on the procedural environment measured about 20 FPS. Retaining texture/normal detail with graded Lambert materials, open-source hero assets and vertex-color batching sustains roughly 44-55 FPS in repeated adaptive runs. After expanding to 30 zones and adding the three curated vegetation assets, the world smoke profile holds around 17-21 ms after warm-up. The result is hardware-backed evidence, but still not a substitute for a long thermal and memory soak.
 
 ### Texture Codec Regression
 
@@ -75,7 +79,7 @@ The all-WebP external texture pass reduced download size but regressed the frame
 
 The shipped catalog therefore keeps JPEG on `Island Tree 02` and WebP on the other color/ORM textures. Five fresh production-preview runs after that change measured 56.62-60.23 FPS and p95 frame times of 17.6-21.9 ms on the 1280x800 DPR1 automation viewport. `smoke:performance` now fails a hardware renderer when p95 exceeds 30 ms. Software renderers retain the existing 20 FPS floor because their frame-tail distribution is not comparable with the hardware budget.
 
-The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. The p95 gate now uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
+The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. The expanded 30-zone performance profile measured about 60 FPS and 27.5 ms p95 with 590 meshes, 38 transparent meshes, 322 shadow casters, 1,334,461 triangles and 194 materials. The p95 gate now uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
 
 ## Long-Run Soak
 

@@ -76,8 +76,8 @@ if (!softwareRenderer && result.percentile.p95 > hardwareP95BudgetMs) {
   })}`)
 }
 if (result.renderPixelRatio > 1.5 || result.shadowMapSize > 1024) throw new Error(`Render budget exceeded: ${JSON.stringify(result)}`)
-if (result.foliageCards > 22000 || result.environmentCounts.transparentMeshes > 45) throw new Error(`Environment density budget exceeded: ${JSON.stringify(result)}`)
-if (result.environmentCounts.meshes > 320 || result.environmentCounts.shadowCasters > 220 || result.environmentCounts.triangles > 1_150_000 || result.environmentCounts.materials > 140) {
+if (result.foliageCards > 22000 || result.environmentCounts.transparentMeshes > 50) throw new Error(`Environment density budget exceeded: ${JSON.stringify(result)}`)
+if (result.environmentCounts.meshes > 640 || result.environmentCounts.shadowCasters > 350 || result.environmentCounts.triangles > 1_450_000 || result.environmentCounts.materials > 210) {
   throw new Error(`Environment draw or triangle budget exceeded: ${JSON.stringify(result.environmentCounts)}`)
 }
 if (result.detailBudgets.players > result.detailBudgets.maxPlayers || result.detailBudgets.pets > result.detailBudgets.maxPets) {

@@ -5,6 +5,7 @@ import { WORLD_BOUNDS, WORLD_POIS, type SeatInfo } from '../world/worldData'
 import type { InteractiveZoneId } from '../world/zoneInteractions'
 import { getWorldTextures, TEXTURE_SIZE, type WorldTextures } from './worldTextures'
 import { getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
+import { applyStorybookWater } from './waterMaterial'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -2703,6 +2704,7 @@ function makeAutumnMapleIsland(root: THREE.Group, materials: AutumnMapleMaterial
     emissive: '#15282b',
     emissiveIntensity: 0.08,
   })
+  applyStorybookWater(water, { tint: '#40585d', highlight: '#e6b779', detailRepeat: [2.2, 3.4] })
   const ripple = new THREE.MeshBasicMaterial({ color: '#9eb8b5', side: THREE.DoubleSide })
   const mapleA = standardMaterial('#a82b1e', 0.9)
   const mapleB = standardMaterial('#d95a26', 0.88)
@@ -2985,6 +2987,7 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
     emissive: '#173d42',
     emissiveIntensity: 0.16,
   })
+  applyStorybookWater(water, { tint: '#4d8790', highlight: '#ffe2bd', detailRepeat: [2.7, 3.2] })
 
   addSmoothPathRibbon(root, materials.path, [[-38, -36], [-45, -44], [-53, -52], [-58.8, -60.8], [-61.4, -62.2]], 3)
   addOrganicPatch(root, snow, centerX, 0.018, centerZ, 8.4, 1.16, 0.82, 8.8)
@@ -3179,6 +3182,7 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
     emissiveIntensity: 0.1,
     side: THREE.DoubleSide,
   })
+  applyStorybookWater(water, { tint: '#4e9fac', highlight: '#ffe4ec', detailRepeat: [2.5, 3.6] })
   const warm = new THREE.MeshStandardMaterial({ color: '#ffe0b5', emissive: '#ffbd68', emissiveIntensity: 0.45, roughness: 0.4 })
   warm.userData.preservePbr = true
   if (materials.interactive) materials.interactive.sakuraGlowMaterial = warm
@@ -3494,6 +3498,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     depthWrite: false,
     side: THREE.DoubleSide,
   })
+  applyStorybookWater(waterMat, { tint: '#4f9ca6', highlight: '#e1fff7', detailRepeat: [2.9, 4.1] })
   waterMat.userData.preservePbr = true
   waterMat.userData.waterDepthLayer = true
   const shoreFoamMaterial = new THREE.MeshBasicMaterial({
@@ -4077,6 +4082,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
 
   // Willow Creek: a curved stream crossed by a small timber bridge.
   const creekMat = new THREE.MeshStandardMaterial({ color: '#72adb4', roughness: 0.16, metalness: 0.02 })
+  applyStorybookWater(creekMat, { tint: '#72adb4', highlight: '#d9f7f5' })
   addPathRibbon(root, creekMat, [[-31, -11], [-28, -14], [-25, -15.5], [-21, -18], [-17, -20.5], [-13, -22], [-10, -23]], 2.5, 0.042)
   const bridge = new THREE.Group()
   bridge.position.set(-21, 0, -18)

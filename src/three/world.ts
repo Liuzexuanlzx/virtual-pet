@@ -442,6 +442,7 @@ export class WorldScene {
   private windLeaves: WindLeaf[] = []
   private nextWindGustAt = performance.now() + 7000
   private externalPropsStatus: 'idle' | 'loading' | 'loaded' | 'failed' | 'skipped-software-renderer' = 'idle'
+  private storybookWaterMaterials = new Set<THREE.MeshStandardMaterial>()
   private externalPropCounts = {
     bench: 0,
     heroLamp: 0,
@@ -619,6 +620,14 @@ export class WorldScene {
     this.scene.fog = new THREE.Fog(STORYBOOK_ART.palette.sky, 52, 168)
     const startedAt = performance.now()
     this.environment = buildWorldEnvironment(this.scene)
+    this.environment.root.traverse(object => {
+      const mesh = object as THREE.Mesh
+      if (!mesh.isMesh) return
+      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      for (const material of materials) {
+        if (material.userData.storybookWater === true) this.storybookWaterMaterials.add(material as THREE.MeshStandardMaterial)
+      }
+    })
     this.environment.colliders.push(...habitatColliders)
     this.doodleHabitats = buildWorldDoodleHabitats(this.scene, this.camera, (x, z) => this.groundHeightAt(x, z))
     this.initTimings.environment = Math.round(performance.now() - startedAt)
@@ -1576,6 +1585,7 @@ export class WorldScene {
         shoreFoam: this.environment.shoreFoam.length,
         waterRipples: this.environment.waterRipples.length,
         waterBumpScale: (this.environment.water.material as THREE.MeshStandardMaterial).bumpScale,
+        storybookWaterMaterials: this.storybookWaterMaterials.size,
         waterDepthLayer: (this.environment.water.material as THREE.MeshStandardMaterial).userData.waterDepthLayer === true,
         waterOpacity: (this.environment.water.material as THREE.MeshStandardMaterial).opacity,
         environmentProbe: Boolean(this.environmentProbe),
@@ -3918,6 +3928,10 @@ export class WorldScene {
     waterMaterial.roughness = 0.22 + Math.sin(this.clock.getElapsed() * 0.31) * 0.04
     this.environment.winterWater.bumpScale = 0.075 + Math.sin(this.clock.getElapsed() * 1.24) * 0.018
     this.environment.sakuraWater.bumpScale = 0.06 + Math.sin(this.clock.getElapsed() * 1.36) * 0.014
+    for (const material of this.storybookWaterMaterials) {
+      const updateWater = material.userData.updateWater as ((elapsed: number) => void) | undefined
+      updateWater?.(this.clock.getElapsed())
+    }
     const localPlayerPosition = localPlayer?.group.position
     if (localPlayerPosition && Math.hypot(localPlayerPosition.x + 66, localPlayerPosition.z + 64) < 32) {
       const steamPositions = this.environment.winterSteam.geometry.getAttribute('position') as THREE.BufferAttribute
@@ -3966,13 +3980,13 @@ export class WorldScene {
     for (const foam of this.environment.shoreFoam) {
       const phase = foam.userData.phase as number
       const material = foam.material as THREE.MeshBasicMaterial
-      material.opacity = 0.14 + (Math.sin(this.clock.getElapsed() * 1.35 + phase) * 0.5 + 0.5) * 0.12
-      foam.scale.setScalar(1 + Math.sin(this.clock.getElapsed() * 0.9 + phase) * 0.006)
+      material.opacity = 0.16 + (Math.sin(this.clock.getElapsed() * 1.35 + phase) * 0.5 + 0.5) * 0.16
+      foam.scale.setScalar(1 + Math.sin(this.clock.getElapsed() * 0.9 + phase) * 0.01)
     }
     for (const ripple of this.environment.waterRipples) {
       const phase = ((this.clock.getElapsed() * 0.22 + (ripple.userData.phase as number)) % 1 + 1) % 1
       ripple.scale.setScalar(0.45 + phase * 2.8)
-      ;(ripple.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.16
+      ;(ripple.material as THREE.MeshBasicMaterial).opacity = (1 - phase) * 0.22
     }
     this.environment.waterfallMaterial.uniforms.uTime.value = this.clock.getElapsed()
     const mist = this.environment.waterfallMist
