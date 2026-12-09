@@ -650,7 +650,7 @@ const nightState = await pageA.evaluate(() => window.__virtualPetWorldScene.debu
 if (!nightState.environment.firefliesVisible || nightState.environment.rainVisible) {
   throw new Error(`Night weather did not switch to the expected effects: ${JSON.stringify(nightState.environment)}`)
 }
-if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 27) {
+if (nightState.environment.lampIntensity < 1.5 || nightState.environment.sunIntensity > 0.9 || nightState.environment.poiRings !== 30) {
   throw new Error(`Night lighting or POI coverage is invalid: ${JSON.stringify(nightState.environment)}`)
 }
 if (nightState.environment.ambientResidents < 7) throw new Error(`Static ambient residents are missing: ${nightState.environment.ambientResidents}`)

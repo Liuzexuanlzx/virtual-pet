@@ -72,7 +72,7 @@ try {
     }
   })
   if (state.zoneId !== 'sakura-waterside-room') throw new Error(`Sakura Waterside Room was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 27 || state.colliders < 390) throw new Error(`Sakura world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 30 || state.colliders < 390) throw new Error(`Sakura world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.sakuraWaterside?.house !== 1 || state.sakuraWaterside?.sakuraTrees !== 4 || state.sakuraWaterside?.lanterns !== 2) {
     throw new Error(`Sakura scene landmark contract failed: ${JSON.stringify(state.sakuraWaterside)}`)
   }

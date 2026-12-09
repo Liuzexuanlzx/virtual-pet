@@ -60,7 +60,7 @@ try {
     }
   })
   if (state.zoneId !== 'spring-art-studio') throw new Error(`Spring studio was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 27 || state.colliders < 270) throw new Error(`Spring studio world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 30 || state.colliders < 270) throw new Error(`Spring studio world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.springStudio?.levels !== 3 || state.springStudio?.easels !== 1 || state.springStudio?.domeRibs !== 8) {
     throw new Error(`Spring studio landmark contract failed: ${JSON.stringify(state.springStudio)}`)
   }

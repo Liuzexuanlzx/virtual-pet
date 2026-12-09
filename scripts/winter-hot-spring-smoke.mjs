@@ -78,7 +78,7 @@ try {
     }
   })
   if (state.zoneId !== 'winter-hot-spring') throw new Error(`Winter Hot Spring was not entered: ${JSON.stringify(state)}`)
-  if (state.poiRings !== 27 || state.colliders < 360) throw new Error(`Winter world contracts are incomplete: ${JSON.stringify(state)}`)
+  if (state.poiRings !== 30 || state.colliders < 360) throw new Error(`Winter world contracts are incomplete: ${JSON.stringify(state)}`)
   if (state.winterHotSpring?.springs !== 1 || state.winterHotSpring?.lanterns !== 4 || state.winterHotSpring?.snowDrifts !== 3) {
     throw new Error(`Winter scene landmark contract failed: ${JSON.stringify(state.winterHotSpring)}`)
   }
