@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { useTranslation } from '../lib/i18n'
 import { useNavigate } from 'react-router'
-import { ArrowDown, ArrowUpDown, Check, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowDown, ArrowUpDown, Check, Fish, RotateCcw, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { HexColorPicker } from 'react-colorful'
 import { toast } from 'sonner'
 import NudgeControls from '../components/NudgeControls'
@@ -134,14 +134,10 @@ export default function Customize() {
     <div className="meadow-workspace space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3 px-1">
         <div>
-          <p className="kicker mb-3">{tr("A companion, your way")}</p>
-          <h1 className="font-display text-[38px] leading-[1.05] md:text-[46px]">{tr("Make it feel")}<br />{tr("like you.")}</h1>
-          <p className="mt-3 text-[13.5px] text-muted-foreground">{tr("Try things on. Nothing changes until you save.")}</p>
+          <h1 className="font-display text-3xl leading-tight md:text-4xl">{tr('Customize')}</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className={`rounded-full px-4 py-2 text-[11px] font-semibold ${dirty ? 'ui-accent-pill' : 'neu-inset text-muted-foreground'}`}>
-            {dirty ? tr('● Unsaved changes') : tr('Saved profile · ready to explore')}
-          </span>
+          {dirty && <span className="ui-accent-pill rounded-full px-4 py-2 text-[11px] font-semibold">{tr('● Unsaved changes')}</span>}
           {dirty && (
             <button type="button" className="btn-ink" onClick={save}>
               {tr('Apply to My room')} <Check size={14} />
@@ -188,9 +184,6 @@ export default function Customize() {
             <span className="h-4 w-4 rounded-full border border-white/80 shadow-sm" style={{ background: draft.color }} />
             {draft.color.toUpperCase()} · {Math.round(draft.size * 100)}%
           </div>
-          <p className="neu-inset mt-5 rounded-2xl p-3 text-[10.5px] leading-relaxed text-muted-foreground">
-            A new look, the same friendship.<br />Your care and memories stay with you.
-          </p>
           <div className="mt-4 flex flex-col gap-2">
             {dirty && (
               <button type="button" className="btn-ink w-full" onClick={save}>
@@ -221,7 +214,7 @@ export default function Customize() {
           {/* species + name */}
           <div>
             <h3 className="text-[14px] font-semibold">{tr("Choose your companion")}</h3>
-            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("Cats, mice, puppies and bunnies — all sculpted in one soft fluffy mochi style.")}</p>
+            <p className="mb-4 mt-1 text-[12px] text-muted-foreground">{tr("Fish can swim in Sunny Meadow’s ponds and lakes.")}</p>
             <div className="grid grid-cols-3 gap-3 xl:grid-cols-7">
               {SPECIES_LIST.map(sp => (
                 <button key={sp} aria-pressed={draft.species === sp}
@@ -229,7 +222,9 @@ export default function Customize() {
                   onClick={() => { setDyePart(null); setDraft(d => ({ ...d, species: sp as Species, color: SPECIES_DEFAULT_COLOR[sp as Species], parts: {}, accessoryPos: d.accessory === 'None' ? d.accessoryPos : accessoryPositionFor(sp as Species, d.accessory) })) }}>
                   {draft.species === sp && <Check size={13} className="ui-accent-text absolute right-2.5 top-2.5" />}
                   <div className="relative mx-auto h-[92px] w-full overflow-hidden rounded-xl bg-[radial-gradient(90%_90%_at_50%_30%,#ffffff_0%,#e7edf8_100%)]">
-                    <img src={`/thumbs/${sp}.png`} alt={speciesLabel(sp)} className="h-full w-full object-cover" loading="lazy" />
+                    {sp === 'Fish' ? (
+                      <Fish aria-hidden="true" className="mx-auto h-full w-10 text-[#ab6442]" />
+                    ) : <img src={`/thumbs/${sp}.png`} alt="" className="h-full w-full object-cover" loading="lazy" />}
                   </div>
                   <span className="mt-1.5 block">{speciesLabel(sp)}</span>
                 </button>

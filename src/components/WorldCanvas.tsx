@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { WorldScene } from '../three/world'
+import type { Animal } from '../lib/doodle'
 import type { PetCustom, RenderQuality } from '../types/pet'
 import type {
   EmoteAction,
@@ -15,7 +16,8 @@ import type {
 import type { InteractiveZoneId } from '../world/zoneInteractions'
 
 export interface WorldCanvasHandle {
-  teleportToPoi: (poiId: string) => void
+  previewLandmark: (poiId: string, canvas: HTMLCanvasElement) => (() => void) | undefined
+  teleportToPoi: (poiId: string) => boolean
   setWaypoint: (poiId: string | null) => void
   selectEntity: (id: string | null) => void
   recallPet: () => void
@@ -37,6 +39,7 @@ export interface WorldCanvasHandle {
 }
 
 interface Props {
+  sharedDoodles: Animal[]
   sessionId: string
   playerName: string
   playerColor: string
@@ -58,6 +61,7 @@ interface Props {
 }
 
 const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
+  sharedDoodles,
   sessionId,
   playerName,
   playerColor,
@@ -86,10 +90,12 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   const snapshotRef = useRef(onSnapshot)
   const selectRef = useRef(onSelect)
   const zoneRef = useRef(onZoneChange)
+  const doodlesRef = useRef(sharedDoodles)
 
   snapshotRef.current = onSnapshot
   selectRef.current = onSelect
   zoneRef.current = onZoneChange
+  doodlesRef.current = sharedDoodles
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -133,6 +139,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
         return
       }
       sceneRef.current = scene
+      scene.syncSharedDoodles(doodlesRef.current)
       setLoadState('running')
       setFailureReason('')
       startupTimer = window.setTimeout(() => {
@@ -172,6 +179,7 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   }, [sessionId, attempt])
 
   useEffect(() => { sceneRef.current?.setPetCustom(petCustom) }, [petCustom])
+  useEffect(() => { sceneRef.current?.syncSharedDoodles(sharedDoodles) }, [sharedDoodles])
   useEffect(() => { sceneRef.current?.setPetWellbeing(petWellbeing) }, [petWellbeing])
   useEffect(() => { sceneRef.current?.setReduced(reduced) }, [reduced])
   useEffect(() => { sceneRef.current?.setViewMode(viewMode) }, [viewMode])
@@ -181,7 +189,8 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
   useEffect(() => { sceneRef.current?.setSelected(selectedId) }, [selectedId])
 
   useImperativeHandle(ref, () => ({
-    teleportToPoi: poiId => sceneRef.current?.teleportToPoi(poiId),
+    previewLandmark: (poiId, canvas) => sceneRef.current?.previewLandmark(poiId, canvas),
+    teleportToPoi: poiId => sceneRef.current?.teleportToPoi(poiId) ?? false,
     setWaypoint: poiId => sceneRef.current?.setWaypoint(poiId),
     selectEntity: id => sceneRef.current?.setSelected(id),
     recallPet: () => sceneRef.current?.recallPet(),

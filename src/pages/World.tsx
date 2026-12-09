@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
+import { MAP_TRAVEL_RADIUS, travelPointFor } from '../../server/world-travel.mjs'
 import {
   ArrowLeft,
   ArrowUp,
@@ -25,6 +26,7 @@ import {
   Music2,
   Palette,
   PawPrint,
+  PencilLine,
   Play,
   Send,
   Settings2,
@@ -53,7 +55,8 @@ import { usePet } from '../lib/store'
 import { createUuid } from '../lib/uuid'
 import { useAuth } from '../lib/auth'
 import { profileStorage } from '../lib/profile-storage'
-import { submitPlayerReport } from '../lib/api'
+import { apiRequest, submitPlayerReport } from '../lib/api'
+import type { Animal } from '../lib/doodle'
 import { UI_THEMES, type Memory, type PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
@@ -199,6 +202,9 @@ function useSystemReducedMotion() {
 
 export default function World() {
   const nav = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedLandmark = searchParams.get('landmark')
+  const requestedMap = searchParams.get('map') === '1'
   const systemReducedMotion = useSystemReducedMotion()
   const { state, addMemory, saveDiary, update, completeOnboardingStep } = usePet()
   const { user, csrfToken, getWsTicket, authRequiredForWorld, status: authStatus } = useAuth()
@@ -226,7 +232,10 @@ export default function World() {
   const [weather, setWeather] = useState<WeatherMode>(restoredSession?.weather ?? 'day')
   const [viewMode, setViewMode] = useState<WorldViewMode>(restoredSession?.viewMode ?? 'first')
   const [emoteOpen, setEmoteOpen] = useState(false)
-  const [mapOpen, setMapOpen] = useState(false)
+  const [mapOpen, setMapOpen] = useState(() => requestedMap || WORLD_POIS.some(poi => poi.id === requestedLandmark))
+  const [mapLandmark, setMapLandmark] = useState(requestedLandmark ?? undefined)
+  const [sharedDoodles, setSharedDoodles] = useState<Animal[]>([])
+  const [doodleRefresh, setDoodleRefresh] = useState(0)
   const [chatOpen, setChatOpen] = useState(false)
   const [chatTab, setChatTab] = useState<Exclude<ChatChannel, 'system'>>('nearby')
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
@@ -279,13 +288,44 @@ export default function World() {
   const waterMix = waterAudioMix(snapshot.player, snapshot.playerRotation)
   const waterLevel = waterMix.level
   const waterPan = waterMix.pan
-  const currentZone = WORLD_ZONES.find(zone => zone.id === snapshot.zoneId) ?? WORLD_ZONES[0]
+  const currentZone = WORLD_ZONES.find(zone => zone.id === snapshot.zoneId) ?? WORLD_ZONES.find(zone => zone.id === 'plaza')!
+  useEffect(() => {
+    if (!entered) return
+    const controller = new AbortController()
+    const nearby = WORLD_ZONES.filter(zone => distance2D(zone.center, currentZone.center) <= 25)
+    let reading = false
+    const refresh = async () => {
+      if (reading || document.visibilityState === 'hidden') return
+      reading = true
+      try {
+        const results = await Promise.all(nearby.map(async zone => {
+          const response = await apiRequest<{ animals: Animal[] }>(`/api/shared-doodles?scene=${encodeURIComponent(zone.id)}`, { signal: controller.signal })
+          return Array.isArray(response?.animals) ? response.animals : []
+        }))
+        if (!controller.signal.aborted) {
+          const next = results.flat()
+          setSharedDoodles(current => JSON.stringify(current) === JSON.stringify(next) ? current : next)
+        }
+      } catch {
+        if (!controller.signal.aborted) setSharedDoodles(current => current.length ? [] : current)
+      } finally {
+        reading = false
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(() => void refresh(), 5000)
+    return () => {
+      controller.abort()
+      window.clearInterval(timer)
+    }
+  }, [currentZone, doodleRefresh, entered])
   const trailTarget = useMemo(() => {
     const step = trail.step
     if (step === 3) return null
     return WORLD_POIS.find(poi => poi.id === MEADOW_TRAIL_TARGETS[step]) ?? null
   }, [trail.step])
   const presenceRef = useRef<PeerPresence | null>(null)
+  const mapTravelRef = useRef<{ poiId: string; expiresAt: number } | null>(null)
 
   const toggleView = useCallback(() => {
     setViewMode(mode => mode === 'first' ? 'third' : 'first')
@@ -489,6 +529,13 @@ export default function World() {
     {
       ticketProvider: getWsTicket,
       requiresAccount: authRequiredForWorld,
+      getTravelPoiId: presence => {
+        const travel = mapTravelRef.current
+        if (!travel || travel.expiresAt < Date.now()) return
+        const point = travelPointFor(travel.poiId)
+        if (!point || Math.hypot(point.x - presence.player.position.x, point.z - presence.player.position.z) > MAP_TRAVEL_RADIUS) return
+        return travel.poiId
+      },
     },
   )
 
@@ -683,7 +730,8 @@ export default function World() {
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
+      if (event.defaultPrevented || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement ||
+        event.target instanceof HTMLElement && event.target.closest('[aria-modal="true"]')) return
       if (event.key.toLowerCase() === 'm') {
         worldRef.current?.releasePointerLock()
         setMapOpen(open => !open)
@@ -812,6 +860,18 @@ export default function World() {
     if (poi) toast(`Destination set: ${poi.name}. Distance updates in the map.`)
   }
 
+  function openLandmark(poi?: WorldPoi) {
+    worldRef.current?.releasePointerLock()
+    setMapLandmark(poi?.id)
+    setMapOpen(true)
+  }
+
+  function closeLandmarkMap() {
+    setMapOpen(false)
+    setMapLandmark(undefined)
+    if (requestedLandmark || requestedMap) setSearchParams({}, { replace: true })
+  }
+
   function markNextTrailStop() {
     if (!trailTarget) return
     chooseWaypoint(trailTarget)
@@ -827,9 +887,11 @@ export default function World() {
   }
 
   function travelToWaypoint(poi: WorldPoi) {
-    worldRef.current?.teleportToPoi(poi.id)
-    setMapOpen(false)
-    toast(`Demo travel: moved to ${poi.name}.`)
+    if (!worldRef.current?.teleportToPoi(poi.id)) return
+    mapTravelRef.current = { poiId: poi.id, expiresAt: Date.now() + 1200 }
+    chooseWaypoint(null)
+    closeLandmarkMap()
+    toast(`Arrived at ${poi.name}.`)
   }
 
   function sendMessage(text = messageText) {
@@ -1153,6 +1215,7 @@ export default function World() {
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true" data-testid="world-transport">World connection: {transport}</span>
       <WorldCanvas
         ref={worldRef}
+        sharedDoodles={sharedDoodles}
         sessionId={sessionId}
         playerName={playerName}
         playerColor={playerColor(playerName)}
@@ -1243,6 +1306,10 @@ export default function World() {
             {/* Top-Right Anchor: Unified Control Capsule */}
             <div className="pointer-events-auto flex items-center gap-2">
               {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="ui-hud-panel ui-accent-2-text rounded-full px-3 py-2 text-[10px] font-semibold" data-testid="world-sign-in">Sign in to join</button>}
+              <button type="button" className="world-icon-button shrink-0 !rounded-xl ui-accent-text" aria-label="Draw an animal at this landmark" title="Draw an animal at this landmark"
+                onClick={() => openLandmark(WORLD_POIS.find(poi => poi.zoneId === currentZone.id))}>
+                <PencilLine aria-hidden="true" size={18} />
+              </button>
               <div className="ui-hud-panel hidden items-center gap-1 rounded-full p-1.5 md:flex">
                 <div className="hidden items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-1.5 text-[10px] font-semibold text-foreground/85 lg:flex" title={transportLabel}>
                   <Users size={12} className="ui-accent-text" /> <span>{onlineCount} online</span>
@@ -1366,18 +1433,18 @@ export default function World() {
           />
 
           <div className="pointer-events-none absolute bottom-6 left-6 z-20 hidden w-[288px] flex-col items-start gap-2.5 md:flex">
-            <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => setMapOpen(true)} />
+            <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => openLandmark()} />
             <div className="ui-hud-panel w-full rounded-2xl px-3.5 py-2 text-[9.5px] text-muted-foreground">
               <span className="font-semibold text-foreground">WASD</span> walk · <span className="font-semibold text-foreground">Shift</span> run · <span className="font-semibold text-foreground">Space</span> jump · <span className="font-semibold text-foreground">V</span> view · <span className="font-semibold text-foreground">P</span> pet
             </div>
           </div>
 
           <div className="pointer-events-none absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 md:block">
-            <div className="ui-hud-panel pointer-events-auto flex items-center gap-1 rounded-full p-1.5">
+            <div className="ui-hud-panel pointer-events-auto flex items-center gap-1.5 !rounded-[20px] p-2">
               <button className={`world-bottom-button ${snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : ''}`} onClick={openPetPanel} data-testid="world-bottom-pet"><PawPrint size={15} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }} data-testid="world-nearby-button"><Users size={15} /> Nearby <span className="ui-accent-pill rounded-full px-1.5 py-0.5 text-[9px]">{nearbyEntities.length}</span></button>
-              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }}><MessageCircle size={15} /> Chat</button>
-              <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }}><MapIcon size={15} /> Map</button>
+              <button className="world-icon-button !rounded-xl ui-accent-text" aria-label="Chat" title="Chat" onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }}><MessageCircle aria-hidden="true" size={17} /></button>
+              <button className="world-icon-button !rounded-xl ui-accent-text" aria-label="Map" title="Map" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }}><MapIcon aria-hidden="true" size={17} /></button>
             </div>
           </div>
 
@@ -1507,9 +1574,9 @@ export default function World() {
           </div>
 
           <div className="world-bottom-controls world-right-controls absolute right-4 z-30 flex items-center gap-2 md:hidden" data-testid="world-mobile-utilities">
-            <button className="grid h-11 w-11 place-items-center rounded-full border border-white/50 bg-[#fbf7ed]/92 text-[#31574b] shadow-lg backdrop-blur" onClick={() => setNearbyOpen(open => !open)} aria-label="Nearby companions" data-testid="world-mobile-nearby"><Users size={18} /></button>
-            <button className="grid h-11 w-11 place-items-center rounded-full border border-white/50 bg-[#fbf7ed]/92 text-[#31574b] shadow-lg backdrop-blur" onClick={() => setMapOpen(true)} aria-label="Open map"><MapIcon size={18} /></button>
-            <button className="grid h-11 w-11 place-items-center rounded-full bg-[#204d43] text-white shadow-lg" onClick={() => setChatOpen(open => !open)} aria-label="Open chat"><MessageCircle size={18} /></button>
+            <button className="world-icon-button !size-11 !rounded-xl" onClick={() => setNearbyOpen(open => !open)} aria-label="Nearby companions" data-testid="world-mobile-nearby"><Users size={18} /></button>
+            <button className="world-icon-button !size-11 !rounded-xl" onClick={() => setMapOpen(true)} aria-label="Open map"><MapIcon size={18} /></button>
+            <button className="ui-gradient-cta grid size-11 place-items-center rounded-xl" onClick={() => setChatOpen(open => !open)} aria-label="Open chat"><MessageCircle size={18} /></button>
           </div>
 
           {activity.active && (
@@ -1561,6 +1628,9 @@ export default function World() {
 
       {mapOpen && (
         <WorldMap
+          worldRef={worldRef}
+          initialLandmarkId={mapLandmark}
+          onDrawingSaved={() => setDoodleRefresh(value => value + 1)}
           snapshot={snapshot}
           weather={weather}
           onlineCount={onlineCount}
@@ -1568,7 +1638,7 @@ export default function World() {
           waypointId={waypointId}
           blockedNames={blockedNames}
           discoveredZoneIds={discoveredIds}
-          onClose={() => setMapOpen(false)}
+          onClose={closeLandmarkMap}
           onWaypoint={chooseWaypoint}
           onTravel={travelToWaypoint}
         />

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { Apple, Heart, Moon, Sun } from 'lucide-react'
+import { Apple, Gamepad2, Heart, Moon, Sun } from 'lucide-react'
 import PetCanvas from './PetCanvas'
 import { usePet } from '../lib/store'
 import { useTranslation } from '../lib/i18n'
@@ -141,14 +141,17 @@ export default function DesktopOverlay() {
       }}
       onContextMenu={event => { if (native) { event.preventDefault(); native.menu() } }} />
     {open && <div id="desktop-pet-actions" className="desktop-overlay-actions" role="group" aria-label={tr('Desktop companion')}>
-      <button type="button" data-pet-interactive onClick={feedApple} disabled={eating || sleeping || state.fullness >= 100}>
-        <Apple size={14} />{tr('Feed')}
+      <button type="button" className="desktop-action-feed" data-pet-interactive onClick={feedApple}
+        aria-label={tr('Feed')} title={tr('Feed')} disabled={eating || sleeping || state.fullness >= 100}>
+        <Apple aria-hidden="true" size={18} />
       </button>
-      <button type="button" data-pet-interactive onClick={play} disabled={eating || playing}>
-        <Heart size={14} />{tr('Play')}
+      <button type="button" className="desktop-action-play" data-pet-interactive onClick={play}
+        aria-label={tr('Play')} title={tr('Play')} disabled={eating || playing}>
+        <Gamepad2 aria-hidden="true" size={18} />
       </button>
-      <button type="button" data-pet-interactive onClick={rest} disabled={eating}>
-        {sleeping ? <Sun size={14} /> : <Moon size={14} />}{tr(sleeping ? 'Wake up' : 'Rest')}
+      <button type="button" className="desktop-action-rest" data-pet-interactive onClick={rest}
+        aria-label={tr(sleeping ? 'Wake up' : 'Rest')} title={tr(sleeping ? 'Wake up' : 'Rest')} disabled={eating}>
+        {sleeping ? <Sun aria-hidden="true" size={18} /> : <Moon aria-hidden="true" size={18} />}
       </button>
     </div>}
   </main>

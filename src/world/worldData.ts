@@ -1,4 +1,6 @@
 import { accessoryPositionFor, type Accessory, type PetCustom, type Species } from '../types/pet'
+import { habitats, HABITAT_SCALE } from '../../server/doodle-habitats.mjs'
+import { doodleScenes } from '../lib/doodle-scenes'
 
 export type Vec3 = { x: number; y: number; z: number }
 export type WeatherMode = 'day' | 'sunset' | 'rain' | 'night'
@@ -144,7 +146,7 @@ export interface PresenceDelta {
 }
 
 export type WorldPacket =
-  | { type: 'presence'; presence: PeerPresence }
+  | { type: 'presence'; presence: PeerPresence; travelPoiId?: string }
   | PresenceDelta
   | { type: 'presence-request'; sessionId: string; targetSessionId: string }
   | { type: 'leave'; sessionId: string }
@@ -208,6 +210,11 @@ export interface SelectedEntity {
 export const WORLD_BOUNDS = 84
 
 export const WORLD_ZONES: WorldZone[] = [
+  ...habitats.map(habitat => {
+    const scene = doodleScenes.find(item => item.id === habitat.id)!
+    return { id: habitat.id, name: scene.title, tagline: scene.description,
+      center: { x: habitat.x, y: 0, z: habitat.z }, radius: 9, color: '#7fa07b', soft: '#e1eddb' }
+  }),
   {
     id: 'plaza',
     name: 'Welcome Plaza',
@@ -454,6 +461,13 @@ export const WORLD_ZONES: WorldZone[] = [
 ]
 
 export const WORLD_POIS: WorldPoi[] = [
+  ...habitats.map(habitat => {
+    const scene = doodleScenes.find(item => item.id === habitat.id)!
+    const position = { x: habitat.x + habitat.entryX * HABITAT_SCALE, y: 0, z: habitat.z + habitat.entryZ * HABITAT_SCALE }
+    const point = worldToMap(position)
+    return { id: habitat.id, zoneId: habitat.id, name: scene.title, description: scene.description,
+      position, icon: habitat.icon, mapX: point.x, mapY: point.y }
+  }),
   {
     id: 'map-board',
     zoneId: 'plaza',
@@ -746,7 +760,7 @@ export function worldToMap(position: Vec3, padding = 6) {
 }
 
 export function zoneAt(position: Vec3): WorldZone {
-  let closest = WORLD_ZONES[0]
+  let closest = WORLD_ZONES.find(zone => zone.id === 'plaza')!
   let best = Number.POSITIVE_INFINITY
   for (const zone of WORLD_ZONES) {
     const distance = distance2D(position, zone.center)

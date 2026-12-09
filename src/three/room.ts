@@ -496,7 +496,7 @@ export class RoomScene {
     key.shadow.camera.right = key.shadow.camera.top = 4
     key.shadow.radius = 7
     this.scene.add(key)
-    const rim = new THREE.DirectionalLight(0xe8ecf2, 0.5)
+    const rim = new THREE.DirectionalLight(0xeadefa, 0.62)
     rim.position.set(-3, 2.4, -1)
     this.scene.add(rim)
     this.applyThemeLighting()

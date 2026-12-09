@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useCarePreferences } from './lib/care-preferences'
 import { useTranslation } from './lib/i18n'
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
+import { Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { BookOpen, CircleHelp, Globe2, Home, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
 import { toast, Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
@@ -12,7 +12,7 @@ import Customize from './pages/Customize'
 import Memories from './pages/Memories'
 import SettingsPage from './pages/Settings'
 import Help from './pages/Help'
-import FocusClock from './components/FocusClock'
+import FeedingReminder from './components/FeedingReminder'
 import FloatingCompanion from './components/FloatingCompanion'
 import { endTrial, trialMode } from './lib/profile-storage'
 import { doodleScenes } from './lib/doodle-scenes'
@@ -22,10 +22,14 @@ const SceneLab = lazy(() => import('./pages/SceneLab'))
 const SceneViewer = lazy(() => import('./pages/SceneViewer'))
 const ModelLab = lazy(() => import('./pages/ModelLab'))
 const Moderation = lazy(() => import('./pages/Moderation'))
-const DoodlePark = lazy(() => import('./pages/DoodlePark'))
-const MeadowModel = lazy(() => import('./pages/MeadowModel'))
 const ParkDate = lazy(() => import('./pages/ParkDate'))
 const DesktopOverlay = lazy(() => import('./components/DesktopOverlay'))
+
+function LegacyMeadowLink() {
+  const [params] = useSearchParams()
+  const scene = doodleScenes.find(item => item.world === params.get('scene'))
+  return <Navigate replace to={scene ? `/world?landmark=${scene.id}` : '/world'} />
+}
 
 const NAV = [
   { to: '/', icon: Home, label: 'My room' },
@@ -44,7 +48,6 @@ const ROUTE_META: Array<[string, string]> = [
   ['/model-lab', 'Model Lab'],
   ['/moderation', 'Moderation'],
   ['/park', 'Sunny Meadow'],
-  ['/doodle-park', 'Doodle Park'],
   ['/park-date', 'Park activities'],
 ]
 
@@ -140,13 +143,9 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
               </p>
             </div>
             <div className="neu-card flex items-center gap-1 rounded-full p-1">
-              <span className="hidden items-center gap-1.5 rounded-full bg-white/60 px-3 py-1 text-[11px] font-medium text-muted-foreground lg:flex">
-                <span className="ui-gradient-sec h-2 w-2 rounded-full" /> Companion ready
-              </span>
               <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-foreground transition hover:bg-white/80" onClick={cycleUiTheme}
                 aria-label={`UI skin: ${activeUiTheme.label}. Click to switch.`} title={`Switch UI skin (${activeUiTheme.label})`} data-testid="ui-theme-cycle">
                 <Palette size={13} className="ui-accent-text" />
-                <span className="hidden sm:inline">{activeUiTheme.label}</span>
               </button>
               {desktopTrigger}
               {trialMode && <button className="btn-ghost" onClick={endTrial}>{tr('End trial')}</button>}
@@ -167,9 +166,10 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
         <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-8 pt-4 outline-none md:px-7">
           <Routes>
             <Route path="/" element={<Care />} />
-            <Route path="/doodle-park" element={<Suspense fallback={<p role="status">Loading Doodle Park…</p>}><DoodlePark /></Suspense>} />
+            <Route path="/doodle-park" element={<Navigate replace to="/world?map=1" />} />
+            <Route path="/sunny-meadow" element={<LegacyMeadowLink />} />
             {doodleScenes.map(scene => <Route key={scene.id} path={`/doodle-park/${scene.id}`}
-              element={<Suspense fallback={<SceneLoading />}><MeadowModel scene={scene} /></Suspense>} />)}
+              element={<Navigate replace to={`/world?landmark=${scene.id}`} />} />)}
             <Route path="/park-date" element={<Suspense fallback={<p role="status">Loading park activities…</p>}><ParkDate /></Suspense>} />
             <Route path="/customize" element={<Customize />} />
             <Route path="/park" element={<Navigate to="/world" replace />} />
@@ -180,7 +180,7 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
             <Route path="/model-lab" element={<Suspense fallback={<LabLoading />}><ModelLab /></Suspense>} />
             <Route path="/moderation" element={<Suspense fallback={<LabLoading />}><Moderation /></Suspense>} />
           </Routes>
-          <FocusClock />
+          <FeedingReminder />
           <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
             <span>{user ? 'Cloud account connected' : 'Guest save on this device · No account needed'}</span>
             <span>Virtual Pet — care, play and a shared meadow</span>

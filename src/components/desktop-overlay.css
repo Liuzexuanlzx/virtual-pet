@@ -53,9 +53,10 @@
 
 .desktop-overlay-note {
   padding: 4px 8px;
-  border-radius: 8px;
-  background: #fff8f2;
-  color: #372821;
+  border: 1px solid #cbb3e2;
+  border-radius: 12px;
+  background: #fffbf6;
+  color: #3c2b50;
   font: 600 12px system-ui, sans-serif;
 }
 
@@ -82,35 +83,34 @@
   right: 6px;
   display: flex;
   justify-content: center;
-  gap: 5px;
+  gap: 8px;
 }
 
 .desktop-overlay-actions button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 32px;
-  padding: 0 8px;
-  border: 1px solid #d6c5bc;
-  border-radius: 8px;
-  background: #fff8f2;
-  color: #372821;
-  font: 600 12px system-ui, sans-serif;
-  box-shadow: 0 2px 8px #21130d30;
-  white-space: nowrap;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  border: 1px solid #49325945;
+  border-radius: 11px;
+  color: #3c2b50;
+  box-shadow: inset 0 -2px 0 #49325925, 0 2px 5px #39274c33;
 }
 
+.desktop-action-feed { background: #f9dfd2; }
+.desktop-action-play { background: #d7edbf; }
+.desktop-action-rest { background: #e6d6f7; }
+
 .desktop-overlay-actions button:disabled {
-  color: #726760;
+  opacity: 0.55;
 }
 
 .desktop-overlay-actions button:not(:disabled):hover {
-  background: #f5e2d7;
+  filter: brightness(1.07);
 }
 
 .desktop-overlay-target:focus-visible,
 .desktop-overlay-actions button:focus-visible {
-  outline: 2px solid #734025;
+  outline: 2px solid #70469f;
   outline-offset: 1px;
 }

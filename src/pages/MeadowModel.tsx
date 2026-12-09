@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { RotateCcw } from 'lucide-react'
 import { mountMeadowModel } from '../three/meadowModel'
 import { mountAlpineModel } from '../three/alpineModel'
 import { mountCoastModel } from '../three/coastModel'
@@ -16,14 +16,14 @@ const mounts: Record<DoodleScene['id'], typeof mountMeadowModel> = {
 }
 
 const sceneAppearance = {
-  meadow: { style: 'border-[#65735435] bg-[radial-gradient(ellipse_at_53%_40%,#f7f1dc,#e2e7d6_68%,#d5dfce)]', label: 'Three-dimensional meadow with a windmill and pond' },
-  alpine: { style: 'border-[#73564635] bg-[radial-gradient(ellipse_at_58%_28%,#f4d6bc,#e2d3c5_66%,#cbc8c3)]', label: 'Three-dimensional mountain campsite beside a lake' },
-  coast: { style: 'border-[#617c7035] bg-[radial-gradient(ellipse_at_55%_30%,#f7f2da,#e3e9db_70%,#ceded2)]', label: 'Three-dimensional lighthouse coast with chalk cliffs and sea' },
+  meadow: { style: 'border-[#bfcfa7] bg-[radial-gradient(ellipse_at_53%_40%,#f7f1dc,#e2e7d6_68%,#d5dfce)]', label: 'Three-dimensional meadow with a windmill and pond' },
+  alpine: { style: 'border-[#e4bfa9] bg-[radial-gradient(ellipse_at_58%_28%,#f4d6bc,#e2d3c5_66%,#cbc8c3)]', label: 'Three-dimensional mountain campsite beside a lake' },
+  coast: { style: 'border-[#b1cecc] bg-[radial-gradient(ellipse_at_55%_30%,#f7f2da,#e3e9db_70%,#ceded2)]', label: 'Three-dimensional lighthouse coast with chalk cliffs and sea' },
 } satisfies Record<DoodleScene['color'], { style: string; label: string }>
 
 type Residents = { animals: Animal[]; still: boolean; onMeal: (event: ParkMeal) => boolean }
 
-export default function MeadowModel({ scene, residents }: { scene: DoodleScene; residents?: Residents }) {
+export default function MeadowModel({ scene, residents, compact = false }: { scene: DoodleScene; residents?: Residents; compact?: boolean }) {
   const tr = useTranslation()
   const mount = mounts[scene.id]
   const appearance = sceneAppearance[scene.color]
@@ -78,12 +78,14 @@ export default function MeadowModel({ scene, residents }: { scene: DoodleScene; 
     }
   }, [embedded, mount])
   return <section className="mx-auto max-w-6xl space-y-3" aria-labelledby={scene.id + '-heading'}>
-    {!embedded && <Link to="/doodle-park" className="text-sm underline underline-offset-4">{tr('Back to Doodle Park')}</Link>}
     <div className="flex flex-wrap items-center justify-between gap-3">
-      {embedded
+      {compact ? <span id={scene.id + '-heading'} className="sr-only">{tr(scene.title)}</span> : embedded
         ? <h2 id={scene.id + '-heading'} className="font-display text-2xl">{tr(scene.title)}</h2>
         : <h1 id={scene.id + '-heading'} className="font-display text-4xl md:text-5xl">{tr(scene.title)}</h1>}
-      <button type="button" className="btn-ghost" disabled={!available} onClick={() => model.current?.reset()}>Reset view</button>
+      <button type="button" className="btn-ghost park-icon-button" aria-label="Reset view" title="Reset view"
+        disabled={!available} onClick={() => model.current?.reset()}>
+        <RotateCcw aria-hidden="true" size={18} />
+      </button>
     </div>
     <div className={`relative aspect-[1.12] overflow-hidden rounded-3xl border sm:aspect-[1.65] ${appearance.style}`}>
       <canvas ref={canvas} role="img" aria-label={appearance.label}

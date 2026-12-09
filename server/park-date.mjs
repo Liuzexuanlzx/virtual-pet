@@ -3,7 +3,7 @@ import { randomUUID, randomBytes } from 'node:crypto'
 const token = () => randomBytes(24).toString('base64url')
 const minute = 60_000
 
-const species = new Set(['Rabbit', 'Fox', 'Bear', 'Chubby', 'Calico', 'Boo', 'Wisp', 'Bunny', 'Axolotl', 'Bitsy'])
+const species = new Set(['Rabbit', 'Fox', 'Bear', 'Chubby', 'Calico', 'Boo', 'Wisp', 'Bunny', 'Axolotl', 'Bitsy', 'Fish'])
 const accessories = new Set(['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip', 'None'])
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 const bounded = (value, min, max, fallback) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : fallback

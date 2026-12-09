@@ -14,6 +14,7 @@ import { worldSocketCloseDisposition } from './wsPolicy'
 interface PresenceConnectionOptions {
   ticketProvider?: () => Promise<{ ticket: string; sessionId: string } | null>
   requiresAccount?: boolean
+  getTravelPoiId?: (presence: PeerPresence) => string | undefined
 }
 
 interface PresenceHandlers {
@@ -116,7 +117,8 @@ export function useWorldPresence(
     const sendPresence = () => {
       const presence = presenceGetter.current()
       if (!presence) return
-      postRef.current({ type: 'presence', presence: { ...presence, sentAt: Date.now() } })
+      const travelPoiId = connectionRef.current.getTravelPoiId?.(presence)
+      postRef.current({ type: 'presence', presence: { ...presence, sentAt: Date.now() }, travelPoiId })
     }
 
     const limitPeers = (current: Record<string, PeerPresence>) => {

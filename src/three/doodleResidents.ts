@@ -7,12 +7,12 @@ export type DoodleLayout = {
   water: { x: number; z: number; rx: number; rz: number; y: number }
   land: { x: number; z: number; width: number; depth: number }
 }
-export type ModelLayer = (scene: T.Scene, camera: T.OrthographicCamera, layout: DoodleLayout) => {
+export type ModelLayer = (scene: T.Object3D, camera: T.Camera, layout: DoodleLayout) => {
   update: (time: number, dt: number) => void
   dispose: () => void
 }
 
-export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCamera, layout: DoodleLayout) {
+export function createDoodleResidents(scene: T.Object3D, camera: T.Camera, layout: DoodleLayout, landOnly = false) {
   const world = createEcosystem()
   const root = new T.Group()
   scene.add(root)
@@ -33,7 +33,7 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
   }
   const grassGeometry = new T.ConeGeometry(0.13, 0.28, 5)
   const grassMaterial = new T.MeshStandardMaterial({ color: '#657b39', roughness: 1 })
-  const patches = meadowGrass.map(point => {
+  const patches = (landOnly ? [] : meadowGrass).map(point => {
     const { x, z } = place(point.x, point.y)
     const patch = new T.Mesh(grassGeometry, grassMaterial)
     patch.position.set(x, layout.terrainHeight(x, z) + 0.1, z)
@@ -91,12 +91,12 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
       const width = Math.min(name.width - 4, labelCtx.measureText(text).width + 35)
       labelCtx.beginPath()
       labelCtx.roundRect((name.width - width) / 2, 4, width, 56, 23)
-      labelCtx.fillStyle = '#fbf7ed'
+      labelCtx.fillStyle = '#fffbf6'
       labelCtx.fill()
       labelCtx.lineWidth = 2
-      labelCtx.strokeStyle = '#d8cbb7'
+      labelCtx.strokeStyle = '#b9a2cf'
       labelCtx.stroke()
-      labelCtx.fillStyle = '#46382d'
+      labelCtx.fillStyle = '#3c2b50'
       labelCtx.fillText(text, name.width / 2, 32, width - 24)
       labelTexture.needsUpdate = true
     }
@@ -154,9 +154,12 @@ export function createDoodleResidents(scene: T.Scene, camera: T.OrthographicCame
           shadow.visible = false
           continue
         }
-        const { x, z } = place(resident.position.x, resident.position.y)
         const fish = resident.kind === 'fish'
-        const swimming = fish || (resident.kind === 'duck' && inParkPond(resident.position))
+        const swimming = !landOnly && (fish || (resident.kind === 'duck' && inParkPond(resident.position)))
+        const { x, z } = fish && swimming ? {
+          x: water.x + (resident.position.x - parkPond.x) / parkPond.width * water.rx,
+          z: water.z + (resident.position.y - parkPond.y) / parkPond.height * water.rz,
+        } : place(landOnly ? Math.min(resident.position.x, 473) : resident.position.x, resident.position.y)
         const y = swimming ? Math.max(water.y, layout.terrainHeight(x, z)) + 0.055 : layout.terrainHeight(x, z)
         const scale = (fish ? 0.6888 : 0.8774) / longestSide
         shadow.visible = !swimming

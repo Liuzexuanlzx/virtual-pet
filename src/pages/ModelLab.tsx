@@ -7,8 +7,9 @@ import { usePet } from '../lib/store'
 import { createGLTFLoader } from '../three/gltfLoader'
 import { SPECIES_DEFAULT_COLOR, speciesLabel, type Species } from '../types/pet'
 
-const SPECIES = Object.keys(SPECIES_DEFAULT_COLOR) as Species[]
-const MOUTH_ROTATION_Y: Record<Species, number> = {
+type MouthSpecies = Exclude<Species, 'Fish'>
+const SPECIES = (Object.keys(SPECIES_DEFAULT_COLOR) as Species[]).filter((species): species is MouthSpecies => species !== 'Fish')
+const MOUTH_ROTATION_Y: Record<MouthSpecies, number> = {
   Fox: 0.12,
   Bear: 0.12,
   Rabbit: 0.12,
@@ -63,7 +64,7 @@ const ASSET_AREAS = [
 export default function ModelLab() {
   const nav = useNavigate()
   const { state } = usePet()
-  const [species, setSpecies] = useState<Species>(state.custom.species)
+  const [species, setSpecies] = useState<MouthSpecies>(state.custom.species === 'Fish' ? 'Chubby' : state.custom.species)
 
   return (
     <div className="space-y-8" data-testid="model-lab">
@@ -154,7 +155,7 @@ export default function ModelLab() {
   )
 }
 
-function MouthPreview({ species }: { species: Species }) {
+function MouthPreview({ species }: { species: MouthSpecies }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const boxRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')

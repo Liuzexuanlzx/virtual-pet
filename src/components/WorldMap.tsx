@@ -6,6 +6,10 @@ import {
   Footprints,
   MapPin,
   Moon,
+  Leaf,
+  Lighthouse,
+  Tent,
+  PencilLine,
   Navigation,
   Compass,
   Check,
@@ -17,6 +21,11 @@ import {
   X,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import type { WorldCanvasHandle } from './WorldCanvas'
+import AnimalDrawingPanel from './AnimalDrawingPanel'
+import MeadowModel from '../pages/MeadowModel'
+import { doodleScenes } from '../lib/doodle-scenes'
 import {
   WEATHER_LABELS,
   WORLD_BOUNDS,
@@ -40,6 +49,9 @@ const POI_ICONS = {
   tree: Trees,
   flower: Flower2,
   fruit: Apple,
+  leaf: Leaf,
+  tent: Tent,
+  lighthouse: Lighthouse,
 } as const
 
 const SHORT_ZONE_LABELS: Record<string, string> = {
@@ -66,6 +78,7 @@ const SHORT_ZONE_LABELS: Record<string, string> = {
 }
 
 const MAP_LINKS: Array<[string, string]> = [
+  ['woodland', 'meadow-model'], ['crystal-falls', 'alpine-model'], ['festival-green', 'coast-model'],
   ['plaza', 'meadow'], ['meadow', 'play'], ['meadow', 'rest'], ['meadow', 'water'], ['plaza', 'stage'], ['stage', 'photo'], ['photo', 'great-oak'], ['woodland', 'wildflower'], ['rest', 'orchard'], ['water', 'moon-lake'], ['woodland', 'sunset-hill'], ['willow-creek', 'moss-gate'], ['great-oak', 'market-lane'],
   ['stage', 'festival-green'], ['wildflower', 'lavender-farm'], ['great-oak', 'sunrise-terrace'], ['moon-lake', 'crystal-falls'], ['sunset-hill', 'lavender-farm'], ['market-lane', 'sunrise-terrace'], ['festival-green', 'market-lane'], ['moss-gate', 'crystal-falls'],
 ]
@@ -94,6 +107,9 @@ const ZONE_ICONS = {
 } as const
 
 interface WorldMapProps {
+  worldRef: RefObject<WorldCanvasHandle | null>
+  initialLandmarkId?: string
+  onDrawingSaved: () => void
   snapshot: WorldSnapshot
   weather: WeatherMode
   onlineCount: number
@@ -107,6 +123,9 @@ interface WorldMapProps {
 }
 
 export default function WorldMap({
+  worldRef,
+  initialLandmarkId,
+  onDrawingSaved,
   snapshot,
   weather,
   onlineCount,
@@ -134,6 +153,35 @@ export default function WorldMap({
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const [drag, setDrag] = useState<{ pointerId: number; x: number; y: number } | null>(null)
   const [filters, setFilters] = useState({ players: true, pets: true, landmarks: true })
+  const [previewId, setPreviewId] = useState(initialLandmarkId)
+  const [drawing, setDrawing] = useState(false)
+  const preview = WORLD_POIS.find(poi => poi.id === previewId)
+  const doodleScene = doodleScenes.find(item => item.id === preview?.zoneId)
+  const previewCanvas = useRef<HTMLCanvasElement>(null)
+  const previewHeading = useRef<HTMLHeadingElement>(null)
+  const drawingHeading = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (!previewId) {
+      closeButtonRef.current?.focus()
+      return
+    }
+    if (drawing) {
+      drawingHeading.current?.focus()
+      return
+    }
+    previewHeading.current?.focus()
+    const canvas = previewCanvas.current
+    if (!canvas) return
+    let cleanup: (() => void) | undefined
+    const frame = requestAnimationFrame(() => {
+      cleanup = worldRef.current?.previewLandmark(previewId, canvas)
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+      cleanup?.()
+    }
+  }, [drawing, previewId, worldRef])
 
   useEffect(() => {
     onCloseRef.current = onClose
@@ -196,12 +244,13 @@ export default function WorldMap({
   const endDrag = () => setDrag(null)
 
   return (
-    <div ref={dialogRef} className="fixed inset-0 z-[70] flex items-center justify-center bg-[#17352f]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
-      <section className="meadow-paper flex h-full max-h-[860px] w-full max-w-[1180px] flex-col overflow-hidden rounded-[30px] border shadow-[0_30px_100px_-20px_rgba(10,40,33,.6)]">
+    <div ref={dialogRef} className="fixed inset-0 z-[70] flex items-center justify-center bg-[#34234d]/55 p-3 backdrop-blur-md md:p-6" role="dialog" aria-modal="true" aria-label="Virtual Pet world map">
+      <section inert={Boolean(preview)} className="meadow-paper flex h-full max-h-[860px] w-full max-w-[1180px] flex-col overflow-hidden rounded-[30px] border shadow-[0_30px_100px_-20px_rgba(10,40,33,.6)]">
         <header className="meadow-paper flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 md:px-7">
           <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[#69766d]">One shared world</p>
-            <h2 className="font-display text-[27px] italic leading-tight text-[#203b35]">The Sunny Meadow map</h2>
+            <h2 className="font-display flex items-center gap-2 text-[27px] leading-tight text-foreground">
+              <Compass aria-hidden="true" size={22} className="ui-accent-text" /> Sunny Meadow map
+            </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4e615a]">
             <span className="rounded-full border border-[#d5ccbb] bg-white/70 px-3 py-1.5">{onlineCount} online</span>
@@ -219,7 +268,7 @@ export default function WorldMap({
           </div>
         </header>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_290px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 overflow-auto lg:grid-cols-[minmax(0,1fr)_290px] lg:overflow-hidden">
           <div
             className="relative min-h-[420px] touch-none overflow-hidden bg-[#dce6d8]"
             onWheel={event => {
@@ -234,7 +283,7 @@ export default function WorldMap({
           >
             <div
               ref={mapStageRef}
-              className={`absolute inset-0 origin-center ${drag ? 'cursor-grabbing' : zoom > 1 ? 'cursor-grab' : ''}`}
+              className={`absolute inset-0 isolate origin-center ${drag ? 'cursor-grabbing' : zoom > 1 ? 'cursor-grab' : ''}`}
               style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
             >
             <MapArtwork discoveredZoneIds={discoveredZoneIds} />
@@ -265,15 +314,20 @@ export default function WorldMap({
                 return (
                   <button
                     key={poi.id}
-                    className={`absolute grid h-9 w-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 shadow-sm transition hover:scale-110 ${
+                    type="button"
+                    className={`absolute z-10 grid size-8 -translate-x-1/2 -translate-y-1/2 cursor-pointer place-items-center rounded-full border-2 shadow-sm transition hover:z-20 hover:scale-110 focus-visible:z-20 ${
                       waypointId === poi.id
                         ? 'border-[#9d6d33] bg-[#f4ca69] text-[#5a411d]'
                         : 'border-white/90 bg-[#355d53] text-white'
                     }`}
-                    style={{ left: `${point.x}%`, top: `${point.y}%` }}
-                    onClick={() => onWaypoint(waypointId === poi.id ? null : poi)}
-                    title={`${poi.name}: ${poi.description}`}
-                    aria-label={`Set destination to ${poi.name}`}
+                    style={{
+                      left: poi.id === 'map-board' ? `calc(${point.x}% + 12px)`
+                        : poi.id === 'stage' ? `calc(${point.x}% - 12px)` : `${point.x}%`,
+                      top: `${point.y}%`,
+                    }}
+                    onClick={() => onTravel(poi)}
+                    title={`Travel to ${poi.name}`}
+                    aria-label={`Travel to ${poi.name}`}
                   >
                     <Icon size={16} strokeWidth={1.8} />
                   </button>
@@ -351,7 +405,7 @@ export default function WorldMap({
               ))}
             </div>
 
-            <div className="absolute bottom-4 left-4 rounded-2xl border border-white/70 bg-[#fffaf0]/90 px-3.5 py-2.5 text-[10px] leading-relaxed text-[#415950] shadow-sm backdrop-blur">
+            <div className="pointer-events-none absolute bottom-4 left-4 rounded-2xl border border-white/70 bg-[#fffaf0]/90 px-3.5 py-2.5 text-[10px] leading-relaxed text-[#415950] shadow-sm backdrop-blur">
               <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full border-2 border-white bg-[#194d43] align-middle" /> you
               <span className="ml-3 mr-2 inline-block h-2 w-2 rounded-full bg-[#e1a257] align-middle" /> your pet
               <span className="ml-3 mr-2 inline-block h-2.5 w-2.5 rounded-full bg-[#c26858] align-middle" /> nearby player
@@ -364,7 +418,7 @@ export default function WorldMap({
               <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a847d]">Now exploring</p>
               <h3 className="font-display mt-1 text-[25px] italic text-[#213d36]">{zoneName(snapshot.zoneId)}</h3>
               <p className="mt-1 text-[11.5px] leading-relaxed text-[#627169]">
-                {snapshot.nearbyCount} nearby companions. Pick a landmark to place a destination ring.
+                Click a pin to travel there. Choose a landmark from the list to preview it in 3D.
               </p>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Stat label="Online" value={onlineCount} />
@@ -395,7 +449,7 @@ export default function WorldMap({
                     <button
                       key={poi.id}
                       className={`w-full rounded-2xl border p-3 text-left transition ${active ? 'border-[#b78b48] bg-[#f3e5c7]' : 'border-[#e3dcd1] bg-white/65 hover:border-[#bdafa0] hover:bg-white'}`}
-                      onClick={() => onWaypoint(active ? null : poi)}
+                      onClick={() => setPreviewId(poi.id)}
                     >
                       <span className="flex items-center gap-2 text-[12px] font-semibold text-[#263e38]"><Icon size={14} /> {poi.name}</span>
                       <span className="mt-1 block text-[10.5px] text-[#6a776f]">{poi.description}</span>
@@ -417,16 +471,38 @@ export default function WorldMap({
                   </div>
                   <div className="flex gap-2">
                     <button className="flex-1 rounded-full border border-[#cec3b3] bg-white px-3 py-2 text-[11px] text-[#4a5b54] hover:bg-[#f2ece2]" onClick={() => onWaypoint(null)}>Clear</button>
-                    <button className="flex-1 rounded-full bg-[#214f45] px-3 py-2 text-[11px] text-white hover:bg-[#173b34]" onClick={() => onTravel(waypoint)}>Demo travel</button>
+                    <button className="flex-1 rounded-full bg-[#214f45] px-3 py-2 text-[11px] text-white hover:bg-[#173b34]" onClick={() => onTravel(waypoint)}>Travel now</button>
                   </div>
                 </>
               ) : (
-                <p className="text-center text-[10.5px] leading-relaxed text-[#7a847e]">Select a landmark on the map or in the list.<br />“Demo travel” is only a prototype shortcut.</p>
+                <p className="text-center text-[10.5px] leading-relaxed text-[#7a847e]">Click a map pin to travel.</p>
               )}
             </div>
           </aside>
         </div>
       </section>
+      {preview && <section className="meadow-paper absolute inset-3 mx-auto my-auto h-fit max-h-[calc(100%-1.5rem)] max-w-3xl overflow-auto rounded-[26px] border p-4 shadow-2xl sm:inset-8 sm:p-6" aria-labelledby="landmark-preview-heading">
+        <header className="mb-3 flex items-start justify-between gap-3">
+          <div>
+            <h3 id="landmark-preview-heading" tabIndex={-1} ref={drawing ? drawingHeading : previewHeading} className="font-display text-2xl">{drawing ? `Draw an animal · ${preview.name}` : preview.name}</h3>
+            {!drawing && <p className="text-sm text-muted-foreground">{preview.description}</p>}
+          </div>
+          <button type="button" className="btn-ghost shrink-0" onClick={() => {
+            if (drawing) setDrawing(false)
+            else setPreviewId(undefined)
+          }}>{drawing ? 'Back to preview' : 'Back to map'}</button>
+        </header>
+        {drawing ? <AnimalDrawingPanel key={preview.id} landmark={preview} onSaved={onDrawingSaved} /> : <>
+          {doodleScene ? <MeadowModel scene={doodleScene} compact /> :
+            <canvas ref={previewCanvas} width={800} height={500} role="img" aria-label={`Rotatable 3D view of ${preview.name}`}
+              className="block aspect-[1.6] w-full touch-none cursor-grab rounded-2xl bg-[#cfe4de] active:cursor-grabbing" />}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className="btn-ink" onClick={() => onTravel(preview)}><Footprints size={16} /> Travel now</button>
+            <button type="button" className="btn-ghost" onClick={() => { onWaypoint(preview); onClose() }}>Mark destination</button>
+            <button type="button" className="btn-ghost" onClick={() => setDrawing(true)}><PencilLine size={16} /> Draw an animal</button>
+          </div>
+        </>}
+      </section>}
     </div>
   )
 }
@@ -448,12 +524,10 @@ export function WorldMiniMap({
   const discovered = new Set(discoveredZoneIds)
   return (
     <button
-      onClick={onClick}
-      className="relative h-[142px] w-[142px] overflow-hidden rounded-[24px] border border-white/55 bg-[#dfe8d9] text-left shadow-[0_12px_36px_-12px_rgba(10,40,33,.55)] transition hover:scale-[1.02]"
-      title="Open world map"
-      aria-label="Open world map"
+      type="button" onClick={onClick} aria-label="Open world map" title="Open world map"
+      className="pointer-events-auto relative h-[142px] w-[142px] overflow-hidden rounded-[24px] border border-white/55 bg-[#dfe8d9] text-left shadow-[0_12px_36px_-12px_rgba(10,40,33,.55)] transition hover:scale-[1.02]"
     >
-      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
+      <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
         <rect width="100" height="100" fill="#d8e5d3" />
         {MAP_LINKS.map(([from, to]) => {
           const a = worldToMap(WORLD_ZONES.find(zone => zone.id === from)?.center ?? { x: 0, y: 0, z: 0 }, 10)
@@ -472,6 +546,11 @@ export function WorldMiniMap({
       {entities.filter(entity => entity.type === 'pet').map(entity => {
         const point = worldToMap(entity.position, 10)
         return <span key={entity.id} className="absolute h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d89b55]" style={{ left: `${point.x}%`, top: `${point.y}%` }} />
+      })}
+      {WORLD_POIS.map(poi => {
+        const point = worldToMap(poi.position, 10)
+        return <span key={poi.id} aria-hidden="true" className="absolute size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#567b60]"
+          style={{ left: `${point.x}%`, top: `${point.y}%` }} />
       })}
       <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#194d43] shadow" style={{ left: `${playerPoint.x}%`, top: `${playerPoint.y}%` }} />
       <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#e1a257]" style={{ left: `${petPoint.x}%`, top: `${petPoint.y}%` }} />

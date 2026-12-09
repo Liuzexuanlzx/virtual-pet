@@ -1,12 +1,9 @@
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ModelLayer } from './doodleResidents'
+import { seaLevel, shore, shelf } from '../../server/doodle-habitats.mjs'
 
 const edge = 6
-const seaLevel = 0.13
-const shore = (z: number) => 0.16 + Math.sin(z * 0.72) * 0.36 + Math.sin(z * 1.67 + 1.3) * 0.16
-const shelf = (x: number, z: number) => 2.38 + Math.sin(z * 0.53) * 0.16
-  + Math.cos(x * 0.69 + z * 0.51) * 0.12 + 0.23 * Math.exp(-((z + 3.3) ** 2 + (x + 1.9) ** 2) / 4)
 const shoreFoot = (z: number) => shore(z) + 0.21
 
 export function mountCoastModel(canvas: HTMLCanvasElement, still: boolean, onLoss: () => void, populate?: ModelLayer) {
@@ -41,6 +38,75 @@ export function mountCoastModel(canvas: HTMLCanvasElement, still: boolean, onLos
   sun.shadow.normalBias = 0.028
   scene.add(sun)
 
+  const model = buildCoastModel()
+  scene.add(model.root)
+  const layer = populate?.(scene, camera, model.layout)
+  let time = 0
+  let running = true
+  const render = (dt = 0) => {
+    if (!running) return
+    layer?.update(time, dt)
+    renderer.render(scene, camera)
+  }
+  const redraw = () => render()
+  controls.addEventListener('change', redraw)
+  const resize = new ResizeObserver(() => {
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    if (!width || !height) return
+    const halfHeight = Math.max(6.63, 9.4 * height / width)
+    const halfWidth = halfHeight * width / height
+    Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight })
+    camera.updateProjectionMatrix()
+    renderer.setSize(width, height, false)
+    redraw()
+  })
+  resize.observe(canvas)
+  const loss = (event: Event) => {
+    event.preventDefault()
+    running = false
+    renderer.setAnimationLoop(null)
+    onLoss()
+  }
+  canvas.addEventListener('webglcontextlost', loss)
+  model.update(0)
+  renderer.shadowMap.needsUpdate = true
+  const setMotion = (moving: boolean) => {
+    if (!running) return
+    if (!moving) {
+      renderer.setAnimationLoop(null)
+      redraw()
+      return
+    }
+    let previous: number | undefined
+    renderer.setAnimationLoop(now => {
+      const dt = Math.min(0.05, (now - (previous ?? now)) / 1000)
+      previous = now
+      time += dt
+      model.update(time)
+      render(dt)
+    })
+  }
+  setMotion(!still)
+  return {
+    reset, redraw, setMotion,
+    dispose() {
+      running = false
+      renderer.setAnimationLoop(null)
+      resize.disconnect()
+      controls.removeEventListener('change', redraw)
+      controls.dispose()
+      canvas.removeEventListener('webglcontextlost', loss)
+      layer?.dispose()
+      model.dispose()
+      sun.shadow.dispose()
+      renderer.dispose()
+    },
+  }
+}
+
+export function buildCoastModel() {
+  const scene = new T.Group()
   let seed = 6724
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
   const mat = (color: string) => new T.MeshStandardMaterial({ color, roughness: 0.94 })
@@ -316,82 +382,30 @@ export function mountCoastModel(canvas: HTMLCanvasElement, still: boolean, onLos
     glints.instanceMatrix.needsUpdate = true
     buoyRings.forEach((ring, index) => { ring.position.y = seaLevel + 0.012 + Math.sin(time + index) * 0.005 })
   }
-
-  const layer = populate?.(scene, camera, {
-    terrainHeight: (x, z) => x < shore(z) ? shelf(x, z) : seaLevel,
+  const layout = {
+    terrainHeight: (x: number, z: number) => x < shore(z) ? shelf(x, z) : seaLevel,
+    walkable: (x: number, z: number) => x < shore(z) - 0.25,
     water: { x: 3.4, z: 0.5, rx: 2.5, rz: 4.33, y: seaLevel },
     land: { x: -4.22, z: 1.11, width: 3.42, depth: 3.81 },
-  })
-  let time = 0
-  let running = true
-  const render = (dt = 0) => {
-    if (!running) return
-    layer?.update(time, dt)
-    renderer.render(scene, camera)
   }
-  const redraw = () => render()
-  controls.addEventListener('change', redraw)
-  const resize = new ResizeObserver(() => {
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
-    if (!width || !height) return
-    const halfHeight = Math.max(6.63, 9.4 * height / width)
-    const halfWidth = halfHeight * width / height
-    Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight })
-    camera.updateProjectionMatrix()
-    renderer.setSize(width, height, false)
-    redraw()
-  })
-  resize.observe(canvas)
-  const loss = (event: Event) => {
-    event.preventDefault()
-    running = false
-    renderer.setAnimationLoop(null)
-    onLoss()
+  const update = (time: number) => {
+    updateSea(time)
   }
-  canvas.addEventListener('webglcontextlost', loss)
-  updateSea(0)
-  renderer.shadowMap.needsUpdate = true
-  const setMotion = (moving: boolean) => {
-    if (!running) return
-    if (!moving) {
-      renderer.setAnimationLoop(null)
-      redraw()
-      return
-    }
-    let previous: number | undefined
-    renderer.setAnimationLoop(now => {
-      const dt = Math.min(0.05, (now - (previous ?? now)) / 1000)
-      previous = now
-      time += dt
-      updateSea(time)
-      render(dt)
-    })
-  }
-  setMotion(!still)
   return {
-    reset, redraw, setMotion,
+    root: scene, layout, update,
     dispose() {
-      running = false
-      renderer.setAnimationLoop(null)
-      resize.disconnect()
-      controls.removeEventListener('change', redraw)
-      controls.dispose()
-      canvas.removeEventListener('webglcontextlost', loss)
-      layer?.dispose()
-      const geometry = new Set<T.BufferGeometry>()
+      scene.removeFromParent()
+      const geometries = new Set<T.BufferGeometry>()
       const materials = new Set<T.Material>()
-      scene.traverse(item => {
-        if (item instanceof T.InstancedMesh) item.dispose()
-        if (item instanceof T.Mesh) {
-          geometry.add(item.geometry)
-          if (item.material instanceof T.Material) materials.add(item.material)
+      scene.traverse(object => {
+        if (object instanceof T.InstancedMesh) object.dispose()
+        if (object instanceof T.Mesh) {
+          geometries.add(object.geometry)
+          if (object.material instanceof T.Material) materials.add(object.material)
         }
       })
-      geometry.forEach(item => item.dispose())
+      geometries.forEach(item => item.dispose())
       materials.forEach(item => item.dispose())
-      sun.shadow.dispose()
-      renderer.dispose()
     },
   }
 }
