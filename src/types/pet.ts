@@ -112,6 +112,7 @@ export type OnboardingStep = 'fed' | 'enteredWorld' | 'discovered' | 'social'
 export type RenderQuality = 'auto' | 'detail' | 'performance'
 export type RoomTheme = 'cozy' | 'studio' | 'cottage'
 export type UiTheme = 'ice-neo' | 'mochi-clay' | 'meadow-cream'
+export const DEFAULT_UI_THEME: UiTheme = 'meadow-cream'
 
 export const UI_THEMES: Array<{
   id: UiTheme
@@ -121,25 +122,25 @@ export const UI_THEMES: Array<{
   swatches: [string, string, string]
 }> = [
   {
-    id: 'ice-neo',
-    label: 'Ice Neo',
-    tagline: 'Cool mist glass-bevel Neomorphism with crisp blue-violet gradients.',
-    badge: 'Modern studio',
-    swatches: ['#EEF2FA', '#5E8BFF', '#7D53FC'],
+    id: 'meadow-cream',
+    label: 'Meadow Cream',
+    tagline: 'Signature warm linen, sage and soft storybook lighting.',
+    badge: 'Signature',
+    swatches: ['#F2F4EA', '#4F9D7A', '#78B87E'],
   },
   {
     id: 'mochi-clay',
     label: 'Toy Box',
-    tagline: 'Lavender, peach and mint with soft molded edges.',
-    badge: 'Playful',
+    tagline: 'Alternate lavender, peach and mint palette with molded edges.',
+    badge: 'Alternate',
     swatches: ['#8054AE', '#F9DFD2', '#D7EDBF'],
   },
   {
-    id: 'meadow-cream',
-    label: 'Meadow Cream',
-    tagline: 'Botanical sage and warm linen tones inspired by sunlit cottage grass.',
-    badge: 'Botanical cozy',
-    swatches: ['#F2F4EA', '#4F9D7A', '#78B87E'],
+    id: 'ice-neo',
+    label: 'Ice Neo',
+    tagline: 'Alternate cool-mist palette for high-contrast previews.',
+    badge: 'Alternate',
+    swatches: ['#EEF2FA', '#5E8BFF', '#7D53FC'],
   },
 ]
 

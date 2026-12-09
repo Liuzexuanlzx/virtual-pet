@@ -2,6 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ModelLayer } from './doodleResidents'
 import { waterLevel, pondBounds, pondDistance, height } from '../../server/doodle-habitats.mjs'
+import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 
 const radius = 6
 const pathX = (z: number) => -2.5 + 0.43 * Math.sin(z * 0.81) + z * 0.095
@@ -13,7 +14,7 @@ export function mountMeadowModel(canvas: HTMLCanvasElement, still: boolean, onLo
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
-  renderer.toneMapping = T.ACESFilmicToneMapping
+  applyStorybookRenderer(renderer, STORYBOOK_ART.lighting.previewExposure)
   const scene = new T.Scene()
   const camera = new T.OrthographicCamera(-10, 10, 7, -7, 0.1, 80)
   const controls = new OrbitControls(camera, canvas)
@@ -180,7 +181,7 @@ export function buildMeadowModel(preview = false) {
   add(cube, strata[3], 0, -1.185, 0, 12, 0.05, 12)
 
   const pondGeo = new T.CircleGeometry(1, 96).rotateX(-Math.PI / 2)
-  const waterMat = new T.MeshStandardMaterial({ color: '#589b93', roughness: 0.45, transparent: true, opacity: 0.88 })
+  const waterMat = new T.MeshStandardMaterial({ color: STORYBOOK_ART.palette.water, roughness: STORYBOOK_ART.materials.waterRoughness, transparent: true, opacity: 0.9 })
   const pond = add(pondGeo, waterMat, pondBounds.x, waterLevel, pondBounds.z,
     pondBounds.radiusX * 1.06, 1, pondBounds.radiusZ * 1.06)
   pond.castShadow = false

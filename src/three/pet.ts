@@ -8,6 +8,7 @@ import { buildMochiPetModel, isMochiSpecies } from './mochiPets'
 import { buildRichAccessoryRig } from './accessories'
 import { createMealStage, type FoodType, type MealRig } from './feeding'
 import { CUSTOMIZE_SPECIES, type AccessoryPos, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
+import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
 export type PetGesture = 'head' | 'body' | 'tail' | 'hold' | 'relax'
@@ -1010,9 +1011,7 @@ export class PetScene {
     this.renderer.setPixelRatio(Math.min(this.host.devicePixelRatio, 2))
     // The standalone preview uses a textured contact shadow. Its meshes
     // do not receive shadow maps; the room has its own shadow-casting light.
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 0.95
+    applyStorybookRenderer(this.renderer, STORYBOOK_ART.lighting.previewExposure)
 
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50)
     this.camera.position.set(0, 1.35, 4.7)

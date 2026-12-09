@@ -4,6 +4,7 @@ import { Monitor } from 'lucide-react'
 import { useLocation } from 'react-router'
 import { useTranslation } from '../lib/i18n'
 import { usePet } from '../lib/store'
+import { DEFAULT_UI_THEME } from '../types/pet'
 import DesktopPet from './DesktopPet'
 
 type PictureInPictureAPI = { requestWindow(options: { width: number; height: number }): Promise<Window> }
@@ -26,7 +27,7 @@ export default function FloatingCompanion({ children }: { children: (trigger: Re
 
   useEffect(() => () => current.current?.close(), [])
   useEffect(() => {
-    if (panel) styleWindow(panel.document, state.custom.name, state.uiTheme || 'mochi-clay', document.documentElement.lang)
+    if (panel) styleWindow(panel.document, state.custom.name, state.uiTheme || DEFAULT_UI_THEME, document.documentElement.lang)
   }, [panel, state.custom.name, state.uiTheme, tr])
 
   const toggle = async () => {

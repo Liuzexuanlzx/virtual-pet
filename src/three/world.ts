@@ -4,6 +4,7 @@ import { dryHabitatPosition, habitats, habitatColliders, habitatSurfaceAt, habit
 import { travelPointFor } from '../../server/world-travel.mjs'
 import { canPetSwim, swimAreaAt, swimAreas } from '../../server/world-water.mjs'
 import { buildWorldDoodleHabitats } from './worldDoodleHabitats'
+import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 import type { Animal } from '../lib/doodle'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
@@ -581,9 +582,7 @@ export class WorldScene {
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     this.renderer.shadowMap.autoUpdate = false
     this.renderer.shadowMap.needsUpdate = true
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 0.96
+    applyStorybookRenderer(this.renderer, STORYBOOK_ART.lighting.exposure)
 
     const gl = this.renderer.getContext()
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info')
@@ -606,8 +605,8 @@ export class WorldScene {
     this.firstPersonView = new FirstPersonView(options.playerColor)
     this.firstPersonView.group.visible = this.viewMode === 'first'
     this.camera.add(this.firstPersonView.group)
-    this.scene.background = new THREE.Color('#cfe4de')
-    this.scene.fog = new THREE.Fog('#cfe4de', 52, 168)
+    this.scene.background = new THREE.Color(STORYBOOK_ART.palette.sky)
+    this.scene.fog = new THREE.Fog(STORYBOOK_ART.palette.sky, 52, 168)
     const startedAt = performance.now()
     this.environment = buildWorldEnvironment(this.scene)
     this.environment.colliders.push(...habitatColliders)
@@ -1905,7 +1904,7 @@ export class WorldScene {
     this.renderer.shadowMap.needsUpdate = true
     const daytime = weather === 'day' || weather === 'sunset'
     const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
-      day: { background: '#cfe4de', fog: '#d4e2d9', hemiSky: '#fff5e7', hemiGround: '#7c8c87', sun: '#fff4df', hemi: 1.65, sunIntensity: 2.65 },
+      day: { background: STORYBOOK_ART.palette.sky, fog: STORYBOOK_ART.palette.horizon, hemiSky: STORYBOOK_ART.palette.cream, hemiGround: STORYBOOK_ART.palette.moss, sun: '#fff4df', hemi: 1.65, sunIntensity: 2.65 },
       sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe8d5', hemiGround: '#827092', sun: '#ffc595', hemi: 1.35, sunIntensity: 2.5 },
       rain: { background: '#9eafb3', fog: '#aab9bb', hemiSky: '#dce7e8', hemiGround: '#566b5d', sun: '#dce7e8', hemi: 1.0, sunIntensity: 0.7 },
       night: { background: '#243947', fog: '#2d4451', hemiSky: '#b9d0df', hemiGround: '#344940', sun: '#d7e3ff', hemi: 1.05, sunIntensity: 0.72 },

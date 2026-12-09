@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality, UiTheme } from '../types/pet'
-import { accessoryPositionFor, CUSTOMIZE_SPECIES, DEFAULT_ROOM } from '../types/pet'
+import { accessoryPositionFor, CUSTOMIZE_SPECIES, DEFAULT_ROOM, DEFAULT_UI_THEME } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
 import { advancePetState, createRetention, normalizeRetention, normalizeTimestamp } from './petTime'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_MEADOW_TRAIL_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
@@ -188,8 +188,8 @@ function normalizeState(raw: unknown): AppState {
   let upgradeUiTheme = false
   if (isRealBrowser) {
     try {
-      if (!localStorage.getItem('virtual-pet:ui-theme-toy-box-v1')) {
-        localStorage.setItem('virtual-pet:ui-theme-toy-box-v1', '1')
+      if (!localStorage.getItem('virtual-pet:ui-theme-storybook-meadow-v2')) {
+        localStorage.setItem('virtual-pet:ui-theme-storybook-meadow-v2', '1')
         upgradeUiTheme = true
       }
     } catch {
@@ -198,8 +198,8 @@ function normalizeState(raw: unknown): AppState {
   }
   const savedUiTheme: UiTheme = ['ice-neo', 'mochi-clay', 'meadow-cream'].includes(String(saved.uiTheme))
     ? saved.uiTheme as UiTheme
-    : 'mochi-clay'
-  const effectiveUiTheme: UiTheme = upgradeUiTheme ? 'mochi-clay' : savedUiTheme
+    : DEFAULT_UI_THEME
+  const effectiveUiTheme: UiTheme = upgradeUiTheme ? DEFAULT_UI_THEME : savedUiTheme
   return {
     ...base,
     version: 4,
@@ -315,7 +315,7 @@ const initial = (): AppState => {
     colorSafe: false,
     onboarding: emptyOnboarding(),
     renderQuality: 'auto',
-    uiTheme: 'mochi-clay',
+    uiTheme: DEFAULT_UI_THEME,
   }
 }
 
@@ -406,7 +406,7 @@ export function PetProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     stateRef.current = state
-    document.documentElement.dataset.uiTheme = state.uiTheme || 'mochi-clay'
+    document.documentElement.dataset.uiTheme = state.uiTheme || DEFAULT_UI_THEME
     try { profileStorage().setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 

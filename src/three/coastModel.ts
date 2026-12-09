@@ -2,6 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ModelLayer } from './doodleResidents'
 import { seaLevel, shore, shelf } from '../../server/doodle-habitats.mjs'
+import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 
 const edge = 6
 const shoreFoot = (z: number) => shore(z) + 0.21
@@ -9,7 +10,7 @@ const shoreFoot = (z: number) => shore(z) + 0.21
 export function mountCoastModel(canvas: HTMLCanvasElement, still: boolean, onLoss: () => void, populate?: ModelLayer) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65))
-  renderer.toneMapping = T.ACESFilmicToneMapping
+  applyStorybookRenderer(renderer, STORYBOOK_ART.lighting.previewExposure)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -210,8 +211,8 @@ export function buildCoastModel() {
   const sea = new T.PlaneGeometry(1, 1, 40, 100).rotateX(-Math.PI / 2)
   const seaVertices = sea.getAttribute('position')
   const seaColors: number[] = []
-  const shallow = new T.Color('#62b3b1')
-  const deep = new T.Color('#287786')
+  const shallow = new T.Color(STORYBOOK_ART.palette.waterLight)
+  const deep = new T.Color(STORYBOOK_ART.palette.waterDeep)
   for (let i = 0; i < seaVertices.count; i++) {
     const z = seaVertices.getZ(i) * 12
     const t = seaVertices.getX(i) + 0.5

@@ -24,7 +24,6 @@ import {
   MessageCircle,
   Moon,
   Music2,
-  Palette,
   PawPrint,
   PencilLine,
   Play,
@@ -57,7 +56,7 @@ import { useAuth } from '../lib/auth'
 import { profileStorage } from '../lib/profile-storage'
 import { apiRequest, submitPlayerReport } from '../lib/api'
 import type { Animal } from '../lib/doodle'
-import { UI_THEMES, type Memory, type PetCustom } from '../types/pet'
+import { type Memory, type PetCustom } from '../types/pet'
 import { derivePetWellbeing } from '../world/petWellbeing'
 import { useWorldDiscovery } from '../world/useWorldDiscovery'
 import { useMeadowTrail, type MeadowTrailState } from '../world/meadowTrail'
@@ -1324,21 +1323,6 @@ export default function World() {
                 </button>
                 <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
                   {state.quiet ? <VolumeX size={16} /> : <Volume2 size={16} />}
-                </button>
-                <button
-                  className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95"
-                  onClick={() => {
-                    const currentId = state.uiTheme || 'mochi-clay'
-                    const idx = UI_THEMES.findIndex(theme => theme.id === currentId)
-                    const next = UI_THEMES[(idx + 1) % UI_THEMES.length]
-                    update(current => { current.uiTheme = next.id; return current })
-                    toast(`Switched UI skin to ${next.label}.`)
-                  }}
-                  title={`Switch UI skin (${(UI_THEMES.find(theme => theme.id === (state.uiTheme || 'mochi-clay')) ?? UI_THEMES[1]).label})`}
-                  aria-label="Switch UI skin"
-                  data-testid="world-theme-button"
-                >
-                  <Palette size={16} />
                 </button>
                 <span className="mx-0.5 h-4 w-px bg-border/80" />
                 <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${emoteOpen ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">

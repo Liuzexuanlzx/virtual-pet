@@ -16,6 +16,8 @@ try {
   await page.goto(appUrl, { waitUntil: 'networkidle' })
   await page.evaluate(() => localStorage.clear())
   await page.reload({ waitUntil: 'networkidle' })
+  const theme = await page.evaluate(() => document.documentElement.dataset.uiTheme)
+  if (theme !== 'meadow-cream') throw new Error(`Unexpected default visual theme: ${theme}`)
 
   const guide = page.getByTestId('first-session-guide')
   await guide.waitFor({ state: 'visible' })

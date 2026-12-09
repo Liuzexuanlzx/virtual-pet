@@ -3,7 +3,7 @@ import { useTranslation } from '../lib/i18n'
 import { Ban, Check, Download, Gauge, Keyboard, Palette, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
-import { UI_THEMES } from '../types/pet'
+import { DEFAULT_UI_THEME, UI_THEMES } from '../types/pet'
 import { readBlockedPlayers, removeBlockedPlayer, subscribeBlockedPlayers } from '../world/blockedPlayers'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
@@ -136,17 +136,18 @@ export default function SettingsPage() {
               <Palette size={19} />
             </span>
             <div>
-              <h2 id="ui-skin-title" className="font-display mt-1 text-[22px]">Interface skin</h2>
+              <h2 id="ui-skin-title" className="font-display mt-1 text-[22px]">Display palette</h2>
+              <p className="mt-1 max-w-[620px] text-[11.5px] leading-relaxed text-muted-foreground">Meadow Cream is the signature storybook palette. Alternate palettes change color treatment without changing the journey.</p>
             </div>
           </div>
           <span className="neu-inset rounded-full px-3.5 py-1.5 text-[10px] font-semibold text-foreground">
-            {(UI_THEMES.find(theme => theme.id === (state.uiTheme || 'mochi-clay')) ?? UI_THEMES[1]).label}
+            {(UI_THEMES.find(theme => theme.id === (state.uiTheme || DEFAULT_UI_THEME)) ?? UI_THEMES[0]).label}
           </span>
         </div>
 
         <div className="mt-5 grid gap-3 md:grid-cols-3" role="group" aria-label="Interface skin presets">
           {UI_THEMES.map(theme => {
-            const active = (state.uiTheme || 'mochi-clay') === theme.id
+            const active = (state.uiTheme || DEFAULT_UI_THEME) === theme.id
             return (
               <button
                 key={theme.id}

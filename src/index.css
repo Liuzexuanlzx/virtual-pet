@@ -141,6 +141,8 @@
     --ui-selection-bg: #70469f;
     --ui-focus-ring: #8054ae;
     --toy-lift: 0 3px 0 #dcccdf, 0 8px 15px -10px #42275b75;
+    --toy-inset-shadow: #dac8e7;
+    --toy-cta-shadow: #523275;
   }
 
   :root[data-ui-theme="meadow-cream"] {
@@ -188,32 +190,35 @@
     --ui-bar-3: linear-gradient(90deg, #A3C982 0%, #569B7B 100%);
     --ui-selection-bg: #4F9D7A;
     --ui-focus-ring: rgba(79, 157, 122, 0.52);
+    --toy-lift: 0 3px 0 #d9e1cf, 0 8px 16px -10px rgba(69, 99, 79, 0.5);
+    --toy-inset-shadow: #cbd8c3;
+    --toy-cta-shadow: #3f6b58;
   }
 }
 
-:root[data-ui-theme="mochi-clay"] .font-display {
+:root:is([data-ui-theme="mochi-clay"], [data-ui-theme="meadow-cream"]) .font-display {
   font-family: ui-rounded, 'Arial Rounded MT Bold', system-ui, sans-serif;
 }
 
-:root[data-ui-theme="mochi-clay"] :is(.card-soft, .neu-card, .ui-shell-rail, .ui-hud-panel, .world-icon-button, .selection-action, .icon-btn, .seg-pill, .btn-ghost, .neu-btn-ghost) {
+:root:is([data-ui-theme="mochi-clay"], [data-ui-theme="meadow-cream"]) :is(.card-soft, .neu-card, .ui-shell-rail, .ui-hud-panel, .world-icon-button, .selection-action, .icon-btn, .seg-pill, .btn-ghost, .neu-btn-ghost) {
   border-color: hsl(var(--border));
   box-shadow: var(--toy-lift);
 }
 
-:root[data-ui-theme="mochi-clay"] .neu-inset {
+:root:is([data-ui-theme="mochi-clay"], [data-ui-theme="meadow-cream"]) .neu-inset {
   border-color: hsl(var(--border));
-  box-shadow: inset 0 2px 0 #dac8e7;
+  box-shadow: inset 0 2px 0 var(--toy-inset-shadow);
 }
 
-:root[data-ui-theme="mochi-clay"] :is(.btn-ink, .neu-btn-primary, .ui-gradient-cta, .seg-pill:has(:checked)) {
-  box-shadow: 0 3px 0 #523275, inset 0 1px 0 #ffffff38;
+:root:is([data-ui-theme="mochi-clay"], [data-ui-theme="meadow-cream"]) :is(.btn-ink, .neu-btn-primary, .ui-gradient-cta, .seg-pill:has(:checked)) {
+  box-shadow: 0 3px 0 var(--toy-cta-shadow), inset 0 1px 0 #ffffff38;
 }
 
-:root[data-ui-theme="mochi-clay"] button:is(.btn-ink, .neu-btn-primary, .ui-gradient-cta):enabled:active {
-  box-shadow: inset 0 2px 0 #523275;
+:root:is([data-ui-theme="mochi-clay"], [data-ui-theme="meadow-cream"]) button:is(.btn-ink, .neu-btn-primary, .ui-gradient-cta):enabled:active {
+  box-shadow: inset 0 2px 0 var(--toy-cta-shadow);
 }
 
-:root[data-ui-theme="mochi-clay"] :is(.ui-gradient-sec, .ui-gradient-alt) {
+:root:is([data-ui-theme="mochi-clay"], [data-ui-theme="meadow-cream"]) :is(.ui-gradient-sec, .ui-gradient-alt) {
   color: hsl(var(--foreground));
   box-shadow: inset 0 -2px 0 #39244917;
 }
@@ -241,7 +246,7 @@
 
 @layer components {
   .font-display {
-    font-family: 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: ui-rounded, 'Arial Rounded MT Bold', 'SF Pro Display', system-ui, sans-serif;
     font-weight: 700;
     letter-spacing: -0.03em;
   }

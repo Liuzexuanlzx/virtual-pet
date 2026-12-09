@@ -3,9 +3,8 @@ import { useCarePreferences } from './lib/care-preferences'
 import { useTranslation } from './lib/i18n'
 import { Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { BookOpen, CircleHelp, Globe2, Home, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
-import { toast, Toaster } from 'sonner'
+import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
-import { UI_THEMES } from './types/pet'
 import { AuthProvider, useAuth } from './lib/auth'
 import Care from './pages/Care'
 import Customize from './pages/Customize'
@@ -76,13 +75,6 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
   useEffect(() => { document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en' }, [language])
   const { state, update } = usePet()
   const { user } = useAuth()
-  const activeUiTheme = UI_THEMES.find(theme => theme.id === (state.uiTheme || 'mochi-clay')) ?? UI_THEMES[1]
-  const cycleUiTheme = () => {
-    const idx = UI_THEMES.findIndex(theme => theme.id === activeUiTheme.id)
-    const next = UI_THEMES[(idx + 1) % UI_THEMES.length]
-    update(s => { s.uiTheme = next.id; return s })
-    toast(`Switched UI skin to ${next.label}.`)
-  }
   return (
     <div className="flex min-h-dvh" data-color-safe={state.colorSafe ? 'true' : undefined}>
       <a href="#main-content" className="ui-gradient-cta sr-only z-[100] rounded-full px-4 py-3 text-[12px] font-semibold focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
@@ -143,10 +135,6 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
               </p>
             </div>
             <div className="neu-card flex items-center gap-1 rounded-full p-1">
-              <button type="button" className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-foreground transition hover:bg-white/80" onClick={cycleUiTheme}
-                aria-label={`UI skin: ${activeUiTheme.label}. Click to switch.`} title={`Switch UI skin (${activeUiTheme.label})`} data-testid="ui-theme-cycle">
-                <Palette size={13} className="ui-accent-text" />
-              </button>
               {desktopTrigger}
               {trialMode && <button className="btn-ghost" onClick={endTrial}>{tr('End trial')}</button>}
               <button className="inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}

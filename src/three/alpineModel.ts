@@ -2,6 +2,7 @@ import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import type { ModelLayer } from './doodleResidents'
 import { lake, lakeDistance, ground } from '../../server/doodle-habitats.mjs'
+import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 
 const size = 12
 const edge = size / 2
@@ -10,7 +11,7 @@ const divisions = 116
 export function mountAlpineModel(canvas: HTMLCanvasElement, still: boolean, onLoss: () => void, populate?: ModelLayer) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.65))
-  renderer.toneMapping = T.ACESFilmicToneMapping
+  applyStorybookRenderer(renderer, STORYBOOK_ART.lighting.previewExposure)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
   renderer.shadowMap.autoUpdate = false
@@ -174,7 +175,7 @@ export function buildAlpineModel() {
 
   // The terrain hides the portion of the flat water plane above the shoreline.
   const water = new T.PlaneGeometry(size, size).rotateX(-Math.PI / 2)
-  const waterMaterial = new T.MeshStandardMaterial({ color: '#3b6971', roughness: 0.48, metalness: 0.045 })
+  const waterMaterial = new T.MeshStandardMaterial({ color: STORYBOOK_ART.palette.waterDeep, roughness: STORYBOOK_ART.materials.waterRoughness })
   const lakeSurface = add(water, waterMaterial, 0, lake.y, 0, 1, 1, 1)
   lakeSurface.castShadow = false
   const lakeFace = mat('#315963')

@@ -6,6 +6,7 @@ import { applyRestPose } from './rest'
 import { buildCozyRoom } from './cozyRoom'
 import { buildDesktopRoom, normalizeFloorTone, normalizeWallColor } from './desktopRoom'
 import { buildPitturaCottage } from './pitturaCottage'
+import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 
@@ -477,9 +478,7 @@ export class RoomScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
-    this.renderer.toneMappingExposure = 1.2
+    applyStorybookRenderer(this.renderer, STORYBOOK_ART.lighting.roomExposure)
     this.scene.background = new THREE.Color(themeBackground(this.roomTheme))
 
     this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 60)

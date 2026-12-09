@@ -47,6 +47,8 @@ Care at Home → Explore Sunny Meadow → Discover a field note → Share a mome
 
 Home shows the next step and the current progress. Sunny Meadow carries the same pet, care state, outfit and field notes into the world. Memories turns those visits into a visible story, while Customize makes the same companion feel personal wherever it appears. See [MAIN-JOURNEY.md](docs/MAIN-JOURNEY.md) for the stage contract and acceptance checks.
 
+The shared room, companion previews and world scenes follow one art direction documented in [VISUAL-LANGUAGE.md](docs/VISUAL-LANGUAGE.md). Meadow Cream is the signature palette; alternate palettes remain available in Settings without changing the product hierarchy.
+
 Local mode returns the development sign-in link directly in the browser. Production requires `RESEND_API_KEY` and `AUTH_EMAIL_FROM` for email or GitHub OAuth credentials. See [Accounts And Cloud Saves](docs/ACCOUNTS-AND-CLOUD-SAVES.md) and [Identity And Password Management](docs/PM-CRITICAL-AUDIT-50.md#identity-and-password-management).
 
 ## Core Experience
