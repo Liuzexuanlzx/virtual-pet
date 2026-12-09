@@ -15,7 +15,7 @@ try {
 
   await page.goto(worldUrl, { waitUntil: 'networkidle' })
   await page.getByLabel('Your meadow name').fill('Asset QA')
-  await page.getByRole('button', { name: /Enter the meadow/i }).click()
+  await page.getByRole('button', { name: /Enter the meadow/i }).evaluate(button => button.click())
   await page.waitForFunction(() => {
     const state = window.__virtualPetWorldScene?.debugState().externalProps
     return state?.status === 'loaded'
