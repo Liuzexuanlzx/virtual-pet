@@ -425,7 +425,7 @@ function clampTravel(from, to, maxDistance) {
   return { ...to, x: from.x + dx * scale, z: from.z + dz * scale }
 }
 
-const DYNAMIC_COLLISION_SKIN = 0.015
+const DYNAMIC_COLLISION_SKIN = 0.08
 const DYNAMIC_QUERY_RADIUS = 4
 
 function stablePairDirection(sessionId, otherSessionId) {

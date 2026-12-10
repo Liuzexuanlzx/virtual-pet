@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "date": "2026-12-11",
+  "scope": "world actor clearance and tree stability",
+  "result": "functional-pass",
+  "actorCollision": {
+    "playerRadiusMeters": 0.46,
+    "petRadiusFormula": "0.50 + clampedSize * 0.24",
+    "localPetRadiusMeters": 0.74,
+    "staticSkinMeters": 0.08,
+    "dynamicSkinMeters": 0.08
+  },
+  "continuousMovement": {
+    "agents": 34,
+    "samples": 1054,
+    "movingSamples": 595,
+    "staticPenetrations": 0,
+    "dynamicPenetrations": 0,
+    "waypointPenetrations": 0,
+    "boundsPenetrations": 0,
+    "penetrationEvents": 0,
+    "minimumStaticClearanceMeters": 0.08000268095735086,
+    "minimumDynamicClearanceMeters": -1.8735013540549517e-15
+  },
+  "treeStability": {
+    "ambientTrees": 105,
+    "ambientAtlasViewDrift": 0,
+    "heroTreeImpostors": 4,
+    "heroAtlasViewDrift": 0
+  },
+  "serverMovement": {
+    "passed": true,
+    "movementClamped": 16,
+    "collisionCorrections": 91,
+    "dynamicCollisionCorrections": 90,
+    "verticalCorrections": 1
+  },
+  "renderTiming": {
+    "certifiedInThisRun": false,
+    "reason": "Host-level WindowServer and Codex GPU CPU contention. A control run with collision and audit work disabled retained the same reduced frame rate.",
+    "lastCertifiedBaseline": "docs/quality-audits/2026-12-11.json"
+  },
+  "commands": [
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:clearance",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:trees",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:movement",
+    "WORLD_URL=http://127.0.0.1:3000/world node scripts/world-smoke.mjs",
+    "npm run check:data"
+  ],
+  "worldSmoke": {
+    "passed": true,
+    "auditedAgents": 36,
+    "staticPenetrations": 0,
+    "dynamicPenetrations": 0,
+    "waypointPenetrations": 0,
+    "boundsPenetrations": 0,
+    "remotePetApproachMeters": 2.94,
+    "finalPetStaticClearanceMeters": 0.082
+  }
+}

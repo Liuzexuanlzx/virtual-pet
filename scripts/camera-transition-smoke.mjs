@@ -39,6 +39,10 @@ try {
     }
 
     await sampleFrames(20)
+    const ambientTrees = scene.ambientTreeBillboards
+    const treeViewsBefore = ambientTrees?.geometry.getAttribute('instanceView')
+      ? Float32Array.from(ambientTrees.geometry.getAttribute('instanceView').array)
+      : null
     const thirdStarted = performance.now()
     scene.setViewMode('third')
     await new Promise(resolve => requestAnimationFrame(resolve))
@@ -67,6 +71,12 @@ try {
       await new Promise(resolve => requestAnimationFrame(resolve))
     }
     const state = scene.debugState()
+    const treeViewsAfter = ambientTrees?.geometry.getAttribute('instanceView')
+      ? Float32Array.from(ambientTrees.geometry.getAttribute('instanceView').array)
+      : null
+    const maxArrayDrift = (left, right) => left && right
+      ? left.reduce((max, value, index) => Math.max(max, Math.abs(value - right[index])), 0)
+      : 0
     return {
       thirdSwitchMs,
       firstSwitchMs,
@@ -75,6 +85,7 @@ try {
       firstFrames,
       rotationFrames,
       repeatedSwitchFrames,
+      treeViewDrift: maxArrayDrift(treeViewsBefore, treeViewsAfter),
       warmup: state.sceneWarmup,
     }
   })
@@ -96,6 +107,9 @@ try {
   }
   if (!result.warmup?.allZoneChunksVisible || result.warmup.passes < 2) {
     throw new Error(`Scene warmup was incomplete: ${JSON.stringify(result.warmup)}`)
+  }
+  if (result.treeViewDrift > 0.00001) {
+    throw new Error(`Ambient trees changed atlas view during camera movement: ${JSON.stringify(result)}`)
   }
   console.log(JSON.stringify({ ok: true, budgetMs, ...result }, null, 2))
 } finally {

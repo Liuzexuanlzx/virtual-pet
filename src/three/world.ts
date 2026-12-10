@@ -323,7 +323,17 @@ function hashId(value: string) {
 }
 
 const BOT_PAUSE_ACTIONS: WorldAction[] = ['idle', 'idle', 'wave', 'point']
-const STATIC_COLLISION_SKIN = 0.012
+const STATIC_COLLISION_SKIN = 0.08
+const DYNAMIC_COLLISION_SKIN = 0.08
+
+interface MotionCollisionAudit {
+  samples: number
+  movingSamples: number
+  agents: number
+  minStaticClearance: number | null
+  minDynamicClearance: number | null
+  penetrations: Array<{ id: string; name: string; type: 'player' | 'pet'; staticClearance: number | null; dynamicClearance: number | null }>
+}
 
 function petKey(custom: PetCustom) {
   return JSON.stringify([custom.name, custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts])
@@ -529,6 +539,14 @@ export class WorldScene {
   private frameTimeSamples = new Float32Array(1800)
   private frameTimeSampleCursor = 0
   private frameTimeSampleCount = 0
+  private motionCollisionAudit: MotionCollisionAudit = {
+    samples: 0,
+    movingSamples: 0,
+    agents: 0,
+    minStaticClearance: null,
+    minDynamicClearance: null,
+    penetrations: [],
+  }
   private snapshotAt = 0
   private reduced: boolean
   private qualityMode: RenderQuality
@@ -2616,7 +2634,7 @@ export class WorldScene {
       const dx = position.x - centerX
       const dz = position.z - centerZ
       const distance = Math.hypot(dx, dz)
-      const minDistance = obstacleRadius + radius
+      const minDistance = obstacleRadius + radius + DYNAMIC_COLLISION_SKIN
       if (distance >= minDistance) return
       const scale = distance < 0.001 ? 1 : minDistance / distance
       position.x = centerX + (distance < 0.001 ? minDistance : dx * scale)
@@ -2669,7 +2687,7 @@ export class WorldScene {
           let dx = right.group.position.x - left.group.position.x
           let dz = right.group.position.z - left.group.position.z
           let distance = Math.hypot(dx, dz)
-          const minDistance = left.radius + right.radius + 0.015
+          const minDistance = left.radius + right.radius + DYNAMIC_COLLISION_SKIN
           if (distance >= minDistance || Math.abs(left.group.position.y - right.group.position.y) > 1.1) continue
           if (distance < 0.001) {
             const angle = ((hashId(left.id) ^ hashId(right.id)) % 6283) / 1000
@@ -2719,6 +2737,7 @@ export class WorldScene {
         if (pet.isRemote) this.interpolateRemoteMotion(pet, step)
       }
       this.resolveAllDynamicOverlaps()
+      this.updateMotionCollisionAudit()
     }
     return this.debugState()
   }
@@ -2810,15 +2829,15 @@ export class WorldScene {
         const left = agents[leftIndex]
         const right = agents[rightIndex]
         if (Math.abs(left.position.y - right.position.y) > 1.1) continue
-        const clearance = distance2D(plain(left.position), plain(right.position)) - left.radius - right.radius
+        const clearance = distance2D(plain(left.position), plain(right.position)) - left.radius - right.radius - DYNAMIC_COLLISION_SKIN
         if (clearance < -0.02) dynamicPenetrations.push({ left: left.name, right: right.name, clearance })
       }
     }
     const waypointPenetrations = BOT_PLAYERS.flatMap(bot => bot.waypoints.flatMap((waypoint, index) => {
       let nearestCollider: { kind: string; x: number; z: number; radius: number } | null = null
       let clearance = Number.POSITIVE_INFINITY
-      for (const collider of this.collisionGrid.near(waypoint.x, waypoint.z, 0.92)) {
-        const candidate = Math.hypot(waypoint.x - collider.x, waypoint.z - collider.z) - collider.radius - 0.32
+      for (const collider of this.collisionGrid.near(waypoint.x, waypoint.z, PLAYER_COLLISION_RADIUS + 0.6)) {
+        const candidate = Math.hypot(waypoint.x - collider.x, waypoint.z - collider.z) - collider.radius - PLAYER_COLLISION_RADIUS
         if (candidate < clearance) {
           clearance = candidate
           nearestCollider = { kind: collider.kind, x: collider.x, z: collider.z, radius: collider.radius }
@@ -2844,7 +2863,23 @@ export class WorldScene {
       dynamicPenetrations,
       waypointPenetrations,
       boundsPenetrations,
+      motion: {
+        ...this.motionCollisionAudit,
+        penetrations: this.motionCollisionAudit.penetrations.map(item => ({ ...item })),
+      },
     }
+  }
+
+  debugResetMotionCollisionAudit() {
+    this.motionCollisionAudit = {
+      samples: 0,
+      movingSamples: 0,
+      agents: 0,
+      minStaticClearance: null,
+      minDynamicClearance: null,
+      penetrations: [],
+    }
+    return this.debugCollisionAudit().motion
   }
 
   debugStaticClearanceAt(x: number, z: number, radius = 0.34) {
@@ -2909,13 +2944,56 @@ export class WorldScene {
     let clearance = Number.POSITIVE_INFINITY
     for (const player of this.players.values()) {
       if (player.id === id || !player.group.visible) continue
-      clearance = Math.min(clearance, player.group.position.distanceTo(entity.group.position) - player.collisionRadius - radius)
+      clearance = Math.min(clearance, player.group.position.distanceTo(entity.group.position) - player.collisionRadius - radius - DYNAMIC_COLLISION_SKIN)
     }
     for (const pet of this.pets.values()) {
       if (pet.id === id || !pet.group.visible) continue
-      clearance = Math.min(clearance, pet.group.position.distanceTo(entity.group.position) - pet.collisionRadius - radius)
+      clearance = Math.min(clearance, pet.group.position.distanceTo(entity.group.position) - pet.collisionRadius - radius - DYNAMIC_COLLISION_SKIN)
     }
     return Number.isFinite(clearance) ? clearance : null
+  }
+
+  private updateMotionCollisionAudit() {
+    if (this.frameCounter % 15 !== 0) return
+    const agents: Array<{ entity: PlayerEntity | PetEntity; type: 'player' | 'pet'; seated: boolean }> = [
+      ...[...this.players.values()]
+        .filter(player => player.group.visible)
+        .map(player => ({ entity: player, type: 'player' as const, seated: Boolean(player.seatedSeat) })),
+      ...[...this.pets.values()]
+        .filter(pet => pet.group.visible)
+        .map(pet => ({ entity: pet, type: 'pet' as const, seated: false })),
+    ]
+    this.motionCollisionAudit.agents = agents.length
+    for (const agent of agents) {
+      const staticClearance = this.minStaticClearance(agent.entity.group.position, agent.entity.collisionRadius, agent.seated ? ['bench', 'structure'] : [])
+      const dynamicClearance = this.minDynamicClearance(agent.entity.id, agent.entity.collisionRadius)
+      this.motionCollisionAudit.samples++
+      if (agent.entity.action === 'walk' || agent.entity.action === 'run' || agent.entity.action === 'fetch' ||
+        (agent.type === 'player' && Number((agent.entity as PlayerEntity).botMotion?.speed) > 0.1)) {
+        this.motionCollisionAudit.movingSamples++
+      }
+      if (staticClearance !== null) {
+        this.motionCollisionAudit.minStaticClearance = this.motionCollisionAudit.minStaticClearance === null
+          ? staticClearance
+          : Math.min(this.motionCollisionAudit.minStaticClearance, staticClearance)
+      }
+      if (dynamicClearance !== null) {
+        this.motionCollisionAudit.minDynamicClearance = this.motionCollisionAudit.minDynamicClearance === null
+          ? dynamicClearance
+          : Math.min(this.motionCollisionAudit.minDynamicClearance, dynamicClearance)
+      }
+      if ((staticClearance !== null && staticClearance < -0.005) || (dynamicClearance !== null && dynamicClearance < -0.005)) {
+        if (!this.motionCollisionAudit.penetrations.some(item => item.id === agent.entity.id) && this.motionCollisionAudit.penetrations.length < 12) {
+          this.motionCollisionAudit.penetrations.push({
+            id: agent.entity.id,
+            name: agent.entity.name,
+            type: agent.type,
+            staticClearance,
+            dynamicClearance,
+          })
+        }
+      }
+    }
   }
 
   private enqueueRemoteMotion(entity: PlayerEntity | PetEntity, position: THREE.Vector3) {
@@ -2956,7 +3034,7 @@ export class WorldScene {
     const targetDistance = position.distanceTo(target)
     const probe = Math.min(1.25, Math.max(0.62, targetDistance * 0.35))
     const directProbe = position.clone().addScaledVector(desired, probe)
-    const directClearance = this.minStaticClearance(directProbe, radius + 0.08, [], swimmer) ?? Number.POSITIVE_INFINITY
+    const directClearance = this.minStaticClearance(directProbe, radius + STATIC_COLLISION_SKIN, [], swimmer) ?? Number.POSITIVE_INFINITY
     if (directClearance > 0.03) return { direction: desired, offset: 0 }
 
     const dx = target.x - position.x
@@ -3000,7 +3078,7 @@ export class WorldScene {
     for (const offset of [0.28, -0.28, 0.55, -0.55, 0.85, -0.85, 1.2, -1.2, 1.55, -1.55]) {
       candidate.copy(desired).applyAxisAngle(Y_AXIS, offset)
       candidateProbe.copy(position).addScaledVector(candidate, probe)
-      const clearance = this.minStaticClearance(candidateProbe, radius, [], swimmer) ?? Number.POSITIVE_INFINITY
+      const clearance = this.minStaticClearance(candidateProbe, radius + STATIC_COLLISION_SKIN, [], swimmer) ?? Number.POSITIVE_INFINITY
       const score = clearance - Math.abs(offset) * 0.22 - Math.abs(offset - previousOffset) * 0.08 + candidate.dot(desired) * 0.18
       if (score > bestScore) {
         bestScore = score
@@ -3016,8 +3094,8 @@ export class WorldScene {
       const t = step / 7
       const x = THREE.MathUtils.lerp(from.x, to.x, t)
       const z = THREE.MathUtils.lerp(from.z, to.z, t)
-      const clearance = this.minStaticClearance(this.visibilityProbe.set(x, 0, z), radius, [], swimmer) ?? Number.POSITIVE_INFINITY
-      if (clearance < -0.025) return false
+      const clearance = this.minStaticClearance(this.visibilityProbe.set(x, 0, z), radius + STATIC_COLLISION_SKIN, [], swimmer) ?? Number.POSITIVE_INFINITY
+      if (clearance < 0.025) return false
     }
     return true
   }
@@ -4487,6 +4565,7 @@ export class WorldScene {
     }
     this.updatePets(dt, Date.now())
     this.resolveAllDynamicOverlaps()
+    this.updateMotionCollisionAudit()
     this.updateBall()
     this.updateEffects(dt)
     this.updateWindLeaves(dt)

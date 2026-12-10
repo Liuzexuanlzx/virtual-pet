@@ -43,7 +43,7 @@ Status as of the current revision:
 | PM-023 | P1 | Fixed: pets now expose multiple spine and neck controls. | Head tilts and sniffing can form smoother curves. | Keep profile and top-down action silhouette checks in the visual suite. |
 | PM-024 | P1 | Fixed: tails now use five segments with phase-delayed motion. | Tail follow-through has enough controls for natural motion. | Preserve the compact curve and test speed-dependent stiffness at runtime. |
 | PM-025 | P1 | Ears and facial appendages rely on direct rotation without inertia. | Quick turns make ears look painted onto the head. | Add spring-damped ear and cheek motion tied to acceleration, landing, and head-turn velocity. |
-| PM-026 | P0 | There is no foot IK or surface adaptation. | Paws and shoes can hover, penetrate slopes, or slide on benches. | Add two-bone leg IK, toe locking, pelvis adjustment, and contact tests on flat ground, slopes, and seats. |
+| PM-026 | P0 | There is no foot IK or surface adaptation. | Paws and shoes can hover, penetrate slopes, or slide on benches. | Partial: actor footprints now include the animated body silhouette, a `0.08m` static/dynamic skin and a continuous movement gate (`smoke:clearance`). Remaining work is two-bone leg IK, toe locking, pelvis adjustment and contact tests on slopes and seats. |
 
 ## Behavior, Animation, And Social Interaction
 

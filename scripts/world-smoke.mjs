@@ -342,12 +342,13 @@ if (collisionProbe.penetrations.length) {
 }
 const residentMotionAudit = await pageA.evaluate(async () => {
   const scene = window.__virtualPetWorldScene
+  scene.debugResetMotionCollisionAudit()
   const histories = new Map()
   const collisionViolations = []
   let pausedSlides = 0
   let animatedWalkSamples = 0
   let fallbackWalkSamples = 0
-  for (let sample = 0; sample < 16; sample++) {
+  for (let sample = 0; sample < 24; sample++) {
     await new Promise(resolve => setTimeout(resolve, 250))
     const state = scene.debugState()
     const audit = scene.debugCollisionAudit()
@@ -385,7 +386,8 @@ const residentMotionAudit = await pageA.evaluate(async () => {
     phaseDelta: history.phaseDelta,
     maxPausedDrift: history.maxPausedDrift,
   }))
-  return { residents, collisionViolations, pausedSlides, animatedWalkSamples, fallbackWalkSamples }
+  const motionCollision = scene.debugCollisionAudit().motion
+  return { residents, collisionViolations, pausedSlides, animatedWalkSamples, fallbackWalkSamples, motionCollision }
 })
 if (residentMotionAudit.collisionViolations.length) {
   throw new Error(`Collision audit failed during NPC patrol: ${JSON.stringify(residentMotionAudit.collisionViolations.slice(0, 2))}`)
@@ -400,6 +402,13 @@ if (movingResidents.length < 4 || gaitResidents.length < 4) {
 }
 if (residentMotionAudit.animatedWalkSamples + residentMotionAudit.fallbackWalkSamples === 0) {
   throw new Error(`Resident walk animation did not advance: ${JSON.stringify(residentMotionAudit)}`)
+}
+if (!residentMotionAudit.motionCollision ||
+  residentMotionAudit.motionCollision.penetrations.length ||
+  residentMotionAudit.motionCollision.movingSamples < 40 ||
+  (residentMotionAudit.motionCollision.minStaticClearance !== null && residentMotionAudit.motionCollision.minStaticClearance < -0.005) ||
+  (residentMotionAudit.motionCollision.minDynamicClearance !== null && residentMotionAudit.motionCollision.minDynamicClearance < -0.005)) {
+  throw new Error(`Continuous motion collision audit failed: ${JSON.stringify(residentMotionAudit.motionCollision)}`)
 }
 await pageA.getByRole('button', { name: 'Open actions' }).click()
 for (const label of ['Wave', 'Cheer', 'Dance', 'Point', 'Throw', 'Pet trick']) {
@@ -779,6 +788,7 @@ console.log(JSON.stringify({
       animatedWalkSamples: residentMotionAudit.animatedWalkSamples,
       fallbackWalkSamples: residentMotionAudit.fallbackWalkSamples,
       pausedSlides: residentMotionAudit.pausedSlides,
+      motionCollision: residentMotionAudit.motionCollision,
     },
     rainFogFar: rainState.environment.fogFar,
     nightLampIntensity: nightState.environment.lampIntensity,

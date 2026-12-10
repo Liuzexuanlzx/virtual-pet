@@ -78,7 +78,9 @@
     "smoke:accessibility": "node scripts/accessibility-smoke.mjs",
     "acceptance:devices": "node scripts/device-acceptance.mjs",
     "soak": "node scripts/soak.mjs",
-    "smoke:camera": "node scripts/camera-transition-smoke.mjs"
+    "smoke:camera": "node scripts/camera-transition-smoke.mjs",
+    "smoke:trees": "node scripts/tree-stability-smoke.mjs",
+    "smoke:clearance": "node scripts/actor-clearance-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

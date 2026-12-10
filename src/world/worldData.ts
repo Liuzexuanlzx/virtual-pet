@@ -826,7 +826,7 @@ export const BOT_PLAYERS: BotDefinition[] = [
     name: 'Noah',
     color: '#677f9b',
     start: { x: -10.8, y: 0, z: -2.2 },
-    waypoints: [{ x: -10.8, y: 0, z: -2.2 }, { x: -12.5, y: 0, z: -4.1 }, { x: -9.3, y: 0, z: 0.7 }],
+    waypoints: [{ x: -10.8, y: 0, z: -2.2 }, { x: -12.5, y: 0, z: -4.1 }, { x: -9.3, y: 0, z: 0.35 }],
     pet: pet('Biscuit', 'MochiCorgi', '#e8a258', 'Knit hat'),
     allowPetting: true,
     line: 'Anyone up for a gentle fetch game?',

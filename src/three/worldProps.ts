@@ -226,7 +226,7 @@ export function createHeroTreeImpostor(
   mesh.castShadow = false
   mesh.receiveShadow = false
   mesh.userData.baseYaw = fallback.rotation.y
-  mesh.userData.viewIndex = 0
+  mesh.userData.viewIndex = -1
   mesh.userData.triangles = 2
   parent.add(mesh)
   return mesh
@@ -240,7 +240,6 @@ export function createAmbientTreeBillboards(
   if (!source || !anchors.length) return null
   const geometry = new THREE.PlaneGeometry(1, 1)
   const viewAttribute = new THREE.InstancedBufferAttribute(new Float32Array(anchors.length), 1)
-  viewAttribute.setUsage(THREE.DynamicDrawUsage)
   geometry.setAttribute('instanceView', viewAttribute)
   const seasonAttribute = new THREE.InstancedBufferAttribute(new Float32Array(anchors.map(anchor => anchor.season)), 1)
   geometry.setAttribute('instanceSeason', seasonAttribute)
@@ -288,7 +287,19 @@ export function createAmbientTreeBillboards(
   mesh.frustumCulled = false
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
   const tintPalette = ['#f4f5e7', '#e1e9cf', '#f0e9d4', '#dbe6c8'].map(color => new THREE.Color(color))
-  anchors.forEach((anchor, index) => mesh.setColorAt(index, tintPalette[(anchor.tone + index) % tintPalette.length]))
+  const dummy = new THREE.Object3D()
+  const views = HERO_TREE_LOD.views
+  anchors.forEach((anchor, index) => {
+    mesh.setColorAt(index, tintPalette[(anchor.tone + index) % tintPalette.length])
+    viewAttribute.setX(index, Math.round(anchor.rotation / (Math.PI * 2 / views)) % views)
+    const size = anchor.height * HERO_TREE_LOD.atlasPadding
+    dummy.position.set(anchor.x, size * (0.5 - HERO_TREE_LOD.groundMargin) - 0.012, anchor.z)
+    dummy.rotation.set(0, anchor.rotation, 0)
+    dummy.scale.set(size, size, 1)
+    dummy.updateMatrix()
+    mesh.setMatrixAt(index, dummy.matrix)
+  })
+  mesh.instanceMatrix.needsUpdate = true
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   mesh.userData.anchors = anchors
   mesh.userData.viewAttribute = viewAttribute
@@ -301,15 +312,10 @@ export function createAmbientTreeBillboards(
 
 export function updateAmbientTreeBillboards(mesh: THREE.InstancedMesh, cameraPosition: THREE.Vector3, elapsed: number) {
   const anchors = mesh.userData.anchors as AmbientTreeInstance[] | undefined
-  const viewAttribute = mesh.userData.viewAttribute as THREE.InstancedBufferAttribute | undefined
   const dummy = mesh.userData.dummy as THREE.Object3D | undefined
-  if (!anchors || !viewAttribute || !dummy) return
-  const views = HERO_TREE_LOD.views
+  if (!anchors || !dummy) return
   anchors.forEach((anchor, index) => {
     const bearing = Math.atan2(cameraPosition.x - anchor.x, cameraPosition.z - anchor.z)
-    const relative = bearing - anchor.rotation
-    const normalized = ((relative % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
-    const view = Math.round(normalized / (Math.PI * 2 / views)) % views
     const size = anchor.height * HERO_TREE_LOD.atlasPadding
     const sway = Math.sin(elapsed * 0.72 + anchor.phase) * 0.018
     dummy.position.set(anchor.x, size * (0.5 - HERO_TREE_LOD.groundMargin) - 0.012, anchor.z)
@@ -317,10 +323,8 @@ export function updateAmbientTreeBillboards(mesh: THREE.InstancedMesh, cameraPos
     dummy.scale.set(size, size, 1)
     dummy.updateMatrix()
     mesh.setMatrixAt(index, dummy.matrix)
-    viewAttribute.setX(index, view)
   })
   mesh.instanceMatrix.needsUpdate = true
-  viewAttribute.needsUpdate = true
 }
 
 export function orientHeroTreeImpostor(mesh: THREE.Mesh, cameraPosition: THREE.Vector3) {
@@ -331,8 +335,8 @@ export function orientHeroTreeImpostor(mesh: THREE.Mesh, cameraPosition: THREE.V
   mesh.rotation.y = bearing
   const baseYaw = Number(mesh.userData.baseYaw) || 0
   const relative = bearing - baseYaw
+  if (Number(mesh.userData.viewIndex) >= 0) return
   const view = ((Math.round(relative / (Math.PI * 2 / HERO_TREE_LOD.views)) % HERO_TREE_LOD.views) + HERO_TREE_LOD.views) % HERO_TREE_LOD.views
-  if (mesh.userData.viewIndex === view) return
   mesh.userData.viewIndex = view
   map.offset.x = view / HERO_TREE_LOD.views
   map.needsUpdate = true

@@ -5,7 +5,7 @@ import { swimAreaAt } from './world-water.mjs'
 
 const manifestPath = fileURLToPath(new URL('./world-collision-map.json', import.meta.url))
 const DEFAULT_CELL_SIZE = 8
-const COLLISION_SKIN = 0.012
+const COLLISION_SKIN = 0.08
 const MAX_PUSH_PASSES = 48
 
 function readManifest() {

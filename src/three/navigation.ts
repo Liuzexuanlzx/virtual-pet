@@ -5,6 +5,8 @@ import type { WalkableSurface, WorldCollider } from './worldBuilders'
 import { habitatWaterAt } from '../../server/doodle-habitats.mjs'
 import { swimAreaAt } from '../../server/world-water.mjs'
 
+const NAVIGATION_CLEARANCE = 0.08
+
 interface Cell {
   x: number
   z: number
@@ -113,7 +115,7 @@ export class NavigationGrid {
     for (const collider of this.collisionGrid.near(x, z, radius + 0.75)) {
       if (collider.kind === 'water' && (surfaceHeight > 0.1 || (this.swimmer && swimAreaAt(collider.x, collider.z)))) continue
       const clearance = Math.hypot(x - collider.x, z - collider.z) - collider.radius - radius
-      if (clearance < 0.035) return true
+      if (clearance < NAVIGATION_CLEARANCE) return true
     }
     return false
   }
