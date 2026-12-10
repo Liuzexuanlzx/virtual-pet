@@ -227,8 +227,13 @@ The five authored zone landmarks use a budgeted near-detail pass on top of the p
 | Segmented stone footings | Studio, winter house, Sakura room, both autumn pavilions | Makes wall-to-ground contact readable and prevents floating silhouettes |
 | Timber posts, braces, gutters and trims | Core buildings and station canopy | Adds structural scale cues around doors, eaves and windows |
 | Window planters and platform edge blocks | Core buildings and station platform | Creates recognisable close-range detail with low triangle cost |
+| Pavilion tile bands and curved eave fascias | Both autumn pavilions | Adds readable layering to the previously flat hexagonal roofs |
+| Framed landmark signs | All 21 sign placements | Replaces placard-like panels with twin posts, cross-braces, a dark frame and inset label |
+| Sculpted mountain ridges and baked snow grading | Inner foothills and far alpine ring | Replaces repeated plain cones with irregular ridges, vertex-colour light/shadow and integrated snow |
+| Layered market-stall roofs and counters | Three Market Lane pavilions | Adds eight-sided canopy silhouettes, eave beams, counters, baskets and produce |
+| Stage curtains, footlights and speakers | Central Little Stage | Replaces the plain platform with a readable performance assembly while preserving the existing walkable bounds |
 
-The detail pass is shared-material and deterministic. `scripts/world-smoke.mjs` requires at least 400 roof tiles, 150 footing blocks and 6 window planters, and also checks that all seven audited landmarks have a measured foundation gap no greater than 0.12 m. This catches both visual regression and the prior tree/building floating class of bug.
+The detail pass is shared-material and deterministic. `scripts/world-smoke.mjs` requires at least 400 roof tiles, 36 pavilion tile bands, 150 footing blocks, 6 window planters and 5 framed signs. It also checks that all seven audited landmarks have a measured foundation gap no greater than 0.12 m. This catches visual regression, missing close-range architecture and the prior tree/building floating class of bug.
 
 External CC0 replacements are still installed asynchronously. When a replacement succeeds, its procedural fallback subtree is removed from the scene graph; when loading fails, the fallback remains intact. This reduces successful-load mesh bookkeeping from 767 to 468 meshes without changing the offline fallback path.
 

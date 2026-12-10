@@ -64,6 +64,9 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
         standard.depthWrite = true
         standard.alphaTest = 0
         standard.side = THREE.DoubleSide
+        standard.emissiveMap = standard.map
+        standard.emissive.set('#314a26')
+        standard.emissiveIntensity = 0.14
         standard.onBeforeCompile = shader => {
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <map_fragment>',
@@ -81,6 +84,14 @@ function prepareScene(scene: THREE.Group, role: ExternalWorldPropRole) {
         standard.depthWrite = true
         standard.alphaTest = Math.max(standard.alphaTest, role === 'heroLamp' ? 0.05 : 0.28)
         standard.side = THREE.DoubleSide
+      }
+      if (role === 'groundGrass' || role === 'groundFern') {
+        // Authored vegetation textures become almost black under the warm
+        // directional grade at middle distance. A small texture-driven
+        // emissive lift preserves the blade colour without adding lights.
+        standard.emissiveMap = standard.map
+        standard.emissive.set(role === 'groundGrass' ? '#3d522b' : '#263d24')
+        standard.emissiveIntensity = role === 'groundGrass' ? 0.22 : 0.08
       }
       for (const map of [standard.map, standard.normalMap, standard.roughnessMap]) {
         if (map) map.anisotropy = 4

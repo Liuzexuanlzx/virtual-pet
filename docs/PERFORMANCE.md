@@ -25,9 +25,9 @@ Player-selectable quality modes:
 | Actor render radius | 34 m after the detail budget is applied |
 | Foliage cards | About 19,200 tinted instances, below the 22,000 regression ceiling |
 | Transparent environment meshes | Up to 50 in the 30-zone scene; currently 38 |
-| Environment meshes / shadow casters | Up to 640 / 350; currently 468 / 242 |
-| Environment triangles | Up to 1.45M; currently about 1.34M after authored assets and near-detail architecture were added |
-| Environment materials | Up to 210; currently 195 |
+| Environment meshes / shadow casters | Up to 640 / 350; currently 474 / 246 |
+| Environment triangles | Up to 1.45M; currently about 1.37M after authored assets, near-detail architecture, market/stage fixtures and sculpted horizon meshes were added |
+| Environment materials | Up to 210; currently 200 |
 | Production dist payload | Up to 45 MiB; currently about 43.0 MiB |
 | Public model payload | Up to 28 MiB; currently about 27.5 MiB |
 | Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
@@ -88,7 +88,7 @@ The all-WebP external texture pass reduced download size but regressed the frame
 
 The shipped catalog therefore keeps JPEG on `Island Tree 02` and WebP on the other color/ORM textures. Five fresh production-preview runs after that change measured 56.62-60.23 FPS and p95 frame times of 17.6-21.9 ms on the 1280x800 DPR1 automation viewport. `smoke:performance` now fails a hardware renderer when p95 exceeds 30 ms. Software renderers retain the existing 20 FPS floor because their frame-tail distribution is not comparable with the hardware budget.
 
-The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. After the architecture-detail and fallback-removal pass, the current 30-zone profile measured 59.66 FPS, 16.76 ms mean frame time and 28.4 ms p95 with 468 meshes, 38 transparent meshes, 242 shadow casters, 1,337,105 triangles and 195 materials. The p95 gate uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
+The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. After the architecture-detail, framed-sign, sculpted-horizon, vegetation-colour, market-stall and stage-fixture pass, the current 30-zone profile measured 59.69 FPS, 16.75 ms mean frame time, 28.3 ms p95 and 29.6 ms p99 with 474 meshes, 38 transparent meshes, 246 shadow casters, 1,370,641 triangles and 200 materials. The p95 gate uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
 
 ## Long-Run Soak
 

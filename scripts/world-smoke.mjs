@@ -158,8 +158,9 @@ if (foundationAudits.length < 7 || unsettledFoundations.length) {
   throw new Error(`World foundation audit failed: ${JSON.stringify({ foundationAudits, unsettledFoundations })}`)
 }
 const architectureDetails = firstView.environment.architectureDetails ?? {}
-if ((architectureDetails.roofTiles ?? 0) < 400 || (architectureDetails.footingBlocks ?? 0) < 150 ||
-  (architectureDetails.windowPlanters ?? 0) < 6) {
+if ((architectureDetails.roofTiles ?? 0) < 400 || (architectureDetails.roofTileBands ?? 0) < 36 ||
+  (architectureDetails.footingBlocks ?? 0) < 150 || (architectureDetails.windowPlanters ?? 0) < 6 ||
+  (architectureDetails.framedSigns ?? 0) < 5) {
   throw new Error(`Architecture detail audit failed: ${JSON.stringify(architectureDetails)}`)
 }
 await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(0, 0))
@@ -770,6 +771,8 @@ console.log(JSON.stringify({
     collisionAudit,
     collisionProbe,
     finalCollisionAudit,
+    foundationAudits,
+    architectureDetails,
     residentMotion: {
       movingResidents: movingResidents.length,
       gaitResidents: gaitResidents.length,

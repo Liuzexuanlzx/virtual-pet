@@ -60,8 +60,10 @@ export interface FoundationAudit {
 
 export interface ArchitectureDetailAudit {
   roofTiles: number
+  roofTileBands: number
   footingBlocks: number
   windowPlanters: number
+  framedSigns: number
 }
 
 interface WindUniforms {
@@ -889,7 +891,7 @@ function addGroundDensity(root: THREE.Group) {
   grass.castShadow = false
   grass.receiveShadow = false
   const dummy = new THREE.Object3D()
-  const colors = [new THREE.Color('#9ebd76'), new THREE.Color('#b3cc8a'), new THREE.Color('#82a363'), new THREE.Color('#c1d39a'), new THREE.Color('#789e58')]
+  const colors = [new THREE.Color('#afc98a'), new THREE.Color('#c3d99e'), new THREE.Color('#9cba79'), new THREE.Color('#d0dfad'), new THREE.Color('#94b273')]
   for (let i = 0; i < count; i++) {
     const angle = pseudoRandom(i + 1) * Math.PI * 2
     const radius = 6.5 + Math.sqrt(pseudoRandom(i + 19)) * 82
@@ -1010,6 +1012,70 @@ function makeCloud(root: THREE.Group, x: number, y: number, z: number, scale: nu
   cloud.userData.variant = Math.floor(random(79) * 1000)
   root.add(cloud)
   return cloud
+}
+
+function makeMountainGeometry(
+  radius: number,
+  height: number,
+  seed: number,
+  baseColor: string,
+  snowLine = 1,
+  radialSegments = 28,
+  heightSegments = 7,
+) {
+  const positions: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+  const base = new THREE.Color(baseColor)
+  const snow = new THREE.Color('#edf3ee')
+  const ridgeNoise = (offset: number) => pseudoRandom(seed + offset) - 0.5
+  const lightAngle = 0.62 + pseudoRandom(seed + 1) * 0.55
+  for (let ring = 0; ring <= heightSegments; ring++) {
+    const t = ring / heightSegments
+    const taper = Math.pow(1 - t, 1.18)
+    const centerX = Math.sin(seed * 0.71) * radius * 0.045 * t
+    const centerZ = Math.cos(seed * 0.53) * radius * 0.04 * t
+    for (let segment = 0; segment < radialSegments; segment++) {
+      const angle = segment / radialSegments * Math.PI * 2
+      const ridge = 1 + Math.sin(angle * 3 + seed * 0.37) * 0.085 +
+        Math.sin(angle * 7 - seed * 0.19) * 0.035 + ridgeNoise(ring * 101 + segment * 13) * 0.055
+      const localRadius = Math.max(0.004, radius * taper * ridge)
+      const yNoise = ring > 0 && ring < heightSegments ? ridgeNoise(ring * 149 + segment * 17) * height * 0.018 : 0
+      positions.push(
+        centerX + Math.cos(angle) * localRadius,
+        t * height + yNoise,
+        centerZ + Math.sin(angle) * localRadius,
+      )
+      const directional = 0.76 + Math.max(0, Math.cos(angle - lightAngle)) * 0.24
+      const altitude = 0.84 + t * 0.16
+      const color = base.clone().multiplyScalar(directional * altitude)
+      const snowAmount = snowLine < 1
+        ? THREE.MathUtils.smoothstep(t + ridgeNoise(ring * 181 + segment * 19) * 0.07, snowLine, Math.min(1, snowLine + 0.2))
+        : 0
+      color.lerp(snow, snowAmount)
+      color.setRGB(Math.min(1, color.r), Math.min(1, color.g), Math.min(1, color.b))
+      colors.push(color.r, color.g, color.b)
+    }
+  }
+  for (let ring = 0; ring < heightSegments; ring++) {
+    for (let segment = 0; segment < radialSegments; segment++) {
+      const next = (segment + 1) % radialSegments
+      const a = ring * radialSegments + segment
+      const b = ring * radialSegments + next
+      const c = (ring + 1) * radialSegments + segment
+      const d = (ring + 1) * radialSegments + next
+      indices.push(a, b, c, b, d, c)
+    }
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  geometry.setIndex(indices)
+  geometry.computeVertexNormals()
+  geometry.userData.seed = seed
+  geometry.userData.radialSegments = radialSegments
+  geometry.userData.heightSegments = heightSegments
+  return geometry
 }
 
 function makeButterfly(root: THREE.Group, x: number, z: number, color: string, phase: number) {
@@ -1239,16 +1305,30 @@ export function createLabelSprite(text: string, background = '#163b36', foregrou
 }
 
 function makeSign(root: THREE.Group, label: string, x: number, z: number, rotationY = 0) {
-  if (!placementClear(x, z, 0.34, 'sign')) return createLabelSprite(label, '#29554c')
+  if (!placementClear(x, z, 0.62, 'sign')) return createLabelSprite(label, '#29554c')
   const wood = standardMaterial('#b0865f', 0.95)
-  const post = addCylinder(root, wood, x, 0.64, z, 0.045, 0.06, 1.22, 12)
-  post.castShadow = true
+  const frame = standardMaterial('#654d38', 0.9)
+  const panel = standardMaterial('#dbc695', 0.92)
+  const sign = new THREE.Group()
+  sign.name = `landmark-sign-${label.toLowerCase().replaceAll(' ', '-')}`
+  sign.position.set(x, 0, z)
+  sign.rotation.y = rotationY
+  root.add(sign)
+  for (const postX of [-0.58, 0.58]) addCylinder(sign, wood, postX, 0.63, 0, 0.045, 0.06, 1.2, 12)
+  addBeamBetween(sign, wood, V3(-0.58, 0.32, 0), V3(0, 0.76, 0), 0.035, 6)
+  addBeamBetween(sign, wood, V3(0.58, 0.32, 0), V3(0, 0.76, 0), 0.035, 6)
+  addBox(sign, frame, 0, 1.08, 0, 1.68, 0.6, 0.12)
+  addBox(sign, panel, 0, 1.08, 0.071, 1.48, 0.42, 0.035)
+  addBox(sign, frame, 0, 1.32, 0.02, 1.76, 0.075, 0.2)
+  for (const boltX of [-0.77, 0.77]) {
+    addCylinder(sign, frame, boltX, 1.14, 0.105, 0.035, 0.035, 0.028, 10).rotation.x = Math.PI / 2
+  }
   const sprite = createLabelSprite(label, '#29554c')
-  sprite.position.set(x, 1.38, z + 0.02)
-  sprite.scale.set(1.55, 0.39, 1)
-  root.add(sprite)
-  addBox(root, standardMaterial('#d4b787', 0.9), x, 1.08, z, 1.42, 0.44, 0.08, rotationY)
-  registerCollider(x, z, 0.34, 'sign')
+  sprite.position.set(0, 1.1, 0.12)
+  sprite.scale.set(1.38, 0.34, 1)
+  sign.add(sprite)
+  registerCollider(x, z, 0.62, 'sign')
+  if (activeBuild) activeBuild.architectureDetails.framedSigns += 1
   return sprite
 }
 
@@ -2832,11 +2912,12 @@ function makeHexRoof(
   height: number,
   roofMaterial: THREE.Material,
   trimMaterial: THREE.Material,
+  tileMaterial: THREE.Material = roofMaterial,
 ) {
   const roof = new THREE.Group()
   const sides = 6
-  const rows = 5
-  const columns = 6
+  const rows = 7
+  const columns = 8
   const positions: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
@@ -2888,6 +2969,13 @@ function makeHexRoof(
     const ridge = addMesh(roof, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ridgePoints), 12, 0.032, 6, false), trimMaterial, V3(0, 0, 0))
     ridge.castShadow = true
     addBeamBetween(roof, trimMaterial, pointAt(side, 0, 1), pointAt(side, 1, 1), 0.03, 6)
+    const eavePoints = Array.from({ length: 13 }, (_, index) => pointAt(side, index / 12, 1))
+    addMesh(roof, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(eavePoints), 12, 0.024, 5, false), trimMaterial, V3(0, 0, 0))
+    for (let band = 1; band <= 4; band++) {
+      const bandPoints = Array.from({ length: 9 }, (_, index) => pointAt(side, index / 8, band / 5.15))
+      addMesh(roof, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bandPoints), 10, 0.013, 4, false), tileMaterial, V3(0, 0, 0))
+      if (activeBuild) activeBuild.architectureDetails.roofTileBands += 1
+    }
   }
   parent.add(roof)
   return roof
@@ -2944,6 +3032,12 @@ function makeHexPavilion(
   addStoneFooting(group, materials.marble, 4.45, 4.45, 0.16, tiers === 2 ? 12801 : 12901, 0.1)
   const radius = 1.9
   const columnHeight = 1.82
+  const roofTiles = materials.roof.clone()
+  if (roofTiles instanceof THREE.MeshStandardMaterial) {
+    roofTiles.name = tiers === 2 ? 'autumn-grand-pavilion-tile-bands' : 'autumn-waterside-pavilion-tile-bands'
+    roofTiles.color.set('#51686a')
+    roofTiles.roughness = 0.7
+  }
   for (let column = 0; column < 6; column++) {
     const angle = column / 6 * Math.PI * 2
     const px = Math.cos(angle) * radius
@@ -2969,7 +3063,7 @@ function makeHexPavilion(
     for (const y of [0.44, 0.78]) addBox(group, materials.marble, mid.x, y, mid.z, length - 0.12, 0.055, 0.055, rotation)
   }
   for (const side of [-1, 1]) addPalaceLantern(group, side * 0.65, columnHeight + 0.02, 0.25, 0.86, materials.glow, materials.red, materials.lampLights)
-  const lowerRoof = makeHexRoof(group, 2.42, 0.76, materials.roof, materials.marble)
+  const lowerRoof = makeHexRoof(group, 2.42, 0.76, materials.roof, materials.marble, roofTiles)
   lowerRoof.position.y = columnHeight + 0.2
 
   if (tiers === 2) {
@@ -2985,7 +3079,7 @@ function makeHexPavilion(
       const angle = side / 6 * Math.PI * 2
       addCylinder(group, materials.marble, Math.cos(angle) * 1.94, 2.98, Math.sin(angle) * 1.94, 0.045, 0.055, 0.52, 7)
     }
-    const upperRoof = makeHexRoof(group, 2.24, 0.86, materials.roof, materials.marble)
+    const upperRoof = makeHexRoof(group, 2.24, 0.86, materials.roof, materials.marble, roofTiles)
     upperRoof.position.y = 3.9
     addCylinder(group, materials.marble, 0, 4.98, 0, 0.045, 0.085, 0.42, 10)
     addMesh(group, new THREE.ConeGeometry(0.12, 0.34, 6), materials.marble, V3(0, 5.2, 0))
@@ -3818,12 +3912,12 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   const leafCoreMaterials = ['#476b43', '#50754a', '#5d7b4b'].map(color => new THREE.MeshStandardMaterial({ color, roughness: 1 }))
   const grassTuftMaterial = withSurfaceDetail(new THREE.MeshStandardMaterial({
     map: textures.grassBlades,
-    color: '#e4eccb',
+    color: '#f1f7dc',
     roughness: 0.98,
     alphaTest: 0.36,
     side: THREE.DoubleSide,
-    emissive: '#4b6735',
-    emissiveIntensity: 0.16,
+    emissive: '#637f43',
+    emissiveIntensity: 0.28,
   }), 'granular', [8, 8], 0.18, 71)
   addFoliageWind(grassTuftMaterial, 0.035, windUniforms)
   const grass = new THREE.MeshStandardMaterial({
@@ -3836,7 +3930,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     roughness: 1,
   })
   const grassDark = grass.clone()
-  grassDark.color.set('#bfd1a7')
+  grassDark.color.set('#d0ddb7')
   const path = new THREE.MeshStandardMaterial({
     map: textures.path,
     bumpMap: textures.path,
@@ -3923,7 +4017,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     treeAudits: [],
     ambientTreeAnchors: [],
     foundationAudits: [],
-    architectureDetails: { roofTiles: 0, footingBlocks: 0, windowPlanters: 0 },
+    architectureDetails: { roofTiles: 0, roofTileBands: 0, footingBlocks: 0, windowPlanters: 0, framedSigns: 0 },
     seats: [],
     leafBuckets: [[], [], []],
     ambientLeafBuckets: [[], [], []],
@@ -4393,8 +4487,32 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
 
   // Little stage.
   addCircle(root, flatMaterial('#d7b5ae', 0.35), 0, 0.047, 11, 5.2, 48)
-  addBox(root, standardMaterial('#b88d69', 0.95), 0, 0.2, 11, 7.2, 0.4, 4.6)
-  addBox(root, standardMaterial('#9e6f58', 0.95), 0, 0.22, 8.9, 7.4, 0.46, 0.34)
+  const stageWood = standardMaterial('#b88d69', 0.95)
+  const stageEdge = standardMaterial('#9e6f58', 0.95)
+  const curtain = standardMaterial('#7d3f47', 0.9)
+  const curtainFold = standardMaterial('#5f3038', 0.92)
+  const stageGlow = new THREE.MeshStandardMaterial({ color: '#ffe1aa', emissive: '#ffb24f', emissiveIntensity: 0.75, roughness: 0.34 })
+  addBox(root, stageWood, 0, 0.2, 11, 7.2, 0.4, 4.6)
+  addBox(root, stageEdge, 0, 0.22, 8.9, 7.4, 0.46, 0.34)
+  for (let plank = 0; plank < 11; plank++) {
+    addBox(root, stageEdge, 0, 0.405, 9.25 + plank * 0.31, 7.05, 0.018, 0.026)
+  }
+  for (const side of [-1, 1]) {
+    addBox(root, curtain, side * 2.92, 1.48, 9.22, 1.16, 2.08, 0.08)
+    for (let fold = -1; fold <= 1; fold++) {
+      addBox(root, curtainFold, side * 2.92 + fold * 0.31, 1.48, 9.27, 0.09, 1.9, 0.025)
+    }
+    addBox(root, stageEdge, side * 3.48, 0.85, 8.82, 0.38, 0.72, 0.42)
+    addMesh(root, new THREE.CircleGeometry(0.12, 16), stageGlow, V3(side * 3.48, 0.85, 8.6), undefined, new THREE.Euler(0, Math.PI, 0))
+  }
+  addBox(root, curtain, 0, 2.47, 9.2, 6.72, 0.38, 0.1)
+  for (let swag = 0; swag < 6; swag++) {
+    addMesh(root, new THREE.CircleGeometry(0.5, 18, 0, Math.PI), curtainFold, V3(-2.5 + swag, 2.27, 9.26), V3(1, 0.5, 1), new THREE.Euler(0, 0, Math.PI))
+  }
+  for (const x of [-2.55, 0, 2.55]) {
+    addCylinder(root, stageEdge, x, 0.48, 8.78, 0.1, 0.12, 0.12, 10)
+    addMesh(root, new THREE.SphereGeometry(0.08, 12, 8), stageGlow, V3(x, 0.59, 8.78)).castShadow = false
+  }
   for (const x of [-3.8, -2.3, 2.3, 3.8]) addBox(root, wood, x, 0.55, 9.1, 0.12, 1.1, 0.12)
   for (const x of [-2.8, 0, 2.8]) {
     const light = new THREE.PointLight('#ffc97a', 0.42, 5, 2)
@@ -4728,13 +4846,28 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   // Market Lane: three open pavilions, string lights and social seating.
   addCircle(root, flatMaterial('#d6b1a1', 0.34), 39, 0.05, 35, 8.4, 64)
   addBox(root, path, 39, 0.07, 35, 16, 0.04, 7.8)
+  const marketCream = facadeMaterial('#e7d6b6', 411, 0.9)
+  const marketRed = facadeMaterial('#d6a59c', 413, 0.9)
+  const marketCloth = standardMaterial('#c7a878', 0.94)
+  const marketFruit = standardMaterial('#e5ad4e', 0.82)
   for (const x of [34.5, 39, 43.5]) {
     addBox(root, wood, x, 0.78, 38, 4.2, 0.12, 2.8)
     registerWalkableSurface(`market-pavilion-${x}`, 'platform', x, 38, 4.2, 2.8, 0, 0.84)
     for (const px of [-1.7, 1.7]) for (const pz of [-1.1, 1.1]) addBox(root, wood, x + px, 1.15, 38 + pz, 0.12, 2.3, 0.12)
-    const canopy = addMesh(root, new THREE.ConeGeometry(2.75, 1.35, 4), new THREE.MeshStandardMaterial({ color: x === 39 ? '#d6a59c' : '#d3bc98', roughness: 0.95, side: THREE.DoubleSide }), V3(x, 2.55, 38), undefined, new THREE.Euler(0, Math.PI / 4, 0))
+    for (const pz of [-1.1, 1.1]) addBox(root, wood, x, 2.22, 38 + pz, 3.64, 0.12, 0.12)
+    for (const px of [-1.7, 1.7]) addBox(root, wood, x + px, 2.22, 38, 0.12, 0.12, 2.34)
+    const canopy = addMesh(root, new THREE.ConeGeometry(2.75, 1.35, 8), x === 39 ? marketRed : marketCream, V3(x, 2.55, 38), undefined, new THREE.Euler(0, Math.PI / 8, 0))
     canopy.rotation.y = Math.PI / 4
-    addBox(root, wood, x, 0.72, 36.3, 3.5, 0.9, 0.2)
+    addCylinder(root, marketCloth, x, 2.01, 38, 2.68, 2.68, 0.13, 8)
+    addBox(root, wood, x, 0.93, 36.78, 3.5, 0.78, 0.56)
+    addBox(root, marketCloth, x, 1.34, 36.78, 3.62, 0.08, 0.68)
+    for (const basketX of [-1.08, 0, 1.08]) {
+      addCylinder(root, marketCloth, x + basketX, 1.47, 36.78, 0.24, 0.2, 0.17, 12)
+      for (let fruit = 0; fruit < 4; fruit++) {
+        const produce = addMesh(root, new THREE.IcosahedronGeometry(0.075, 1), marketFruit, V3(x + basketX + (fruit % 2 - 0.5) * 0.14, 1.56 + Math.floor(fruit / 2) * 0.08, 36.78 + (fruit % 2 ? 0.08 : -0.08)))
+        produce.castShadow = false
+      }
+    }
   }
   for (const x of [31.5, 46.5]) {
     addCylinder(root, wood, x, 1.2, 36, 0.06, 0.08, 2.4, 10)
@@ -5246,27 +5379,26 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   scene.add(lightning)
 
   // Two atmospheric rings of sculpted distant foothills & alpine peaks framing the meadow valley.
-  const innerHillMatA = standardMaterial('#a9bea8', 1)
-  const innerHillMatB = standardMaterial('#b8c9b2', 1)
+  const mountainMaterial = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, vertexColors: true, flatShading: true })
+  const innerHillMatA = mountainMaterial
+  const innerHillMatB = mountainMaterial
   for (let i = 0; i < 18; i++) {
     const angle = (i / 18) * Math.PI * 2 + 0.14
     const dist = 126 + (i % 3) * 10
     const radius = 16 + (i % 4) * 3.5
     const hill = addMesh(
       root,
-      new THREE.ConeGeometry(radius * 1.35, radius * 0.68, 32),
-      i % 2 === 0 ? innerHillMatA : innerHillMatB,
-      V3(Math.cos(angle) * dist, radius * 0.34, Math.sin(angle) * dist),
+      makeMountainGeometry(radius * 1.35, radius * 0.68, 5100 + i, i % 2 === 0 ? '#a9bea8' : '#b8c9b2', 1, 32, 7),
+      mountainMaterial,
+      V3(Math.cos(angle) * dist, 0, Math.sin(angle) * dist),
       V3(1.4, 1, 1.1),
       new THREE.Euler(0, angle + i * 0.7, 0),
     )
+    hill.name = `inner-foothill-${i}`
     hill.castShadow = false
     hill.receiveShadow = false
   }
   // Far misty mountain range ring (Sky: Children of the Light style atmospheric depth)
-  const farPeakMat = standardMaterial('#88a8a8', 1)
-  const farPeakLightMat = standardMaterial('#99b7b2', 1)
-  const snowCapMat = standardMaterial('#e9efe6', 0.96)
   for (let i = 0; i < 20; i++) {
     const angle = (i / 20) * Math.PI * 2 + 0.05
     const dist = 154 + (i % 3) * 12
@@ -5276,26 +5408,15 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     const pz = Math.sin(angle) * dist
     const peak = addMesh(
       root,
-      new THREE.ConeGeometry(width, height, 18),
-      i % 2 === 0 ? farPeakMat : farPeakLightMat,
-      V3(px, height * 0.44, pz),
+      makeMountainGeometry(width, height, 6100 + i, i % 2 === 0 ? '#88a8a8' : '#99b7b2', 0.62, 28, 9),
+      mountainMaterial,
+      V3(px, 0, pz),
       V3(1.25, 1, 0.95),
       new THREE.Euler(0, angle + i * 1.1, 0),
     )
+    peak.name = `far-alpine-peak-${i}`
     peak.castShadow = false
     peak.receiveShadow = false
-    if (height >= 40) {
-      const cap = addMesh(
-        root,
-        new THREE.ConeGeometry(width * 0.31, height * 0.31, 18),
-        snowCapMat,
-        V3(px, height * 0.8, pz),
-        V3(1.25, 1, 0.95),
-        new THREE.Euler(0, angle + i * 1.1, 0),
-      )
-      cap.castShadow = false
-      cap.receiveShadow = false
-    }
   }
 
   // Two distant hilltop storybook landmarks on the far horizon ridges (purely visual).

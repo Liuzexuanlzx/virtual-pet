@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "date": "2026-12-11",
+  "scope": "world",
+  "result": "passed",
+  "collision": {
+    "staticColliders": 756,
+    "auditedAgents": 36,
+    "staticPenetrations": 0,
+    "dynamicPenetrations": 0,
+    "waypointPenetrations": 0,
+    "boundsPenetrations": 0,
+    "probePenetrations": 0
+  },
+  "grounding": {
+    "foundationCount": 7,
+    "settledFoundations": 7,
+    "largestFoundationGapMeters": 1e-9,
+    "playerFootHeightMeters": 0.2154,
+    "petFootHeightMeters": 0.035,
+    "footReferenceDriftMeters": 0.00169,
+    "firstPersonNearCameraOccluders": 0
+  },
+  "detail": {
+    "roofTiles": 412,
+    "pavilionTileBands": 72,
+    "footingBlocks": 174,
+    "windowPlanters": 6,
+    "framedSigns": 21
+  },
+  "camera": {
+    "thirdPersonSwitchMs": 15.8,
+    "firstPersonSwitchMs": 16.9,
+    "rotationP95Ms": 28.5,
+    "allZoneChunksVisible": true
+  },
+  "performance": {
+    "fps": 59.69,
+    "meanFrameMs": 16.75,
+    "p95Ms": 28.3,
+    "p99Ms": 29.6,
+    "environmentMeshes": 474,
+    "transparentMeshes": 38,
+    "shadowCasters": 246,
+    "triangles": 1370641,
+    "materials": 200
+  },
+  "commands": [
+    "WORLD_URL=http://127.0.0.1:3000/world node scripts/world-smoke.mjs",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:camera",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:performance"
+  ],
+  "remainingRisks": [
+    "Foot IK and toe locking are incomplete on authored slopes and seated poses.",
+    "Clothing, hair and pet accessories lack complete soft-body and garment collision.",
+    "Small prop-to-prop intersections are not a full rigid-body simulation.",
+    "First-person hands, high-contrast grass clumps, market stalls and cloud silhouettes remain the next visual-detail targets."
+  ]
+}
