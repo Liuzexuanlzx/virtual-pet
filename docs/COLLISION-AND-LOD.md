@@ -24,6 +24,7 @@ Visible geometry and collision footprint must agree. This document records the s
 - Ordinary and seasonal trees use one instanced eight-view atlas forest: 105 instances and 210 triangles in one draw call. Green, jacaranda, maple and sakura canopy grades are selected per instance without adding textures.
 - The authored tree still keeps its original PBR foliage and branch materials.
 - Leaf textures use a luminance cutout shader because the optimized JPEG leaf atlas has a black background but no alpha channel. This preserves the JPEG performance baseline without rectangular leaf planes.
+- Atlas quads are aligned by the measured alpha silhouette (`14.5%` bottom padding), so the visible trunk base touches the ground rather than hovering above it.
 - Hero-tree trunk colliders are sized per instance. The Great Oak uses a `1.15m` trunk collider and a `4.83m` camera occluder.
 - Replacing fallback render geometry does not move tree colliders, so navigation and collision contracts remain independent of the visual LOD tier.
 

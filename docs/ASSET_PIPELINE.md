@@ -214,6 +214,8 @@ npm run assets:hero-lod
 
 The atlas billboard faces the camera around the upright axis and selects the matching view tile. A small shader grades the canopy for green broadleaf, purple jacaranda, autumn maple and sakura variants while preserving the authored branch texture. The forest does not cast dynamic shadows; baked ground-contact AO keeps tree feet visually planted. `npm run validate:assets` enforces the `4096x512` RGBA layout and a 3 MiB budget; `smoke:world` checks hero high/impostor/fallback states, the 105-instance canopy forest, building foundation contacts and the measured triangle budget.
 
+The rendered tree silhouette occupies only part of each atlas tile. Runtime scaling therefore uses the measured `14.5%` transparent ground margin: the quad is lowered by that amount so the visible trunk base, not the transparent tile edge, contacts the terrain. The same alignment applies to hero-tree impostors and all 105 instanced ambient trees.
+
 Current source and export locations:
 
 ```text

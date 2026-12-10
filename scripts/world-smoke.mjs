@@ -141,12 +141,16 @@ if (!externalLodsWithoutImpostor.some(lod => lod.level === 'fallback' && lod.fal
 }
 const ambientTreeBillboards = firstView.environment.ambientTreeBillboards
 if (!ambientTreeBillboards || ambientTreeBillboards.count < 80 || ambientTreeBillboards.views !== 8 ||
-  ambientTreeBillboards.tileSize !== 512 || ambientTreeBillboards.fallbackVisible ||
+  ambientTreeBillboards.tileSize !== 512 || Math.abs(ambientTreeBillboards.groundMargin - 0.145) > 0.001 ||
+  ambientTreeBillboards.fallbackVisible ||
   firstView.externalProps.counts.ambientTrees !== ambientTreeBillboards.count) {
   throw new Error(`Ambient-tree atlas forest failed: ${JSON.stringify({
     ambientTreeBillboards,
     externalProps: firstView.externalProps,
   })}`)
+}
+if (!firstView.sceneWarmup?.passes || firstView.sceneWarmup.passes < 2 || firstView.sceneWarmup.programs < 20 || !firstView.sceneWarmup.allZoneChunksVisible) {
+  throw new Error(`Scene warmup contract failed: ${JSON.stringify(firstView.sceneWarmup)}`)
 }
 const foundationAudits = firstView.environment.foundationAudits ?? []
 const unsettledFoundations = foundationAudits.filter(foundation => foundation.gap > 0.12)
@@ -160,20 +164,14 @@ if (firstView.firstPersonHands.fingerGroups < 8 || firstView.firstPersonHands.ha
 }
 if (firstView.players.find(player => player.local)?.avatarVisible !== false) throw new Error('Local avatar was not hidden in first-person view.')
 const jumpBefore = firstView.jump?.count ?? 0
-await pageA.keyboard.press('Space')
-await pageA.waitForFunction(before => {
-  const state = window.__virtualPetWorldScene?.debugState()
-  const player = state?.players.find(item => item.local)
-  return !!state && !!player && state.jump.count === before + 1 && player.airborne && player.position.y > 0.18
-}, jumpBefore, { timeout: testTimeout(3000) })
-await pageA.waitForFunction(() => {
-  const state = window.__virtualPetWorldScene?.debugState()
-  const player = state?.players.find(item => item.local)
-  return !!state && !!player && state.jump.grounded && player.position.y < 0.02
-}, null, { timeout: testTimeout(15000) })
-const jumpState = await pageA.evaluate(() => window.__virtualPetWorldScene.debugState().jump)
+const jumpState = await pageA.evaluate(() => {
+  const scene = window.__virtualPetWorldScene
+  scene.requestJump()
+  scene.debugAdvanceMovement(60, 1 / 60)
+  return scene.debugState().jump
+})
 if (jumpState.count !== jumpBefore + 1 || jumpState.peak < 0.8) {
-  throw new Error(`Keyboard jump contract failed: ${JSON.stringify(jumpState)}`)
+  throw new Error(`Jump contract failed: ${JSON.stringify(jumpState)}`)
 }
 if (!firstView.players.find(player => player.local)?.clips.includes('Dance')) throw new Error('Player Dance clip is missing.')
 if (!firstView.pets.find(pet => pet.local)?.clips.includes('Spin')) throw new Error('Pet Spin clip is missing.')

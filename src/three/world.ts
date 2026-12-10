@@ -562,6 +562,8 @@ export class WorldScene {
   private environmentProbeDirty = true
   private environmentProbeBakes = 0
   private lastEnvironmentProbeBake = -5000
+  private sceneWarmupPasses = 0
+  private sceneWarmupDurationMs = 0
   private frameCounter = 0
   private initTimings: Record<string, number> = {}
   private readonly doodleHabitats: ReturnType<typeof buildWorldDoodleHabitats>
@@ -689,6 +691,7 @@ export class WorldScene {
     this.setWeather('day')
     this.updatePointLights(true)
     this.environmentProbeDirty = true
+    this.prepareSceneForPlayback()
     this.initTimings.entities = Math.round(performance.now() - startedAt)
     Object.defineProperty(window, '__virtualPetWorldScene', { value: this, configurable: true })
     this.loop()
@@ -711,6 +714,53 @@ export class WorldScene {
         }
       }
     })
+  }
+
+  private prepareSceneForPlayback() {
+    const startedAt = performance.now()
+    const previousTarget = this.renderer.getRenderTarget()
+    const previousMode = this.viewMode
+    const previousCameraPosition = this.camera.position.clone()
+    const previousCameraQuaternion = this.camera.quaternion.clone()
+    const previousFov = this.camera.fov
+    const previousCameraYaw = this.cameraYaw
+    for (const chunk of Object.values(this.environment.zoneChunks)) chunk.group.visible = true
+    try {
+      this.prewarmTextures(this.scene)
+      // Compile every material while the loading screen is still up. This keeps
+      // first-person hands, seasonal trees and remote cameras from compiling a
+      // new shader program on the first camera switch.
+      this.renderer.compile(this.scene, this.camera)
+      const cubeTarget = new THREE.WebGLCubeRenderTarget(16, { depthBuffer: true, generateMipmaps: false })
+      const warmupCamera = new THREE.CubeCamera(0.1, 260, cubeTarget)
+      warmupCamera.position.set(0, 5.5, 0)
+      warmupCamera.update(this.renderer, this.scene)
+      cubeTarget.dispose()
+      const viewTarget = new THREE.WebGLRenderTarget(64, 64, { depthBuffer: true })
+      for (const mode of ['first', 'third'] as const) {
+        this.viewMode = mode
+        this.applyViewMode()
+        for (const yawOffset of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+          this.cameraYaw = previousCameraYaw + yawOffset
+          this.updateCamera(1)
+          this.updateFirstPersonVisibility()
+          this.renderer.setRenderTarget(viewTarget)
+          this.renderer.render(this.scene, this.camera)
+        }
+      }
+      viewTarget.dispose()
+    } finally {
+      this.renderer.setRenderTarget(previousTarget)
+      this.viewMode = previousMode
+      this.camera.position.copy(previousCameraPosition)
+      this.camera.quaternion.copy(previousCameraQuaternion)
+      this.camera.fov = previousFov
+      this.camera.updateProjectionMatrix()
+      this.cameraYaw = previousCameraYaw
+      this.applyViewMode()
+    }
+    this.sceneWarmupPasses += 1
+    this.sceneWarmupDurationMs += performance.now() - startedAt
   }
 
   private loadBakedZoneScenes() {
@@ -788,6 +838,7 @@ export class WorldScene {
           if (template instanceof THREE.Object3D) this.prewarmTextures(template)
         }
       }
+      this.prepareSceneForPlayback()
       this.externalPropsStatus = 'loaded'
     }).catch(error => {
       this.externalPropsStatus = 'failed'
@@ -1579,6 +1630,12 @@ export class WorldScene {
         status: this.externalPropsStatus,
         counts: this.externalPropCounts,
       },
+      sceneWarmup: {
+        passes: this.sceneWarmupPasses,
+        durationMs: Math.round(this.sceneWarmupDurationMs),
+        programs: this.renderer.info.programs?.length ?? 0,
+        allZoneChunksVisible: Object.values(this.environment.zoneChunks).every(chunk => chunk.group.visible),
+      },
       externalLods: this.externalLods.map(lod => this.externalLodAudit(lod, localPosition)),
       heroTreeLodPolicy: this.qualityMode === 'detail' ? 'detail' : 'impostor',
       detailBudgets: {
@@ -1648,6 +1705,7 @@ export class WorldScene {
               count: this.environment.ambientTreeAnchors.length,
               views: HERO_TREE_LOD.views,
               tileSize: HERO_TREE_LOD.tileSize,
+              groundMargin: HERO_TREE_LOD.groundMargin,
               triangles: Number(this.ambientTreeBillboards.userData.triangles) || 0,
               fallbackVisible: this.environment.ambientTreeFallbackRoot.visible,
             }
@@ -2083,7 +2141,6 @@ export class WorldScene {
       pet.busyUntil = 0
     }
     this.shadowRefreshDirty = true
-    this.updateZoneChunkVisibility()
     this.updatePointLights(true)
     this.snapshotAt = 0
     this.emitSnapshot(performance.now())
@@ -2163,6 +2220,9 @@ export class WorldScene {
     const targetPet = vec(petPosition)
     this.resolveActorPosition(player.id, targetPlayer, player.collisionRadius)
     this.resolveActorPosition(pet.id, targetPet, pet.collisionRadius)
+    // Horizontal authority corrections must not cancel an in-progress local
+    // jump. The server snapshot carries the ground plane, not the client's arc.
+    if (!this.grounded) targetPlayer.y = player.group.position.y
     const snapDistance = player.group.position.distanceTo(targetPlayer)
     if (snapDistance > 4.5) {
       player.group.position.copy(targetPlayer)
@@ -3252,7 +3312,9 @@ export class WorldScene {
     }
     if (this.correctionTargetPlayer && this.correctionTargetPet && performance.now() < this.correctionUntil) {
       const alpha = THREE.MathUtils.clamp((performance.now() - this.correctionStartedAt) / 180, 0, 1)
+      const airborneY = player.group.position.y
       player.group.position.lerp(this.correctionTargetPlayer, alpha)
+      if (!this.grounded) player.group.position.y = airborneY
       const pet = this.pets.get(this.localPetId)
       pet?.group.position.lerp(this.correctionTargetPet, alpha)
     } else if (this.correctionTargetPlayer && this.correctionTargetPet) {
@@ -4359,16 +4421,6 @@ export class WorldScene {
     if (this.selectedId) this.setSelected(this.selectedId)
   }
 
-  private updateZoneChunkVisibility() {
-    const camX = this.camera.position.x
-    const camZ = this.camera.position.z
-    const activeZone = this.players.get(this.localPlayerId)?.zoneId
-    for (const chunk of Object.values(this.environment.zoneChunks)) {
-      const dist = Math.hypot(chunk.center[0] - camX, chunk.center[1] - camZ)
-      chunk.group.visible = chunk.zoneId === activeZone || dist < 96
-    }
-  }
-
   private updatePointLights(force = false) {
     if (!force && this.camera.position.distanceTo(this.lastLightAnchor) < 1.8) return
     this.lastLightAnchor.copy(this.camera.position)
@@ -4435,7 +4487,6 @@ export class WorldScene {
     this.updateWindLeaves(dt)
     this.updateInteractiveProps(dt)
     this.updateEnvironment(dt)
-    this.updateZoneChunkVisibility()
     this.updateExternalLods(this.players.get(this.localPlayerId)?.group.position ?? this.camera.position)
     if (this.environmentProbeDirty && this.frameCounter >= 2 && now - this.lastEnvironmentProbeBake > 1200) this.bakeEnvironmentProbe()
     this.updateCamera(dt)

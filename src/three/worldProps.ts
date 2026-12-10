@@ -41,7 +41,8 @@ export const HERO_TREE_LOD = {
   legacyHighDistance: 48,
   views: 8,
   tileSize: 512,
-  atlasPadding: 1.18,
+  atlasPadding: 1.42,
+  groundMargin: 0.145,
 } as const
 
 const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
@@ -204,7 +205,11 @@ export function createHeroTreeImpostor(
   })
   const mesh = new THREE.Mesh(heroTreeImpostorGeometry, material)
   mesh.name = 'hero-tree-impostor'
-  mesh.position.set(fallback.position.x, size * 0.5 - 0.018, fallback.position.z)
+  mesh.position.set(
+    fallback.position.x,
+    size * (0.5 - HERO_TREE_LOD.groundMargin) - 0.012,
+    fallback.position.z,
+  )
   mesh.rotation.y = fallback.rotation.y
   mesh.scale.set(size, size, 1)
   mesh.castShadow = false
@@ -296,7 +301,7 @@ export function updateAmbientTreeBillboards(mesh: THREE.InstancedMesh, cameraPos
     const view = Math.round(normalized / (Math.PI * 2 / views)) % views
     const size = anchor.height * HERO_TREE_LOD.atlasPadding
     const sway = Math.sin(elapsed * 0.72 + anchor.phase) * 0.018
-    dummy.position.set(anchor.x, size * 0.5 - 0.018, anchor.z)
+    dummy.position.set(anchor.x, size * (0.5 - HERO_TREE_LOD.groundMargin) - 0.012, anchor.z)
     dummy.rotation.set(0, bearing + sway, 0)
     dummy.scale.set(size, size, 1)
     dummy.updateMatrix()

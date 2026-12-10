@@ -77,7 +77,8 @@
     "smoke:coach": "node scripts/world-coach-smoke.mjs",
     "smoke:accessibility": "node scripts/accessibility-smoke.mjs",
     "acceptance:devices": "node scripts/device-acceptance.mjs",
-    "soak": "node scripts/soak.mjs"
+    "soak": "node scripts/soak.mjs",
+    "smoke:camera": "node scripts/camera-transition-smoke.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.1",

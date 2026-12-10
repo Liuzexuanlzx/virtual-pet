@@ -25,11 +25,11 @@ Player-selectable quality modes:
 | Actor render radius | 34 m after the detail budget is applied |
 | Foliage cards | About 19,200 tinted instances, below the 22,000 regression ceiling |
 | Transparent environment meshes | Up to 50 in the 30-zone scene; currently 38 |
-| Environment meshes / shadow casters | Up to 640 / 350; currently 619 / 347 |
-| Environment triangles | Up to 1.45M; currently about 1.45M after the focal-tree pass |
-| Environment materials | Up to 210; currently 196 |
-| Production dist payload | Up to 45 MiB; currently about 41.5 MiB |
-| Public model payload | Up to 28 MiB; currently about 25.9 MiB |
+| Environment meshes / shadow casters | Up to 640 / 350; currently 579 / 309 |
+| Environment triangles | Up to 1.45M; currently about 1.15M after the instanced-tree pass |
+| Environment materials | Up to 210; currently 193 |
+| Production dist payload | Up to 45 MiB; currently about 43.0 MiB |
+| Public model payload | Up to 28 MiB; currently about 27.5 MiB |
 | Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
 | Hero materials | Characters, external CC0 props and other focal assets remain PBR |
 | Solid-color batches | Vertex-colored Lambert/Basic geometry merged into shared draw calls |
@@ -56,6 +56,13 @@ The procedural fallback remains active when an animated player is outside the fu
 - Packed solid-color static props into shared vertex-colored geometry batches; environment materials fell to 74 for the measured scene.
 - Kept PBR on character/pet assets and licensed external hero props, where specular response and close-up material quality matter most.
 - Added a 1024 px baked ground-contact AO and canopy-shadow layer generated from collision geometry, improving grounding for one additional transparent draw.
+
+## Scene Warmup And Camera Transitions
+
+- All five interactive zone chunks stay visible instead of being toggled by distance while the player walks.
+- Startup prewarms every scene texture, compiles all material programs, performs one hidden cube-view geometry upload and renders both camera modes across all four cardinal directions into a 64 px offscreen target.
+- External CC0 props repeat the warmup after their asynchronous insertion, before the world reports the asset load as complete.
+- `smoke:camera` switches both view modes and performs a full 360-degree turn; the separate switch-frame budget prevents a regression to first-use shader compilation stutter.
 
 ## Multiplayer Load Shedding
 
