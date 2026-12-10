@@ -25,9 +25,9 @@ Player-selectable quality modes:
 | Actor render radius | 34 m after the detail budget is applied |
 | Foliage cards | About 19,200 tinted instances, below the 22,000 regression ceiling |
 | Transparent environment meshes | Up to 50 in the 30-zone scene; currently 38 |
-| Environment meshes / shadow casters | Up to 640 / 350; currently 579 / 309 |
-| Environment triangles | Up to 1.45M; currently about 1.15M after the instanced-tree pass |
-| Environment materials | Up to 210; currently 193 |
+| Environment meshes / shadow casters | Up to 640 / 350; currently 468 / 242 |
+| Environment triangles | Up to 1.45M; currently about 1.34M after authored assets and near-detail architecture were added |
+| Environment materials | Up to 210; currently 195 |
 | Production dist payload | Up to 45 MiB; currently about 43.0 MiB |
 | Public model payload | Up to 28 MiB; currently about 27.5 MiB |
 | Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
@@ -56,6 +56,8 @@ The procedural fallback remains active when an animated player is outside the fu
 - Packed solid-color static props into shared vertex-colored geometry batches; environment materials fell to 74 for the measured scene.
 - Kept PBR on character/pet assets and licensed external hero props, where specular response and close-up material quality matter most.
 - Added a 1024 px baked ground-contact AO and canopy-shadow layer generated from collision geometry, improving grounding for one additional transparent draw.
+- Added a near-detail architecture pass for the five authored zones: procedural facade color/bump maps, roof shingles and ridges, layered stone footings, timber braces, window planters and platform edge stones.
+- Removed procedural fallback subtrees from the scene graph after an external CC0 replacement is resident. Failed loads still retain the original fallback, while successful loads avoid invisible mesh and traversal overhead.
 
 ## Scene Warmup And Camera Transitions
 
@@ -86,7 +88,7 @@ The all-WebP external texture pass reduced download size but regressed the frame
 
 The shipped catalog therefore keeps JPEG on `Island Tree 02` and WebP on the other color/ORM textures. Five fresh production-preview runs after that change measured 56.62-60.23 FPS and p95 frame times of 17.6-21.9 ms on the 1280x800 DPR1 automation viewport. `smoke:performance` now fails a hardware renderer when p95 exceeds 30 ms. Software renderers retain the existing 20 FPS floor because their frame-tail distribution is not comparable with the hardware budget.
 
-The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. The current 30-zone fidelity profile measured 60.01 FPS and 27.4 ms p95 with 619 meshes, 38 transparent meshes, 347 shadow casters, 1,447,379 triangles and 196 materials. The p95 gate now uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
+The final production-preview baseline for Sakura Waterside Room measured 58.58 FPS, 18.0 ms p95 and 18.3 ms p99 with 295 environment meshes, 45 transparent meshes, 213 shadow casters, 1,090,171 triangles and 132 materials. After the architecture-detail and fallback-removal pass, the current 30-zone profile measured 59.66 FPS, 16.76 ms mean frame time and 28.4 ms p95 with 468 meshes, 38 transparent meshes, 242 shadow casters, 1,337,105 triangles and 195 materials. The p95 gate uses the app render loop directly over a 12-second sample instead of a competing test-side animation loop.
 
 ## Long-Run Soak
 

@@ -216,6 +216,22 @@ The atlas billboard faces the camera around the upright axis and selects the mat
 
 The rendered tree silhouette occupies only part of each atlas tile. Runtime scaling therefore uses the measured `14.5%` transparent ground margin: the quad is lowered by that amount so the visible trunk base, not the transparent tile edge, contacts the terrain. The same alignment applies to hero-tree impostors and all 105 instanced ambient trees.
 
+### Architecture detail and grounding
+
+The five authored zone landmarks use a budgeted near-detail pass on top of the procedural shells rather than multiplying full PBR assets at every distance:
+
+| Detail | Placement | Runtime intent |
+|---|---|---|
+| Procedural facade color/bump maps | Spring studio, winter house, Jacaranda station | Adds plaster, paint and stone variation without another texture download |
+| Roof shingle fields and ridges | Studio, winter house, Sakura waterside room | Breaks up large roof slabs at the close camera distance |
+| Segmented stone footings | Studio, winter house, Sakura room, both autumn pavilions | Makes wall-to-ground contact readable and prevents floating silhouettes |
+| Timber posts, braces, gutters and trims | Core buildings and station canopy | Adds structural scale cues around doors, eaves and windows |
+| Window planters and platform edge blocks | Core buildings and station platform | Creates recognisable close-range detail with low triangle cost |
+
+The detail pass is shared-material and deterministic. `scripts/world-smoke.mjs` requires at least 400 roof tiles, 150 footing blocks and 6 window planters, and also checks that all seven audited landmarks have a measured foundation gap no greater than 0.12 m. This catches both visual regression and the prior tree/building floating class of bug.
+
+External CC0 replacements are still installed asynchronously. When a replacement succeeds, its procedural fallback subtree is removed from the scene graph; when loading fails, the fallback remains intact. This reduces successful-load mesh bookkeeping from 767 to 468 meshes without changing the offline fallback path.
+
 Current source and export locations:
 
 ```text

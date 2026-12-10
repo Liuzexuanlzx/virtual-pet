@@ -827,6 +827,10 @@ export class WorldScene {
             })
           } else {
             fallback.visible = false
+            // Once a replacement is resident, keeping hundreds of invisible
+            // fallback meshes still consumes mesh/program bookkeeping and makes
+            // future traversal-based optimizations progressively more costly.
+            fallback.removeFromParent()
           }
           this.externalPropCounts[role] += 1
         }
@@ -1711,6 +1715,7 @@ export class WorldScene {
             }
           : null,
         foundationAudits: this.environment.foundationAudits,
+        architectureDetails: this.environment.architectureDetails,
         foliage: {
           cardMeshes: this.environment.foliage.cardMeshes,
           cards: this.environment.foliage.cards,

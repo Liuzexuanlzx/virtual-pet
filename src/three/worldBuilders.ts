@@ -58,6 +58,12 @@ export interface FoundationAudit {
   z: number
 }
 
+export interface ArchitectureDetailAudit {
+  roofTiles: number
+  footingBlocks: number
+  windowPlanters: number
+}
+
 interface WindUniforms {
   time: { value: number }
   strength: { value: number }
@@ -70,6 +76,7 @@ interface WorldBuildContext {
   treeAudits: TreeAudit[]
   ambientTreeAnchors: AmbientTreeAnchor[]
   foundationAudits: FoundationAudit[]
+  architectureDetails: ArchitectureDetailAudit
   seats: SeatInfo[]
   leafBuckets: THREE.Matrix4[][]
   ambientLeafBuckets: THREE.Matrix4[][]
@@ -229,6 +236,64 @@ function flatMaterial(color: string, opacity = 1) {
   return new THREE.MeshBasicMaterial({ color: blended, depthWrite: true })
 }
 
+const facadeTextureCache = new Map<string, THREE.CanvasTexture>()
+
+function facadeTexture(baseColor: string, seed: number) {
+  const key = `${baseColor}:${seed}`
+  const cached = facadeTextureCache.get(key)
+  if (cached) return cached
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const base = new THREE.Color(baseColor)
+  ctx.fillStyle = `#${base.getHexString()}`
+  ctx.fillRect(0, 0, size, size)
+  for (let index = 0; index < 1500; index++) {
+    const x = pseudoRandom(seed + index * 3) * size
+    const y = pseudoRandom(seed + index * 7 + 1) * size
+    const radius = 0.3 + pseudoRandom(seed + index * 11 + 2) * 1.8
+    const light = pseudoRandom(seed + index * 13 + 3) > 0.5
+    const alpha = 0.025 + pseudoRandom(seed + index * 17 + 4) * 0.08
+    ctx.fillStyle = light ? `rgba(255,250,238,${alpha})` : `rgba(74,62,50,${alpha})`
+    ctx.beginPath()
+    ctx.arc(x, y, radius, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  for (let index = 0; index < 12; index++) {
+    const x = pseudoRandom(seed + index * 29 + 101) * size
+    const y = pseudoRandom(seed + index * 31 + 103) * size
+    ctx.strokeStyle = `rgba(88,72,58,${0.025 + pseudoRandom(seed + index * 37) * 0.035})`
+    ctx.lineWidth = 0.5 + pseudoRandom(seed + index * 41) * 0.7
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x + 8, y + 18, x - 4, y + 34)
+    ctx.stroke()
+  }
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.name = `facade-${baseColor.slice(1)}-${seed}`
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(2.2, 2.2)
+  texture.anisotropy = 4
+  texture.userData.shared = true
+  facadeTextureCache.set(key, texture)
+  return texture
+}
+
+function facadeMaterial(baseColor: string, seed: number, roughness = 0.9) {
+  const texture = facadeTexture(baseColor, seed)
+  const material = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: texture,
+    bumpMap: texture,
+    bumpScale: 0.018,
+    roughness,
+  })
+  return withSurfaceDetail(material, 'stone', [3, 2], 0.045, seed + 1)
+}
+
 function addMesh(
   parent: THREE.Object3D,
   geometry: THREE.BufferGeometry,
@@ -266,6 +331,102 @@ function addBox(
     undefined,
     new THREE.Euler(0, rotationY, 0),
   )
+}
+
+function addRoofShingleField(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  width: number,
+  depth: number,
+  rows: number,
+  columns: number,
+  seed: number,
+  y = 0.085,
+) {
+  const tileDepth = depth / rows * 0.88
+  const tileWidth = width / columns * 0.9
+  for (let row = 0; row < rows; row++) {
+    const z = -depth * 0.5 + (row + 0.5) * depth / rows
+    const stagger = (row % 2) * tileWidth * 0.44
+    for (let column = 0; column < columns; column++) {
+      const x = -width * 0.5 + (column + 0.5) * width / columns + stagger
+      if (Math.abs(x) > width * 0.48) continue
+      const lift = y + pseudoRandom(seed + row * 31 + column * 7) * 0.012
+      addMesh(
+        parent,
+        new THREE.BoxGeometry(tileWidth, 0.032, tileDepth),
+        material,
+        V3(x, lift, z),
+        undefined,
+        new THREE.Euler((pseudoRandom(seed + row * 17 + column * 13) - 0.5) * 0.035, 0, 0),
+      )
+      if (activeBuild) activeBuild.architectureDetails.roofTiles += 1
+    }
+  }
+}
+
+function addStoneFooting(
+  parent: THREE.Object3D,
+  material: THREE.Material,
+  width: number,
+  depth: number,
+  height: number,
+  seed: number,
+  y = height * 0.5,
+) {
+  const frontCount = Math.max(4, Math.round(width / 0.52))
+  const sideCount = Math.max(3, Math.round(depth / 0.58))
+  for (let index = 0; index < frontCount; index++) {
+    const x = -width * 0.5 + (index + 0.5) * width / frontCount
+    const blockWidth = width / frontCount * (0.88 + pseudoRandom(seed + index) * 0.08)
+    for (const side of [-1, 1]) {
+      addBox(parent, material, x, y, side * depth * 0.5, blockWidth, height, 0.22, (pseudoRandom(seed + index * 13) - 0.5) * 0.06)
+      if (activeBuild) activeBuild.architectureDetails.footingBlocks += 1
+    }
+  }
+  for (let index = 0; index < sideCount; index++) {
+    const z = -depth * 0.5 + (index + 0.5) * depth / sideCount
+    const blockDepth = depth / sideCount * (0.86 + pseudoRandom(seed + index + 71) * 0.1)
+    for (const side of [-1, 1]) {
+      addBox(parent, material, side * width * 0.5, y, z, 0.22, height, blockDepth, (pseudoRandom(seed + index * 19) - 0.5) * 0.06)
+      if (activeBuild) activeBuild.architectureDetails.footingBlocks += 1
+    }
+  }
+}
+
+function addWindowPlanter(
+  parent: THREE.Object3D,
+  wood: THREE.Material,
+  foliage: THREE.Material,
+  blossom: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  width: number,
+  seed: number,
+) {
+  addBox(parent, wood, x, y, z, width, 0.2, 0.24)
+  addBox(parent, wood, x, y + 0.08, z, width * 1.04, 0.04, 0.28)
+  for (let index = 0; index < 7; index++) {
+    const offset = (index - 3) * width / 8
+    const leaf = addMesh(
+      parent,
+      new THREE.IcosahedronGeometry(0.09 + pseudoRandom(seed + index) * 0.035, 0),
+      foliage,
+      V3(x + offset, y + 0.19 + pseudoRandom(seed + index + 31) * 0.06, z + (pseudoRandom(seed + index + 61) - 0.5) * 0.08),
+      V3(1.1, 0.72, 0.92),
+    )
+    leaf.castShadow = false
+    if (index % 2 === 0) {
+      addMesh(
+        parent,
+        new THREE.IcosahedronGeometry(0.045, 0),
+        blossom,
+        V3(x + offset + 0.04, y + 0.28 + pseudoRandom(seed + index + 91) * 0.05, z + 0.1),
+      ).castShadow = false
+    }
+  }
+  if (activeBuild) activeBuild.architectureDetails.windowPlanters += 1
 }
 
 function addCircle(
@@ -1585,6 +1746,10 @@ function addStorybookGroundDetails(root: THREE.Group) {
     [60.5, 8.5, 2.8, 1.05],
     [-63.5, 35.5, 0.2, 1.2],
     [-62.5, -27.5, 1.9, 1.3],
+    [-18.5, 37.5, 0.9, 1.18],
+    [28.5, 37.5, 2.4, 1.12],
+    [52.5, 61.5, 1.7, 1.24],
+    [-44.5, -48.5, 0.5, 1.16],
   ] as const) makeShrubFallback(root, x, z, rotation, height)
 
   for (const [x, z, rotation, height] of [
@@ -1596,6 +1761,12 @@ function addStorybookGroundDetails(root: THREE.Group) {
     [-66.5, 62.5, 2.6, 0.58],
     [27.5, -54.5, 0.5, 0.48],
     [55.5, -28.5, 1.4, 0.46],
+    [-16.5, 16.5, 0.9, 0.52],
+    [24.5, 20.5, 1.8, 0.48],
+    [44.5, 47.5, 2.5, 0.54],
+    [-38.5, -43.5, 0.7, 0.5],
+    [62.5, 12.5, 1.1, 0.46],
+    [-8.5, 66.5, 2.8, 0.55],
   ] as const) makeGrassPatchFallback(root, x, z, rotation, height)
 
   for (const [x, z, radius, rotation] of [
@@ -1605,7 +1776,18 @@ function addStorybookGroundDetails(root: THREE.Group) {
     [36.5, 60.5, 0.6, 0.8],
     [-70.5, 65.5, 0.58, 1.5],
     [65.5, -60.5, 0.5, 2.8],
+    [14.5, 45.5, 0.54, 0.6],
+    [-47.5, -45.5, 0.5, 1.9],
+    [56.5, 48.5, 0.56, 2.4],
   ] as const) makeMossRockFallback(root, x, z, radius, rotation)
+
+  for (const [x, z, rotation] of [
+    [-20.5, 14.5, 0.5],
+    [4.5, -16.5, 1.8],
+    [43.5, 30.5, 2.6],
+    [57.5, -34.5, 1.1],
+    [-61.5, 59.5, 2.2],
+  ] as const) makeFernFallback(root, x, z, rotation)
 }
 
 function makeSeatingSetFallback(root: THREE.Group, x: number, z: number, rotationY = 0) {
@@ -1835,6 +2017,7 @@ export interface WorldEnvironment {
   ambientTreeFallbackRoot: THREE.Group
   ambientTreeLeafMeshes: THREE.InstancedMesh[]
   foundationAudits: FoundationAudit[]
+  architectureDetails: ArchitectureDetailAudit
   foliage: {
     cardMeshes: number
     cards: number
@@ -2335,14 +2518,33 @@ interface SpringStudioMaterials {
 }
 
 function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials): SpringStudioAudit {
+  const build = activeBuild
+  if (!build) throw new Error('Spring Art Studio requires an active world build context')
   const siteX = -68.1
   const siteZ = 31.8
-  const wall = withSurfaceDetail(standardMaterial('#f2dfc6', 0.9), 'stone', [3, 3], 0.08, 201)
-  const wallWarm = withSurfaceDetail(standardMaterial('#e9c4b1', 0.9), 'stone', [3, 3], 0.07, 203)
+  const wall = facadeMaterial('#f2dfc6', 201, 0.9)
+  wall.name = 'spring-studio-plaster-stone'
+  const wallWarm = facadeMaterial('#e9c4b1', 203, 0.91)
+  wallWarm.name = 'spring-studio-warm-plaster-stone'
   const trim = standardMaterial('#f7e8d7', 0.86)
   const roseTrim = standardMaterial('#c9808e', 0.78)
-  const roof = withSurfaceDetail(standardMaterial('#617b78', 0.84), 'granular', [5, 5], 0.14, 205)
+  const roof = build.stoneMaterial.clone()
+  roof.name = 'spring-studio-slate-roof'
+  roof.color.set('#7b918d')
+  roof.roughness = 0.86
+  roof.emissive.set('#162423')
+  roof.emissiveIntensity = 0.16
+  const roofTiles = roof.clone()
+  roofTiles.name = 'spring-studio-raised-slate-tiles'
+  roofTiles.color.set('#94aaa6')
+  roofTiles.roughness = 0.76
   const brass = standardMaterial('#a97c4f', 0.5, 0.2)
+  const porchGlow = new THREE.MeshStandardMaterial({
+    color: '#ffe2b3',
+    emissive: '#ffac5c',
+    emissiveIntensity: 0.72,
+    roughness: 0.34,
+  })
   const glass = new THREE.MeshStandardMaterial({
     color: '#d9ebe5',
     emissive: '#8bb8b1',
@@ -2375,20 +2577,29 @@ function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials
   root.add(studio)
 
   addBox(studio, materials.stone, -0.5, 0.1, -0.25, 6.2, 0.2, 4.1)
+  addStoneFooting(studio, materials.stone, 6.05, 3.95, 0.18, 9201, 0.12)
   addBox(studio, wall, -1.55, 1.95, -0.3, 3.35, 3.7, 2.85)
   addBox(studio, wallWarm, -3.14, 1.85, -0.3, 0.18, 3.5, 2.7)
+  for (const x of [-3.16, 0.05]) {
+    for (const z of [-1.73, 1.17]) addBox(studio, materials.wood, x, 1.95, z, 0.1, 3.72, 0.1)
+  }
+  for (const y of [0.28, 3.7]) addBox(studio, materials.wood, -1.55, y, 1.17, 3.3, 0.09, 0.1)
+  addBeamBetween(studio, materials.wood, V3(-3.16, 0.36, 1.18), V3(-2.47, 1.38, 1.18), 0.045, 6)
+  addBeamBetween(studio, materials.wood, V3(0.05, 2.55, 1.18), V3(-0.68, 3.58, 1.18), 0.045, 6)
   for (const side of [-1, 1]) {
-    const roofPanel = addMesh(
-      studio,
-      new THREE.BoxGeometry(3.75, 0.13, 1.95),
-      roof,
-      V3(-1.55, 4.08, -0.3 + side * 0.72),
-      undefined,
-      new THREE.Euler(-side * 0.58, 0, 0),
-    )
+    const roofAssembly = new THREE.Group()
+    roofAssembly.position.set(-1.55, 4.08, -0.3 + side * 0.72)
+    roofAssembly.rotation.x = -side * 0.58
+    studio.add(roofAssembly)
+    const roofPanel = addMesh(roofAssembly, new THREE.BoxGeometry(3.75, 0.13, 1.95), roof, V3(0, 0, 0))
     roofPanel.castShadow = true
+    addRoofShingleField(roofAssembly, roofTiles, 3.75, 1.95, 5, 10, side > 0 ? 9301 : 9401, 0.085)
   }
   addMesh(studio, new THREE.CylinderGeometry(0.1, 0.1, 3.8, 10), roseTrim, V3(-1.55, 4.55, -0.3), undefined, new THREE.Euler(0, 0, Math.PI / 2))
+  addCylinder(studio, roof, -1.55, 4.63, -0.3, 0.075, 0.09, 3.9, 10).rotation.z = Math.PI / 2
+  for (const z of [0.95, -1.28]) addBox(studio, trim, -1.55, 3.73, z, 3.92, 0.12, 0.16)
+  addCylinder(studio, brass, -1.55, 3.66, 1.04, 0.045, 0.045, 3.92, 10).rotation.z = Math.PI / 2
+  addCylinder(studio, brass, -3.46, 1.88, 1.04, 0.035, 0.042, 3.55, 10)
   addBox(studio, materials.stone, -1.55, 0.22, 1.15, 1.55, 0.18, 0.68)
   addBox(studio, materials.stone, -1.55, 0.11, 1.42, 1.25, 0.12, 0.5)
   addBox(studio, roseTrim, -1.55, 1.28, 1.145, 0.98, 2.28, 0.08)
@@ -2412,10 +2623,21 @@ function makeSpringArtStudio(root: THREE.Group, materials: SpringStudioMaterials
   addBox(studio, roseTrim, -2.55, 2.17, 1.26, 0.04, 1.1, 0.04)
   addBox(studio, roseTrim, -2.55, 2.17, 1.26, 0.94, 0.04, 0.04)
   for (const x of [-3.02, -2.08]) addBox(studio, roseTrim, x, 2.17, 1.24, 0.055, 1.14, 0.05)
+  for (const shutterX of [-3.08, -2.02]) {
+    addBox(studio, materials.wood, shutterX, 2.17, 1.28, 0.16, 1.18, 0.08)
+    for (const y of [1.72, 1.87, 2.02, 2.17, 2.32, 2.47, 2.62]) {
+      addBox(studio, roseTrim, shutterX, y, 1.33, 0.12, 0.025, 0.025)
+    }
+  }
   for (const x of [-2.86, -2.24]) {
     addBox(studio, materials.wood, x, 1.46, 1.28, 0.32, 0.22, 0.24)
     addMesh(studio, organicCanopyGeometry(0.15, 230 + Math.round((x + 3) * 10)), leaf, V3(x, 1.57, 1.31), V3(1.2, 0.55, 0.8)).castShadow = false
   }
+  addWindowPlanter(studio, materials.wood, leaf, blossomA, -2.55, 1.34, 1.36, 1.0, 9501)
+  for (const x of [-3.18, 0.02]) addCylinder(studio, roofTiles, x, 1.85, 1.12, 0.045, 0.055, 3.34, 8)
+  addBox(studio, brass, -0.72, 2.33, 1.22, 0.34, 0.035, 0.035)
+  addMesh(studio, new THREE.SphereGeometry(0.13, 12, 8), porchGlow, V3(-0.54, 2.21, 1.23), V3(0.78, 1.1, 0.78))
+  addCylinder(studio, brass, -0.54, 2.35, 1.23, 0.035, 0.05, 0.16, 8)
 
   const towerX = 1.08
   const towerZ = -0.42
@@ -2719,6 +2941,7 @@ function makeHexPavilion(
 
   addCylinder(group, materials.marble, 0, 0.04, 0, 2.5, 2.58, 0.08, 48)
   addCylinder(group, materials.marble, 0, 0.11, 0, 2.28, 2.34, 0.06, 48)
+  addStoneFooting(group, materials.marble, 4.45, 4.45, 0.16, tiers === 2 ? 12801 : 12901, 0.1)
   const radius = 1.9
   const columnHeight = 1.82
   for (let column = 0; column < 6; column++) {
@@ -3070,7 +3293,16 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
   }), 'granular', [30, 30], 0.13, 401)
   const snowFlat = flatMaterial('#e7edf2', 0.72)
   const warmGlow = new THREE.MeshStandardMaterial({ color: '#ffe2b7', emissive: '#ff9d42', emissiveIntensity: 0.72, roughness: 0.4 })
-  const roof = standardMaterial('#45545d', 0.8)
+  const roof = build.stoneMaterial.clone()
+  roof.name = 'winter-house-slate-roof'
+  roof.color.set('#6f8189')
+  roof.roughness = 0.84
+  roof.emissive.set('#151d20')
+  roof.emissiveIntensity = 0.18
+  const roofTiles = roof.clone()
+  roofTiles.name = 'winter-house-raised-slate-tiles'
+  roofTiles.color.set('#82959d')
+  roofTiles.roughness = 0.78
   const needle = standardMaterial('#233c33', 0.96)
   const scarf = standardMaterial('#a84343', 0.92)
   const dark = standardMaterial('#28303a', 0.85)
@@ -3096,6 +3328,7 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
   house.rotation.y = Math.PI / 2
   root.add(house)
   addBox(house, build.stoneMaterial, 0, 0.11, 0, 4.6, 0.22, 3.8)
+  addStoneFooting(house, build.stoneMaterial, 4.5, 3.7, 0.2, 10201, 0.13)
   addBox(house, build.woodMaterial, 0, 1.45, 0, 4.1, 2.5, 3.1)
   addBox(house, warmGlow, 0, 1.35, 1.57, 2.8, 1.55, 0.06)
   if (materials.interactive) {
@@ -3118,15 +3351,46 @@ function makeWinterHotSpring(root: THREE.Group, materials: WinterHotSpringMateri
   }
   if (materials.interactive) materials.interactive.winterShojiDoors.push(winterLeftShoji, winterRightShoji)
   for (const side of [-1, 1]) {
-    const roofPanel = addMesh(house, new THREE.BoxGeometry(4.55, 0.14, 2.1), roof, V3(0, 3.08, side * 0.77), undefined, new THREE.Euler(-side * 0.52, 0, 0))
+    const roofAssembly = new THREE.Group()
+    roofAssembly.position.set(0, 3.08, side * 0.77)
+    roofAssembly.rotation.x = -side * 0.52
+    house.add(roofAssembly)
+    const roofPanel = addMesh(roofAssembly, new THREE.BoxGeometry(4.55, 0.14, 2.1), roof, V3(0, 0, 0))
     roofPanel.castShadow = true
-    const snowPanel = addMesh(house, new THREE.BoxGeometry(4.62, 0.1, 2.13), snow, V3(0, 3.2, side * 0.77), undefined, new THREE.Euler(-side * 0.52, 0, 0))
+    const snowPanel = addMesh(roofAssembly, new THREE.BoxGeometry(4.62, 0.1, 2.13), snow, V3(0, 0.13, 0))
     snowPanel.castShadow = true
+    addRoofShingleField(roofAssembly, roofTiles, 4.5, 2.05, 6, 11, side > 0 ? 10301 : 10401, 0.19)
   }
+  addCylinder(house, roof, 0, 3.59, 0, 0.09, 0.11, 4.68, 10).rotation.z = Math.PI / 2
+  addCylinder(house, build.woodMaterial, 0, 2.92, 1.68, 0.045, 0.045, 4.5, 10).rotation.z = Math.PI / 2
+  addCylinder(house, build.woodMaterial, -2.23, 1.48, 1.68, 0.035, 0.042, 2.9, 10)
+  for (const x of [-1.75, 0, 1.75]) addBox(house, build.woodMaterial, x, 2.87, 1.46, 0.11, 0.45, 0.11)
   for (let plank = 0; plank < 9; plank++) addBox(house, build.woodMaterial, 0, 0.18, 2.0 + plank * 0.24, 4.5, 0.12, 0.22)
   for (const x of [-2.05, 2.05]) addBox(house, build.woodMaterial, x, 0.62, 2.5, 0.1, 0.95, 0.1)
   addBox(house, build.woodMaterial, 0, 1.21, 3.1, 4.4, 0.12, 0.12)
   for (const x of [-1.9, -0.95, 0, 0.95, 1.9]) addBox(house, build.woodMaterial, x, 0.72, 3.1, 0.08, 1.05, 0.08)
+  addWindowPlanter(house, build.woodMaterial, needle, snow, 0, 0.65, 1.75, 3.25, 10501)
+  addBox(house, build.stoneMaterial, 1.55, 3.18, -0.75, 0.52, 2.25, 0.55)
+  addBox(house, build.stoneMaterial, 1.55, 4.28, -0.75, 0.68, 0.16, 0.7)
+  for (const y of [3.42, 3.72, 4.02]) addBox(house, build.stoneMaterial, 1.55, y, -0.75, 0.58, 0.055, 0.61)
+  addMesh(house, new THREE.SphereGeometry(0.34, 12, 8), snow, V3(1.55, 4.4, -0.75), V3(1, 0.32, 1)).castShadow = false
+  for (const x of [-2.17, 2.17]) addCylinder(house, build.stoneMaterial, x, 1.58, 1.51, 0.045, 0.055, 2.82, 8)
+  for (let row = 0; row < 4; row++) {
+    for (let column = 0; column < 4 - row; column++) {
+      const log = addCylinder(
+        house,
+        build.woodMaterial,
+        -2.43,
+        0.18 + row * 0.15,
+        -1.02 + column * 0.2 + row * 0.1,
+        0.055,
+        0.065,
+        0.56,
+        7,
+      )
+      log.rotation.z = Math.PI / 2
+    }
+  }
   materials.lampLights.push(new THREE.PointLight('#ffbe74', 0.9, 6, 1.6))
   materials.lampLights[materials.lampLights.length - 1].position.set(-68.1, 1.8, -64.4)
   root.add(materials.lampLights[materials.lampLights.length - 1])
@@ -3288,7 +3552,18 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   const blossomMaterial = new THREE.MeshBasicMaterial({
     color: '#ffffff',
   })
-  const roof = standardMaterial('#4b5862', 0.8)
+  const roof = build.stoneMaterial.clone()
+  roof.name = 'sakura-house-slate-roof'
+  roof.color.set('#6a7b85')
+  roof.roughness = 0.82
+  roof.emissive.set('#151d20')
+  roof.emissiveIntensity = 0.18
+  const roofTiles = roof.clone()
+  roofTiles.name = 'sakura-house-raised-slate-tiles'
+  roofTiles.color.set('#81939c')
+  roofTiles.roughness = 0.76
+  const sakuraFoliage = standardMaterial('#5f7f5b', 0.92)
+  const sakuraBlossom = standardMaterial('#f1aac0', 0.86)
   const blossomGeometry = createSakuraBlossomGeometry()
 
   addSmoothPathRibbon(root, materials.path, [[56, 8], [59, 0], [61, -8], [62, -14], [63, -18.5]], 3)
@@ -3357,6 +3632,7 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   house.position.set(64, 0, -31.2)
   root.add(house)
   addBox(house, build.stoneMaterial, 0, 0.1, 0, 6.3, 0.2, 4.2)
+  addStoneFooting(house, build.stoneMaterial, 6.15, 4.1, 0.2, 11201, 0.13)
   addBox(house, build.woodMaterial, 0, 1.5, 0, 5.9, 2.7, 3.8)
   addBox(house, materials.wood, 0, 3.16, 1.91, 5.92, 0.72, 0.16)
   addBox(house, materials.wood, 0, 2.87, 2.0, 6.08, 0.16, 0.24)
@@ -3377,10 +3653,19 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   }
   if (materials.interactive) materials.interactive.sakuraShojiDoors.push(sakuraLeftShoji, sakuraRightShoji)
   for (const side of [-1, 1]) {
-    const roofPanel = addMesh(house, new THREE.BoxGeometry(6.6, 0.15, 2.55), roof, V3(0, 3.08, side * 0.93), undefined, new THREE.Euler(-side * 0.48, 0, 0))
+    const roofAssembly = new THREE.Group()
+    roofAssembly.position.set(0, 3.08, side * 0.93)
+    roofAssembly.rotation.x = -side * 0.48
+    house.add(roofAssembly)
+    const roofPanel = addMesh(roofAssembly, new THREE.BoxGeometry(6.6, 0.15, 2.55), roof, V3(0, 0, 0))
     roofPanel.castShadow = true
+    addRoofShingleField(roofAssembly, roofTiles, 6.55, 2.5, 7, 14, side > 0 ? 11301 : 11401, 0.09)
   }
   addMesh(house, new THREE.CylinderGeometry(0.1, 0.1, 6.5, 8), roof, V3(0, 3.62, 0), undefined, new THREE.Euler(0, 0, Math.PI / 2))
+  addCylinder(house, roof, 0, 3.72, 0, 0.1, 0.12, 6.72, 10).rotation.z = Math.PI / 2
+  addCylinder(house, materials.wood, 0, 2.91, 2.03, 0.046, 0.046, 6.55, 10).rotation.z = Math.PI / 2
+  addCylinder(house, materials.wood, -3.28, 1.48, 2.03, 0.036, 0.044, 2.88, 10)
+  for (const x of [-2.65, 0, 2.65]) addBox(house, materials.wood, x, 2.88, 1.82, 0.12, 0.48, 0.12)
   for (let plank = 0; plank < 10; plank++) addBox(house, materials.wood, 0, 0.18, 2.25 + plank * 0.19, 6.55, 0.1, 0.18)
   for (const x of [-3.18, 3.18]) {
     for (const z of [2.25, 3.65]) addBox(house, materials.wood, x, 0.62, z, 0.1, 0.95, 0.1)
@@ -3388,6 +3673,13 @@ function makeSakuraWatersideRoom(root: THREE.Group, materials: SakuraWatersideMa
   }
   addMesh(house, new THREE.TorusGeometry(0.58, 0.055, 8, 28), materials.wood, V3(-1.9, 1.75, 2.04))
   addMesh(house, new THREE.CircleGeometry(0.51, 28), warm, V3(-1.9, 1.75, 2.0))
+  addWindowPlanter(house, materials.wood, sakuraFoliage, sakuraBlossom, 0.85, 0.64, 1.86, 4.15, 11501)
+  for (const x of [-3.25, 3.25]) addCylinder(house, materials.wood, x, 1.42, 2.02, 0.045, 0.055, 2.72, 8)
+  for (const x of [-1.85, 1.85]) {
+    addCylinder(house, materials.wood, x, 2.63, 2.1, 0.018, 0.018, 0.3, 6)
+    addCylinder(house, warm, x, 2.43, 2.1, 0.1, 0.14, 0.22, 8)
+    addCylinder(house, materials.wood, x, 2.29, 2.1, 0.14, 0.14, 0.045, 8)
+  }
   registerCollider(64, -31.2, 2.9, 'structure', 3.2, 4.0)
   settleFoundation(root, house, 0, house.name)
 
@@ -3631,6 +3923,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     treeAudits: [],
     ambientTreeAnchors: [],
     foundationAudits: [],
+    architectureDetails: { roofTiles: 0, footingBlocks: 0, windowPlanters: 0 },
     seats: [],
     leafBuckets: [[], [], []],
     ambientLeafBuckets: [[], [], []],
@@ -4234,12 +4527,19 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   addPathRibbon(jacarandaGroup, path, [[45, 35], [50, 34.6], [55, 35.1], [60, 35.8]], 3.2)
   const jacarandaA = standardMaterial('#7868b7', 0.93)
   const jacarandaB = standardMaterial('#9b86cf', 0.9)
-  const stationCream = standardMaterial('#f3e9d7', 0.9)
-  const stationPurple = standardMaterial('#6e5e9f', 0.86)
+  const stationCream = facadeMaterial('#f3e9d7', 301, 0.88)
+  stationCream.name = 'jacaranda-station-cream-stone'
+  const stationPurple = facadeMaterial('#6e5e9f', 303, 0.84)
+  stationPurple.name = 'jacaranda-station-painted-wood'
   const stationMetal = standardMaterial('#49545b', 0.58, 0.18)
   const stationGlass = new THREE.MeshStandardMaterial({ color: '#d9e7e2', roughness: 0.28, metalness: 0.05, emissive: '#8eb9ba', emissiveIntensity: 0.06 })
+  const stationGlow = new THREE.MeshStandardMaterial({ color: '#ffe1ae', emissive: '#ffae56', emissiveIntensity: 0.7, roughness: 0.36 })
   const platformZ = 36
   addBox(jacarandaGroup, stone, 64, 0.14, platformZ, 10.2, 0.28, 3.8)
+  for (let index = 0; index < 16; index++) {
+    const x = 59.15 + index * 0.64
+    for (const side of [-1, 1]) addBox(jacarandaGroup, stone, x, 0.11, platformZ + side * 1.9, 0.58, 0.24, 0.22, (pseudoRandom(12201 + index) - 0.5) * 0.04)
+  }
   registerWalkableSurface('jacaranda-platform', 'platform', 64, platformZ, 10.2, 3.8, 0, 0.29)
   addBox(jacarandaGroup, stationCream, 64, 0.31, platformZ - 1.72, 10.2, 0.08, 0.18)
   addBox(jacarandaGroup, stationPurple, 64, 0.31, platformZ + 1.72, 10.2, 0.08, 0.18)
@@ -4252,9 +4552,24 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   addBox(jacarandaGroup, stationPurple, 64, 1.28, 40.45, 8.4, 2.3, 2.15)
   const trainRoof = addMesh(jacarandaGroup, new THREE.CylinderGeometry(1.18, 1.18, 8.5, 16, 1, false, 0, Math.PI), stationCream, V3(64, 2.36, 40.45), V3(1, 1, 1), new THREE.Euler(0, 0, Math.PI / 2))
   trainRoof.castShadow = true
+  for (let index = 0; index < 11; index++) {
+    const x = 59.9 + index * 0.82
+    const rib = addMesh(
+      jacarandaGroup,
+      new THREE.CylinderGeometry(1.2, 1.2, 0.055, 16, 1, true, 0, Math.PI),
+      stationMetal,
+      V3(x, 2.36, 40.45),
+      undefined,
+      new THREE.Euler(0, 0, Math.PI / 2),
+    )
+    rib.castShadow = false
+  }
   for (const x of [60.6, 62.3, 65.7, 67.4]) {
     addBox(jacarandaGroup, stationGlass, x, 1.68, 39.32, 1.15, 0.62, 0.03)
     addBox(jacarandaGroup, stationPurple, x, 1.02, 39.31, 1.34, 0.1, 0.08)
+    addBox(jacarandaGroup, stationMetal, x, 1.68, 39.36, 0.035, 0.7, 0.05)
+    addBox(jacarandaGroup, stationMetal, x, 1.72, 39.36, 1.2, 0.035, 0.05)
+    addBox(jacarandaGroup, stationMetal, x, 1.32, 39.36, 1.28, 0.055, 0.14)
   }
   for (const x of [58.5, 69.5]) {
     const tramDoor = new THREE.Group()
@@ -4268,7 +4583,18 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
   }
   registerCollider(64, 40.45, 3.5, 'structure', 4.1, 2.7)
   addBox(jacarandaGroup, stationPurple, 64, 3.0, platformZ - 0.25, 10.4, 0.18, 3.0)
+  for (const side of [-1, 1]) addBox(jacarandaGroup, stationCream, 64, 2.91, platformZ - 0.25 + side * 1.45, 10.55, 0.1, 0.1)
+  for (const x of [59.2, 61.6, 64, 66.4, 68.8]) {
+    addBox(jacarandaGroup, stationMetal, x, 2.84, platformZ - 0.25, 0.07, 0.1, 2.78)
+    addCylinder(jacarandaGroup, stationMetal, x, 2.68, 34.35, 0.018, 0.018, 0.23, 6)
+    addCylinder(jacarandaGroup, stationGlow, x, 2.5, 34.35, 0.09, 0.13, 0.2, 8)
+    addCylinder(jacarandaGroup, stationMetal, x, 2.37, 34.35, 0.13, 0.13, 0.04, 8)
+  }
   for (const x of [59.2, 63.2, 67.2, 70.0]) addCylinder(jacarandaGroup, stationMetal, x, 1.52, platformZ - 0.3, 0.055, 0.055, 2.8, 8)
+  for (let index = 0; index < 9; index++) {
+    addBox(jacarandaGroup, stationCream, 60 + index * 1, 0.3, 34.55, 0.72, 0.025, 0.24)
+  }
+  for (const x of [58.0, 64.0, 70.0]) addWindowPlanter(jacarandaGroup, wood, darkLeaf, pink, x, 0.55, 33.55, 1.65, 12301 + x)
   for (const x of [60.5, 67.5]) makeBench(jacarandaGroup, x, 34.4, Math.PI)
   makeBench(jacarandaGroup, 64, 34.2, Math.PI, true)
   for (const [x, z, scale] of [[54.8, 38.0, 1.05], [71.8, 32.4, 1.1], [54.8, 43.8, 0.95], [72.2, 42.1, 1.0]] as const) {
@@ -5114,6 +5440,7 @@ export function buildWorldEnvironment(scene: THREE.Scene, options?: { skipZoneMe
     ambientTreeFallbackRoot: ambientTreeRoot,
     ambientTreeLeafMeshes: foliage.ambientTreeLeafMeshes,
     foundationAudits: build.foundationAudits,
+    architectureDetails: build.architectureDetails,
     foliage,
     bakedGroundAo,
     textureResolution: TEXTURE_SIZE,

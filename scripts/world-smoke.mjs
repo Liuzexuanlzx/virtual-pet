@@ -157,6 +157,11 @@ const unsettledFoundations = foundationAudits.filter(foundation => foundation.ga
 if (foundationAudits.length < 7 || unsettledFoundations.length) {
   throw new Error(`World foundation audit failed: ${JSON.stringify({ foundationAudits, unsettledFoundations })}`)
 }
+const architectureDetails = firstView.environment.architectureDetails ?? {}
+if ((architectureDetails.roofTiles ?? 0) < 400 || (architectureDetails.footingBlocks ?? 0) < 150 ||
+  (architectureDetails.windowPlanters ?? 0) < 6) {
+  throw new Error(`Architecture detail audit failed: ${JSON.stringify(architectureDetails)}`)
+}
 await pageA.evaluate(() => window.__virtualPetWorldScene.debugExternalLodsAt(0, 0))
 if (firstView.viewMode !== 'first' || !firstView.firstPersonView) throw new Error('World did not enter in first-person view.')
 if (firstView.firstPersonHands.fingerGroups < 8 || firstView.firstPersonHands.handMeshes < 18 || firstView.firstPersonHands.surfaceDetail.normalMapped < 2) {
