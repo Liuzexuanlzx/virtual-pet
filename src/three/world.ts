@@ -63,8 +63,11 @@ import { petMotionFor, PET_ACTION_LIBRARY } from './petMotion'
 import {
   createAmbientTreeBillboards,
   createHeroTreeImpostor,
+  createVampireHunterForest,
   HERO_TREE_LOD,
+  loadAndPlaceVillageBuildings,
   loadExternalWorldProps,
+  loadVampireHunterTrees,
   orientHeroTreeImpostor,
   placeExternalProp,
   updateAmbientTreeBillboards,
@@ -869,13 +872,6 @@ export class WorldScene {
   }
 
   private installAmbientTreeForest(source: THREE.Texture | null) {
-    const billboards = createAmbientTreeBillboards(
-      this.environment.root,
-      source,
-      this.environment.ambientTreeAnchors,
-    )
-    if (!billboards) return
-    this.ambientTreeBillboards = billboards
     this.externalPropCounts.ambientTrees = this.environment.ambientTreeAnchors.length
     this.environment.ambientTreeFallbackRoot.visible = false
     this.environment.ambientTreeFallbackRoot.removeFromParent()
@@ -883,6 +879,50 @@ export class WorldScene {
       leaves.visible = false
       leaves.removeFromParent()
     }
+    void loadAndPlaceVillageBuildings(this.environment.root).then(buildings => {
+      if (this.disposed || !buildings) return
+      this.shadowRefreshDirty = true
+      this.renderer.shadowMap.needsUpdate = true
+    })
+    void loadVampireHunterTrees().then(pack => {
+      if (this.disposed) return
+      if (pack) {
+        // Also replace heroTree slots with tall stylized evergreens so no ugly procedural/dark scan trees remain
+        const heroAnchors = this.externalLods.map((lod, index) => {
+          lod.high.visible = false
+          lod.high.removeFromParent()
+          if (lod.mid) {
+            lod.mid.visible = false
+            lod.mid.removeFromParent()
+          }
+          lod.fallback.visible = false
+          lod.fallback.removeFromParent()
+          return {
+            x: lod.fallback.position.x,
+            z: lod.fallback.position.z,
+            height: Number(lod.fallback.userData.targetHeight) || 7.2,
+            rotation: lod.fallback.rotation.y,
+            phase: index * 0.37,
+            tone: (index % 3) / 2,
+            season: 0,
+          }
+        })
+        this.externalLods = []
+        const allAnchors = [...this.environment.ambientTreeAnchors, ...heroAnchors]
+        const forest = createVampireHunterForest(this.environment.root, allAnchors, pack)
+        if (forest) {
+          this.shadowRefreshDirty = true
+          this.renderer.shadowMap.needsUpdate = true
+          return
+        }
+      }
+      const billboards = createAmbientTreeBillboards(
+        this.environment.root,
+        source,
+        this.environment.ambientTreeAnchors,
+      )
+      if (billboards) this.ambientTreeBillboards = billboards
+    })
   }
 
   private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
@@ -2054,17 +2094,17 @@ export class WorldScene {
     this.renderer.shadowMap.needsUpdate = true
     const daytime = weather === 'day' || weather === 'sunset'
     const palettes: Record<WeatherMode, { background: string; fog: string; hemiSky: string; hemiGround: string; sun: string; hemi: number; sunIntensity: number }> = {
-      day: { background: STORYBOOK_ART.palette.sky, fog: STORYBOOK_ART.palette.horizon, hemiSky: STORYBOOK_ART.palette.cream, hemiGround: STORYBOOK_ART.palette.moss, sun: '#fff4df', hemi: 1.65, sunIntensity: 2.65 },
-      sunset: { background: '#edc7aa', fog: '#e8c7b1', hemiSky: '#ffe8d5', hemiGround: '#827092', sun: '#ffc595', hemi: 1.35, sunIntensity: 2.5 },
-      rain: { background: '#9eafb3', fog: '#aab9bb', hemiSky: '#dce7e8', hemiGround: '#566b5d', sun: '#dce7e8', hemi: 1.0, sunIntensity: 0.7 },
-      night: { background: '#243947', fog: '#2d4451', hemiSky: '#b9d0df', hemiGround: '#344940', sun: '#d7e3ff', hemi: 1.05, sunIntensity: 0.72 },
+      day: { background: '#9bd3eb', fog: '#f0efd8', hemiSky: '#cce8ff', hemiGround: '#4e6f4c', sun: '#ffe3ab', hemi: 1.25, sunIntensity: 3.45 },
+      sunset: { background: '#f2bd94', fog: '#f2c4a2', hemiSky: '#ffe2c7', hemiGround: '#6f5c82', sun: '#ffb46e', hemi: 1.05, sunIntensity: 3.15 },
+      rain: { background: '#96aeb8', fog: '#b0c2c7', hemiSky: '#d6e6eb', hemiGround: '#4b6656', sun: '#d9e8eb', hemi: 1.05, sunIntensity: 1.0 },
+      night: { background: '#1c3042', fog: '#263e52', hemiSky: '#b2cee8', hemiGround: '#2c423a', sun: '#cfe2ff', hemi: 0.95, sunIntensity: 1.05 },
     }
     const palette = palettes[weather]
     const skies: Record<WeatherMode, { top: string; horizon: string; sun: string }> = {
-      day: { top: '#79adb9', horizon: '#e7edda', sun: '#fff1be' },
-      sunset: { top: '#c9877f', horizon: '#f7c997', sun: '#ffd08a' },
-      rain: { top: '#677c85', horizon: '#b8c5c5', sun: '#c6d6d8' },
-      night: { top: '#172d3d', horizon: '#556b79', sun: '#d4e5ff' },
+      day: { top: '#4f9fd2', horizon: '#f5eed4', sun: '#ffea9e' },
+      sunset: { top: '#c4726b', horizon: '#ffc98d', sun: '#ffca78' },
+      rain: { top: '#647e8c', horizon: '#bcccd0', sun: '#cedee0' },
+      night: { top: '#13273b', horizon: '#496378', sun: '#d4e6ff' },
     }
     const sky = skies[weather]
     this.environment.skyMaterial.uniforms.topColor.value.set(sky.top)
@@ -2077,16 +2117,20 @@ export class WorldScene {
     this.environment.hemi.intensity = palette.hemi
     this.environment.sun.color.set(palette.sun)
     this.environment.sun.intensity = palette.sunIntensity
-    this.environment.rim.color.set(weather === 'sunset' ? '#ffd4b5' : weather === 'night' ? '#9fbfe3' : '#e8f2ff')
-    this.environment.rim.intensity = daytime ? (weather === 'sunset' ? 0.75 : 0.62) : weather === 'night' ? 0.44 : 0.28
+    // Angled golden-afternoon sunlight for sculpted sunlit highlights and crisp ground shadows
+    if (weather === 'day') this.environment.sun.position.set(44, 30, 26)
+    else if (weather === 'sunset') this.environment.sun.position.set(52, 16, 22)
+    else this.environment.sun.position.set(32, 34, 24)
+    this.environment.rim.color.set(weather === 'sunset' ? '#ffd0a6' : weather === 'night' ? '#9fc5ed' : '#ffe9bc')
+    this.environment.rim.intensity = daytime ? (weather === 'sunset' ? 1.05 : 0.95) : weather === 'night' ? 0.52 : 0.36
     this.environment.lightning.intensity = 0
     this.windStrength = weather === 'rain' ? 1.35 : weather === 'night' ? 0.34 : weather === 'sunset' ? 0.42 : 0.56
     this.environment.rain.visible = weather === 'rain'
     this.environment.rainSplashes.visible = weather === 'rain'
     this.environment.fireflies.visible = weather === 'night'
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.near = weather === 'rain' ? 30 : weather === 'night' ? 54 : 62
-      this.scene.fog.far = weather === 'rain' ? 108 : weather === 'night' ? 150 : 188
+      this.scene.fog.near = weather === 'rain' ? 36 : weather === 'night' ? 60 : 76
+      this.scene.fog.far = weather === 'rain' ? 124 : weather === 'night' ? 165 : 210
     }
     for (const lamp of this.environment.lampLights) lamp.intensity = daytime ? 0.55 : 1.85
     this.updateHeroTreeLodLighting()
@@ -4610,28 +4654,22 @@ export class WorldScene {
   }
 
   private setResolutionScale(scale: number) {
-    const minScale = this.qualityMode === 'performance' ? 0.5 : this.qualityMode === 'detail' ? 0.72 : 0.58
+    const now = performance.now()
+    if (this.lastResolutionChange > 0 && now - this.lastResolutionChange < 6000) return
+    const minScale = this.qualityMode === 'performance' ? 0.5 : this.qualityMode === 'detail' ? 0.72 : 0.62
     const maxScale = this.qualityMode === 'performance' ? 0.82 : 1
     const next = THREE.MathUtils.clamp(scale, minScale, maxScale)
-    if (Math.abs(next - this.resolutionScale) < 0.01) return
+    if (Math.abs(next - this.resolutionScale) < 0.08) return
     this.resolutionScale = next
     const pixelRatio = this.qualityCeiling * next
     this.renderer.setPixelRatio(pixelRatio)
     this.composer.setPixelRatio(pixelRatio)
     this.renderer.setSize(this.viewWidth, this.viewHeight, false)
     this.composer.setSize(this.viewWidth, this.viewHeight)
-    this.qualityReduced = this.mobileDevice || this.qualityMode === 'performance' || next < 0.86
+    this.qualityReduced = this.mobileDevice || this.qualityMode === 'performance' || next < 0.75
     this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
     this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
-    const shadowSize = this.qualityMode === 'performance' || this.mobileDevice ? 512 : this.qualityMode === 'detail' ? 1024 : next < 0.78 ? 512 : 1024
-    if (shadowSize !== this.shadowMapSize) {
-      this.shadowMapSize = shadowSize
-      this.environment.sun.shadow.mapSize.set(shadowSize, shadowSize)
-      this.environment.sun.shadow.map?.dispose()
-      this.environment.sun.shadow.map = null
-      this.renderer.shadowMap.needsUpdate = true
-    }
-    this.lastResolutionChange = performance.now()
+    this.lastResolutionChange = now
   }
 
   resize(width: number, height: number) {

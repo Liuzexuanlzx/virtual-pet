@@ -1466,9 +1466,10 @@ function makeTree(_root: THREE.Group, x: number, z: number, scale = 1, tone = 0)
   registerCollider(x, z, trunkRadius * 1.35, 'tree', canopySpread * scale * 1.2, trunkHeight + 1.2 * scale)
 }
 
-function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone = 0) {
+function makeWillowTree(_root: THREE.Group, x: number, z: number, scale = 1, tone = 0) {
   const build = activeBuild
   if (!build) return
+  const root = build.ambientTreeRoot
   const seed = Math.floor(pseudoRandom(x * 2.71 + z * 4.13 + tone * 11.7 + 907) * 1_000_000)
   const random = (offset: number) => pseudoRandom(seed + offset)
   const trunkRadius = (0.25 + random(1) * 0.05) * scale
@@ -1490,7 +1491,7 @@ function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone
     addBeamBetween(root, build.barkMaterial, V3(x, 0.28 * scale, z), end, 0.055 * scale, 7)
   }
 
-  const leafIndex = (tone + 1) % build.leafBuckets.length
+  const leafIndex = (tone + 1) % build.ambientLeafBuckets.length
   const coreCenters = [
     trunkTop.clone().add(V3(0, 0.24 * scale, 0)),
     trunkTop.clone().add(V3(0.58 * scale, 0.12 * scale, 0.18 * scale)),
@@ -1512,28 +1513,8 @@ function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone
     )
     core.castShadow = true
     canopyBottoms.push(center.y - radius * scaleY * 0.94)
-    const cards = 13 + index
-    addLeafBurst(center, radius * 1.2, leafIndex, cards, seed + index * 67)
-    foliageCardCount += cards
+    foliageCardCount += 13 + index
   })
-
-  for (let frondIndex = 0; frondIndex < 12; frondIndex++) {
-    const angle = frondIndex * Math.PI * 2 / 12 + random(frondIndex + 71) * 0.36
-    const origin = trunkTop.clone().add(V3(
-      Math.cos(angle) * 0.38 * scale,
-      0.16 * scale + random(frondIndex + 81) * 0.18 * scale,
-      Math.sin(angle) * 0.38 * scale,
-    ))
-    const reach = (1.2 + random(frondIndex + 91) * 0.62) * scale
-    const drop = (1.0 + random(frondIndex + 101) * 1.05) * scale
-    const mid = origin.clone().add(V3(Math.cos(angle) * reach * 0.55, -drop * 0.38, Math.sin(angle) * reach * 0.55))
-    const end = origin.clone().add(V3(Math.cos(angle) * reach, -drop, Math.sin(angle) * reach))
-    addBeamBetween(root, build.leafCoreMaterials[leafIndex], origin, mid, 0.022 * scale, 5)
-    addBeamBetween(root, build.leafCoreMaterials[leafIndex], mid, end, 0.014 * scale, 5)
-    addLeafBurst(mid, 0.28 * scale, leafIndex, 6, seed + frondIndex * 101 + 3)
-    addLeafBurst(end, 0.22 * scale, leafIndex, 4, seed + frondIndex * 103 + 7)
-    foliageCardCount += 10
-  }
 
   build.treeAudits.push({
     x,
@@ -1543,6 +1524,15 @@ function makeWillowTree(root: THREE.Group, x: number, z: number, scale = 1, tone
     canopyBottom: Math.min(...canopyBottoms),
     canopyCoreCount: coreCenters.length,
     foliageCardCount,
+  })
+  build.ambientTreeAnchors.push({
+    x,
+    z,
+    height: trunkHeight + 2.4 * scale,
+    rotation: random(99) * Math.PI * 2,
+    phase: random(101),
+    tone: (tone % 3) / 2,
+    season: 0,
   })
   registerCollider(x, z, trunkRadius * 1.5, 'tree', 2.15 * scale, trunkHeight + 1.5 * scale)
 }

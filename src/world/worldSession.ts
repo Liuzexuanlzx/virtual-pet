@@ -32,6 +32,11 @@ export function readWorldSession(): StoredWorldSession | null {
   try {
     const raw = JSON.parse(localStorage.getItem(WORLD_SESSION_KEY) || 'null') as Partial<StoredWorldSession> | null
     if (!raw || raw.version !== 1 || typeof raw.guestSessionId !== 'string' || typeof raw.playerName !== 'string') return null
+    let viewMode: WorldViewMode = raw.viewMode === 'third' ? 'third' : 'first'
+    if (viewMode === 'third' && !localStorage.getItem('virtual-pet:world-first-restore-v1')) {
+      localStorage.setItem('virtual-pet:world-first-restore-v1', '1')
+      viewMode = 'first'
+    }
     return {
       version: 1,
       guestSessionId: raw.guestSessionId.slice(0, 64),
@@ -40,7 +45,7 @@ export function readWorldSession(): StoredWorldSession | null {
       pet: vec(raw.pet, { x: 0.9, y: 0, z: 9.4 }),
       playerRotation: Number.isFinite(Number(raw.playerRotation)) ? Number(raw.playerRotation) : Math.PI,
       zoneId: typeof raw.zoneId === 'string' ? raw.zoneId.slice(0, 64) : 'plaza',
-      viewMode: raw.viewMode === 'third' ? 'third' : 'first',
+      viewMode,
       weather: ['day', 'sunset', 'rain', 'night'].includes(String(raw.weather)) ? raw.weather as WeatherMode : 'day',
       waypointId: typeof raw.waypointId === 'string' ? raw.waypointId.slice(0, 80) : null,
       selectedId: typeof raw.selectedId === 'string' ? raw.selectedId.slice(0, 96) : null,

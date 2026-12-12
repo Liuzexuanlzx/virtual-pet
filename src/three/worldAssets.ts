@@ -1,13 +1,54 @@
 import * as THREE from 'three'
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import type { PetCustom, Species } from '../types/pet'
 import { auditSurfaceMaterials, getSurfaceNormalTexture, type SurfaceDetailKind } from './surfaceDetail'
 import { createGLTFLoader } from './gltfLoader'
 
 const loader = createGLTFLoader()
+const fbxLoader = new FBXLoader()
 const assetBase = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : import.meta.env.BASE_URL + '/'
 const cache = new Map<string, Promise<GLTF>>()
+let villagerBackpackPromise: Promise<THREE.Group | null> | null = null
+
+function loadVillagerBackpack(): Promise<THREE.Group | null> {
+  if (!villagerBackpackPromise) {
+    villagerBackpackPromise = fbxLoader
+      .loadAsync(`${assetBase}models/world/characters/villager_backpack.fbx`)
+      .then(group => {
+        const leatherMat = new THREE.MeshStandardMaterial({ color: '#7a5236', roughness: 0.84, metalness: 0.04 })
+        const strapMat = new THREE.MeshStandardMaterial({ color: '#4d3221', roughness: 0.78, metalness: 0.08 })
+        group.traverse(o => {
+          const m = o as THREE.Mesh
+          if (!m.isMesh) return
+          m.castShadow = true
+          m.receiveShadow = true
+          m.material = /strap|buckle|metal/i.test(m.name) ? strapMat : leatherMat
+        })
+        group.updateMatrixWorld(true)
+        const bb = new THREE.Box3().setFromObject(group)
+        const size = bb.getSize(new THREE.Vector3())
+        const center = bb.getCenter(new THREE.Vector3())
+        const scale = 0.42 / Math.max(size.y, 0.01)
+        const holder = new THREE.Group()
+        group.scale.setScalar(scale)
+        group.position.set(-center.x * scale, -center.y * scale, -center.z * scale)
+        holder.add(group)
+        return holder
+      })
+      .catch(() => null)
+  }
+  return villagerBackpackPromise
+}
+
+const VILLAGER_WARDROBE: Array<{ shirt: string; accent: string; pants: string; hair: string; cloak: string; hat: boolean }> = [
+  { shirt: '#6a8a63', accent: '#c9885b', pants: '#5e5042', hair: '#4c3424', cloak: '#4d6b52', hat: true },
+  { shirt: '#bf6d50', accent: '#e8d7b7', pants: '#4d544c', hair: '#7c5332', cloak: '#8f4c38', hat: false },
+  { shirt: '#4f767d', accent: '#d9b97e', pants: '#5c5247', hair: '#322926', cloak: '#3b5a63', hat: true },
+  { shirt: '#d4bd8e', accent: '#7a5438', pants: '#5a4d3f', hair: '#9c6e3e', cloak: '#8c6943', hat: false },
+  { shirt: '#7d6278', accent: '#e5d4b7', pants: '#4e4c52', hair: '#453127', cloak: '#5d475c', hat: true },
+]
 
 const SURFACE_DETAILS: Record<string, { kind: SurfaceDetailKind; repeat: [number, number]; strength: number; seed: number }> = {
   PlayerSkin: { kind: 'skin', repeat: [2, 2], strength: 0.22, seed: 3 },
@@ -424,16 +465,63 @@ export function petKindFor(species: Species) {
   return 'cat'
 }
 
-export async function loadAnimatedPlayer(id: string, shirtColor: string, accentColor: string) {
+export async function loadAnimatedPlayer(id: string, _shirtColor: string, _accentColor: string) {
   const variant = playerVariantFor(id)
   const gltf = await loadAsset(`${assetBase}models/world/characters/player_${variant}.glb`)
   const root = cloneSkeleton(gltf.scene) as THREE.Group
+  const style = VILLAGER_WARDROBE[hashString(id) % VILLAGER_WARDROBE.length]
   cloneTinted(root, {
-    PlayerShirt: shirtColor,
-    PlayerAccent: accentColor,
+    PlayerShirt: style.shirt,
+    PlayerAccent: style.accent,
+    PlayerPants: style.pants,
+    PlayerShoes: '#4e3525',
+    PlayerHair: style.hair,
   })
   root.scale.setScalar(0.96)
   root.userData.baseScale = root.scale.clone()
+
+  // Add storybook shoulder mantle/cloak + medieval leather backpack to match village style
+  const chestBone = findBone(root, 'chest') ?? findBone(root, 'spine')
+  if (chestBone) {
+    const cloakMat = new THREE.MeshStandardMaterial({ color: style.cloak, roughness: 0.88, metalness: 0, side: THREE.DoubleSide })
+    const trimMat = new THREE.MeshStandardMaterial({ color: style.accent, roughness: 0.82 })
+    const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.29, 0.24, 18, 1, true), cloakMat)
+    mantle.position.set(0, 0.14, 0)
+    mantle.castShadow = true
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.024, 8, 20), trimMat)
+    collar.rotation.x = Math.PI / 2
+    collar.position.set(0, 0.25, 0)
+    chestBone.add(mantle, collar)
+
+    void loadVillagerBackpack().then(bp => {
+      if (!bp) return
+      const pack = bp.clone(true)
+      pack.position.set(0, 0.06, -0.19)
+      pack.rotation.y = Math.PI
+      chestBone.add(pack)
+    })
+  }
+
+  // Add a cozy woven storybook villager hat for half of the villagers
+  if (style.hat) {
+    const headBone = findBone(root, 'head')
+    if (headBone) {
+      const strawMat = new THREE.MeshStandardMaterial({ color: '#dcc189', roughness: 0.9 })
+      const ribbonMat = new THREE.MeshStandardMaterial({ color: style.cloak, roughness: 0.82 })
+      const hatGroup = new THREE.Group()
+      hatGroup.position.set(0, 0.24, -0.01)
+      hatGroup.rotation.x = -0.08
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.3, 0.025, 22), strawMat)
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.165, 0.13, 18), strawMat)
+      crown.position.y = 0.065
+      const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.168, 0.168, 0.032, 18), ribbonMat)
+      ribbon.position.y = 0.025
+      brim.castShadow = crown.castShadow = true
+      hatGroup.add(brim, crown, ribbon)
+      headBone.add(hatGroup)
+    }
+  }
+
   const rig = new AnimatedWorldRig(root, gltf.animations)
   rig.alignToGround(0.03)
   return rig

@@ -261,21 +261,8 @@ export function buildMeadowModel(preview = false) {
     add(sphere, rock[0], x, height(x, z), z, size * 1.35, size * 0.67, size).rotation.y = random() * 6.28
     add(sphere, rock[2], x + size, height(x + size, z), z + 0.16, size * 0.36, size * 0.45, size * 0.51)
   }
-  for (const [x, z, size] of [[-4.9, -3.94, 1.6], [-5.22, -3.06, 1.24], [4.71, -3.8, 1.92], [5.21, -3.25, 1.55], [5.46, -2.67, 1.03]]) {
-    const y = height(x, z)
-    add(cylinder, wood, x, y + 0.33, z, 0.105, 0.73, 0.105)
-    add(sphere, leaf[0], x, y + size * 0.64, z, size * 0.23, size * 0.69, size * 0.23).rotation.z = -0.08
-    add(sphere, leaf[1], x - 0.09, y + size * 0.82, z, size * 0.17, size * 0.53, size * 0.19)
-  }
-  for (const [x, z, s] of [[4.5, -0.75, 0.85], [-4.9, 2.8, 0.79]]) {
-    const y = height(x, z)
-    add(cylinder, wood, x, y + 0.55, z, 0.14, 1.1, 0.14)
-    for (let i = 0; i < 13; i++) {
-      const a = random() * 6.28
-      const r = Math.sqrt(random()) * s
-      add(sphere, leaf[i % 3], x + Math.cos(a) * r, y + 1.2 + random() * 0.59, z + Math.sin(a) * r, 0.44, 0.37, 0.43)
-    }
-  }
+  void leaf
+  void cylinder
   const fence = [-1.0, -0.05, 0.9, 1.85, 2.8, 3.75, 4.7]
   for (const [i, x] of fence.entries()) {
     const z = -4.76 + Math.sin(x * 0.4) * 0.34

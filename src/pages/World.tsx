@@ -1302,52 +1302,27 @@ export default function World() {
               <span className="ui-accent-text flex items-center gap-1 font-semibold"><Compass size={12} /> {discovered.length}/{WORLD_ZONES.length} notes</span>
             </div>
 
-            {/* Top-Right Anchor: Unified Control Capsule */}
+            {/* Top-Right Anchor: Focused Primary Actions + Tools Drawer */}
             <div className="pointer-events-auto flex items-center gap-2">
               {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="ui-hud-panel ui-accent-2-text rounded-full px-3 py-2 text-[10px] font-semibold" data-testid="world-sign-in">Sign in to join</button>}
-              <button type="button" className="world-icon-button shrink-0 !rounded-xl ui-accent-text" aria-label="Draw an animal at this landmark" title="Draw an animal at this landmark"
-                onClick={() => openLandmark(WORLD_POIS.find(poi => poi.zoneId === currentZone.id))}>
-                <PencilLine aria-hidden="true" size={18} />
-              </button>
               <div className="ui-hud-panel hidden items-center gap-1 rounded-full p-1.5 md:flex">
                 <div className="hidden items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-1.5 text-[10px] font-semibold text-foreground/85 lg:flex" title={transportLabel}>
                   <Users size={12} className="ui-accent-text" /> <span>{onlineCount} online</span>
-                  <span className="text-muted-foreground/60">·</span>
-                  <span>{Math.round(snapshot.fps)} fps</span>
                 </div>
-                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`}>
-                  <WeatherIcon size={16} />
-                </button>
-                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${viewMode === 'first' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={toggleView} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
-                  <Eye size={16} />
-                </button>
-                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => update(current => { current.quiet = !current.quiet; return current })} title={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'} aria-label={state.quiet ? 'Turn on meadow ambience' : 'Mute meadow ambience'}>
-                  {state.quiet ? <VolumeX size={16} /> : <Volume2 size={16} />}
-                </button>
-                <span className="mx-0.5 h-4 w-px bg-border/80" />
-                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${emoteOpen ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
-                  <Music2 size={16} />
-                </button>
                 <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${petPanelOpen || snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={openPetPanel} title="Pet adventure controls (P)" aria-label="Pet adventure controls" data-testid="world-pet-button">
                   <PawPrint size={16} />
                 </button>
-                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)">
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)" aria-label="Open map">
                   <MapIcon size={16} />
                 </button>
-                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${chatOpen ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }} title="Chat (C)">
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${chatOpen ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={() => { worldRef.current?.releasePointerLock(); setChatOpen(open => !open) }} title="Chat (C)" aria-label="Open chat">
                   <MessageCircle size={16} />
                 </button>
-                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode">
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode" aria-label="Photo mode">
                   <Camera size={16} />
                 </button>
-                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setHelpOpen(open => !open) }} title="Help">
-                  <HelpCircle size={16} />
-                </button>
-                <button className="hidden h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95 sm:grid" onClick={() => { worldRef.current?.releasePointerLock(); setDebugOpen(open => !open) }} title="Debug tools">
-                  <Settings2 size={16} />
-                </button>
               </div>
-              <button className={`world-icon-button md:hidden ${mobileToolsOpen ? 'ui-gradient-cta !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setMobileToolsOpen(open => !open) }} aria-label="Open world tools" aria-expanded={mobileToolsOpen} data-testid="world-mobile-tools-button">
+              <button className={`world-icon-button ${mobileToolsOpen ? 'ui-gradient-cta !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setMobileToolsOpen(open => !open) }} aria-label="Open world tools" title="More world tools" aria-expanded={mobileToolsOpen} data-testid="world-mobile-tools-button">
                 <Ellipsis size={18} />
               </button>
             </div>
@@ -1364,11 +1339,11 @@ export default function World() {
 
           {mobileToolsOpen && (
             <>
-              <button type="button" aria-label="Close world tools" className="absolute inset-0 z-30 bg-[#102e27]/35 backdrop-blur-[2px] md:hidden" onClick={() => setMobileToolsOpen(false)} />
-              <aside className="world-mobile-tools absolute z-40 rounded-[24px] border border-white/50 bg-[#fbf7ed]/96 p-3 shadow-[0_24px_70px_-20px_rgba(12,35,29,.8)] backdrop-blur-xl md:hidden" data-testid="world-mobile-tools">
+              <button type="button" aria-label="Close world tools" className="absolute inset-0 z-30 bg-[#102e27]/25 backdrop-blur-[2px]" onClick={() => setMobileToolsOpen(false)} />
+              <aside className="world-mobile-tools absolute right-4 top-[78px] z-40 w-[min(320px,calc(100%-32px))] rounded-[24px] border border-white/50 bg-[#fbf7ed]/96 p-3 shadow-[0_24px_70px_-20px_rgba(12,35,29,.8)] backdrop-blur-xl" data-testid="world-mobile-tools">
                 <div className="mb-2 flex items-center justify-between px-1">
                   <div>
-                    <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#74847b]">Sunny Meadow</p>
+                    <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#74847b]">Sunny Meadow · {Math.round(snapshot.fps)} fps</p>
                     <h2 className="font-display text-[19px] italic text-[#24483f]">World tools</h2>
                   </div>
                   <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-[#e8e3d7] text-[#486156]" onClick={() => setMobileToolsOpen(false)} aria-label="Close world tools"><X size={15} /></button>
@@ -1384,7 +1359,9 @@ export default function World() {
                     { key: 'sound', label: state.quiet ? 'Sound on' : 'Sound off', icon: state.quiet ? <Volume2 size={17} /> : <VolumeX size={17} />, action: () => update(current => { current.quiet = !current.quiet; return current }) },
                     { key: 'actions', label: 'Actions', icon: <Music2 size={17} />, action: () => setEmoteOpen(true) },
                     { key: 'photo', label: 'Photo mode', icon: <Camera size={17} />, action: () => setPhotoMode(true) },
+                    { key: 'draw', label: 'Draw animal', icon: <PencilLine size={17} />, action: () => openLandmark(WORLD_POIS.find(poi => poi.zoneId === currentZone.id)) },
                     { key: 'help', label: 'Help', icon: <HelpCircle size={17} />, action: () => setHelpOpen(true) },
+                    { key: 'debug', label: 'Debug', icon: <Settings2 size={17} />, action: () => setDebugOpen(open => !open) },
                   ].map(item => (
                     <button key={item.key} type="button" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#d8d0c2] bg-white/70 px-3 text-left text-[11px] font-semibold text-[#3f5a50] active:scale-[0.98]" data-testid={`world-tool-${item.key}`} onClick={() => { item.action(); setMobileToolsOpen(false) }}>
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#e7ecdf] text-[#31574b]">{item.icon}</span>
@@ -1397,7 +1374,7 @@ export default function World() {
           )}
 
           {/* Compact mobile/tablet vitals bar when top-center capsule is hidden */}
-          <div className="pointer-events-none absolute left-1/2 top-[84px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 xl:hidden">
+          <div className="pointer-events-none absolute left-1/2 top-[78px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0 xl:hidden">
             <div className="ui-hud-panel flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-[10px] text-foreground/85">
               <span className="flex items-center gap-1 font-semibold"><Heart size={11} className="ui-accent-2-text" /> {wellbeing.mood === 'sleepy' ? 'Sleepy' : wellbeing.mood === 'excited' ? 'Excited' : 'Happy'}</span>
               <span className="h-3 w-px bg-border" />
@@ -1416,14 +1393,14 @@ export default function World() {
             onRestart={walkTrailAgain}
           />
 
-          <div className="pointer-events-none absolute bottom-6 left-6 z-20 hidden w-[288px] flex-col items-start gap-2.5 md:flex">
+          <div className="pointer-events-none absolute bottom-6 left-6 z-20 hidden flex-col items-start gap-2.5 md:flex xl:w-[288px]">
             <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => openLandmark()} />
-            <div className="ui-hud-panel w-full rounded-2xl px-3.5 py-2 text-[9.5px] text-muted-foreground">
+            <div className="ui-hud-panel hidden w-full rounded-2xl px-3.5 py-2 text-[9.5px] text-muted-foreground xl:block">
               <span className="font-semibold text-foreground">WASD</span> walk · <span className="font-semibold text-foreground">Shift</span> run · <span className="font-semibold text-foreground">Space</span> jump · <span className="font-semibold text-foreground">V</span> view · <span className="font-semibold text-foreground">P</span> pet
             </div>
           </div>
 
-          <div className="pointer-events-none absolute bottom-6 left-1/2 z-20 hidden -translate-x-1/2 md:block">
+          <div className="pointer-events-none absolute bottom-6 right-5 z-20 hidden md:block xl:left-1/2 xl:right-auto xl:-translate-x-1/2">
             <div className="ui-hud-panel pointer-events-auto flex items-center gap-1.5 !rounded-[20px] p-2">
               <button className={`world-bottom-button ${snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : ''}`} onClick={openPetPanel} data-testid="world-bottom-pet"><PawPrint size={15} /> {PET_TRAVEL_LABELS[snapshot.petMode]}</button>
               <button className="world-bottom-button" onClick={() => { worldRef.current?.releasePointerLock(); setNearbyOpen(open => !open) }} data-testid="world-nearby-button"><Users size={15} /> Nearby <span className="ui-accent-pill rounded-full px-1.5 py-0.5 text-[9px]">{nearbyEntities.length}</span></button>

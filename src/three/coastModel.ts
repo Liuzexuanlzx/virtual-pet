@@ -315,18 +315,7 @@ export function buildCoastModel() {
   add(box, foundation, -4.99, shedY + 0.23, -1.37, 0.42, 0.53, 0.41)
   add(box, slate, -4.99, shedY + 0.51, -1.37, 0.48, 0.09, 0.46).rotation.z = 0.09
 
-  const trees = [mat('#587957'), mat('#6e905e'), mat('#8ba36b')]
-  for (const [x, z, s] of [[-5.27, -4.69, 1.12], [-5.3, -4.08, 0.69], [-5.47, 1.12, 0.76], [-4.92, 4.14, 0.75]]) {
-    const y = shelf(x, z)
-    add(post, wood, x, y + 0.47 * s, z, 0.115 * s, s, 0.11 * s)
-    for (let i = 0; i < 8; i++) {
-      const a = i * 2.4
-      const r = Math.sqrt(random()) * s * 0.6
-      const crown = add(leaf, trees[i % 3], x + Math.cos(a) * r, y + s * (0.86 + random() * 0.35), z + Math.sin(a) * r,
-        s * 0.57, s * 0.34, s * 0.49)
-      crown.rotation.y = random() * 6.28
-    }
-  }
+  void leaf
   for (const [x, z] of [[-2.14, 3.28], [-1.02, 2.5]]) {
     const y = shelf(x, z)
     add(box, wood, x, y + 0.26, z, 0.61, 0.075, 0.21)

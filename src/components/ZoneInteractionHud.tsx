@@ -63,7 +63,7 @@ export default function ZoneInteractionHud({
     if (hideQuickJump) return null
     return (
       <aside
-        className="ui-hud-panel pointer-events-auto absolute bottom-6 right-6 z-20 hidden w-[288px] p-3.5 md:block"
+        className="ui-hud-panel pointer-events-auto absolute bottom-6 right-6 z-20 hidden w-[288px] p-3.5 xl:block"
         aria-label="Scenic interactive scenes"
         data-testid="zone-quick-jump"
       >

@@ -33,14 +33,14 @@ function material(color: string, roughness = 0.72, metalness = 0, detail?: 'skin
   return next
 }
 
-function createArm(side: -1 | 1, shirtColor: string, skinColor: string) {
+function createArm(side: -1 | 1, _shirtColor: string, skinColor: string) {
   const root = new THREE.Group()
   root.position.set(side * 0.31, -0.32, -0.45)
   root.rotation.set(-0.16, side * 0.06, side * -0.07)
 
-  const shirtMaterial = material(shirtColor, 0.82)
+  const shirtMaterial = material('#5e7d5d', 0.86, 0, 'fabric')
   const skinMaterial = material(skinColor, 0.78, 0, 'skin')
-  const trimMaterial = material('#efe3cc', 0.7, 0, 'fabric')
+  const trimMaterial = material('#7d5437', 0.78, 0.04, 'leather')
 
   const sleeve = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.06, 0.2, 5, 12),
@@ -120,7 +120,7 @@ export class FirstPersonView {
   private right = createArm(1, '#72558d', '#e7b38e')
   private pouch: THREE.Mesh
 
-  constructor(shirtColor: string) {
+  constructor(_shirtColor: string) {
     this.group.name = 'FirstPersonView'
     this.group.scale.setScalar(0.55)
     this.group.position.set(0, -0.06, -0.1)
@@ -128,7 +128,7 @@ export class FirstPersonView {
     this.group.add(this.left.root, this.right.root)
     for (const material of [this.left.sleeve.material, this.right.sleeve.material]) {
       if (material instanceof THREE.MeshStandardMaterial) {
-        material.color.set(shirtColor)
+        material.color.set('#5e7d5d')
         material.emissive.set('#000000')
       }
     }
@@ -147,10 +147,10 @@ export class FirstPersonView {
     this.pouch = pouch
   }
 
-  setShirtColor(color: string) {
+  setShirtColor(_color: string) {
     for (const arm of [this.left, this.right]) {
       const mat = arm.sleeve.material
-      if (mat instanceof THREE.MeshStandardMaterial) mat.color.set(color)
+      if (mat instanceof THREE.MeshStandardMaterial) mat.color.set('#5e7d5d')
     }
   }
 
