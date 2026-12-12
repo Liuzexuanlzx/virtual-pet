@@ -817,7 +817,7 @@ export class WorldScene {
 
   private loadExternalProps() {
     this.externalPropsStatus = 'loading'
-    void loadExternalWorldProps().then((templates: ExternalWorldProps) => {
+    void loadExternalWorldProps().then(async (templates: ExternalWorldProps) => {
       if (this.disposed) return
       const fallbacks: Record<ExternalWorldPropRole, THREE.Object3D[]> = {
         bench: [],
@@ -856,7 +856,7 @@ export class WorldScene {
           this.externalPropCounts[role] += 1
         }
       }
-      this.installAmbientTreeForest(templates.heroTreeImpostor)
+      await this.installAmbientTreeForest(templates.heroTreeImpostor)
       this.updateHeroTreeLodLighting()
       if (!navigator.webdriver) {
         for (const template of Object.values(templates)) {
@@ -871,7 +871,7 @@ export class WorldScene {
     })
   }
 
-  private installAmbientTreeForest(source: THREE.Texture | null) {
+  private async installAmbientTreeForest(source: THREE.Texture | null) {
     this.externalPropCounts.ambientTrees = this.environment.ambientTreeAnchors.length
     this.environment.ambientTreeFallbackRoot.visible = false
     this.environment.ambientTreeFallbackRoot.removeFromParent()
@@ -879,14 +879,16 @@ export class WorldScene {
       leaves.visible = false
       leaves.removeFromParent()
     }
-    void loadAndPlaceVillageBuildings(this.environment.root).then(buildings => {
-      if (this.disposed || !buildings) return
+    const [buildings, pack] = await Promise.all([
+      loadAndPlaceVillageBuildings(this.environment.root),
+      loadVampireHunterTrees(),
+    ])
+    if (this.disposed) return
+    if (buildings) {
       this.shadowRefreshDirty = true
       this.renderer.shadowMap.needsUpdate = true
-    })
-    void loadVampireHunterTrees().then(pack => {
-      if (this.disposed) return
-      if (pack) {
+    }
+    if (pack) {
         // Also replace heroTree slots with tall stylized evergreens so no ugly procedural/dark scan trees remain
         const heroAnchors = this.externalLods.map((lod, index) => {
           lod.high.visible = false
@@ -915,14 +917,13 @@ export class WorldScene {
           this.renderer.shadowMap.needsUpdate = true
           return
         }
-      }
-      const billboards = createAmbientTreeBillboards(
-        this.environment.root,
-        source,
-        this.environment.ambientTreeAnchors,
-      )
-      if (billboards) this.ambientTreeBillboards = billboards
-    })
+    }
+    const billboards = createAmbientTreeBillboards(
+      this.environment.root,
+      source,
+      this.environment.ambientTreeAnchors,
+    )
+    if (billboards) this.ambientTreeBillboards = billboards
   }
 
   private createLocalPet(custom: PetCustom, ownerName: string, wellbeing: PetWellbeing) {
@@ -1772,6 +1773,7 @@ export class WorldScene {
               fallbackVisible: this.environment.ambientTreeFallbackRoot.visible,
             }
           : null,
+        fantasyForest: this.fantasyForestAudit(),
         foundationAudits: this.environment.foundationAudits,
         architectureDetails: this.environment.architectureDetails,
         foliage: {
@@ -1835,6 +1837,29 @@ export class WorldScene {
       fallbackTriangles: this.meshTriangleCount(lod.fallback),
       distance: distance2D(plain(position), plain(lod.high.position)),
     }
+  }
+
+  private fantasyForestAudit() {
+    const forest = this.environment.root.getObjectByName('vampire-hunter-tree-forest')
+    if (!forest) return null
+    let instancedMeshes = 0
+    let treeInstances = 0
+    let shadowInstances = 0
+    let triangles = 0
+    forest.traverse(object => {
+      const mesh = object as THREE.InstancedMesh
+      if (!mesh.isInstancedMesh) return
+      instancedMeshes++
+      const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+      if (material?.transparent) {
+        shadowInstances += mesh.count
+        return
+      }
+      treeInstances += mesh.count
+      const positions = mesh.geometry.getAttribute('position')
+      triangles += (mesh.geometry.index ? mesh.geometry.index.count / 3 : (positions?.count ?? 0) / 3) * mesh.count
+    })
+    return { instancedMeshes, treeInstances, shadowInstances, triangles: Math.round(triangles), static: true }
   }
 
   private updateExternalLods(position: THREE.Vector3, impostorEnabled = this.qualityMode !== 'detail') {

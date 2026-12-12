@@ -28,8 +28,8 @@ Player-selectable quality modes:
 | Environment meshes / shadow casters | Up to 640 / 350; currently 474 / 246 |
 | Environment triangles | Up to 1.45M; currently about 1.37M after authored assets, near-detail architecture, market/stage fixtures and sculpted horizon meshes were added |
 | Environment materials | Up to 210; currently 200 |
-| Production dist payload | Up to 45 MiB; currently about 43.0 MiB |
-| Public model payload | Up to 28 MiB; currently about 27.5 MiB |
+| Production dist payload | Up to 45 MiB; currently about 42.8 MiB |
+| Public model payload | Up to 28 MiB; currently about 27.2 MiB |
 | Static environment materials | Lambert with albedo, normal, bump, alpha, emissive and fog retained |
 | Hero materials | Characters, external CC0 props and other focal assets remain PBR |
 | Solid-color batches | Vertex-colored Lambert/Basic geometry merged into shared draw calls |

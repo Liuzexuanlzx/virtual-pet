@@ -195,16 +195,16 @@ Current triangle budget:
 | Player | ~34k |
 | Pet | ~23k |
 
-### Tree LOD and scene-wide atlas forest
+### Static fantasy forest and atlas fallback
 
-`Island Tree 02` now drives both the five true 3D focal trees and a scene-wide instanced atlas forest for ordinary and seasonal trees:
+The current village scene uses the authored `fantasy_tree_1.fbx` pack as a static instanced forest. Anchors that overlap village buildings are excluded before instancing:
 
 | Tier | Runtime cost | Use |
 |---|---:|---|
-| Authored LOD0 | 57,151 triangles | five focal trees within 20 m |
-| Eight-view impostor | 2 triangles per hero tree | focal trees beyond 20 m |
-| Instanced atlas forest | 2 triangles per tree, one draw call for all 105 instances | ordinary, jacaranda, maple, plum and sakura trees |
-| Procedural fallback | low-poly tree | atlas missing or failed |
+| Static fantasy forest | 95 tree instances across 20 instanced meshes | current Sunny Meadow village |
+| Ground-contact shadows | 95 instanced quads | keeps exclusions and tree feet grounded |
+| Legacy eight-view atlas | 2 triangles per tree | fallback when the fantasy-tree pack cannot load |
+| Procedural fallback | low-poly tree | both authored tiers unavailable |
 
 The atlas contains eight camera-relative views at 45-degree intervals and 512 px per view (`4096x512` RGBA). It is baked offline from the existing runtime GLB, so the browser does not simplify geometry or run neural inference. Regenerate it with:
 
@@ -212,9 +212,9 @@ The atlas contains eight camera-relative views at 45-degree intervals and 512 px
 npm run assets:hero-lod
 ```
 
-The atlas billboard faces the camera around the upright axis and selects the matching view tile. A small shader grades the canopy for green broadleaf, purple jacaranda, autumn maple and sakura variants while preserving the authored branch texture. The forest does not cast dynamic shadows; baked ground-contact AO keeps tree feet visually planted. `npm run validate:assets` enforces the `4096x512` RGBA layout and a 3 MiB budget; `smoke:world` checks hero high/impostor/fallback states, the 105-instance canopy forest, building foundation contacts and the measured triangle budget.
+The static forest matrices are world-fixed and never change with camera direction. `smoke:trees` rotates the camera through a full circle and requires zero matrix drift. The old atlas path remains available as a compatibility fallback and still supports green broadleaf, purple jacaranda, autumn maple and sakura canopy grading.
 
-The rendered tree silhouette occupies only part of each atlas tile. Runtime scaling therefore uses the measured `14.5%` transparent ground margin: the quad is lowered by that amount so the visible trunk base, not the transparent tile edge, contacts the terrain. The same alignment applies to hero-tree impostors and all 105 instanced ambient trees.
+The legacy atlas silhouette occupies only part of each tile. Fallback scaling therefore uses the measured `14.5%` transparent ground margin so the visible trunk base contacts the terrain. `smoke:world` records tree instances, shadow instances, static-forest triangles, building exclusions, foundation contacts and the measured environment budget.
 
 ### Architecture detail and grounding
 
