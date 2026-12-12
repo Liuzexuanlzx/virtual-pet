@@ -88,6 +88,7 @@ try {
     const session = JSON.parse(localStorage.getItem('virtual-pet-world-session-v1') || 'null')
     if (session?.activity) session.activity.endsAt = Date.now() + 10 * 60_000
     localStorage.setItem('virtual-pet-world-session-v1', JSON.stringify(session))
+    localStorage.setItem('virtual-pet:world-first-restore-v1', '1')
   })
   await page.reload({ waitUntil: 'domcontentloaded' })
   await page.waitForFunction(() => !!window.__virtualPetWorldScene, null, { timeout: testTimeout(45_000) })

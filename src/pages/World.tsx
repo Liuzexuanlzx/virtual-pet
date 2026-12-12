@@ -1310,6 +1310,9 @@ export default function World() {
                 <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`} aria-label="Change meadow weather">
                   <WeatherIcon size={16} />
                 </button>
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${viewMode === 'first' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={toggleView} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
+                  <Eye size={16} />
+                </button>
                 <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${petPanelOpen || snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={openPetPanel} title="Pet adventure controls (P)" aria-label="Pet adventure controls" data-testid="world-pet-button">
                   <PawPrint size={16} />
                 </button>
