@@ -19,16 +19,13 @@ Visible geometry and collision footprint must agree. This document records the s
 
 ## Trees
 
-- `Island Tree 02` is used for the Great Oak, Whisper Grove, and three distant border focal points.
-- Full-detail geometry is active within `20m`.
-- Between `20m` and the fallback threshold, an eight-view camera-facing impostor is used. Its atlas tile is locked after the first orientation instead of changing every 45 degrees of camera movement.
-- Ordinary and seasonal trees use one instanced eight-view atlas forest: 105 instances and 210 triangles in one draw call. Each instance locks one atlas view and only performs a smooth camera-facing billboard rotation; it no longer switches to a different 45-degree image as the camera moves.
-- `smoke:trees` rotates the camera through a full circle and requires zero atlas-view drift for the 105 ambient trees and every visible hero-tree impostor.
-- The authored tree still keeps its original PBR foliage and branch materials.
-- Leaf textures use a luminance cutout shader because the optimized JPEG leaf atlas has a black background but no alpha channel. This preserves the JPEG performance baseline without rectangular leaf planes.
-- Atlas quads are aligned by the measured alpha silhouette (`14.5%` bottom padding), so the visible trunk base touches the ground rather than hovering above it.
-- Hero-tree trunk colliders are sized per instance. The Great Oak uses a `1.15m` trunk collider and a `4.83m` camera occluder.
-- Replacing fallback render geometry does not move tree colliders, so navigation and collision contracts remain independent of the visual LOD tier.
+- The current village scene uses the static instanced `vampire-hunter-tree-forest` replacement.
+- Tree anchors that conflict with village buildings are excluded before instancing.
+- The runtime currently renders 95 tree instances across 20 instanced meshes, plus grounded contact-shadow instances.
+- Instanced tree transforms are world-fixed. Camera movement does not rotate or swap tree views.
+- `smoke:trees` rotates the camera through a full circle and requires zero matrix drift for the static forest.
+- The older eight-view atlas remains available as a fallback when the fantasy tree pack cannot load.
+- Replacing tree visuals does not move registered trunk colliders, so navigation and collision contracts remain independent of the visual tier.
 
 ## Building Foundations
 
@@ -47,9 +44,9 @@ Visible geometry and collision footprint must agree. This document records the s
 4. the measured static clearance includes the animated body silhouette, not only the torso point;
 5. companion follow remains between `1.0m` and `4.8m`;
 6. first-person close pets are not rendered;
-7. five authored hero-tree instances load;
-8. the 105-instance atlas forest replaces the procedural canopy fallback;
-9. tree atlas views remain locked through a full camera rotation;
+7. either the static fantasy forest or the legacy atlas fallback loads;
+8. static tree matrices remain fixed through a full camera rotation;
+9. the instanced forest excludes anchors that overlap village buildings;
 10. all seven named building/landmark foundations remain within `0.12m` of their support surface.
 
 The collision map is regenerated with `WORLD_URL=http://127.0.0.1:3000/world npm run world:collision-map` whenever static collider positions or radii change.

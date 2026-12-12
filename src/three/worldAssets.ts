@@ -465,14 +465,16 @@ export function petKindFor(species: Species) {
   return 'cat'
 }
 
-export async function loadAnimatedPlayer(id: string, _shirtColor: string, _accentColor: string) {
+export async function loadAnimatedPlayer(id: string, shirtColor: string, accentColor: string) {
   const variant = playerVariantFor(id)
   const gltf = await loadAsset(`${assetBase}models/world/characters/player_${variant}.glb`)
   const root = cloneSkeleton(gltf.scene) as THREE.Group
   const style = VILLAGER_WARDROBE[hashString(id) % VILLAGER_WARDROBE.length]
+  const personalizedShirt = new THREE.Color(shirtColor).lerp(new THREE.Color(style.shirt), 0.58).getStyle()
+  const personalizedAccent = new THREE.Color(accentColor).lerp(new THREE.Color(style.accent), 0.5).getStyle()
   cloneTinted(root, {
-    PlayerShirt: style.shirt,
-    PlayerAccent: style.accent,
+    PlayerShirt: personalizedShirt,
+    PlayerAccent: personalizedAccent,
     PlayerPants: style.pants,
     PlayerShoes: '#4e3525',
     PlayerHair: style.hair,
@@ -484,7 +486,7 @@ export async function loadAnimatedPlayer(id: string, _shirtColor: string, _accen
   const chestBone = findBone(root, 'chest') ?? findBone(root, 'spine')
   if (chestBone) {
     const cloakMat = new THREE.MeshStandardMaterial({ color: style.cloak, roughness: 0.88, metalness: 0, side: THREE.DoubleSide })
-    const trimMat = new THREE.MeshStandardMaterial({ color: style.accent, roughness: 0.82 })
+    const trimMat = new THREE.MeshStandardMaterial({ color: personalizedAccent, roughness: 0.82 })
     const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.29, 0.24, 18, 1, true), cloakMat)
     mantle.position.set(0, 0.14, 0)
     mantle.castShadow = true

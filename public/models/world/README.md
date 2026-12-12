@@ -14,11 +14,15 @@ pets/
   pet_cat.glb
 props/
   bench_painted.glb
+  fantasy_tree_1.fbx
+  fantasy_tree_branches.webp
   street_lamp_01.glb
   rock_07.glb
   island_tree_02.glb
   outdoor_table_chair_set_01.glb
   fern_02.glb
+buildings/
+  Barrels, houses, inn, mill, market stands and village dressing props
 asset-manifest.json
 ```
 
@@ -48,6 +52,6 @@ Validate:
 npm run validate:assets
 ```
 
-The `props/` catalog contains selected CC0 Poly Haven assets with embedded 1K/2K PBR textures and Meshopt compression. Selection rules, attribution, and size budgets are documented in `docs/EXTERNAL-ASSET-POLICY.md`.
+The `props/` catalog contains selected CC0 Poly Haven assets with embedded 1K PBR textures and Meshopt compression. The fantasy-tree RGBA mask is stored as WebP to preserve transparency within the payload budget. The 1K painted bench replaces the former 2K version. Selection rules, attribution, and size budgets are documented in `docs/EXTERNAL-ASSET-POLICY.md`.
 
 Asset rules and production targets are defined in `docs/ASSET_PIPELINE.md` and `docs/ANIMATION_SYSTEM.md`.

@@ -66,6 +66,7 @@
     "smoke:ui-nav": "node scripts/ui-navigation-smoke.mjs",
     "smoke:ai-provider": "node scripts/ai-provider-smoke.mjs",
     "smoke:home-controls": "node scripts/home-controls-smoke.mjs",
+    "smoke:meadow-interaction": "node scripts/meadow-interaction-smoke.mjs",
     "smoke:safety": "node scripts/safety-controls-smoke.mjs",
     "smoke:room-theme": "node scripts/room-theme-smoke.mjs",
     "smoke:station": "node scripts/jacaranda-station-smoke.mjs",

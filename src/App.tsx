@@ -21,7 +21,6 @@ const SceneLab = lazy(() => import('./pages/SceneLab'))
 const SceneViewer = lazy(() => import('./pages/SceneViewer'))
 const ModelLab = lazy(() => import('./pages/ModelLab'))
 const Moderation = lazy(() => import('./pages/Moderation'))
-const ParkDate = lazy(() => import('./pages/ParkDate'))
 const DesktopOverlay = lazy(() => import('./components/DesktopOverlay'))
 
 function LegacyMeadowLink() {
@@ -47,7 +46,7 @@ const ROUTE_META: Array<[string, string]> = [
   ['/model-lab', 'Model Lab'],
   ['/moderation', 'Moderation'],
   ['/park', 'Sunny Meadow'],
-  ['/park-date', 'Park activities'],
+  ['/park-date', 'Sunny Meadow'],
 ]
 
 function routeMeta(pathname: string) {
@@ -158,7 +157,7 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
             <Route path="/sunny-meadow" element={<LegacyMeadowLink />} />
             {doodleScenes.map(scene => <Route key={scene.id} path={`/doodle-park/${scene.id}`}
               element={<Navigate replace to={`/world?landmark=${scene.id}`} />} />)}
-            <Route path="/park-date" element={<Suspense fallback={<p role="status">Loading park activities…</p>}><ParkDate /></Suspense>} />
+            <Route path="/park-date" element={<Navigate to="/world?map=1" replace />} />
             <Route path="/customize" element={<Customize />} />
             <Route path="/park" element={<Navigate to="/world" replace />} />
             <Route path="/memories" element={<Memories />} />

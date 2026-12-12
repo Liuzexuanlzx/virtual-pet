@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "date": "2026-12-13",
+  "baseCommit": "bcc33e1",
+  "scope": "Sunny Meadow product consolidation and CI recovery",
+  "result": "passed",
+  "checks": {
+    "lint": true,
+    "build": true,
+    "payload": {
+      "publicModelsMiB": 27.24,
+      "publicMiB": 30.56,
+      "distMiB": 42.76
+    },
+    "mobile": {
+      "passed": true,
+      "toolCount": 7,
+      "transport": "websocket",
+      "headerHeight": 86
+    },
+    "meadowInteraction": {
+      "passed": true,
+      "nearbyPet": "Pip",
+      "sameMeadowPlay": true,
+      "legacyParkRedirect": true
+    },
+    "desktopCompanionShortcut": true,
+    "worldCoach": true,
+    "sessionRecovery": true,
+    "rendererPolicy": true,
+    "accessibility": true,
+    "safety": true,
+    "sceneSmoke": [
+      "spring",
+      "autumn",
+      "winter",
+      "sakura",
+      "station"
+    ],
+    "treeStability": {
+      "mode": "static-fantasy-forest",
+      "treeMeshes": 20,
+      "treeInstances": 95,
+      "treeMatrixDrift": 0
+    },
+    "actorClearance": {
+      "agents": 34,
+      "samples": 1326,
+      "movingSamples": 753,
+      "staticPenetrations": 0,
+      "dynamicPenetrations": 0,
+      "waypointPenetrations": 0,
+      "boundsPenetrations": 0,
+      "minimumStaticClearanceMeters": 0.08001264094563648
+    },
+    "fullWorldSmoke": true
+  },
+  "fixedFromRemoteCI": [
+    "Six lint errors caused by unused parameters, unused imports and a ref read during render.",
+    "Mobile tool-count regression caused by nine choices instead of seven.",
+    "Weather and Help actions missing from the desktop control capsule.",
+    "World tests expecting the retired hero-tree impostor list instead of the static fantasy forest.",
+    "Willow card threshold not updated for instanced canopy replacement.",
+    "Session test ignored the intentional first-ever first-person restore flag."
+  ],
+  "commands": [
+    "npm run lint",
+    "npm run build",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:mobile",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:meadow-interaction",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:trees",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:coach",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:renderer",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:accessibility",
+    "WORLD_URL=http://127.0.0.1:3000/world npm run smoke:session",
+    "APP_URL=http://127.0.0.1:3000 npm run smoke:safety",
+    "APP_URL=http://127.0.0.1:3000/ node scripts/desktop-companion-smoke.mjs"
+  ]
+}

@@ -24,15 +24,14 @@ The gate fails on any static, dynamic, waypoint or world-bound penetration. It a
 | Local pet collision radius | 0.74 m |
 | Static / dynamic collision skin | 0.08 / 0.08 m |
 | Sampled agents | 34 |
-| Continuous movement samples | 1,054 |
-| Moving samples | 595 |
+| Continuous movement samples | 1,326 |
+| Moving samples | 753 |
 | Static / dynamic / waypoint / bounds penetrations | 0 / 0 / 0 / 0 |
 | Minimum static visual clearance | 0.0800 m |
 | Continuous-motion penetration events | 0 |
 | Full world smoke after multiplayer | Passed with 36 audited agents |
-| Remote pet approach / final pet clearance | 2.94 m / 0.082 m |
-| Ambient trees / atlas-view drift | 105 / 0 |
-| Hero-tree impostors / atlas-view drift | 4 / 0 |
+| Remote pet approach / final pet clearance | 2.95 m / 0.112 m |
+| Fantasy forest tree instances / matrix drift | 95 / 0 |
 
 The dedicated movement and tree checks passed on 2026-12-11. A later render-timing rerun was not treated as evidence because the host had sustained `WindowServer`/Codex GPU CPU contention; a control run with collision and audit work disabled remained at the same reduced FPS.
 
@@ -74,6 +73,7 @@ The dedicated movement and tree checks passed on 2026-12-11. A later render-timi
 
 | Date | Change | Result | Evidence |
 |---|---|---|---|
+| 2026-12-13 | Consolidated pet interactions into Sunny Meadow, removed the standalone puzzle, repaired remote CI contracts and adapted tree audits to the static fantasy forest | Passed | `docs/quality-audits/2026-12-13-meadow-interaction-loop.json` |
 | 2026-12-11 | Expanded actor footprints with visual margins, added continuous movement audit, moved Noah's tight waypoint and locked tree atlas views | Passed functional gates; render timing pending | `docs/quality-audits/2026-12-11-actor-clearance-tree-stability.json` |
 | 2026-12-11 | Replaced placard signs, detailed pavilion roofs, rebuilt the distant mountain ring, added Market Lane stalls and completed the Little Stage | Passed | `docs/quality-audits/2026-12-11.json` |
 | 2026-12-10 | Added roof/footing/facade detail and removed successfully replaced fallback subtrees | Passed | Commit `5733850`, `docs/PERFORMANCE.md` |

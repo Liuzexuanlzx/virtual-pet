@@ -24,8 +24,36 @@ try {
 
   const result = await page.evaluate(async () => {
     const scene = window.__virtualPetWorldScene
+    const fantasyForest = scene.environment.root.getObjectByName('vampire-hunter-tree-forest')
+    if (fantasyForest) {
+      const treeMeshes = []
+      fantasyForest.traverse(object => {
+        const mesh = object
+        if (!mesh.isInstancedMesh) return
+        const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material
+        if (!material?.transparent) treeMeshes.push(mesh)
+      })
+      const matricesBefore = treeMeshes.map(mesh => Float32Array.from(mesh.instanceMatrix.array))
+      for (let turn = 0; turn < 12; turn++) {
+        scene.cameraYaw += Math.PI / 6
+        await new Promise(resolve => requestAnimationFrame(resolve))
+        await new Promise(resolve => setTimeout(resolve, 120))
+      }
+      const matricesAfter = treeMeshes.map(mesh => Float32Array.from(mesh.instanceMatrix.array))
+      let drift = 0
+      matricesBefore.forEach((before, meshIndex) => {
+        const after = matricesAfter[meshIndex]
+        before.forEach((value, index) => { drift = Math.max(drift, Math.abs(value - after[index])) })
+      })
+      return {
+        mode: 'static-fantasy-forest',
+        treeMeshes: treeMeshes.length,
+        treeInstances: treeMeshes.reduce((sum, mesh) => sum + mesh.count, 0),
+        treeMatrixDrift: drift,
+      }
+    }
     const ambient = scene.ambientTreeBillboards
-    if (!ambient) return { ambientTrees: 0, ambientViewDrift: Infinity, heroImpostors: 0, heroViewDrift: Infinity }
+    if (!ambient) return { mode: 'missing', ambientTrees: 0, ambientViewDrift: Infinity, heroImpostors: 0, heroViewDrift: Infinity }
     const ambientViewsBefore = Array.from(ambient.geometry.getAttribute('instanceView').array)
     const snapshotHeroViews = () => scene.externalLods
       .filter(lod => lod.mid && Number(lod.mid.userData.viewIndex) >= 0)
@@ -42,6 +70,7 @@ try {
       ? left.reduce((max, value, index) => Math.max(max, Math.abs(value - right[index])), 0)
       : Infinity
     return {
+      mode: 'camera-facing-atlas',
       ambientTrees: ambient.count,
       ambientViews: ambient.geometry.getAttribute('instanceView').count,
       ambientViewDrift: maxDrift(ambientViewsBefore, ambientViewsAfter),
@@ -50,14 +79,20 @@ try {
     }
   })
 
-  if (result.ambientTrees < 80 || result.ambientViews !== result.ambientTrees) {
-    throw new Error(`Ambient tree atlas coverage failed: ${JSON.stringify(result)}`)
-  }
-  if (result.ambientViewDrift > 0.00001) {
-    throw new Error(`Ambient tree atlas view changed during camera movement: ${JSON.stringify(result)}`)
-  }
-  if (result.heroImpostors < 1 || result.heroViewDrift > 0.00001) {
-    throw new Error(`Hero tree atlas view changed during camera movement: ${JSON.stringify(result)}`)
+  if (result.mode === 'static-fantasy-forest') {
+    if (result.treeInstances < 80 || result.treeMatrixDrift > 0.00001) {
+      throw new Error(`Static fantasy forest changed during camera movement: ${JSON.stringify(result)}`)
+    }
+  } else {
+    if (result.ambientTrees < 80 || result.ambientViews !== result.ambientTrees) {
+      throw new Error(`Ambient tree atlas coverage failed: ${JSON.stringify(result)}`)
+    }
+    if (result.ambientViewDrift > 0.00001) {
+      throw new Error(`Ambient tree atlas view changed during camera movement: ${JSON.stringify(result)}`)
+    }
+    if (result.heroImpostors < 1 || result.heroViewDrift > 0.00001) {
+      throw new Error(`Hero tree atlas view changed during camera movement: ${JSON.stringify(result)}`)
+    }
   }
   if (errors.length) throw new Error(`Browser errors:\n${errors.join('\n')}`)
   console.log(JSON.stringify({ ok: true, ...result }, null, 2))

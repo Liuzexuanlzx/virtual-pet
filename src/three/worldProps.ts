@@ -187,7 +187,7 @@ export async function loadVampireHunterTrees(): Promise<VampireHunterTreePack | 
     const texLoader = new THREE.TextureLoader()
     const [fantasyGroup, branchTex] = await Promise.all([
       fbxLoader.loadAsync(`${assetBase}models/world/props/fantasy_tree_1.fbx`),
-      texLoader.loadAsync(`${assetBase}models/world/props/fantasy_tree_branches.png`).catch(() => null),
+      texLoader.loadAsync(`${assetBase}models/world/props/fantasy_tree_branches.webp`).catch(() => null),
     ])
 
     if (branchTex) {

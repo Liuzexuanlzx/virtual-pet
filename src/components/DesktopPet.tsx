@@ -30,7 +30,7 @@ const foodIcons = { apple: Apple, biscuit: Cookie, fish: Fish }
 const destinations = [
   { path: '/', label: 'My room', icon: Home },
   { path: '/customize', label: 'Customize', icon: Palette },
-  { path: '/park-date', label: 'Visit Sunny Park', icon: Globe2 },
+  { path: '/world', label: 'Sunny Meadow', icon: Globe2 },
   { path: '/memories', label: 'Memories', icon: BookOpen },
 ]
 

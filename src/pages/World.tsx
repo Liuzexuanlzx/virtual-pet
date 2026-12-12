@@ -28,13 +28,10 @@ import {
   PencilLine,
   Play,
   Send,
-  Settings2,
   Shield,
   Sparkles,
   Sun,
   Users,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -564,6 +561,7 @@ export default function World() {
     .filter(entity => entity.distance < 12)
     .sort((a, b) => a.distance - b.distance)
     .slice(0, 10), [blockedNames, selectedPetId, sessionId, snapshot.entities, snapshot.player])
+  const nearbyPet = nearbyEntities.find(entity => entity.type === 'pet' && entity.distance <= 4.5) ?? null
 
   const visibleMessages = useMemo(() => messages.filter(message => {
     if (blockedNames.includes(message.fromName)) return false
@@ -1309,8 +1307,17 @@ export default function World() {
                 <div className="hidden items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-1.5 text-[10px] font-semibold text-foreground/85 lg:flex" title={transportLabel}>
                   <Users size={12} className="ui-accent-text" /> <span>{onlineCount} online</span>
                 </div>
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={cycleWeather} title={`Weather: ${WEATHER_LABELS[weather]}. Click to change.`} aria-label="Change meadow weather">
+                  <WeatherIcon size={16} />
+                </button>
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${viewMode === 'first' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={toggleView} title={viewMode === 'first' ? 'First-person view. Press V for third-person.' : 'Third-person view. Press V for first-person.'} aria-label="Toggle camera view">
+                  <Eye size={16} />
+                </button>
                 <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${petPanelOpen || snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={openPetPanel} title="Pet adventure controls (P)" aria-label="Pet adventure controls" data-testid="world-pet-button">
                   <PawPrint size={16} />
+                </button>
+                <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${emoteOpen ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={() => { worldRef.current?.releasePointerLock(); setEmoteOpen(open => !open) }} title="Pet and player actions" aria-label="Open actions">
+                  <Music2 size={16} />
                 </button>
                 <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setMapOpen(true) }} title="Open map (M)" aria-label="Open map">
                   <MapIcon size={16} />
@@ -1320,6 +1327,9 @@ export default function World() {
                 </button>
                 <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setPhotoMode(true) }} title="Photo mode" aria-label="Photo mode">
                   <Camera size={16} />
+                </button>
+                <button className="grid h-9 w-9 place-items-center rounded-full text-foreground/80 transition hover:bg-white/85 hover:text-primary active:scale-95" onClick={() => { worldRef.current?.releasePointerLock(); setHelpOpen(true) }} title="Help" aria-label="Help">
+                  <HelpCircle size={16} />
                 </button>
               </div>
               <button className={`world-icon-button ${mobileToolsOpen ? 'ui-gradient-cta !text-white' : ''}`} onClick={() => { worldRef.current?.releasePointerLock(); setMobileToolsOpen(open => !open) }} aria-label="Open world tools" title="More world tools" aria-expanded={mobileToolsOpen} data-testid="world-mobile-tools-button">
@@ -1356,12 +1366,10 @@ export default function World() {
                   {[
                     { key: 'weather', label: WEATHER_LABELS[weather], icon: <WeatherIcon size={17} />, action: cycleWeather },
                     { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: toggleView },
-                    { key: 'sound', label: state.quiet ? 'Sound on' : 'Sound off', icon: state.quiet ? <Volume2 size={17} /> : <VolumeX size={17} />, action: () => update(current => { current.quiet = !current.quiet; return current }) },
                     { key: 'actions', label: 'Actions', icon: <Music2 size={17} />, action: () => setEmoteOpen(true) },
                     { key: 'photo', label: 'Photo mode', icon: <Camera size={17} />, action: () => setPhotoMode(true) },
-                    { key: 'draw', label: 'Draw animal', icon: <PencilLine size={17} />, action: () => openLandmark(WORLD_POIS.find(poi => poi.zoneId === currentZone.id)) },
+                    { key: 'draw', label: 'Draw animal', icon: <PencilLine size={17} />, action: () => { setMapLandmark(WORLD_POIS.find(poi => poi.zoneId === currentZone.id)?.id); setMapOpen(true) } },
                     { key: 'help', label: 'Help', icon: <HelpCircle size={17} />, action: () => setHelpOpen(true) },
-                    { key: 'debug', label: 'Debug', icon: <Settings2 size={17} />, action: () => setDebugOpen(open => !open) },
                   ].map(item => (
                     <button key={item.key} type="button" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#d8d0c2] bg-white/70 px-3 text-left text-[11px] font-semibold text-[#3f5a50] active:scale-[0.98]" data-testid={`world-tool-${item.key}`} onClick={() => { item.action(); setMobileToolsOpen(false) }}>
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#e7ecdf] text-[#31574b]">{item.icon}</span>
@@ -1420,6 +1428,23 @@ export default function World() {
             ) : null}
           </div>
 
+          {nearbyPet && !selected && !petPanelOpen && !chatOpen && !mapOpen && !photoMode && !zoneStoryOpen && !nearbyOpen && !emoteOpen && (
+            <div className="absolute bottom-[132px] left-1/2 z-30 -translate-x-1/2 md:bottom-[72px]">
+              <button
+                type="button"
+                className="ui-gradient-cta flex items-center gap-2 rounded-full border border-white/65 px-4 py-2.5 text-[11px] font-semibold shadow-lg transition hover:brightness-105"
+                data-testid="world-meet-nearby-pet"
+                onClick={() => {
+                  worldRef.current?.releasePointerLock()
+                  worldRef.current?.selectEntity(nearbyPet.id)
+                }}
+              >
+                <PawPrint size={15} /> Meet {nearbyPet.name}
+                <span className="text-[9px] font-medium text-white/80">Say hello in Sunny Meadow</span>
+              </button>
+            </div>
+          )}
+
           <ZoneInteractionHud
             zoneId={snapshot.zoneId}
             petName={state.custom.name}
@@ -1468,7 +1493,7 @@ export default function World() {
 
           {selected && (
             <SelectionPanel
-              key={`${selected.id}:${snapshot.zoneId === 'play' ? 'garden' : 'meadow'}`}
+              key={selected.id}
               selected={selected}
               ownPet={selectedIsOwnPet}
               ownPlayer={selectedIsOwnPlayer}
@@ -1476,7 +1501,6 @@ export default function World() {
               canTouchPet={canTouchPet}
               busy={selectedBusy}
               canPlay={wellbeing.canPlay}
-              inPlayGarden={snapshot.zoneId === 'play'}
               welcomed={state.welcomed[selectedFriend] ?? false}
               friendship={state.bonds[selectedFriend] ?? 0}
               rejectedInteraction={rejectedInteraction}
@@ -1779,7 +1803,6 @@ function SelectionPanel({
   canTouchPet,
   busy,
   canPlay,
-  inPlayGarden,
   welcomed,
   friendship,
   rejectedInteraction,
@@ -1801,7 +1824,6 @@ function SelectionPanel({
   canTouchPet: boolean
   busy: boolean
   canPlay: boolean
-  inPlayGarden: boolean
   welcomed: boolean
   friendship: number
   rejectedInteraction: string | null
@@ -1820,7 +1842,7 @@ function SelectionPanel({
   const [visit, setVisit] = useState<CompanionVisit | null>(null)
   const [diaryNote, setDiaryNote] = useState('')
   const canOfferVisit = canReach && !busy && canTouchPet
-  const showVisit = inPlayGarden && pet && !ownPet
+  const showVisit = pet && !ownPet
   const playing = visit?.step === 'playing'
   const activeVisit = visit?.step === 'playing' || visit?.step === 'ready' ? visit : null
   const rejected = activeVisit !== null && activeVisit.event.id === rejectedInteraction
@@ -1854,11 +1876,12 @@ function SelectionPanel({
       </div>
 
       {showVisit && (
-        <section className="mt-3 rounded-2xl border border-[#e2dbcd] bg-white/70 p-3" aria-label="Companion visit">
+        <section className="mt-3 rounded-2xl border border-[#e2dbcd] bg-white/70 p-3" aria-label="Meet in Sunny Meadow">
+          <p className="mb-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#7b857d]">Same meadow · same moment</p>
           <p className="mb-2 text-[10px] font-medium text-[#53675d]">Friendship · {friendship}/100</p>
           {!visit && (
             <button className="selection-action w-full" disabled={!canOfferVisit} onClick={() => setVisit({ step: 'invitation' })}>
-              <MessageCircle size={14} /> Invite {selected.name}
+              <MessageCircle size={14} /> Say hello to {selected.name}
             </button>
           )}
           {visit?.step === 'invitation' && !welcomed && (
@@ -1883,7 +1906,7 @@ function SelectionPanel({
           {visit?.step === 'invitation' && welcomed && (
             <>
               <h4 className="text-[13px] font-semibold text-[#1c3b33]">Choose an activity</h4>
-              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} is ready to spend a moment together.</p>
+              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} is ready to play right here in Sunny Meadow.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {COMPANION_ACTIVITIES.map(activity => (
                   <button key={activity} className="selection-action" disabled={!canOfferVisit || !canPlay} onClick={() => {
@@ -1898,7 +1921,7 @@ function SelectionPanel({
           {activeVisit && !rejected && (
             <>
               <h4 className="text-[13px] font-semibold text-[#1c3b33]">{activeVisit.activity}</h4>
-              <p className="mt-1 text-[11px] text-[#53675d]" role="status">{playing ? 'The companions are sharing a moment…' : 'The activity is ready to finish.'}</p>
+              <p className="mt-1 text-[11px] text-[#53675d]" role="status">{playing ? 'The companions are playing together in this meadow…' : 'The shared activity is ready to finish.'}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button className="selection-action" disabled={playing} onClick={() => {
                   onFinishVisit(activeVisit.event, activeVisit.activity)
@@ -1943,20 +1966,20 @@ function SelectionPanel({
               <p className="text-[11px] text-[#53675d]" role="status">Your visit is in Memories.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button className="selection-action" onClick={onViewMemories}>View memories</button>
-                <button className="selection-action" onClick={() => setVisit(null)}>Back to the garden</button>
+                <button className="selection-action" onClick={() => setVisit(null)}>Back to the meadow</button>
               </div>
             </>
           )}
           {(visit?.step === 'cancelled' || rejected) && (
             <>
               <p className="text-[11px] text-[#53675d]" role="status">This activity was not saved. You can start another visit when ready.</p>
-              <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the garden</button>
+              <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the meadow</button>
             </>
           )}
           {visit?.step === 'space' && (
             <>
               <p className="text-[11px] text-[#53675d]" role="status">You give {selected.name} some space. The companions carry on with their visit.</p>
-              <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the garden</button>
+              <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the meadow</button>
             </>
           )}
         </section>

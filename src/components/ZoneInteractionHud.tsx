@@ -64,12 +64,13 @@ export default function ZoneInteractionHud({
     return (
       <aside
         className="ui-hud-panel pointer-events-auto absolute bottom-6 right-6 z-20 hidden w-[288px] p-3.5 xl:block"
-        aria-label="Scenic interactive scenes"
+        aria-label="Places inside Sunny Meadow"
         data-testid="zone-quick-jump"
       >
         <p className="flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          <Compass size={12} className="ui-accent-text" /> Interactive scenes
+          <Compass size={12} className="ui-accent-text" /> Places in Sunny Meadow
         </p>
+        <p className="mt-1 text-[9px] leading-snug text-muted-foreground">These are nearby places in the same shared world, not separate rooms.</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {QUICK_SCENES.map(scene => (
             <button

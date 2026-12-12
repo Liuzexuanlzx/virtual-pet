@@ -120,7 +120,7 @@ export class FirstPersonView {
   private right = createArm(1, '#72558d', '#e7b38e')
   private pouch: THREE.Mesh
 
-  constructor(_shirtColor: string) {
+  constructor(shirtColor: string) {
     this.group.name = 'FirstPersonView'
     this.group.scale.setScalar(0.55)
     this.group.position.set(0, -0.06, -0.1)
@@ -128,7 +128,7 @@ export class FirstPersonView {
     this.group.add(this.left.root, this.right.root)
     for (const material of [this.left.sleeve.material, this.right.sleeve.material]) {
       if (material instanceof THREE.MeshStandardMaterial) {
-        material.color.set('#5e7d5d')
+        material.color.set(shirtColor)
         material.emissive.set('#000000')
       }
     }
@@ -147,10 +147,10 @@ export class FirstPersonView {
     this.pouch = pouch
   }
 
-  setShirtColor(_color: string) {
+  setShirtColor(color: string) {
     for (const arm of [this.left, this.right]) {
       const mat = arm.sleeve.material
-      if (mat instanceof THREE.MeshStandardMaterial) mat.color.set('#5e7d5d')
+      if (mat instanceof THREE.MeshStandardMaterial) mat.color.set(color)
     }
   }
 
