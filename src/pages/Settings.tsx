@@ -63,23 +63,14 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <div className="px-1">
-        <p className="kicker mb-2">{tr("At your own pace")}</p>
-        <h1 className="font-display text-[22px] leading-tight md:text-[25px]">{tr("A little space for")} {tr("your preferences.")}</h1>
-        <p className="mt-0.5 text-[12px] text-muted-foreground">{tr("Manage your account, interface skin, AI companion bridge and local save.")}</p>
+        <h1 className="font-display text-2xl">Settings</h1>
       </div>
 
       {!trialMode && <AccountPanel />}
-      <label className="card-soft flex items-center justify-between gap-3 p-5 text-sm">
-        {tr('Language')}
-        <select aria-label={tr('Language')} className="rounded border p-2" value={care.language} onChange={event => writeCarePreferences({ language: event.target.value === 'zh' ? 'zh' : 'en' })}>
-          <option value="en">{tr('English')}</option>
-          <option value="zh">{tr('Chinese')}</option>
-        </select>
-      </label>
       <section className="card-soft flex flex-wrap items-center justify-between gap-3 p-5">
         <div>
           <h2 className="font-display text-xl">{tr("Guest trial")}</h2>
-          <p className="text-sm text-muted-foreground">Try care, customization and park activities in a separate tab session.</p>
+          <p className="text-sm text-muted-foreground">Try out the app in a separate guest profile without touching your current save.</p>
         </div>
         <button className="btn-ghost" onClick={trialMode ? endTrial : startTrial}>{trialMode ? tr("End guest trial") : tr("Start guest trial")}</button>
       </section>
@@ -93,7 +84,7 @@ export default function SettingsPage() {
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Switch checked={care.reminders} onCheckedChange={reminders => writeCarePreferences({ reminders, reminderStartedAt: Date.now() })} aria-label={tr("Feeding reminders")} />
           <span>{tr("Feeding reminders")}</span>
-          <label>After <input className="w-20 rounded border px-2 py-1" type="number" min={1} max={1440} value={care.reminderMinutes}
+          <label>Every <input className="w-20 rounded border px-2 py-1" type="number" min={1} max={1440} value={care.reminderMinutes}
             onChange={event => {
               const reminderMinutes = event.target.valueAsNumber
               if (Number.isInteger(reminderMinutes) && reminderMinutes >= 1 && reminderMinutes <= 1440) writeCarePreferences({ reminderMinutes })
@@ -103,11 +94,11 @@ export default function SettingsPage() {
           <Switch checked={care.quietHours} onCheckedChange={quietHours => writeCarePreferences({ quietHours })} aria-label={tr("Quiet hours")} />
           <span>{tr("Quiet hours")}</span>
           <label>{tr("From")} <input className="rounded border px-2 py-1" type="time" value={care.quietStart} onChange={event => { if (event.target.value) writeCarePreferences({ quietStart: event.target.value }) }} /></label>
-          <label>To <input className="rounded border px-2 py-1" type="time" value={care.quietEnd} onChange={event => { if (event.target.value) writeCarePreferences({ quietEnd: event.target.value }) }} /></label>
+          <label>Until <input className="rounded border px-2 py-1" type="time" value={care.quietEnd} onChange={event => { if (event.target.value) writeCarePreferences({ quietEnd: event.target.value }) }} /></label>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          {FOODS.map(food => <label key={food.type} className="grid gap-1 text-xs">{food.name} nickname
-            <input className="rounded border px-2 py-1" value={care.foodNames[food.type]} maxLength={32} placeholder={food.name}
+          {FOODS.map(food => <label key={food.type} className="grid gap-1 text-xs">{tr(food.name)} nickname
+            <input className="rounded border px-2 py-1" value={care.foodNames[food.type]} maxLength={32} placeholder={tr(food.name)}
               onChange={event => writeCarePreferences({ foodNames: { ...care.foodNames, [food.type]: event.target.value } })} />
           </label>)}
           <button className="btn-ghost" onClick={() => writeCarePreferences({ foodNames: { fish: '', apple: '', biscuit: '' } })}>Reset food names</button>
@@ -121,8 +112,8 @@ export default function SettingsPage() {
           <span className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8efe5] text-[#31574b]"><ShieldCheck size={18} /></span>
             <span>
-              <strong className="block text-[13px] text-foreground">Moderation console</strong>
-              <span className="mt-0.5 block text-[10.5px] text-muted-foreground">Review reports, record decisions and manage sanctions.</span>
+              <strong className="block text-[13px] text-foreground">Moderation Console</strong>
+              <span className="mt-0.5 block text-[10.5px] text-muted-foreground">Review safety reports and appeals.</span>
             </span>
           </span>
           <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Open</span>
@@ -136,8 +127,7 @@ export default function SettingsPage() {
               <Palette size={19} />
             </span>
             <div>
-              <h2 id="ui-skin-title" className="font-display mt-1 text-[22px]">Display palette</h2>
-              <p className="mt-1 max-w-[620px] text-[11.5px] leading-relaxed text-muted-foreground">Meadow Cream is the signature storybook palette. Alternate palettes change color treatment without changing the journey.</p>
+              <h2 id="ui-skin-title" className="font-display mt-1 text-[22px]">Palette</h2>
             </div>
           </div>
           <span className="neu-inset rounded-full px-3.5 py-1.5 text-[10px] font-semibold text-foreground">
@@ -156,7 +146,7 @@ export default function SettingsPage() {
                 data-testid={`ui-theme-${theme.id}`}
                 onClick={() => {
                   update(s => { s.uiTheme = theme.id; return s })
-                  toast.success(`Switched UI skin to ${theme.label}.`)
+
                 }}
                 className={`rounded-2xl p-4 text-left transition-all ${
                   active
@@ -170,13 +160,9 @@ export default function SettingsPage() {
                       <span key={color} className="h-4 w-4 rounded-full border border-white shadow-sm" style={{ background: color }} />
                     ))}
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-white/75 px-2.5 py-0.5 text-[9.5px] font-semibold text-foreground/80">
-                    {active && <Check size={11} className="ui-accent-text" />}
-                    {theme.badge}
-                  </span>
+                  {active && <Check size={15} />}
                 </div>
                 <strong className="mt-3 block text-[13.5px] font-semibold text-foreground">{theme.label}</strong>
-                <span className="mt-1 block text-[11px] leading-snug text-muted-foreground">{theme.tagline}</span>
               </button>
             )
           })}
@@ -190,17 +176,16 @@ export default function SettingsPage() {
           <div className="flex items-start gap-4">
             <span className="ui-gradient-alt grid h-11 w-11 shrink-0 place-items-center rounded-2xl"><Ban size={19} /></span>
             <div>
-              <p className="kicker">Safety and visibility</p>
-              <h2 id="blocked-players-title" className="font-display mt-1 text-[22px]">People hidden in the meadow.</h2>
+              <h2 id="blocked-players-title" className="font-display mt-1 text-[22px]">Blocked Players</h2>
               <p className="mt-1 max-w-[680px] text-[11.5px] leading-relaxed text-muted-foreground">
-                Blocked identities are hidden locally from the world, nearby lists and chat. Reports remain separate review evidence; unblocking does not withdraw a report.
+                Blocked players are hidden nearby and in meadow chat. Unblocking does not withdraw a safety report.
               </p>
             </div>
           </div>
           <span className="neu-inset rounded-full px-3.5 py-1.5 text-[10px] font-semibold text-muted-foreground">{blockedPlayers.length} blocked</span>
         </div>
         {blockedPlayers.length === 0 ? (
-          <p className="neu-inset mt-5 rounded-2xl px-4 py-4 text-[11.5px] text-muted-foreground">No one is blocked on this device.</p>
+          <p className="neu-inset mt-5 rounded-2xl px-4 py-4 text-[11.5px] text-muted-foreground">No one is blocked right now.</p>
         ) : (
           <ul className="mt-5 grid gap-2.5 sm:grid-cols-2" aria-label="Blocked players">
             {blockedPlayers.map(name => (
@@ -217,30 +202,29 @@ export default function SettingsPage() {
         <section className="card-soft flex flex-col justify-between p-6 md:p-7">
           <h2 className="font-display text-[22px]">{tr("Comfort comes first.")}</h2>
           {([
-            ['quiet', 'Quiet mode', 'Mute world ambience, footsteps and interaction sounds while softening idle motion.'],
-            ['motion', 'Reduce motion', 'Turn off breathing, tail and activity animations. Your device preference is also respected.'],
-            ['colorSafe', 'Color-safe cues', 'Adds shape, outline and label cues so status does not rely on color alone.'],
+            ['quiet', 'Quiet mode', 'Mute sounds and soften idle movement.'],
+            ['motion', 'Reduce motion', 'Turn off breathing, tail sway, and idle bounces.'],
+            ['colorSafe', 'Color-safe cues', 'Use outlines and text labels alongside color states.'],
           ] as const).map(([key, title, sub]) => (
             <div key={key} className="mt-5 flex items-center justify-between gap-4 border-b border-white/75 pb-5 last:border-0">
               <span>
                 <h3 className="text-[13.5px] font-semibold">{title}</h3>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{sub}</p>
               </span>
-              <Switch checked={state[key]} onCheckedChange={v => { update(s => { s[key] = v; return s }); toast('Comfort preference saved.') }}
+              <Switch checked={state[key]} onCheckedChange={v => { update(s => { s[key] = v; return s }) }}
                 aria-label={title} />
             </div>
           ))}
           <div className="mt-5 border-b border-white/75 pb-5">
             <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><Gauge size={15} className="ui-accent-text" /> {tr("World quality")}</h3>
-            <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">{tr("Choose how the shared meadow balances sharpness, effects and frame rate.")}</p>
             <div className="mt-3 grid grid-cols-3 gap-2.5" role="group" aria-label={tr("World quality")}>
               {([
-                ['auto', 'Auto', 'Adapts live'],
-                ['detail', 'Detail', 'Sharper'],
-                ['performance', 'Speed', 'Smoothest'],
+                ['auto', 'Auto', 'Matches device'],
+                ['detail', 'High Detail', 'Richer visuals'],
+                ['performance', 'Smooth', 'Higher FPS'],
               ] as const).map(([value, title, detail]) => (
                 <button key={value} type="button" aria-pressed={state.renderQuality === value}
-                  onClick={() => { update(s => { s.renderQuality = value; return s }); toast(`${title} quality selected for the shared meadow.`) }}
+                  onClick={() => { update(s => { s.renderQuality = value; return s }) }}
                   className={`rounded-2xl px-2 py-3 text-center transition ${state.renderQuality === value ? 'ui-gradient-cta' : 'neu-card text-foreground hover:-translate-y-0.5'}`}>
                   <span className="block text-[11.5px] font-semibold">{title}</span>
                   <span className={`mt-1 block text-[9px] ${state.renderQuality === value ? 'text-white/80' : 'text-muted-foreground'}`}>{detail}</span>
@@ -260,16 +244,12 @@ export default function SettingsPage() {
         <section className="card-soft flex flex-col justify-between p-6 md:p-7">
           <h2 className="font-display text-[22px]">{tr("Your little corner.")}</h2>
           <p className="mt-4 text-[12px] leading-relaxed text-muted-foreground">
-            Your companion remains available as a browser guest save. When you sign in, the same companion, room, memories and meadow progress are mirrored to a versioned cloud save and can be restored on another device.
-            The WebSocket server is used when available, with a same-browser fallback for local demos.
-          </p>
-          <p className="mt-3 text-[12px] leading-relaxed text-muted-foreground">
-            Virtual Pet · 3D edition — home care, customization and a shared browser-world prototype. Sign-in uses email or GitHub; no Virtual Pet password is stored. Payments are not implemented.
+            Guest progress is stored locally in this browser. Sign in to sync across devices.
           </p>
           <div className="my-6 h-px bg-border/70" />
           <h3 className="text-[13.5px] font-semibold">{tr("Back up or move your save")}</h3>
           <p className="mb-4 mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-            Export a versioned JSON save, import it in another browser, or permanently delete this browser&apos;s save.
+            Export or restore your companion and cottage using a JSON file.
           </p>
           <div className="flex flex-wrap gap-2.5">
             <button className="btn-ghost" onClick={downloadSave} data-testid="export-save"><Download size={14} /> {tr("Export save")}</button>
@@ -287,7 +267,7 @@ export default function SettingsPage() {
           <div className="my-6 h-px bg-border/70" />
           <h3 className="text-[13.5px] font-semibold">Delete local save</h3>
           <p className="mb-4 mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-            Permanently clear this browser&apos;s guest copy. A signed-in account keeps its server cloud save unless you delete the account above. Export first if you may want it back.
+            This cannot be undone. Cloud saves stay untouched; export a backup first if needed.
           </p>
           <button className="btn-ghost text-red-700" onClick={() => setConfirm(true)} data-testid="delete-save"><Trash2 size={14} /> Delete local save</button>
         </section>
@@ -295,8 +275,8 @@ export default function SettingsPage() {
 
       <Dialog open={pendingImport !== null} onOpenChange={open => { if (!open) setPendingImport(null) }}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[420px]">
-          <DialogHeader><DialogTitle>Replace the current save?</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Importing replaces your saved companion, room and memories.</p>
+          <DialogHeader><DialogTitle>Replace current save?</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">Importing will overwrite your current companion, cottage layout, and album.</p>
           <div className="flex justify-end gap-2">
             <button className="btn-ghost" onClick={() => setPendingImport(null)}>{tr("Cancel")}</button>
             <button className="btn-ink" onClick={() => {
@@ -321,7 +301,7 @@ export default function SettingsPage() {
           </DialogHeader>
           <div className="mt-5 flex justify-end gap-2.5">
             <button className="btn-ghost" onClick={() => setConfirm(false)}>{tr("Keep my progress")}</button>
-            <button className="btn-ink" onClick={() => { deleteSave(); setConfirm(false); toast('Local save deleted. Momo is ready for a fresh start.') }}>Delete this save</button>
+            <button className="btn-ink" onClick={() => { deleteSave(); setConfirm(false); toast('Local save deleted.') }}>Delete save</button>
           </div>
         </DialogContent>
       </Dialog>

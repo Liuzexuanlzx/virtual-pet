@@ -178,14 +178,24 @@ const WorldCanvas = forwardRef<WorldCanvasHandle, Props>(function WorldCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionId, attempt])
 
-  useEffect(() => { sceneRef.current?.setPetCustom(petCustom) }, [petCustom])
+  const petCustomKey = JSON.stringify(petCustom)
+  const petWellbeingKey = JSON.stringify(petWellbeing)
+  const blockedKey = JSON.stringify(blockedNames)
+  const latestPetCustom = useRef(petCustom)
+  const latestPetWellbeing = useRef(petWellbeing)
+  const latestBlocked = useRef(blockedNames)
+  latestPetCustom.current = petCustom
+  latestPetWellbeing.current = petWellbeing
+  latestBlocked.current = blockedNames
+
+  useEffect(() => { sceneRef.current?.setPetCustom(latestPetCustom.current) }, [petCustomKey])
   useEffect(() => { sceneRef.current?.syncSharedDoodles(sharedDoodles) }, [sharedDoodles])
-  useEffect(() => { sceneRef.current?.setPetWellbeing(petWellbeing) }, [petWellbeing])
+  useEffect(() => { sceneRef.current?.setPetWellbeing(latestPetWellbeing.current) }, [petWellbeingKey])
   useEffect(() => { sceneRef.current?.setReduced(reduced) }, [reduced])
   useEffect(() => { sceneRef.current?.setViewMode(viewMode) }, [viewMode])
   useEffect(() => { sceneRef.current?.syncRemotePeers(remotePeers) }, [remotePeers])
   useEffect(() => { sceneRef.current?.setWeather(weather) }, [weather])
-  useEffect(() => { sceneRef.current?.setBlockedNames(blockedNames) }, [blockedNames])
+  useEffect(() => { sceneRef.current?.setBlockedNames(latestBlocked.current) }, [blockedKey])
   useEffect(() => { sceneRef.current?.setSelected(selectedId) }, [selectedId])
 
   useImperativeHandle(ref, () => ({

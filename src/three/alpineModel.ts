@@ -51,10 +51,14 @@ export function mountAlpineModel(canvas: HTMLCanvasElement, still: boolean, onLo
     renderer.render(scene, camera)
   }
   const redraw = () => paint()
+  let lastWidth = 0
+  let lastHeight = 0
   const resize = new ResizeObserver(() => {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
-    if (!width || !height) return
+    if (!width || !height || (width === lastWidth && height === lastHeight)) return
+    lastWidth = width
+    lastHeight = height
     const halfHeight = Math.max(7.02, 8.53 * height / width)
     const halfWidth = halfHeight * width / height
     Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight })

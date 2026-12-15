@@ -1,4 +1,4 @@
-import { DoorOpen, Sparkles, Sun, Sunset, Moon, MessageSquareHeart, ChevronRight, X, Compass } from 'lucide-react'
+import { DoorOpen, Sun, Sunset, Moon, MessageSquareHeart, ChevronRight, X, Compass } from 'lucide-react'
 import type { WeatherMode } from '../world/worldData'
 import {
   ZONE_INTERACTIONS,
@@ -68,7 +68,7 @@ export default function ZoneInteractionHud({
         data-testid="zone-quick-jump"
       >
         <p className="flex items-center gap-1.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-          <Compass size={12} className="ui-accent-text" /> Interactive scenes
+          <Compass size={12} className="ui-accent-text" /> Nearby Places
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {QUICK_SCENES.map(scene => (
@@ -137,7 +137,7 @@ export default function ZoneInteractionHud({
             className="flex items-center justify-center gap-1.5 rounded-xl border border-white/85 bg-white/85 px-2.5 py-2 text-[10.5px] font-semibold text-foreground shadow-sm transition hover:text-accent"
             data-testid="zone-burst-button"
           >
-            <Sparkles size={13} className="ui-accent-2-text" />
+            <Sun size={13} className="ui-accent-2-text" />
             <span className="truncate">{spec.burstLabel}</span>
           </button>
         </div>

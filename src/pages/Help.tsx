@@ -2,52 +2,23 @@ import { useNavigate } from 'react-router'
 import { Boxes, ArrowUpRight, Keyboard } from 'lucide-react'
 
 const JOURNEYS = [
-  ['Care for your companion', 'In My room, choose Feed, pick a food, and watch the fullness update. Feeding stops at 80% or more. Try a rest, or switch to Desktop view and open the room again.'],
-  ['Make it yours', 'Choose a species, mix a color on the palette, add an accessory and set four personality levels. Preview freely, then Save companion. Cancel keeps your previous look; Undo restores the last saved profile.'],
-  ['Enter as a guest', 'Open Shared meadow, choose a nickname and start playing. This course prototype does not ask for a password; the guest profile and care state stay in this browser.'],
-  ['Visit Sunny Meadow', 'Use WASD or the on-screen pad to walk, Shift to run, Space or the Jump button to leap, drag to look around, and click a nearby player or pet to open interactions.'],
-  ['Share the world', 'Open the meadow in a second browser tab to test another player. Nearby chat, world chat, weather changes and the fetch challenge synchronize between tabs.'],
+  ['Cottage', 'Pet your companion, share a snack, or let them nap. Check the bottom-right bars for hunger and energy.'],
+  ['Arrange Room', 'Click Arrange to drag furniture around. Drag open space to orbit the camera, or scroll to zoom.'],
+  ['Dressing Room', 'Pick colors, layer headwear, and paste a DeepSeek or OpenAI key so your companion talks in its own voice.'],
+  ['Sunny Meadow', 'Step outside with a nickname, stroll through the village, and wave to friends you meet.'],
+  ['Album', 'Revisit walks and milestones together, and jot down short diary notes.'],
 ] as const
 
 const DETAILS = [
-  ['Fullness is a 0–100 scale', 'A fish adds 60, an apple 20, and a biscuit 15. No more food is needed at 80 or above. Values are capped at 100.'],
-  ['Friendship belongs to each friend', 'Each friend has a separate score. A treat adds 5, an activity adds up to 10. A completed activity stays saved even when you skip its diary note.'],
-  ['Everything stays on this device', 'States are saved locally in your browser. Fullness slowly lowers while you are away, rest restores energy, and missed days never break a streak or remove progress. Pets and responses are simulated; personality preferences are saved and reflected in the profile.'],
-  ['Accounts and passwords', 'There are no passwords to manage today. A public beta should use GitHub OAuth or passkeys, keep session cookies HTTP-only and secure, and issue short-lived WebSocket tickets. Custom passwords are deliberately not stored in browser storage or application logs.'],
+  ['Snacks', 'Fresh fish restores 60, apple slices restore 20, and oat biscuits restore 15.'],
+  ['Friendships', 'Every friend keeps their own record, and shared moments are saved even without a diary note.'],
+  ['Saves', 'Guest saves stay in this browser. Export a backup before switching devices.'],
 ] as const
 
 const CONTROL_GROUPS = [
-  {
-    title: 'Keyboard and focus',
-    items: [
-      ['Tab / Shift+Tab', 'Move forward or backward through controls.'],
-      ['Enter / Space', 'Activate the focused control.'],
-      ['Escape', 'Close the current panel or dialog.'],
-      ['Skip link', 'Press Tab from the start of a page to bypass navigation.'],
-    ],
-  },
-  {
-    title: 'Shared meadow',
-    items: [
-      ['WASD / arrows', 'Walk relative to the current camera direction.'],
-      ['Shift', 'Run.'],
-      ['Space', 'Jump.'],
-      ['V', 'Switch first- and third-person view.'],
-      ['E', 'Sit or stand near a seat.'],
-      ['P', 'Open pet adventure controls.'],
-      ['M / C', 'Open the map or chat.'],
-      ['1–6', 'Wave, cheer, dance, point, throw or show a trick.'],
-    ],
-  },
-  {
-    title: 'Touch controls',
-    items: [
-      ['Direction pad', 'Move your character on phones and tablets.'],
-      ['Jump', 'Complete a touch jump and landing arc.'],
-      ['World tools', 'Open weather, view, sound, actions, photo and help tools.'],
-      ['Pet button', 'Explore freely, find your companion, or call them back.'],
-    ],
-  },
+  { title: 'Keyboard', items: [['Tab / Shift+Tab', 'Move focus'], ['Enter / Space', 'Confirm'], ['Esc', 'Close panel']] },
+  { title: 'Meadow', items: [['WASD / Arrows', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['V', 'Toggle camera'], ['E', 'Sit or stand'], ['P', 'Call companion'], ['M / C', 'Map or chat'], ['1–6', 'Emotes']] },
+  { title: 'Touch', items: [['Joystick', 'Move'], ['Drag', 'Turn camera'], ['Jump', 'Hop'], ['More', 'Weather, sound & photo']] },
 ] as const
 
 export default function Help() {
@@ -55,24 +26,21 @@ export default function Help() {
   return (
     <div className="space-y-5">
       <div className="px-1">
-        <h1 className="font-display text-[22px] leading-tight md:text-[25px]">Help &amp; controls guide</h1>
-        <p className="mt-0.5 text-[12px] text-muted-foreground">Three little journeys, keyboard shortcuts and touch controls.</p>
+        <h1 className="font-display text-[22px] leading-tight md:text-[25px]">Guide</h1>
       </div>
       <div className="grid gap-5 md:grid-cols-2">
-        <List title="Your three little journeys" items={JOURNEYS} />
+        <List title="Daily Rhythms" items={JOURNEYS} />
         <section className="card-soft p-7">
-          <h2 className="font-display text-[24px] italic">Small details, explained.</h2>
+          <h2 className="font-display text-[24px] italic">Little Tips</h2>
           <List items={DETAILS} bare />
-          <button className="btn-ghost mt-7" onClick={() => nav('/')}>Back to my room</button>
+          <button className="btn-ghost mt-7" onClick={() => nav('/')}>Back to Cottage</button>
         </section>
       </div>
       <section id="controls" className="card-soft p-7" aria-labelledby="controls-title" data-testid="shortcut-guide">
         <div className="flex items-start gap-4">
           <span className="ui-gradient-sec grid h-11 w-11 shrink-0 place-items-center rounded-2xl"><Keyboard size={20} /></span>
           <div>
-            <p className="kicker">Recognition over recall</p>
-            <h2 id="controls-title" className="font-display mt-1 text-[22px]">Controls, in one place.</h2>
-            <p className="mt-1 max-w-[700px] text-[11.5px] leading-relaxed text-muted-foreground">Use this reference whenever a control is not obvious. Shortcuts never replace the visible buttons and touch controls.</p>
+            <h2 id="controls-title" className="font-display mt-1 text-[22px]">Controls</h2>
           </div>
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-3">
@@ -95,16 +63,12 @@ export default function Help() {
         <div className="flex items-start gap-4">
           <span className="ui-gradient-alt grid h-11 w-11 shrink-0 place-items-center rounded-2xl"><Boxes size={20} /></span>
           <div>
-            <p className="kicker">Behind the scenes</p>
-            <h2 className="font-display mt-1 text-[22px]">Visit the visual Scene Lab.</h2>
-            <p className="mt-1 max-w-[580px] text-[11.5px] leading-relaxed text-muted-foreground">
-              Compare the high-detail standalone room and seasonal world prototypes before they are promoted into the playable Home or meadow.
-            </p>
+            <h2 className="font-display text-xl">Labs</h2>
           </div>
         </div>
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row md:flex-col">
-          <button className="btn-ink" onClick={() => nav('/scene-lab')}>Open Scene Lab <ArrowUpRight size={14} /></button>
-          <button className="btn-ghost" onClick={() => nav('/model-lab')}>Open Model Lab <ArrowUpRight size={14} /></button>
+          <button className="btn-ink" onClick={() => nav('/scene-lab')}>Scene Lab <ArrowUpRight size={14} /></button>
+          <button className="btn-ghost" onClick={() => nav('/model-lab')}>Model Lab <ArrowUpRight size={14} /></button>
         </div>
       </section>
     </div>

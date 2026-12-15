@@ -36,14 +36,14 @@ export default function AccountPanel() {
 
   const sendMagicLink = async () => {
     if (!email.trim()) {
-      toast.error('Enter the email address you want to use for sign-in.')
+      toast.error('Please enter your email address.')
       return
     }
     setBusy('email')
     try {
       const result = await requestMagicLink(email.trim(), '/settings')
       setMagicResult(result)
-      toast.success(result.devMode ? 'Development sign-in link created.' : 'Check your inbox for a sign-in link.')
+      toast.success(result.devMode ? 'Sign-in link generated.' : 'Check your inbox for the sign-in link.')
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : 'Could not create a sign-in link.')
     } finally {
@@ -106,23 +106,21 @@ export default function AccountPanel() {
     <section className="card-soft overflow-hidden border-border/80" data-testid="account-panel" data-auth-status={authStatus}>
       <div className="grid gap-0 md:grid-cols-[1.05fr_.95fr]">
         <div className="p-7 md:p-8">
-          <p className="kicker mb-3">Across your devices</p>
-          <h2 className="font-display text-[28px] italic leading-[1.05]">Carry your companion with you.</h2>
+          <h2 className="font-display text-[28px] italic leading-[1.05]">Account & Sync</h2>
           <p className="mt-3 max-w-[520px] text-[12px] leading-relaxed text-muted-foreground">
-            Sign in with a one-time email link or GitHub. Virtual Pet never stores a password. Your account
-            keeps the companion, room, memories and meadow progress available on another browser.
+            Sign in with an email link or GitHub to sync across devices.
           </p>
 
           {authStatus === 'loading' && (
             <div className="mt-6 flex items-center gap-2 text-[12px] text-muted-foreground" data-testid="auth-loading">
-              <LoaderCircle size={16} className="animate-spin" /> Checking account service…
+              <LoaderCircle size={16} className="animate-spin" /> Connecting…
             </div>
           )}
 
           {(authStatus === 'guest' || authStatus === 'error') && (
             <div className="mt-6 space-y-4">
               <label className="block">
-                <span className="mb-2 block text-[11px] font-semibold">Email address</span>
+                <span className="mb-2 block text-[11px] font-semibold">Email</span>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <div className="relative min-w-0 flex-1">
                     <Mail size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -146,7 +144,7 @@ export default function AccountPanel() {
                     data-testid="auth-magic-link"
                   >
                     {busy === 'email' ? <LoaderCircle size={14} className="animate-spin" /> : <Mail size={14} />}
-                    Email me a link
+                    Send sign-in link
                   </button>
                 </div>
               </label>
@@ -158,7 +156,7 @@ export default function AccountPanel() {
                   className="btn-ghost w-full justify-center"
                   data-testid="auth-github"
                 >
-                  <Code2 size={15} /> Continue with GitHub
+                  <Code2 size={15} /> Sign in with GitHub
                 </button>
               )}
 
@@ -173,13 +171,13 @@ export default function AccountPanel() {
                       Open local sign-in link <Upload size={12} />
                     </a>
                   )}
-                  {devMode && <p className="mt-2 text-[10.5px] text-muted-foreground">Development mode returns the link here instead of sending email.</p>}
+                  {devMode && <p className="mt-2 text-[10.5px] text-muted-foreground">No email is sent in local development mode.</p>}
                 </div>
               )}
 
               {authStatus === 'error' && (
                 <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-950">
-                  <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error || 'The account service is unavailable. Guest mode still works.'}
+                  <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {error || 'Sign-in is currently unavailable. Guest mode remains active.'}
                 </p>
               )}
             </div>
@@ -193,7 +191,7 @@ export default function AccountPanel() {
                   : <span className="grid h-10 w-10 place-items-center rounded-full bg-primary font-display text-[16px] italic text-primary-foreground">{user.displayName.slice(0, 1).toUpperCase()}</span>}
                 <span className="min-w-0">
                   <span className="block truncate text-[12.5px] font-semibold" data-testid="account-email">{user.email}</span>
-                  <span className="mt-0.5 block text-[10.5px] text-muted-foreground">Signed in with {user.providers.join(' + ')}</span>
+                  <span className="mt-0.5 block text-[10.5px] text-muted-foreground">Signed in via {user.providers.join(' + ')}</span>
                 </span>
               </div>
 
@@ -204,19 +202,19 @@ export default function AccountPanel() {
                   {cloud.revision > 0 && <span className="ml-auto font-normal opacity-65">v{cloud.revision}</span>}
                 </p>
                 <p className="mt-1 opacity-75">
-                  {cloud.error || (cloud.lastSyncedAt ? `Last synced ${new Date(cloud.lastSyncedAt).toLocaleString()}` : 'The save will sync after the account finishes loading.')}
+                  {cloud.error || (cloud.lastSyncedAt ? `Last synced ${new Date(cloud.lastSyncedAt).toLocaleString()}` : 'Syncs automatically once signed in.')}
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn-ghost" disabled={busy === 'sync' || cloud.status === 'loading'} onClick={() => { setBusy('sync'); void saveCloudNow().finally(() => setBusy('')) }} data-testid="save-cloud-now">
-                  {busy === 'sync' ? <LoaderCircle size={14} className="animate-spin" /> : <Cloud size={14} />} Save now
+                  {busy === 'sync' ? <LoaderCircle size={14} className="animate-spin" /> : <Cloud size={14} />} Sync now
                 </button>
                 {cloud.status === 'conflict' && <button type="button" className="btn-ghost" disabled={busy === 'force'} onClick={() => { setBusy('force'); void forceSaveCloud().finally(() => setBusy('')) }} data-testid="force-cloud-save">
-                  {busy === 'force' ? <LoaderCircle size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Keep this device
+                  {busy === 'force' ? <LoaderCircle size={14} className="animate-spin" /> : <ShieldCheck size={14} />} Keep local save
                 </button>}
                 <button type="button" className="btn-ghost" disabled={busy === 'restore'} onClick={() => { setBusy('restore'); void restoreCloudSave().finally(() => setBusy('')) }} data-testid="restore-cloud">
-                  {busy === 'restore' ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />} Reload cloud
+                  {busy === 'restore' ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />} Restore cloud save
                 </button>
                 <button type="button" className="btn-ghost" disabled={busy === 'export'} onClick={() => void exportAccount()} data-testid="export-account">
                   {busy === 'export' ? <LoaderCircle size={14} className="animate-spin" /> : <Download size={14} />} Export account
@@ -227,12 +225,11 @@ export default function AccountPanel() {
         </div>
 
         <div className="border-t border-white/75 bg-white/35 p-7 md:border-l md:border-t-0 md:p-8">
-          <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><ShieldCheck size={16} /> Account and privacy</h3>
+          <h3 className="flex items-center gap-2 text-[13.5px] font-semibold"><ShieldCheck size={16} /> Privacy</h3>
           <div className="mt-4 space-y-3 text-[11.5px] leading-relaxed text-muted-foreground">
-            <p>Passwords are intentionally not stored. Email access proves account ownership; GitHub uses its own verified email and OAuth consent.</p>
-            <p>Cloud saves are versioned. If two devices edit at once, the later write is rejected and a local conflict backup is preserved instead of silently overwriting progress.</p>
-            <p>You can export or permanently delete the account and its cloud save without contacting support.</p>
-            {authRequiredForWorld && <p className="rounded-lg border border-border bg-card/80 p-2.5">This deployment requires an account to join the shared meadow. Guest browsing of Home remains available.</p>}
+            <p>No passwords stored. Local backups are preserved if cloud saves conflict.</p>
+            <p>Export your data or delete your account at any time.</p>
+            {authRequiredForWorld && <p className="rounded-lg border border-border bg-card/80 p-2.5">Sign in to join online meadows. Guests can continue playing in the cottage.</p>}
           </div>
 
           {authStatus === 'authenticated' && (
@@ -254,9 +251,9 @@ export default function AccountPanel() {
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[440px]">
           <DialogHeader>
-            <DialogTitle className="font-display text-[22px] italic">Delete this account?</DialogTitle>
+            <DialogTitle className="font-display text-[22px] italic">Delete account?</DialogTitle>
             <DialogDescription className="text-[12px] leading-relaxed text-muted-foreground">
-              This permanently deletes the account, cloud save, linked sign-in methods and every active session. This cannot be undone. Export your data first if needed.
+              Your account, cloud save, and linked sign-ins will be permanently deleted across all devices. Export a backup first if needed.
             </DialogDescription>
           </DialogHeader>
           <label className="mt-4 block text-[11.5px] font-semibold">

@@ -1,8 +1,9 @@
+import { playSound } from './lib/sound'
 import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useCarePreferences } from './lib/care-preferences'
 import { useTranslation } from './lib/i18n'
 import { Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router'
-import { BookOpen, CircleHelp, Globe2, Home, Palette, PawPrint, Settings, Volume2, VolumeX } from 'lucide-react'
+import { BookOpen, CircleHelp, Home, LogOut, Palette, PawPrint, Settings, Trees, User, Volume2, VolumeX } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
 import { AuthProvider, useAuth } from './lib/auth'
@@ -31,30 +32,30 @@ function LegacyMeadowLink() {
 }
 
 const NAV = [
-  { to: '/', icon: Home, label: 'My room' },
-  { to: '/customize', icon: Palette, label: 'Customize' },
-  { to: '/world', icon: Globe2, label: 'Shared meadow' },
-  { to: '/memories', icon: BookOpen, label: 'Memories' },
+  { to: '/', icon: Home, label: 'Room' },
+  { to: '/customize', icon: Palette, label: 'Dress Up' },
+  { to: '/world', icon: Trees, label: 'Meadow' },
+  { to: '/memories', icon: BookOpen, label: 'Journal' },
 ]
 
 const ROUTE_META: Array<[string, string]> = [
-  ['/customize', 'Customize'],
+  ['/customize', 'Dress Up'],
   ['/world', 'Sunny Meadow'],
-  ['/memories', 'Memories'],
+  ['/memories', 'Journal'],
   ['/settings', 'Settings'],
-  ['/help', 'Help and guide'],
-  ['/scene-lab', 'Scene Lab'],
-  ['/model-lab', 'Model Lab'],
+  ['/help', 'Guide'],
+  ['/scene-lab', 'Scenes'],
+  ['/model-lab', 'Models'],
   ['/moderation', 'Moderation'],
   ['/park', 'Sunny Meadow'],
-  ['/park-date', 'Park activities'],
+  ['/park-date', 'Meadow'],
 ]
 
 function routeMeta(pathname: string) {
-  if (pathname.startsWith('/scene-lab/')) return { label: 'Scene prototype', title: 'Scene prototype · Virtual Pet' }
+  if (pathname.startsWith('/scene-lab/')) return { label: 'Scene', title: 'Scene · Porchlight' }
   const match = ROUTE_META.find(([path]) => pathname === path || pathname.startsWith(`${path}/`))
-  if (!match) return { label: 'My room', title: 'My room · Virtual Pet' }
-  return { label: match[1], title: `${match[1]} · Virtual Pet` }
+  if (!match) return { label: 'Room', title: 'Room · Porchlight' }
+  return { label: match[1], title: `${match[1]} · Porchlight` }
 }
 
 function RouteAnnouncer() {
@@ -66,7 +67,7 @@ function RouteAnnouncer() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })
   }, [location.pathname, meta.title])
 
-  return <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="route-announcer">{meta.label} page loaded</div>
+  return <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="route-announcer">{meta.label} opened</div>
 }
 
 function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
@@ -78,46 +79,35 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
   return (
     <div className="flex min-h-dvh" data-color-safe={state.colorSafe ? 'true' : undefined}>
       <a href="#main-content" className="ui-gradient-cta sr-only z-[100] rounded-full px-4 py-3 text-[12px] font-semibold focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
-        Skip to main content
+        Skip to content
       </a>
-      {/* ——— floating themed rail ——— */}
-      <aside className="ui-shell-rail fixed bottom-2 left-2 right-2 z-20 flex h-16 flex-row items-center justify-around rounded-[24px] border border-white/85 px-2 md:sticky md:top-4 md:my-4 md:ml-4 md:h-[calc(100dvh-2rem)] md:w-[116px] md:flex-col md:justify-start md:rounded-[28px] md:px-3 md:py-6">
-        <NavLink to="/" className="group mb-0 hidden flex-col items-center gap-2 md:flex" aria-label="Virtual Pet home">
-          <span className="ui-gradient-sec grid h-12 w-12 place-items-center rounded-2xl transition-transform duration-200 group-hover:scale-105">
-            <PawPrint size={20} strokeWidth={1.9} />
+      {/* ——— floating icon-only Liquid Glass rail ——— */}
+      <aside className="ui-shell-rail fixed bottom-2 left-2 right-2 z-20 flex h-16 flex-row items-center justify-around rounded-[24px] border border-white/85 px-2 md:sticky md:top-4 md:my-4 md:ml-4 md:h-[calc(100dvh-2rem)] md:w-[76px] md:flex-col md:justify-start md:rounded-[28px] md:px-2.5 md:py-5">
+        <NavLink to="/" className="group mb-0 hidden items-center justify-center md:flex" aria-label="Porchlight Room" title="Porchlight">
+          <span className="glass-btn-dark grid h-11 w-11 place-items-center rounded-full transition-transform duration-200 group-hover:scale-105">
+            <PawPrint size={18} strokeWidth={1.6} />
           </span>
-          <span className="font-display whitespace-nowrap text-[13px] tracking-tight text-foreground">virtual pet.</span>
         </NavLink>
-        <nav className="flex w-full flex-row items-center justify-around gap-1 md:mt-10 md:flex-col md:gap-2.5" aria-label={tr("Main navigation")}>
+        <nav className="flex w-full flex-row items-center justify-around gap-2 md:mt-7 md:flex-col md:gap-3" aria-label={tr("Main navigation")}>
           {NAV.map(({ to, icon: Icon, label }) => (
-            <NavLink key={to} to={to} end={to === '/'} aria-label={label}
+            <NavLink key={to} to={to} end={to === '/'} aria-label={label} title={label}
               className={({ isActive }) =>
-                `flex min-h-12 min-w-[56px] flex-col items-center justify-center gap-1 rounded-2xl px-2.5 py-2 text-[10px] font-semibold tracking-wide transition-all duration-200 md:w-full ${
+                `grid h-11 w-11 place-items-center rounded-full transition-all duration-200 ${
                   isActive
-                    ? 'ui-gradient-cta'
-                    : 'text-muted-foreground hover:bg-white/65 hover:text-foreground'
+                    ? 'glass-btn-dark'
+                    : 'glass-btn text-muted-foreground hover:text-foreground'
                 }`
               }>
-              <Icon size={18} strokeWidth={1.8} />
-              <span className="block max-w-[72px] text-center text-[10px] leading-[1.05] md:max-w-none">{tr(label)}</span>
+              <Icon size={18} strokeWidth={1.6} />
             </NavLink>
           ))}
         </nav>
         <div className="mt-auto hidden w-full flex-col items-center gap-2.5 md:flex">
-          <NavLink to="/help" className={({ isActive }) => `icon-btn ${isActive ? 'ui-accent-text ring-2 ring-primary/40' : ''}`} aria-label={tr("Guide")}>
-            <CircleHelp size={17} strokeWidth={1.8} />
+          <NavLink to="/help" title="Guide" className={({ isActive }) => `icon-btn ${isActive ? 'ui-accent-text ring-2 ring-primary/40' : ''}`} aria-label={tr("Guide")}>
+            <CircleHelp size={17} strokeWidth={1.6} />
           </NavLink>
-          <NavLink to="/settings" className={({ isActive }) => `icon-btn ${isActive ? 'ui-accent-text ring-2 ring-primary/40' : ''}`} aria-label={tr("Preferences")}>
-            <Settings size={17} strokeWidth={1.8} />
-          </NavLink>
-          <NavLink to="/settings" className="neu-inset mt-2 flex w-full items-center gap-2 rounded-2xl p-2 text-left transition hover:ring-1 hover:ring-primary/35">
-            <span className="ui-gradient-alt grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full text-[12px] font-bold">
-              {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : (state.custom.name || 'V').slice(0, 1).toUpperCase()}
-            </span>
-            <span className="min-w-0">
-              <span className="block truncate text-[10.5px] font-semibold text-foreground">{state.custom.name}</span>
-              <span className="block truncate text-[9px] text-muted-foreground">{user ? 'Cloud' : 'Guest'}</span>
-            </span>
+          <NavLink to="/settings" title="Settings" className={({ isActive }) => `icon-btn ${isActive ? 'ui-accent-text ring-2 ring-primary/40' : ''}`} aria-label={tr("Preferences")}>
+            <Settings size={17} strokeWidth={1.6} />
           </NavLink>
         </div>
       </aside>
@@ -125,27 +115,28 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
       <div className="min-w-0 flex-1 pb-20 md:pb-0">
         <header className="ui-shell-header sticky top-0 z-30 h-16 border-b border-white/75">
           <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-3 px-4 md:px-7">
-            <div className="neu-inset flex min-w-0 items-center gap-2 rounded-full px-3.5 py-1.5">
-              <span className="ui-gradient-sec h-2 w-2 shrink-0 rounded-full" />
-              <p className="min-w-0 truncate text-[12px] text-muted-foreground">
-                {trialMode && <span className="mr-2 text-clay">{tr('Guest trial')} /</span>}
-                <span className="hidden sm:inline">{tr('Your quiet corner')} <span className="mx-1.5 text-border">/</span></span>
-                <span className="font-semibold text-foreground sm:hidden">{state.custom.name}{state.custom.name.endsWith('s') ? '’' : '’s'} corner</span>
-                <span className="hidden font-semibold text-foreground sm:inline">{state.custom.name}</span>
+            <div className="flex min-w-0 items-center gap-2 px-1 py-1">
+              <p className="min-w-0 truncate text-[12px] tracking-[0.12em] text-muted-foreground">
+                {trialMode && <span className="mr-2 text-clay">Guest ·</span>}
+                <span>Porchlight is on</span>
               </p>
             </div>
-            <div className="neu-card flex items-center gap-1 rounded-full p-1">
+            <div className="glass-pill flex items-center gap-1.5 rounded-full p-1">
               {desktopTrigger}
-              {trialMode && <button className="btn-ghost" onClick={endTrial}>{tr('End trial')}</button>}
-              <button className="inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground" aria-pressed={state.quiet} aria-label={state.quiet ? 'Turn off quiet mode' : 'Turn on quiet mode'}
+              {trialMode && (
+                <button className="glass-btn inline-grid h-8 w-8 place-items-center rounded-full" onClick={endTrial} aria-label="End guest trial" title="End guest trial">
+                  <LogOut size={14} strokeWidth={1.7} />
+                </button>
+              )}
+              <button className="glass-btn inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:text-foreground" aria-pressed={state.quiet} aria-label={state.quiet ? 'Unmute sound' : 'Mute sound'} title={state.quiet ? 'Unmute' : 'Mute'}
                 onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
                 {state.quiet ? <VolumeX size={14} strokeWidth={1.8} /> : <Volume2 size={14} strokeWidth={1.8} />}
               </button>
-              <NavLink to="/help" aria-label="Help and guide" className="inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground md:hidden">
+              <NavLink to="/help" aria-label="Guide" title="Guide" className="glass-btn inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:hidden">
                 <CircleHelp size={14} strokeWidth={1.8} />
               </NavLink>
-              <NavLink to="/settings" aria-label="Account and preferences" className="ui-gradient-alt grid h-8 w-8 place-items-center overflow-hidden rounded-full border border-white/85 text-[12px] font-semibold transition hover:scale-105">
-                {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user ? user.displayName.slice(0, 1).toUpperCase() : 'v'}
+              <NavLink to="/settings" aria-label="Account and settings" title="Settings" className="glass-btn-dark grid h-8 w-8 place-items-center overflow-hidden rounded-full transition hover:scale-105">
+                {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : <User size={14} strokeWidth={1.7} />}
               </NavLink>
             </div>
           </div>
@@ -169,20 +160,31 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
             <Route path="/moderation" element={<Suspense fallback={<LabLoading />}><Moderation /></Suspense>} />
           </Routes>
           <FeedingReminder />
-          <footer className="mt-12 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
-            <span>{user ? 'Cloud account connected' : 'Guest save on this device · No account needed'}</span>
-            <span>Virtual Pet — care, play and a shared meadow</span>
-          </footer>
         </main>
       </div>
     </div>
   )
 }
 
+function ButtonSounds() {
+  const { interactionSounds } = useCarePreferences()
+  const { state: { quiet } } = usePet()
+  useEffect(() => {
+    if (!interactionSounds || quiet) return
+    const tap = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('button:enabled, a[href], summary')) playSound(true, false, 'tap')
+    }
+    document.addEventListener('click', tap, true)
+    return () => document.removeEventListener('click', tap, true)
+  }, [interactionSounds, quiet])
+  return null
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <PetProvider>
+        <ButtonSounds />
         <RouteAnnouncer />
         <FloatingCompanion>{desktopTrigger => (
           <Routes>
@@ -192,7 +194,7 @@ export default function App() {
             <Route path="*" element={<Shell desktopTrigger={desktopTrigger} />} />
           </Routes>
         )}</FloatingCompanion>
-        <Toaster position="top-center" toastOptions={{ style: { background: 'var(--ui-dialog-bg)', color: 'hsl(var(--foreground))', border: '1px solid rgba(255,255,255,0.9)', borderRadius: '18px', boxShadow: '8px 8px 18px var(--ui-shadow-dark), -6px -6px 14px var(--ui-shadow-light)' } }} />
+        <Toaster position="top-center" toastOptions={{ style: { background: 'var(--ui-dialog-bg)', color: 'hsl(var(--foreground))', border: '1px solid rgba(255,255,255,0.9)', borderRadius: '18px', boxShadow: '0 3px 12px #52381812' } }} />
       </PetProvider>
     </AuthProvider>
   )
@@ -216,8 +218,8 @@ function WorldLoading() {
         <span className="mx-auto grid h-14 w-14 animate-pulse place-items-center rounded-2xl bg-[linear-gradient(135deg,#5E8BFF_0%,#5EE6EB_100%)] text-white shadow-[0_8px_18px_-6px_rgba(94,139,255,0.65)]">
           <PawPrint size={24} strokeWidth={1.8} />
         </span>
-        <p className="font-display mt-5 text-[24px]">Opening the meadow…</p>
-        <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Preparing the shared world</p>
+        <p className="font-display mt-5 text-[24px]">Heading to Sunny Meadow…</p>
+        <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Sunny Meadow</p>
       </div>
     </div>
   )

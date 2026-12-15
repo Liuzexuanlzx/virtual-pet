@@ -25,7 +25,7 @@ function snapshot(): CarePreferences {
     const text = profileStorage().getItem(KEY)
     if (text === cachedText) return cachedPreferences
     const saved = JSON.parse(text ?? 'null') as Partial<CarePreferences> | null
-    cachedPreferences = { ...defaults, ...saved, foodNames: { ...defaults.foodNames, ...saved?.foodNames } }
+    cachedPreferences = { ...defaults, ...saved, language: 'en', foodNames: { ...defaults.foodNames, ...saved?.foodNames } }
     cachedText = text
   } catch {
     return defaults
@@ -58,7 +58,15 @@ export function writeCarePreferences(patch: Partial<CarePreferences>) {
 }
 
 export function recordRest() {
-  writeCarePreferences({ lastRestAt: Date.now() })
+  try {
+    const next = { ...snapshot(), lastRestAt: Date.now() }
+    const text = JSON.stringify(next)
+    cachedPreferences = next
+    cachedText = text
+    profileStorage().setItem(KEY, text)
+  } catch {
+    // Best-effort persistence; avoid dispatching a synchronous external-store render mid-Rest toggle.
+  }
 }
 
 export function isQuietTime(preferences: CarePreferences, time: Date) {

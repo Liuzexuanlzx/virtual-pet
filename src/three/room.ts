@@ -5,6 +5,7 @@ import { createMealStage, type FoodType, type MealRig } from './feeding'
 import { applyRestPose } from './rest'
 import { buildCozyRoom } from './cozyRoom'
 import { buildDesktopRoom, normalizeFloorTone, normalizeWallColor } from './desktopRoom'
+import { buildFrenchCreamDollhouse } from './frenchCreamDollhouse'
 import { buildPitturaCottage } from './pitturaCottage'
 import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 
@@ -13,6 +14,44 @@ const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
 /** room shell dimensions */
 const ROOM = { w: 4.6, d: 3.2, h: 2.9, backZ: -1.7, leftX: -2.3 }
 const WALL_TYPES: DecorType[] = ['shelf', 'window', 'poster']
+
+const creamPieces: Array<DecorItem & { label: string }> = [
+  { id: 'cream-rose', type: 'rug', label: 'Woven Rug', x: 50, y: 56 },
+  { id: 'cream-chair', type: 'bed', label: 'Armchair', x: 10, y: 58 },
+  { id: 'cream-music', type: 'cushion', label: 'Gramophone Table', x: 9, y: 26 },
+  { id: 'cream-light', type: 'lamp', label: 'Floor Lamp', x: 6, y: 8 },
+  { id: 'cream-buds', type: 'plant', label: 'Blossom Plant', x: 5, y: 85 },
+  { id: 'cream-cabinet', type: 'bed', label: 'Tea Sideboard', x: 84, y: 6 },
+  { id: 'cream-table', type: 'cushion', label: 'Oak Coffee Table', x: 79, y: 64 },
+]
+export const creamLabel = (id: string) => creamPieces.find(piece => piece.id === id)?.label
+export function visibleRoom(items: readonly DecorItem[], theme: RoomTheme) {
+  const loose = items.filter(i => !creamLabel(i.id))
+  if (theme !== 'dollhouse' && theme !== 'illustrated') return loose
+  const floor = loose.filter(i => !WALL_TYPES.includes(i.type) && i.id !== 'd-rug' && i.id !== 'd-plant')
+  if (theme !== 'dollhouse') return floor
+  return [...floor, ...creamPieces.map(piece => items.find(i => i.id === piece.id) ?? piece)]
+}
+function creamPosition(x: number, y: number) {
+  return V3((x-50)*0.042, 0, (y-50)*0.034)
+}
+export function creamFree(items: readonly DecorItem[], item: DecorItem) {
+  const pos = creamPosition(item.x, item.y)
+  const extent = (i: DecorItem) => {
+    const [w,d] = i.id === 'cream-cabinet' ? [0.73,0.28] : i.id === 'cream-chair' ? [0.4,0.4]
+      : i.id === 'cream-table' ? [0.42,0.42]
+      : i.id === 'cream-music' ? [0.26,0.26] : i.id === 'cream-rose' ? [1.19,1.19] : [0.19,0.19]
+    return (i.quarterTurns ?? 0) % 2 ? [d,w] : [w,d]
+  }
+  const [w,d] = extent(item)
+  if (Math.abs(pos.x)+w > 2.3 || Math.abs(pos.z)+d > 1.85) return false
+  return items.every(other => {
+    if (other.id === item.id || item.type === 'rug' || other.type === 'rug') return true
+    const p = creamPosition(other.x, other.y)
+    const [ow,od] = extent(other)
+    return Math.abs(pos.x-p.x) >= w+ow || Math.abs(pos.z-p.z) >= d+od
+  })
+}
 
 export function canRotateRoomDecor(type: DecorType) {
   return !WALL_TYPES.includes(type)
@@ -33,10 +72,16 @@ export function isRoomDecorPositionFree(items: readonly DecorItem[], item: Decor
 }
 
 function normalizeTheme(theme?: RoomTheme): RoomTheme {
-  return theme === 'studio' || theme === 'cottage' ? theme : 'cozy'
+  return theme === 'dollhouse' || theme === 'illustrated' || theme === 'studio' || theme === 'cottage' ? theme : 'cozy'
 }
 
-function themeBackground(theme: RoomTheme): string {
+function is25DTheme(theme: RoomTheme): boolean {
+  return theme === 'illustrated'
+}
+
+function themeBackground(theme: RoomTheme): string | null {
+  if (is25DTheme(theme)) return null
+  if (theme === 'dollhouse') return '#f6efe7'
   if (theme === 'cottage') return '#eae6dc'
   if (theme === 'studio') return '#ded8cf'
   return '#f4e7cf'
@@ -347,6 +392,19 @@ export class RoomScene {
   private floorTone = 0
   private cameraDistance = 5.6
   private camera: THREE.PerspectiveCamera
+  private ortho = new THREE.OrthographicCamera(-4,4,3,-3,0.1,50)
+  private eye = new THREE.PerspectiveCamera(32, 1, 0.25, 40)
+  private get view() {
+    if (this.roomTheme !== 'dollhouse') return this.camera
+    return this.decorating ? this.ortho : this.eye
+  }
+  private get movable() {
+    return [...this.furniture.children, ...((this.shell.children[0]?.children ?? []).filter(c => c.userData.decorId))]
+  }
+  private dragOffset = new THREE.Vector3()
+  private snapPulse = 0
+  private dragOrigin = new THREE.Vector2()
+  hungry = false
   private clock = new THREE.Timer()
   private raf = 0
   private disposed = false
@@ -359,37 +417,69 @@ export class RoomScene {
   private meal: MealRig | null = null
   private feedingTime = 0
   private sleeping = false
+  private energy = 100
+  private get isAsleep() {
+    return this.sleeping || this.energy <= 0
+  }
   private restProgress = 0
   private petPose = new THREE.Group()
   private restBase = new THREE.Group()
   private restBounds = new THREE.Box3()
-  private roamPos = new THREE.Vector2(0.3, 0.45)
-  private roamTarget = new THREE.Vector2(0.3, 0.45)
+  private roamPos = new THREE.Vector2(0.02, 0.2)
+  private roamTarget = new THREE.Vector2(0.02, 0.2)
+  private petSurfaceY = 0.018
+  private currentPerchId = 'floor'
+  private jump: {
+    from: THREE.Vector3
+    to: THREE.Vector3
+    toPerchId: string
+    t: number
+    duration: number
+    arcHeight: number
+  } | null = null
   private roamYaw = 0
-  private roamWait = 1.6
+  private roamWait = 2.0
   private roamWalkPhase = 0
   private roamMoving = false
   private roamWaddle = 0
   private roomLights = new Map<THREE.Light, number>()
   private lightsDirty = true
   private lastLightRestProgress = -1
+  private lastLightBrightness = -1
+  private baseBgColor = new THREE.Color('#f6efe7')
+  private dimmedBgColor = new THREE.Color('#c8c4c0')
+  private dayWindowColor = new THREE.Color('#ffffff')
+  private nightWindowColor = new THREE.Color('#8e9cb4')
   private hemiLight: THREE.HemisphereLight
   private keyLight: THREE.DirectionalLight
 
   setSleeping(sleeping: boolean) {
     this.sleeping = sleeping
-    this.anim.hopT = -1
-    this.anim.pointer.set(0, 0)
-    if (!sleeping) this.rig?.eyes.forEach(eye => { eye.scale.y = 1 })
+    if (this.isAsleep) {
+      this.anim.hopT = -1
+      this.anim.pointer.set(0, 0)
+      this.roamMoving = false
+    }
+  }
+
+  setEnergy(energy: number) {
+    this.energy = energy
+    if (this.isAsleep) {
+      this.anim.hopT = -1
+      this.anim.pointer.set(0, 0)
+      this.roamMoving = false
+    }
   }
 
   private captureRestBounds() {
     if (!this.rig) return
-    this.lightsDirty = true
+    const savedPos = this.petPose.position.clone()
+    const savedRot = this.petPose.rotation.clone()
+    const savedScale = this.petPose.scale.clone()
     // Measure the neutral pose even when a model finishes loading during sleep.
-    this.petPose.rotation.z = 0
+    this.petPose.rotation.set(0, 0, 0)
     this.petPose.scale.setScalar(1)
-    this.petPose.position.set(.3, 0, .45)
+    this.petPose.position.set(0.3, 0, 0.45)
     this.petPose.updateMatrixWorld(true)
     // The cat's cushion stays flat while the cat lies down.
     if (this.rig.species === 'Chubby') {
@@ -399,9 +489,15 @@ export class RoomScene {
     }
     this.restBounds.setFromObject(this.rig.root)
     this.restBounds.applyMatrix4(this.petPose.matrixWorld.clone().invert())
+    // Immediately restore live pose so nothing flashes for a frame
+    this.petPose.position.copy(savedPos)
+    this.petPose.rotation.copy(savedRot)
+    this.petPose.scale.copy(savedScale)
+    this.petPose.updateMatrixWorld(true)
   }
 
   setFeeding(type: FoodType | null) {
+    if (!type && !this.meal) return
     if (this.meal) {
       this.meal.group.removeFromParent()
       this.meal.dispose()
@@ -418,6 +514,9 @@ export class RoomScene {
     this.feedingTime = 0
     if (type && this.rig) {
       this.anim.hopT = -1
+      this.roamMoving = false
+      this.jump = null
+      this.roamWait = 3.2
       const depth = this.rig.frame?.depth ?? 1
       const dist = Math.max(0.84, depth * 0.74) * this.rigBaseScale
       const rotY = this.rig.root.rotation.y
@@ -426,6 +525,9 @@ export class RoomScene {
       meal.group.rotation.y = rotY
       this.petPose.add(meal.group)
       this.meal = meal
+    } else {
+      // Calm settle pause after finishing a meal so the pet never snaps or twitches
+      this.roamWait = 2.4
     }
   }
 
@@ -442,10 +544,24 @@ export class RoomScene {
   private orbiting = false
   private moved = 0
   private lastX = 0
-  private azimuth = 0.05
-  private azimuthTarget = 0.05
+  private azimuth = 0.22
+  private azimuthTarget = 0.22
 
-  decorating = false
+  private _decorating = false
+  get decorating() { return this._decorating }
+  set decorating(value: boolean) {
+    if (this._decorating === value) return
+    this._decorating = value
+    if (value && (this.currentPerchId !== 'floor' || this.jump)) {
+      this.jump = null
+      this.currentPerchId = 'floor'
+      this.petSurfaceY = this.roomTheme === 'dollhouse' ? 0.018 : 0
+      this.roamPos.set(0.02, 0.2)
+      this.roamTarget.set(0.02, 0.2)
+      this.roamMoving = false
+    }
+    this.updateCamera()
+  }
   onPet: (() => void) | null = null
   onDecorMove: ((id: string, x: number, y: number) => void) | null = null
   onDecorSelect: ((id: string | null) => void) | null = null
@@ -453,17 +569,45 @@ export class RoomScene {
 
   private canvas: HTMLCanvasElement
   private ambientBrightness = 1
+  private currentAmbient = 1
+  private currentLampGlow = 0
+  private ambientInitialized = false
+  private lastLampGlow = -1
+  private sunPatchMeshes: THREE.Object3D[] = []
+  private sunPatchMats = new Set<THREE.MeshBasicMaterial>()
+  private windowSkyMats = new Set<THREE.MeshBasicMaterial>()
+  private lastLightweight: boolean | null = null
+  private lastWidth = 0
+  private lastHeight = 0
   private leftWallPlane = new THREE.Plane(V3(1, 0, 0), -ROOM.leftX - 0.045)
 
+  private computeTargetLampGlow(ambient: number, rest: number) {
+    // Smooth C1 ramp: 0 (day 1.0) -> ~0.55 (dusk 0.76) -> 1.25 (night 0.48), plus gentle nightlight while sleeping.
+    const darkness = THREE.MathUtils.smoothstep(1 - ambient, 0.0, 0.52)
+    return (darkness * 1.25 + 0.24 * rest) * (1 - rest * 0.52)
+  }
+
   setEnvironment(brightness: number, lightweight: boolean) {
+    const qualityChanged = this.lastLightweight !== lightweight
     this.ambientBrightness = brightness
-    this.lightsDirty = true
-    this.renderer.shadowMap.enabled = !lightweight
-    this.renderer.setPixelRatio(lightweight ? 1 : Math.min(window.devicePixelRatio, navigator.webdriver ? 1 : 2))
+    this.lastLightweight = lightweight
+    if (!this.ambientInitialized) {
+      this.ambientInitialized = true
+      this.currentAmbient = brightness
+      this.currentLampGlow = this.computeTargetLampGlow(brightness, this.restProgress)
+      this.lastLightBrightness = -1
+    }
+    if (qualityChanged) {
+      this.renderer.shadowMap.enabled = !lightweight
+      this.renderer.setPixelRatio(lightweight ? 1 : Math.min(window.devicePixelRatio, navigator.webdriver ? 1 : 2))
+      if (this.lastWidth > 0 && this.lastHeight > 0) {
+        this.renderer.render(this.scene, this.view)
+      }
+    }
   }
 
   captureFrame(callback: (canvas: HTMLCanvasElement) => void) {
-    this.renderer.render(this.scene, this.camera)
+    this.renderer.render(this.scene, this.view)
     callback(this.canvas)
   }
 
@@ -474,14 +618,23 @@ export class RoomScene {
     this.wallColor = normalizeWallColor(options.wallColor)
     this.floorTone = normalizeFloorTone(options.floorTone)
     const automationQuality = navigator.webdriver === true
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+    // Use an opaque DirectComposition surface for all 3D room themes (only 2.5D illustrated needs alpha)
+    // plus preserveDrawingBuffer so Chromium never flashes blank when toggling Rest, Lighting, or Arrange.
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: is25DTheme(this.roomTheme),
+      preserveDrawingBuffer: true,
+    })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, automationQuality ? 1 : 2))
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     applyStorybookRenderer(this.renderer, STORYBOOK_ART.lighting.roomExposure)
-    this.scene.background = new THREE.Color(themeBackground(this.roomTheme))
+    const bg = themeBackground(this.roomTheme)
+    if (bg) this.baseBgColor.set(bg)
+    this.scene.background = bg ? this.baseBgColor.clone() : null
 
-    this.camera = new THREE.PerspectiveCamera(33, 1, 0.1, 60)
+    this.camera = new THREE.PerspectiveCamera(33, 1, 0.2, 50)
 
     const hemi = new THREE.HemisphereLight(0xfff4dc, 0xc4c9aa, 1.65)
     this.hemiLight = hemi
@@ -493,6 +646,10 @@ export class RoomScene {
     key.shadow.mapSize.set(automationQuality ? 1024 : 2048, automationQuality ? 1024 : 2048)
     key.shadow.camera.left = key.shadow.camera.bottom = -4
     key.shadow.camera.right = key.shadow.camera.top = 4
+    key.shadow.camera.near = 0.5
+    key.shadow.camera.far = 16
+    key.shadow.bias = -0.0004
+    key.shadow.normalBias = 0.025
     key.shadow.radius = 7
     this.scene.add(key)
     const rim = new THREE.DirectionalLight(0xeadefa, 0.62)
@@ -502,10 +659,18 @@ export class RoomScene {
 
     this.buildShell()
 
-    // selection highlight ring
+    // selection highlight ring (depthWrite off + polygonOffset prevents floor/rug Z-fighting)
     this.highlight = new THREE.Mesh(
       new THREE.RingGeometry(0.34, 0.4, 40),
-      new THREE.MeshBasicMaterial({ color: '#c96f4a', transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({
+        color: '#c96f4a',
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+      })
     )
     this.highlight.rotation.x = -Math.PI / 2
     this.highlight.visible = false
@@ -524,6 +689,36 @@ export class RoomScene {
 
   private buildShell() {
     this.scene.add(this.shell)
+    if (this.roomTheme === 'dollhouse') {
+      this.furniture.visible = true
+      this.roamPos.set(0.02, 0.2)
+      this.roamTarget.set(0.02, 0.2)
+      this.petSurfaceY = 0.018
+      this.currentPerchId = 'floor'
+      this.jump = null
+      this.roamMoving = false
+      this.petPose.position.set(0.02, 0.018, 0.2)
+      this.shell.add(buildFrenchCreamDollhouse(-1.85, -2.3))
+      return
+    }
+    if (is25DTheme(this.roomTheme)) {
+      this.furniture.visible = true
+      this.roamPos.set(0, 0.15)
+      this.roamTarget.set(0, 0.15)
+      this.roamMoving = false
+      this.petPose.position.set(0, 0, 0.15)
+      const shadowFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(8, 8),
+        new THREE.ShadowMaterial({ opacity: 0.34 })
+      )
+      shadowFloor.rotation.x = -Math.PI / 2
+      shadowFloor.position.set(0, 0, 0)
+      shadowFloor.receiveShadow = true
+      this.shell.add(shadowFloor)
+      return
+    }
+    this.furniture.visible = true
+    this.petPose.position.set(0.3, 0, 0.45)
     if (this.roomTheme === 'cottage') {
       // Keep the full high-precision PBR RoundedBoxGeometry diorama rather than swapping to the 4%-decimated baked shell.
       const cottage = buildPitturaCottage(ROOM.backZ, ROOM.leftX, this.wallColor, this.floorTone)
@@ -584,17 +779,33 @@ export class RoomScene {
   }
 
   private applyThemeLighting() {
-    if (this.roomTheme === 'cottage') {
+    if (this.roomTheme === 'dollhouse') {
+      this.renderer.toneMappingExposure = 1.06
+      this.hemiLight.intensity = 1.55
+      this.keyLight.intensity = 1.75
+      this.keyLight.position.set(2.8, 5.2, 3.2)
+    } else if (this.roomTheme === 'illustrated') {
+      this.renderer.toneMappingExposure = 1.04
+      this.hemiLight.intensity = 1.45
+      this.keyLight.intensity = 1.65
+      this.keyLight.position.set(-3.2, 4.4, 2.8)
+    } else if (this.roomTheme === 'cottage') {
       this.renderer.toneMappingExposure = 1.08
       this.hemiLight.intensity = 1.18
       this.keyLight.intensity = 1.55
+      this.keyLight.position.set(3.2, 4.6, 3.4)
     } else {
       this.renderer.toneMappingExposure = 1.2
       this.hemiLight.intensity = 1.65
       this.keyLight.intensity = 1.8
+      this.keyLight.position.set(3.2, 4.6, 3.4)
     }
-    this.roomLights.clear()
+    this.hemiLight.userData.baseIntensity = this.hemiLight.intensity
+    this.keyLight.userData.baseIntensity = this.keyLight.intensity
+    this.roomLights.delete(this.keyLight)
+    this.roomLights.delete(this.hemiLight)
     this.lightsDirty = true
+    this.lastLightBrightness = -1
   }
 
   setTheme(theme: RoomTheme, wallColor: string, floorTone: number) {
@@ -605,15 +816,81 @@ export class RoomScene {
     this.roomTheme = nextTheme
     this.wallColor = nextWall
     this.floorTone = nextFloor
-    this.scene.background = new THREE.Color(themeBackground(nextTheme))
+    const bg = themeBackground(nextTheme)
+    if (bg) this.baseBgColor.set(bg)
+    this.scene.background = bg ? this.baseBgColor.clone() : null
     this.scene.remove(this.shell)
     disposeRig(this.shell)
     this.shell = new THREE.Group()
     this.buildShell()
     this.applyThemeLighting()
+    this.applyPetThemeScale()
+    this.setRoom(this.roomItems)
+    this.updateCamera()
+  }
+
+  private userPetScale = 1
+
+  private applyPetThemeScale() {
+    const mult = this.roomTheme === 'dollhouse' ? 0.64 : this.roomTheme === 'illustrated' ? 0.66 : 1
+    this.rigBaseScale = this.userPetScale * mult
+    if (this.rig) {
+      this.rig.root.scale.setScalar(this.rigBaseScale)
+      this.captureRestBounds()
+    }
   }
 
   private updateCamera() {
+    if (this.roomTheme === 'dollhouse') {
+      const a = this.camera.aspect
+      if (!this.decorating) {
+        // Gentle elevated tabletop viewpoint (~15 deg downward gaze) so you look comfortably into the room
+        // instead of lying on the floor, while keeping tabletops and the full arched window in frame.
+        const c = this.eye
+        const distance = this.cameraDistance * 0.96
+        const yaw = this.azimuth
+        c.position.set(Math.sin(yaw) * distance, 2.38, Math.cos(yaw) * distance)
+        c.lookAt(0.02, 0.96, -0.22)
+        const fov = THREE.MathUtils.clamp(34 + Math.max(0, 1.35 - a) * 15, 32, 46)
+        if (c.view || c.aspect !== a || c.fov !== fov) {
+          c.clearViewOffset()
+          c.aspect = a
+          c.fov = fov
+          c.updateProjectionMatrix()
+        }
+        return
+      }
+      const height = Math.max(5.85, 6.7 / a) * this.cameraDistance / 5.6
+      const c = this.ortho
+      const halfW = height * a / 2
+      const halfH = height / 2
+      if (Math.abs(c.right - halfW) > 1e-4 || Math.abs(c.top - halfH) > 1e-4) {
+        c.left = -halfW
+        c.right = halfW
+        c.bottom = -halfH
+        c.top = halfH
+        c.updateProjectionMatrix()
+      }
+      const yaw = 0.66 + this.azimuth - 0.12
+      c.position.set(Math.sin(yaw) * 9, 6.05, Math.cos(yaw) * 9)
+      c.lookAt(0, 1.08, 0)
+      return
+    }
+    if (this.camera.fov !== 33) {
+      this.camera.fov = 33
+      this.camera.updateProjectionMatrix()
+    }
+    if (this.roomTheme === 'illustrated') {
+      const r = Math.max(5.2, Math.min(6.4, this.cameraDistance * 1.15))
+      const pan = Math.max(-0.18, Math.min(0.18, this.azimuth - 0.12))
+      this.camera.position.set(
+        Math.sin(pan) * r * 0.38,
+        1.92,
+        Math.cos(pan) * r + 0.18
+      )
+      this.camera.lookAt(0, 1.06, 0.12)
+      return
+    }
     const r = this.cameraDistance
     this.camera.position.set(
       Math.sin(this.azimuth) * r + 0.2,
@@ -633,7 +910,8 @@ export class RoomScene {
     this.restBase.clear()
     this.rig = buildPetRig(custom)
     this.rig.root.userData.onLoadError = onLoadError
-    this.rigBaseScale = custom.size ?? 1
+    this.userPetScale = custom.size ?? 1
+    this.applyPetThemeScale()
     this.rig.root.position.set(0, 0, 0)
     this.rig.root.rotation.y = (this.rig.defaultRotationY ?? 0.12) - 0.27
     this.rig.root.userData.accessoryPos = custom.accessoryPos ?? prevPos
@@ -641,33 +919,97 @@ export class RoomScene {
     this.petPose.add(this.rig.root)
     this.rig.root.userData.onFrame = () => this.captureRestBounds()
     this.captureRestBounds()
+    this.lastLightBrightness = -1
   }
 
-  setRoom(items: DecorItem[]) {
+  setRoom(items: readonly DecorItem[]) {
     this.roomItems = items
-    while (this.furniture.children.length) {
-      const c = this.furniture.children[0]
-      this.furniture.remove(c)
-      disposeRig(c)
+    const in25D = is25DTheme(this.roomTheme)
+    const isDollhouse = this.roomTheme === 'dollhouse'
+    const decorScale = isDollhouse ? 0.74 : in25D ? 0.72 : 1
+    const nextList = visibleRoom(items, this.roomTheme)
+
+    // Index existing loose furniture by decorId so moves/rotations/adds NEVER dispose
+    // and rebuild unchanged meshes, textures, or PointLights (eliminates decorating flicker!).
+    const existing = new Map<string, THREE.Object3D>()
+    for (const child of [...this.furniture.children]) {
+      const id = child.userData.decorId as string | undefined
+      if (id) existing.set(id, child)
     }
-    this.lightsDirty = true
-    let lit = false
-    for (const it of items) {
-      const withLight = it.type === 'lamp' && !lit
-      if (withLight) lit = true
-      const g = buildFurniture(it.type, withLight)
-      g.userData.decorId = it.id
-      g.userData.decorType = it.type
+
+    const wantedIds = new Set<string>()
+    let hasLitLamp = false
+    for (const it of nextList) {
+      if (creamLabel(it.id)) continue
+      if ((in25D || isDollhouse) && (WALL_TYPES.includes(it.type) || it.id === 'd-rug' || it.id === 'd-plant')) continue
+      wantedIds.add(it.id)
+      const prev = existing.get(it.id)
+      if (prev && prev.userData.decorType === it.type && prev.userData.hasLampLight) {
+        hasLitLamp = true
+      }
+    }
+
+    let lightsChanged = false
+    for (const [id, child] of existing) {
+      if (!wantedIds.has(id)) {
+        if (child.userData.hasLampLight) lightsChanged = true
+        this.furniture.remove(child)
+        disposeRig(child)
+        existing.delete(id)
+      }
+    }
+
+    for (const it of nextList) {
+      if (creamLabel(it.id)) {
+        const pivot = this.shell.children[0]?.children.find(c => c.userData.decorId === it.id)
+        if (pivot) {
+          pivot.position.copy(creamPosition(it.x, it.y))
+          pivot.rotation.y = (it.quarterTurns ?? 0) * Math.PI / 2
+          pivot.userData.decorType = it.type
+        }
+        continue
+      }
+      if ((in25D || isDollhouse) && (WALL_TYPES.includes(it.type) || it.id === 'd-rug' || it.id === 'd-plant')) continue
+
+      let g = existing.get(it.id)
+      if (!g || g.userData.decorType !== it.type || g.userData.decorScale !== decorScale) {
+        if (g) {
+          if (g.userData.hasLampLight) lightsChanged = true
+          this.furniture.remove(g)
+          disposeRig(g)
+        }
+        const withLight = it.type === 'lamp' && !hasLitLamp
+        if (withLight) {
+          hasLitLamp = true
+          lightsChanged = true
+        }
+        const built = buildFurniture(it.type, withLight)
+        if (decorScale !== 1) built.scale.setScalar(decorScale)
+        built.userData.decorId = it.id
+        built.userData.decorType = it.type
+        built.userData.decorScale = decorScale
+        built.userData.hasLampLight = withLight
+        this.furniture.add(built)
+        g = built
+      }
+
       g.userData.wall = it.wall
-      g.position.copy(toWorld(it.type, it.x, it.y, it.wall))
+      const rawPos = toWorld(it.type, it.x, it.y, it.wall)
+      if (isDollhouse) {
+        g.position.copy(creamPosition(it.x, it.y))
+        if (it.type === 'rug') g.position.y = 0.005
+      } else {
+        g.position.copy(rawPos)
+      }
+      g.rotation.set(0, 0, 0)
       if (WALL_TYPES.includes(it.type)) {
         g.rotation.y = it.wall === 'left' ? Math.PI / 2 : 0
         g.rotateOnAxis(V3(0, 0, 1), THREE.MathUtils.degToRad(it.rotation ?? 0))
       } else if (canRotateRoomDecor(it.type)) {
         g.rotation.y = (it.quarterTurns ?? 0) * Math.PI / 2 + THREE.MathUtils.degToRad(it.rotation ?? 0)
       }
-      this.furniture.add(g)
     }
+    if (lightsChanged) this.lightsDirty = true
     this.updateHighlight()
   }
 
@@ -682,7 +1024,7 @@ export class RoomScene {
 
   private updateHighlight() {
     if (!this.selectedId) { this.highlight.visible = false; return }
-    const g = this.furniture.children.find(c => c.userData.decorId === this.selectedId)
+    const g = this.movable.find(c => c.userData.decorId === this.selectedId)
     if (!g) { this.highlight.visible = false; return }
     const wall = WALL_TYPES.includes(g.userData.decorType)
     this.highlight.visible = true
@@ -693,7 +1035,7 @@ export class RoomScene {
       else this.highlight.position.z += 0.03
     } else {
       this.highlight.rotation.set(-Math.PI / 2, 0, 0)
-      this.highlight.position.y = 0.02
+      this.highlight.position.y = 0.036
     }
   }
 
@@ -703,8 +1045,8 @@ export class RoomScene {
   }
 
   private pickDecor(e: PointerEvent): { id: string; type: DecorType } | null {
-    this.raycaster.setFromCamera(this.ndc(e), this.camera)
-    const hits = this.raycaster.intersectObjects(this.furniture.children, true)
+    this.raycaster.setFromCamera(this.ndc(e), this.view)
+    const hits = this.raycaster.intersectObjects(this.movable, true)
     for (const h of hits) {
       let o: THREE.Object3D | null = h.object
       while (o && !o.userData.decorId) o = o.parent
@@ -718,14 +1060,21 @@ export class RoomScene {
     el.style.touchAction = 'none'
 
     el.addEventListener('pointerdown', e => {
-      if (this.sleeping) return
+      if (this.isAsleep) return
       this.moved = 0
       this.lastX = e.clientX
       el.setPointerCapture(e.pointerId)
       if (this.decorating) {
         const hit = this.pickDecor(e)
         if (hit) {
+          this.dragOrigin.set(e.clientX,e.clientY)
           this.draggingDecor = hit.id
+          const target = this.movable.find(c => c.userData.decorId === hit.id)
+          this.dragOffset.set(0,0,0)
+          if (target && this.roomTheme === 'dollhouse') {
+            const point = this.raycaster.ray.intersectPlane(this.floorPlane, new THREE.Vector3())
+            if (point) this.dragOffset.subVectors(target.position, point)
+          }
           this.pendingDecorMove = null
           this.decorBlocked = false
           this.select(hit.id)
@@ -743,21 +1092,27 @@ export class RoomScene {
       const n = this.ndc(e)
       this.anim.pointer.set(n.x, n.y)
       if (this.draggingDecor) {
+        if (!this.pendingDecorMove && Math.hypot(e.clientX-this.dragOrigin.x,e.clientY-this.dragOrigin.y)<4) return
         this.moved += Math.abs(e.clientX - this.lastX)
         this.lastX = e.clientX
-        const g = this.furniture.children.find(c => c.userData.decorId === this.draggingDecor)
+        const g = this.movable.find(c => c.userData.decorId === this.draggingDecor)
         if (!g) return
         const type = g.userData.decorType as DecorType
-        this.raycaster.setFromCamera(n, this.camera)
+        this.raycaster.setFromCamera(n, this.view)
         const pt = new THREE.Vector3()
         const wall = g.userData.wall as DecorItem['wall']
         const plane = WALL_TYPES.includes(type) ? (wall === 'left' ? this.leftWallPlane : this.wallPlane) : this.floorPlane
         if (this.raycaster.ray.intersectPlane(plane, pt)) {
-          const { x, y } = toPercent(type, pt, wall)
-          this.decorBlocked = !isRoomDecorPositionFree(this.roomItems, { id: this.draggingDecor, type, x, y, wall })
+          const cream = this.roomTheme === 'dollhouse'
+          pt.add(this.dragOffset)
+          const snap = (n: number) => THREE.MathUtils.clamp(Math.round(n/2)*2, 2, 98)
+          const { x,y } = cream ? { x:snap(pt.x/0.042+50), y:snap(pt.z/0.034+50) } : toPercent(type, pt, wall)
+          const item = { id:this.draggingDecor, type, x, y, wall, quarterTurns:this.roomItems.find(i => i.id === this.draggingDecor)?.quarterTurns }
+          this.decorBlocked = cream ? !creamFree(visibleRoom(this.roomItems,this.roomTheme),item) : !isRoomDecorPositionFree(this.roomItems,item)
           el.toggleAttribute('data-decor-blocked', this.decorBlocked)
           if (this.decorBlocked) return
-          g.position.copy(toWorld(type, x, y, wall))
+          if (cream && (x !== this.pendingDecorMove?.x || y !== this.pendingDecorMove?.y)) this.snapPulse = 1
+          g.position.copy(cream ? creamPosition(x,y) : toWorld(type, x, y, wall))
           this.updateHighlight()
           this.pendingDecorMove = { id: g.userData.decorId, x, y }
         }
@@ -767,18 +1122,24 @@ export class RoomScene {
         const dx = e.clientX - this.lastX
         this.moved += Math.abs(dx)
         this.lastX = e.clientX
-        this.azimuthTarget = Math.max(-0.32, Math.min(0.42, this.azimuthTarget - dx * 0.0022))
+        this.azimuthTarget = Math.max(-0.34, Math.min(0.52, this.azimuthTarget - dx * 0.0022))
       }
     })
 
-    const up = () => {
+    const up = (event: PointerEvent) => {
+      if (this.draggingDecor && (event.type === 'pointercancel' || this.decorBlocked)) {
+        this.pendingDecorMove = null
+        this.setRoom(this.roomItems)
+      }
       // Commit a complete drag once, so Undo restores the pre-drag position.
       if (this.pendingDecorMove) {
         const { id, x, y } = this.pendingDecorMove
         this.pendingDecorMove = null
         this.onDecorMove?.(id, x, y)
       }
-      if (!this.decorating && this.orbiting && this.moved < 6) { this.hop(); this.onPet?.() }
+      if (!this.decorating && this.orbiting && this.moved < 6 && !this.isAsleep) {
+        this.handleRoomTap(event)
+      }
       if (this.decorBlocked) this.onDecorBlocked?.()
       this.decorBlocked = false
       el.removeAttribute('data-decor-blocked')
@@ -791,14 +1152,102 @@ export class RoomScene {
     el.addEventListener('wheel', this.onWheel, { passive: false })
   }
 
+  private getPerchSpots(): Array<{ id: string; label: string; pos: THREE.Vector3 }> {
+    const spots: Array<{ id: string; label: string; pos: THREE.Vector3 }> = []
+    this.shell.updateMatrixWorld(true)
+    this.shell.traverse(obj => {
+      const p = obj.userData.perchSurface as { id: string; label: string; y: number; localX: number; localZ: number } | undefined
+      if (!p) return
+      const world = new THREE.Vector3(p.localX, p.y, p.localZ).applyMatrix4(obj.matrixWorld)
+      spots.push({ id: p.id, label: p.label, pos: world })
+    })
+    return spots
+  }
+
+  private getFloorSurfaceY(x: number, z: number): number {
+    if (this.roomTheme !== 'dollhouse') return 0
+    return Math.hypot(x - 0.02, z - 0.2) < 1.15 ? 0.018 : 0
+  }
+
+  jumpToPerch(perchId: string): boolean {
+    if (this.isAsleep || this.decorating || this.meal || this.jump) return false
+    if (perchId === 'floor') {
+      const rx = -0.38 + Math.random() * 0.82
+      const rz = -0.15 + Math.random() * 0.72
+      this.launchJump(V3(rx, this.getFloorSurfaceY(rx, rz), rz), 'floor')
+      return true
+    }
+    const spot = this.getPerchSpots().find(s => s.id === perchId)
+    if (!spot) return false
+    this.launchJump(spot.pos, spot.id)
+    return true
+  }
+
+  private launchJump(to: THREE.Vector3, toPerchId: string) {
+    const from = V3(this.roamPos.x, this.petSurfaceY, this.roamPos.y)
+    const dy = Math.abs(to.y - from.y)
+    const dist = Math.hypot(to.x - from.x, to.z - from.z)
+    this.roamMoving = false
+    this.anim.hopT = -1
+    this.jump = {
+      from,
+      to: to.clone(),
+      toPerchId,
+      t: 0,
+      duration: THREE.MathUtils.clamp(0.68 + dist * 0.14 + dy * 0.22, 0.68, 1.08),
+      arcHeight: Math.max(0.32, dy * 0.52 + 0.30),
+    }
+  }
+
+  private handleRoomTap(event: PointerEvent) {
+    if (this.isAsleep || this.meal) return
+    this.raycaster.setFromCamera(this.ndc(event), this.view)
+    // 1. Clicking directly on Momo pets it with a joyful hop
+    if (this.rig) {
+      const petHits = this.raycaster.intersectObject(this.rig.root, true)
+      if (petHits.length > 0) {
+        this.hop()
+        this.onPet?.()
+        return
+      }
+    }
+    // 2. Clicking a table, sideboard, or armchair makes Momo leap right onto it!
+    if (!this.jump && this.roomTheme === 'dollhouse') {
+      const shellHits = this.raycaster.intersectObjects(this.shell.children, true)
+      for (const hit of shellHits) {
+        let cur: THREE.Object3D | null = hit.object
+        while (cur) {
+          const perch = cur.userData.perchSurface as { id: string; label: string; y: number; localX: number; localZ: number } | undefined
+          if (perch) {
+            const world = new THREE.Vector3(perch.localX, perch.y, perch.localZ).applyMatrix4(cur.matrixWorld)
+            this.launchJump(world, perch.id)
+            return
+          }
+          cur = cur.parent
+        }
+      }
+      // 3. Clicking the floor / rug when perched hops Momo smoothly back down to that spot!
+      const floorPt = new THREE.Vector3()
+      if (this.raycaster.ray.intersectPlane(this.floorPlane, floorPt)) {
+        const clampedX = THREE.MathUtils.clamp(floorPt.x, -1.25, 1.25)
+        const clampedZ = THREE.MathUtils.clamp(floorPt.z, -0.75, 1.15)
+        if (this.currentPerchId !== 'floor') {
+          this.launchJump(V3(clampedX, this.getFloorSurfaceY(clampedX, clampedZ), clampedZ), 'floor')
+          return
+        }
+      }
+    }
+    this.hop()
+    this.onPet?.()
+  }
+
   private onWheel = (event: WheelEvent) => {
-    if (this.sleeping) return
     event.preventDefault()
-    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + Math.sign(event.deltaY) * 0.35, 4.8, 7.2)
+    this.cameraDistance = THREE.MathUtils.clamp(this.cameraDistance + Math.sign(event.deltaY) * 0.35, 4.6, 7.2)
   }
 
   hop() {
-    if (this.sleeping) return
+    if (this.isAsleep || this.jump) return
     this.anim.hopT = 0
   }
 
@@ -808,60 +1257,153 @@ export class RoomScene {
     this.clock.update()
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const t = this.clock.getElapsed()
-    const targetRest = this.sleeping ? 1 : 0
-    this.restProgress = this.reduced ? targetRest : THREE.MathUtils.damp(this.restProgress, targetRest, 5, dt)
-    if (Math.abs(this.restProgress - targetRest) < .001) this.restProgress = targetRest
+    const prevRest = this.restProgress
+    const targetRest = this.isAsleep && !this.jump ? 1 : 0
+    this.restProgress = THREE.MathUtils.damp(this.restProgress, targetRest, this.reduced ? 10 : 5, dt)
+    if (Math.abs(this.restProgress - targetRest) < 0.001) this.restProgress = targetRest
+    const lightSpeed = this.reduced ? 10 : 6.2
+    this.currentAmbient = THREE.MathUtils.damp(this.currentAmbient, this.ambientBrightness, lightSpeed, dt)
+    if (Math.abs(this.currentAmbient - this.ambientBrightness) < 0.0008) this.currentAmbient = this.ambientBrightness
+    const targetGlow = this.computeTargetLampGlow(this.currentAmbient, this.restProgress)
+    this.currentLampGlow = THREE.MathUtils.damp(this.currentLampGlow, targetGlow, lightSpeed, dt)
+    if (Math.abs(this.currentLampGlow - targetGlow) < 0.0008) this.currentLampGlow = targetGlow
     if (this.rig) {
-      tickRig(this.rig, this.anim, t, dt, this.sleeping ? 'sleepy' : this.mood, this.reduced || this.restProgress > 0)
-      if (this.restProgress > 0) {
-        this.rig.root.position.y = 0
-        const eyeScaleY = Math.max(0.08, 1 - this.restProgress * 0.92)
-        this.rig.eyes.forEach(eye => { eye.scale.y = eyeScaleY })
+      tickRig(this.rig, this.anim, t, dt, this.mood, this.reduced, this.restProgress)
+      if (this.restProgress > 0.001) {
+        this.rig.root.position.y = THREE.MathUtils.damp(this.rig.root.position.y, 0, 14, dt)
+      } else if (prevRest > 0) {
+        this.rig.eyes.forEach(eye => { eye.scale.y = 1 })
       }
 
-      // Autonomous cottage roaming & playful hopping when awake and idle
+      // Autonomous cottage roaming, tabletop parabolic jumping, and zero-energy auto-sleep
       let walkBounceY = 0
-      if (this.sleeping || this.restProgress > 0) {
+      let jumpScaleX = 1
+      let jumpScaleY = 1
+      let liveY = this.petSurfaceY
+
+      if (this.jump) {
+        this.jump.t = Math.min(1, this.jump.t + dt / this.jump.duration)
+        const p = this.jump.t
+        const dx = this.jump.to.x - this.jump.from.x
+        const dz = this.jump.to.z - this.jump.from.z
+        if (Math.hypot(dx, dz) > 0.04) {
+          const desiredYaw = Math.atan2(dx, dz)
+          const diff = Math.atan2(Math.sin(desiredYaw - this.roamYaw), Math.cos(desiredYaw - this.roamYaw))
+          this.roamYaw += diff * Math.min(1, dt * 10)
+        }
+        if (p < 0.16) {
+          // Cute crouch anticipation before leaping
+          const c = Math.sin((p / 0.16) * Math.PI * 0.5)
+          jumpScaleY = 1 - 0.10 * c
+          jumpScaleX = 1 + 0.06 * c
+          this.roamPos.set(this.jump.from.x, this.jump.from.z)
+          liveY = this.jump.from.y
+        } else if (p < 0.86) {
+          // Smooth 3D parabolic arc over tabletop edge
+          const u = (p - 0.16) / 0.70
+          const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2
+          this.roamPos.set(
+            THREE.MathUtils.lerp(this.jump.from.x, this.jump.to.x, ease),
+            THREE.MathUtils.lerp(this.jump.from.z, this.jump.to.z, ease),
+          )
+          liveY = THREE.MathUtils.lerp(this.jump.from.y, this.jump.to.y, u) + 4 * this.jump.arcHeight * u * (1 - u)
+          const stretch = Math.sin(u * Math.PI)
+          jumpScaleY = 1 + 0.08 * stretch
+          jumpScaleX = 1 - 0.04 * stretch
+        } else {
+          // Soft cushioned landing on tabletop or rug
+          const l = (p - 0.86) / 0.14
+          const bounce = Math.sin(l * Math.PI)
+          jumpScaleY = 1 - 0.07 * bounce
+          jumpScaleX = 1 + 0.04 * bounce
+          this.roamPos.set(this.jump.to.x, this.jump.to.z)
+          liveY = this.jump.to.y
+        }
+        this.roamWaddle = THREE.MathUtils.damp(this.roamWaddle, 0, 10, dt)
+        if (p >= 1) {
+          this.petSurfaceY = this.jump.to.y
+          this.currentPerchId = this.jump.toPerchId
+          this.roamPos.set(this.jump.to.x, this.jump.to.z)
+          this.roamTarget.copy(this.roamPos)
+          this.jump = null
+          this.roamWait = this.currentPerchId === 'floor' ? (2.2 + Math.random() * 2.4) : (4.8 + Math.random() * 4.2)
+        }
+      } else if (this.isAsleep || this.restProgress > 0) {
+        // Out of energy or resting: curl quietly in the room, NEVER hop or wander around!
         this.roamMoving = false
-        this.roamPos.x = THREE.MathUtils.damp(this.roamPos.x, 0.3, 4.5, dt)
-        this.roamPos.y = THREE.MathUtils.damp(this.roamPos.y, 0.45, 4.5, dt)
-        this.roamYaw = THREE.MathUtils.damp(this.roamYaw, 0, 5, dt)
+        this.anim.hopT = -1
+        if (this.currentPerchId === 'floor') {
+          const restX = this.roomTheme === 'dollhouse' ? 0.02 : 0.3
+          const restZ = this.roomTheme === 'dollhouse' ? 0.2 : 0.45
+          this.roamPos.x = THREE.MathUtils.damp(this.roamPos.x, restX, 3.2, dt)
+          this.roamPos.y = THREE.MathUtils.damp(this.roamPos.y, restZ, 3.2, dt)
+          this.petSurfaceY = THREE.MathUtils.damp(this.petSurfaceY, this.getFloorSurfaceY(this.roamPos.x, this.roamPos.y), 14, dt)
+        }
+        liveY = this.petSurfaceY
+        this.roamYaw = THREE.MathUtils.damp(this.roamYaw, 0, 4, dt)
         this.roamWaddle = THREE.MathUtils.damp(this.roamWaddle, 0, 8, dt)
       } else if (!this.reduced && !this.meal && !this.decorating) {
-        if (this.roamMoving) {
+        const lowEnergy = this.energy < 25
+        if (this.roamMoving && this.currentPerchId === 'floor') {
           const dx = this.roamTarget.x - this.roamPos.x
           const dz = this.roamTarget.y - this.roamPos.y
           const dist = Math.hypot(dx, dz)
           if (dist < 0.06) {
             this.roamMoving = false
-            this.roamWait = 1.6 + Math.random() * 2.2
+            this.roamWait = lowEnergy ? (3.5 + Math.random() * 2.5) : (2.0 + Math.random() * 2.6)
           } else {
-            const step = Math.min(dist, 0.62 * dt)
+            const speed = lowEnergy ? 0.36 : 0.56
+            const step = Math.min(dist, speed * dt)
             this.roamPos.x += (dx / dist) * step
             this.roamPos.y += (dz / dist) * step
+            this.petSurfaceY = THREE.MathUtils.damp(this.petSurfaceY, this.getFloorSurfaceY(this.roamPos.x, this.roamPos.y), 14, dt)
+            liveY = this.petSurfaceY
             const desiredYaw = Math.atan2(dx, dz)
             const diff = Math.atan2(Math.sin(desiredYaw - this.roamYaw), Math.cos(desiredYaw - this.roamYaw))
             this.roamYaw += diff * Math.min(1, dt * 6.5)
-            this.roamWalkPhase += dt * 11.5
-            walkBounceY = Math.abs(Math.sin(this.roamWalkPhase)) * 0.095
-            this.roamWaddle = Math.sin(this.roamWalkPhase) * 0.075
+            this.roamWalkPhase += dt * (lowEnergy ? 7.5 : 10.5)
+            walkBounceY = Math.abs(Math.sin(this.roamWalkPhase)) * (lowEnergy ? 0.04 : 0.075)
+            this.roamWaddle = Math.sin(this.roamWalkPhase) * (lowEnergy ? 0.04 : 0.065)
           }
         } else {
+          this.roamMoving = false
           this.roamWaddle = THREE.MathUtils.damp(this.roamWaddle, 0, 8, dt)
           const diff = Math.atan2(Math.sin(-this.roamYaw), Math.cos(-this.roamYaw))
-          this.roamYaw += diff * Math.min(1, dt * 1.6)
+          this.roamYaw += diff * Math.min(1, dt * 1.8)
           this.roamWait -= dt
           if (this.roamWait <= 0) {
-            if (Math.random() < 0.3) {
+            const perches = this.roomTheme === 'dollhouse' ? this.getPerchSpots() : []
+            if (this.currentPerchId !== 'floor') {
+              // Currently sitting on a table or chair: either hop to another surface or leap gracefully back down to the rug
+              const otherPerches = perches.filter(p => p.id !== this.currentPerchId)
+              if (!lowEnergy && otherPerches.length > 0 && Math.random() < 0.36) {
+                const next = otherPerches[Math.floor(Math.random() * otherPerches.length)]
+                this.launchJump(next.pos, next.id)
+              } else {
+                const rx = -0.42 + Math.random() * 0.84
+                const rz = -0.15 + Math.random() * 0.72
+                this.launchJump(V3(rx, this.getFloorSurfaceY(rx, rz), rz), 'floor')
+              }
+            } else if (!lowEnergy && perches.length > 0 && Math.random() < 0.46) {
+              // Playfully leap up onto the coffee table, sideboard tabletop, or armchair!
+              const targetPerch = perches[Math.floor(Math.random() * perches.length)]
+              this.launchJump(targetPerch.pos, targetPerch.id)
+            } else if (!lowEnergy && Math.random() < 0.22) {
               this.anim.hopT = 0
-              this.roamWait = 1.4 + Math.random() * 1.6
+              this.roamWait = 2.0 + Math.random() * 2.0
             } else {
-              let nx = 0.3
-              let nz = 0.45
+              let nx = (is25DTheme(this.roomTheme) || this.roomTheme === 'dollhouse') ? 0.02 : 0.3
+              let nz = (is25DTheme(this.roomTheme) || this.roomTheme === 'dollhouse') ? 0.2 : 0.45
               for (let tries = 0; tries < 6; tries++) {
-                nx = -1.1 + Math.random() * 2.25
-                nz = -0.45 + Math.random() * 1.35
-                if (Math.hypot(nx - this.roamPos.x, nz - this.roamPos.y) > 0.45) break
+                if (is25DTheme(this.roomTheme) || this.roomTheme === 'dollhouse') {
+                  nx = -0.58 + Math.random() * 1.15
+                  nz = -0.25 + Math.random() * 0.92
+                  if (Math.hypot(nx - this.roamPos.x, nz - this.roamPos.y) > 0.28) break
+                } else {
+                  nx = -1.1 + Math.random() * 2.25
+                  nz = -0.45 + Math.random() * 1.35
+                  if (Math.hypot(nx - this.roamPos.x, nz - this.roamPos.y) > 0.45) break
+                }
               }
               this.roamTarget.set(nx, nz)
               this.roamMoving = true
@@ -875,16 +1417,28 @@ export class RoomScene {
       if (!this.restBounds.isEmpty()) {
         applyRestPose(this.petPose, this.restBounds, this.rig.species!, this.restProgress)
         if (this.restProgress > 0.05 && !this.reduced) {
-          // Gentle slow sleeping breath pulse on vertical squish
-          const breath = Math.sin(t * 1.6) * 0.024 * this.restProgress
+          // Gentle upward-anchored sleeping breath so bottom fur shells never dip into the rug on exhale
+          const breath = (0.5 + 0.5 * Math.sin(t * 1.45 - Math.PI / 2)) * 0.028 * this.restProgress
           this.petPose.scale.y += breath
         }
+      } else {
+        this.petPose.scale.setScalar(1)
+        this.petPose.position.y = 0
       }
+      this.petPose.scale.x *= jumpScaleX
+      this.petPose.scale.y *= jumpScaleY
+      this.petPose.scale.z *= jumpScaleX
       this.petPose.position.x = this.roamPos.x
       this.petPose.position.z = this.roamPos.y
-      this.petPose.position.y += walkBounceY
+      this.petPose.position.y += liveY + walkBounceY
+      this.petPose.rotation.x = 0
       this.petPose.rotation.y = this.roamYaw
       this.petPose.rotation.z += this.roamWaddle
+      if (this.hungry && !this.meal && !this.isAsleep && !this.roamMoving && !this.jump && this.restProgress === 0) {
+        // Gentle curious lean toward you when hungry (no vertical pancake squishing!)
+        const sigh = this.reduced ? 0.04 : 0.04 + 0.035 * Math.max(0, Math.sin(t * 1.6)) ** 3
+        this.petPose.rotation.x += sigh
+      }
     }
     this.updateLighting()
     const cottageRoot = this.shell.children[0]
@@ -970,34 +1524,90 @@ export class RoomScene {
     this.azimuth += (this.azimuthTarget - this.azimuth) * 0.06
     this.updateCamera()
     if (this.highlight.visible) {
-      const s = 1 + Math.sin(t * 3) * 0.05
+      this.snapPulse = Math.max(0,this.snapPulse - dt * 6)
+      const s = this.reduced ? 1 : 1 + Math.sin(t * 3) * 0.05 + Math.sin(this.snapPulse * Math.PI)*0.16
       this.highlight.scale.setScalar(s)
     }
-    this.renderer.render(this.scene, this.camera)
+    this.renderer.render(this.scene, this.view)
   }
 
   private updateLighting() {
     if (this.lightsDirty) {
       const lights = new Map<THREE.Light, number>()
+      this.sunPatchMeshes = []
+      this.sunPatchMats.clear()
+      this.windowSkyMats.clear()
       this.scene.traverse(object => {
         if (object instanceof THREE.Light) {
-          lights.set(object, this.roomLights.get(object) ?? object.intensity)
+          if (typeof object.userData.baseIntensity !== 'number') {
+            object.userData.baseIntensity = this.roomLights.get(object) ?? object.intensity
+          }
+          lights.set(object, object.userData.baseIntensity as number)
+        }
+        if (object.userData.sunPatch) {
+          this.sunPatchMeshes.push(object)
+          const mat = object.userData.sunPatchMat as THREE.MeshBasicMaterial | undefined
+          if (mat) this.sunPatchMats.add(mat)
+        }
+        const mesh = object as THREE.Mesh
+        if (mesh.isMesh && mesh.material instanceof THREE.MeshBasicMaterial && mesh.material.userData.windowSky) {
+          this.windowSkyMats.add(mesh.material)
         }
       })
       this.roomLights = lights
       this.lightsDirty = false
-    } else if (this.restProgress === this.lastLightRestProgress) {
+    } else if (
+      this.restProgress === this.lastLightRestProgress &&
+      this.currentAmbient === this.lastLightBrightness &&
+      this.currentLampGlow === this.lastLampGlow
+    ) {
       return
     }
-    const brightness = this.ambientBrightness * (1 - this.restProgress * .78)
-    for (const [light, intensity] of this.roomLights) light.intensity = intensity * brightness
+    const brightness = this.currentAmbient * (1 - this.restProgress * 0.56)
+    const glow = this.currentLampGlow
+    for (const [light, intensity] of this.roomLights) {
+      const shade = light.userData.shade
+      if (shade) {
+        light.intensity = intensity * glow
+        shade.emissiveIntensity = glow * 0.68
+      } else {
+        light.intensity = intensity * brightness
+      }
+    }
+    // Keep custom Mochi fur shells in lockstep with scene lighting so fur never glows/shimmers over the dimmed body
+    const furUniforms = this.rig?.root.userData.furUniforms as Array<{ uBrightness: { value: number } }> | undefined
+    if (furUniforms) {
+      const furScale = THREE.MathUtils.clamp(0.46 + brightness * 0.54, 0.38, 1.04)
+      for (const u of furUniforms) u.uBrightness.value = furScale
+    }
+    // Smoothly fade floor sunlight patches & tint window garden view with ambient/sleep brightness (O(1) cached sets)
+    const sunOpacity = 0.24 * THREE.MathUtils.clamp((brightness - 0.58) / 0.42, 0, 1)
+    const sunVisible = sunOpacity > 0.004
+    for (const mesh of this.sunPatchMeshes) mesh.visible = sunVisible
+    for (const mat of this.sunPatchMats) mat.opacity = sunOpacity
+    const twilightMix = THREE.MathUtils.clamp(1 - brightness, 0, 0.8)
+    for (const mat of this.windowSkyMats) {
+      mat.color.copy(this.dayWindowColor).lerp(this.nightWindowColor, twilightMix * 0.85)
+    }
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.copy(this.baseBgColor).lerp(this.dimmedBgColor, twilightMix * 0.72)
+    }
     this.lastLightRestProgress = this.restProgress
+    this.lastLightBrightness = this.currentAmbient
+    this.lastLampGlow = this.currentLampGlow
   }
 
   resize(w: number, h: number) {
+    if (w <= 0 || h <= 0) return
+    if (w === this.lastWidth && h === this.lastHeight) return
+    this.lastWidth = w
+    this.lastHeight = h
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
+    this.updateCamera()
+    // Immediately render a frame synchronously after resizing so the cleared WebGL buffer never flashes blank!
+    this.renderer.render(this.scene, this.view)
   }
 
   dispose() {

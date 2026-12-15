@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowLeft, ArrowUpRight, Box, Boxes, Cuboid, Info, PawPrint, Sparkles } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Box, Boxes, Cuboid, Info, PawPrint } from 'lucide-react'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { usePet } from '../lib/store'
@@ -57,7 +57,7 @@ const ASSET_AREAS = [
     title: 'Visual acceptance evidence',
     path: 'docs/character-qa/ and docs/screenshots/',
     use: 'Fixed-camera references consumed by character, scene and regression smoke checks.',
-    icon: Sparkles,
+    icon: PawPrint,
   },
 ] as const
 
@@ -238,12 +238,19 @@ function MouthPreview({ species }: { species: MouthSpecies }) {
       if (!disposed) setStatus('error')
     })
 
+    let lastWidth = 0
+    let lastHeight = 0
     const resize = () => {
       const rect = box.getBoundingClientRect()
-      if (rect.width < 2 || rect.height < 2) return
-      renderer.setSize(rect.width, rect.height, false)
-      camera.aspect = rect.width / rect.height
+      const w = Math.round(rect.width)
+      const h = Math.round(rect.height)
+      if (w < 2 || h < 2 || (w === lastWidth && h === lastHeight)) return
+      lastWidth = w
+      lastHeight = h
+      renderer.setSize(w, h, false)
+      camera.aspect = w / h
       camera.updateProjectionMatrix()
+      renderer.render(scene, camera)
     }
     const observer = new ResizeObserver(resize)
     observer.observe(box)

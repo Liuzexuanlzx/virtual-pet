@@ -2,10 +2,10 @@ import { useCallback, useSyncExternalStore } from 'react'
 import { WORLD_COACH_KEY } from './storageKeys'
 
 export const WORLD_COACH_STEPS = [
-  { id: 'move', title: 'Move through the meadow', body: 'Walk with W A S D, hold Shift to run, and press Space to jump. Drag the view to look around.', action: 'I am ready' },
-  { id: 'camera', title: 'Choose your view', body: 'Press V or use the eye button to switch between first-person and third-person view.', action: 'Keep exploring' },
-  { id: 'map', title: 'Never lose your way', body: 'Press M or open Map to place a waypoint, find your companion, and review field notes.', action: 'Got it' },
-  { id: 'interact', title: 'Meet someone nearby', body: 'Walk within 4.8 metres, then select a player or companion to wave, pet, play, hide, or report.', action: 'Finish tour' },
+  { id: 'move', title: 'Take a Stroll', body: 'Use WASD to walk, Shift to run, and Space to jump.', action: 'Got it' },
+  { id: 'camera', title: 'Look Around', body: 'Drag to look around, and press V to switch camera views.', action: 'Next' },
+  { id: 'map', title: 'Open the Map', body: 'Press M to view landmarks, find your companion, or fast travel.', action: 'Got it' },
+  { id: 'interact', title: 'Say Hello', body: 'Walk close and click a companion or friend to interact.', action: 'Explore' },
 ] as const
 
 export type WorldCoachStep = (typeof WORLD_COACH_STEPS)[number]

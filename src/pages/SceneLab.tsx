@@ -1,4 +1,4 @@
-import { ArrowUpRight, Boxes, Cuboid, PawPrint, Sparkles } from 'lucide-react'
+import { ArrowUpRight, Boxes, Cuboid, PawPrint } from 'lucide-react'
 import { Link } from 'react-router'
 import { PITTURA_SCENES, sceneUrl } from '../world/pitturaScenes'
 
@@ -17,7 +17,7 @@ export default function SceneLab() {
           collisions and pet integration are evaluated. Open one here before promoting it into Home or the world.
         </p>
         <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#d8c9b7] bg-[#f4ecdf] px-3 py-2 text-[10px] text-[#725b45]">
-          <Sparkles size={13} /> Preview only · not yet part of shared-world state
+          <Cuboid size={13} /> Preview only · not yet part of shared-world state
         </div>
       </header>
 

@@ -45,6 +45,8 @@ export const MOCHI_SPECS: Record<MochiSpecies, MochiSpec> = {
     coatTop: '#f8861e',
     coatMid: '#ffa834',
     coatBot: '#fff0d8',
+    blushHex: '#ff968a',
+    noseHex: '#ec8d88',
     earOuterHex: '#f8861e',
     earInnerHex: '#ffd8b0',
     tailHex: '#f49234',
@@ -56,15 +58,17 @@ export const MOCHI_SPECS: Record<MochiSpecies, MochiSpec> = {
   },
   MochiCalico: {
     archetype: 'cat',
-    coatTop: '#fff1d8',
-    coatMid: '#fff1d8',
-    coatBot: '#fff1d8',
+    coatTop: '#fff3de',
+    coatMid: '#fff5e4',
+    coatBot: '#fff8ec',
+    blushHex: '#f99d99',
+    noseHex: '#e9908b',
     spots: [
       [155, 145, 190, '#fa861c'],
       [360, 140, 180, '#8e7060'],
     ],
     earOuterHex: '#fff1d8',
-    earInnerHex: '#ffe0c8',
+    earInnerHex: '#ffd8c4',
     tailHex: '#f49234',
     eyeStyle: 'happy',
     earStyle: 'integratedCat',
@@ -77,6 +81,8 @@ export const MOCHI_SPECS: Record<MochiSpecies, MochiSpec> = {
     coatTop: '#8a6c5a',
     coatMid: '#a88c7a',
     coatBot: '#f5ebdf',
+    blushHex: '#e99c94',
+    noseHex: '#d98f88',
     earOuterHex: '#8a6c5a',
     earInnerHex: '#d8c4b6',
     tailHex: '#987a68',
@@ -281,6 +287,7 @@ const FUR_FRAG = `
   uniform vec3 uColor;
   uniform vec3 uLightDir;
   uniform vec3 uRimColor;
+  uniform float uBrightness;
   #ifdef USE_MAP
     uniform sampler2D uMap;
   #endif
@@ -328,6 +335,7 @@ const FUR_FRAG = `
     float rimGlow = pow(1.0 - ndotv, 1.8);
     vec3 col = baseCol * (0.76 + 0.32 * halfLambert) * mix(0.96, 1.12, uShellH);
     col += mix(baseCol, uRimColor, 0.42) * rimGlow * (0.28 + 0.44 * uShellH);
+    col *= uBrightness;
 
     gl_FragColor = vec4(col, alpha);
   }
@@ -374,13 +382,16 @@ function makeMochiCoatTexture(
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 512, 512)
 
-  if (spec.muzzleHex) radialSpot(ctx, 256, 372, 108, spec.muzzleHex)
+  if (spec.muzzleHex) radialSpot(ctx, 256, 358, 108, spec.muzzleHex)
   if (spec.spots) {
     for (const [cx, cy, r, hex] of spec.spots) radialSpot(ctx, cx, cy, r, hex)
   }
   if (spec.blushHex) {
-    radialSpot(ctx, 138, 372, 46, spec.blushHex)
-    radialSpot(ctx, 374, 372, 46, spec.blushHex)
+    ctx.save()
+    ctx.globalAlpha = 0.42
+    radialSpot(ctx, 146, 352, 36, spec.blushHex)
+    radialSpot(ctx, 366, 352, 36, spec.blushHex)
+    ctx.restore()
   }
 
   // Layer user-chosen solid or gradient dye on top of the base coat while keeping patches & shading
@@ -455,6 +466,7 @@ export interface FurUniformSet {
   uRimColor: { value: THREE.Color }
   uSwayLocal: { value: THREE.Vector3 }
   uTime: { value: number }
+  uBrightness: { value: number }
   uMap: { value: THREE.Texture | null }
 }
 
@@ -479,6 +491,7 @@ function attachFurShells(
     uRimColor: { value: new THREE.Color(0xfff4e0) },
     uSwayLocal: { value: new THREE.Vector3() },
     uTime: { value: 0 },
+    uBrightness: { value: 1.0 },
     uMap: { value: map },
   }
   uniformPool.push(baseUniforms)
@@ -524,22 +537,24 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
   const bodyPart = custom.parts?.body
   const coatTex = makeMochiCoatTexture(species, spec, custom.color, bodyPart)
 
-  // Sculpted plush mochi silhouette with settled base
+  // Balanced daifuku plush silhouette: gently chubby lower cheeks, softly tapered crown, settled base (~1.22:1)
   const geo = new THREE.SphereGeometry(0.46, 56, 42)
   const pos = geo.attributes.position
   const uv = geo.attributes.uv
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) * 1.18
-    let y = pos.getY(i) * 0.88
-    const z = pos.getZ(i) * (spec.earStyle === 'integratedCat' ? 1.02 : 1.04)
+    const rawY = pos.getY(i) / 0.46
+    const cheekCurve = 1 + 0.055 * Math.exp(-Math.pow((rawY + 0.24) / 0.48, 2)) - 0.045 * Math.max(0, rawY)
+    const x = pos.getX(i) * 1.09 * cheekCurve
+    let y = pos.getY(i) * 0.935
+    const z = pos.getZ(i) * (spec.earStyle === 'integratedCat' ? 1.02 : 1.03) * cheekCurve
     if (spec.earStyle === 'integratedCat' && y > 0) {
-      const eL = Math.exp(-(Math.pow((x + 0.25) / 0.22, 2) + Math.pow((z + 0.02) / 0.22, 2)))
-      const eR = Math.exp(-(Math.pow((x - 0.25) / 0.22, 2) + Math.pow((z + 0.02) / 0.22, 2)))
+      const eL = Math.exp(-(Math.pow((x + 0.24) / 0.21, 2) + Math.pow((z + 0.02) / 0.21, 2)))
+      const eR = Math.exp(-(Math.pow((x - 0.24) / 0.21, 2) + Math.pow((z + 0.02) / 0.21, 2)))
       y += (eL + eR) * 0.165
     }
-    if (y < -0.25) y = -0.25 + (y + 0.25) * 0.42
+    if (y < -0.30) y = -0.30 + (y + 0.30) * 0.48
     pos.setXYZ(i, x, y, z)
-    uv.setXY(i, THREE.MathUtils.clamp((x / 1.16) + 0.5, 0, 1), THREE.MathUtils.clamp((y + 0.40) / 0.98, 0, 1))
+    uv.setXY(i, THREE.MathUtils.clamp((x / 1.12) + 0.5, 0, 1), THREE.MathUtils.clamp((y + 0.42) / 0.98, 0, 1))
   }
   geo.computeVertexNormals()
 
@@ -570,7 +585,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
   if (spec.earStyle !== 'integratedCat') for (const sx of [-1, 1]) {
     const ep = new THREE.Group()
     if (spec.earStyle === 'roundMouse') {
-      ep.position.set(sx * 0.36, 0.30, 0.03)
+      ep.position.set(sx * 0.34, 0.32, 0.03)
       ep.rotation.set(0.08, sx * -0.18, sx * -0.28)
       const outer = new THREE.Mesh(new THREE.SphereGeometry(0.195, 24, 18), plushMaterial(earOuterTint, earMap))
       outer.scale.set(1.0, 1.0, 0.42)
@@ -584,7 +599,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
       inner.position.set(0, -0.01, 0.044)
       ep.add(inner)
     } else if (spec.earStyle === 'floppyPup') {
-      ep.position.set(sx * 0.45, 0.21, 0.04)
+      ep.position.set(sx * 0.43, 0.23, 0.04)
       ep.rotation.set(0.10, 0, sx * -0.34)
       const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.132, 0.22, 10, 20), plushMaterial(earOuterTint, earMap))
       ear.scale.set(1.0, 1.0, 0.58)
@@ -594,7 +609,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
       ep.add(ear)
       furryParts.push({ mesh: ear, color: earOuterTint, map: earMap, lenMult: 0.85 })
     } else if (spec.earStyle === 'perkyPup') {
-      ep.position.set(sx * 0.31, 0.30, 0.02)
+      ep.position.set(sx * 0.30, 0.32, 0.02)
       ep.rotation.set(0.06, sx * -0.14, sx * -0.44)
       const outer = new THREE.Mesh(new THREE.ConeGeometry(0.145, 0.25, 22), plushMaterial(earOuterTint, earMap))
       outer.scale.set(1.0, 1.0, 0.48)
@@ -609,7 +624,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
       inner.position.set(0, 0.09, 0.036)
       ep.add(inner)
     } else if (spec.earStyle === 'lopBunny') {
-      ep.position.set(sx * 0.44, 0.24, 0.02)
+      ep.position.set(sx * 0.42, 0.26, 0.02)
       ep.rotation.set(0.12, 0, sx * -0.28)
       const earGeo = new THREE.CapsuleGeometry(0.125, 0.34, 12, 24)
       earGeo.scale(0.95, 1.0, 0.56)
@@ -620,7 +635,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
       ep.add(ear)
       furryParts.push({ mesh: ear, color: earOuterTint, map: earMap, lenMult: 0.85 })
     } else {
-      ep.position.set(sx * 0.22, 0.33, -0.02)
+      ep.position.set(sx * 0.21, 0.35, -0.02)
       ep.rotation.set(-0.04, 0, sx * -0.18)
       const outer = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.28, 12, 20), plushMaterial(earOuterTint, earMap))
       outer.scale.set(0.96, 1.0, 0.54)
@@ -693,15 +708,16 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
 
   // Face features centered at x = 0
   const faceZ = 0.49
-  const faceMat = new THREE.MeshPhysicalMaterial({ color: 0x523428, roughness: 0.16, clearcoat: 0.85 })
-  const noseMat = spec.noseHex ? new THREE.MeshPhysicalMaterial({ color: spec.noseHex, roughness: 0.25, clearcoat: 0.65 }) : null
+  const faceMat = new THREE.MeshPhysicalMaterial({ color: 0x3b241c, roughness: 0.12, clearcoat: 1.0, clearcoatRoughness: 0.08 })
+  const eyeGlintMat = new THREE.MeshBasicMaterial({ color: 0xffffff })
+  const noseMat = spec.noseHex ? new THREE.MeshPhysicalMaterial({ color: spec.noseHex, roughness: 0.22, clearcoat: 0.72 }) : null
   const faceGroup = new THREE.Group()
   sculptRoot.add(faceGroup)
 
   const eyes: THREE.Group[] = []
-  for (const [ei, ex] of ([-0.145, 0.145] as const).entries()) {
+  for (const [ei, ex] of ([-0.142, 0.142] as const).entries()) {
     const eg = new THREE.Group()
-    eg.position.set(ex, -0.095, faceZ)
+    eg.position.set(ex, -0.072, faceZ)
     eg.userData.bx = ex
     const useWink = spec.eyeStyle === 'winkL' && ei === 0
     const useSleepy = spec.eyeStyle === 'sleepy'
@@ -714,13 +730,17 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
       arc.position.y = -0.008
       eg.add(arc)
     } else {
-      const open = new THREE.Mesh(new THREE.SphereGeometry(0.042, 20, 16), faceMat)
+      const open = new THREE.Mesh(new THREE.SphereGeometry(0.043, 22, 18), faceMat)
       open.scale.set(0.95, 1.08, 0.72)
       eg.add(open)
       if (spec.eyeStyle === 'starry') {
-        const starHi = new THREE.Mesh(new THREE.OctahedronGeometry(0.019, 0), new THREE.MeshBasicMaterial({ color: 0xfff4aa }))
+        const starHi = new THREE.Mesh(new THREE.OctahedronGeometry(0.017, 0), new THREE.MeshBasicMaterial({ color: 0xfff4aa }))
         starHi.position.set(0.012, 0.016, 0.03)
         eg.add(starHi)
+      } else {
+        const mainGlint = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), eyeGlintMat)
+        mainGlint.position.set(0.012, 0.015, 0.03)
+        eg.add(mainGlint)
       }
     }
     faceGroup.add(eg)
@@ -730,7 +750,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
   if (noseMat) {
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 14, 12), noseMat)
     nose.scale.set(1.25, 0.84, 0.72)
-    nose.position.set(0, -0.090, faceZ + 0.014)
+    nose.position.set(0, -0.068, faceZ + 0.014)
     faceGroup.add(nose)
   }
 
@@ -739,7 +759,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
     if (spec.earStyle !== 'integratedCat') for (const sx of [-1, 1]) {
       for (const row of [0, 1]) {
         const w = new THREE.Mesh(new THREE.CapsuleGeometry(0.0055, 0.11, 4, 8), whiskerMat)
-        w.position.set(sx * 0.21, -0.11 - row * 0.032, faceZ - 0.025)
+        w.position.set(sx * 0.20, -0.088 - row * 0.032, faceZ - 0.025)
         w.rotation.set(0, sx * 0.25, Math.PI / 2 - sx * (0.14 - row * 0.22))
         faceGroup.add(w)
       }
@@ -750,7 +770,7 @@ export function buildMochiPetModel(species: MochiSpecies, custom: PetCustom, for
   const mouthGroup = new THREE.Group()
   for (const mx of [-0.028, 0.028]) {
     const arc = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0105, 8, 16, Math.PI * 0.9), faceMat)
-    arc.position.set(mx, -0.128, faceZ + 0.008)
+    arc.position.set(mx, -0.106, faceZ + 0.008)
     arc.rotation.z = Math.PI * 1.05
     mouthGroup.add(arc)
   }

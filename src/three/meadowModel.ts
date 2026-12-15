@@ -52,10 +52,14 @@ export function mountMeadowModel(canvas: HTMLCanvasElement, still: boolean, onLo
     renderer.render(scene, camera)
   }
   const redraw = () => paint()
+  let lastWidth = 0
+  let lastSize = 0
   const observer = new ResizeObserver(() => {
     const width = canvas.clientWidth
     const size = canvas.clientHeight
-    if (!width || !size) return
+    if (!width || !size || (width === lastWidth && size === lastSize)) return
+    lastWidth = width
+    lastSize = size
     const half = Math.max(6.42, 9.15 * size / width)
     camera.left = -half * width / size
     camera.right = half * width / size

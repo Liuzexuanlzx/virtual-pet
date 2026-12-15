@@ -7,7 +7,7 @@ import { petMotionFor } from './petMotion'
 import { buildMochiPetModel, isMochiSpecies } from './mochiPets'
 import { buildRichAccessoryRig } from './accessories'
 import { createMealStage, type FoodType, type MealRig } from './feeding'
-import { CUSTOMIZE_SPECIES, type AccessoryPos, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
+import { CUSTOMIZE_SPECIES, UPRIGHT_CROWN_HEADWEAR, type AccessoryPos, type HeadwearAccessory, type PartColor, type PartId, type PetCustom, type Species } from '../types/pet'
 import { applyStorybookRenderer, STORYBOOK_ART } from './artDirection'
 
 export type Mood = 'happy' | 'sleepy' | 'excited'
@@ -36,14 +36,21 @@ function surf(E: Ell, theta: number, v: number): { p: THREE.Vector3; n: THREE.Ve
 }
 
 function mat(color: string, roughness = 0.85, metalness = 0.0) {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness })
+  return new THREE.MeshPhysicalMaterial({
+    color,
+    roughness,
+    metalness,
+    sheen: roughness >= 0.7 ? 0.55 : 0,
+    sheenRoughness: 0.62,
+    sheenColor: new THREE.Color('#fff4e4'),
+  })
 }
 
 function withFurDetail<T extends THREE.Material>(material: T): T {
   const standard = material as unknown as THREE.MeshStandardMaterial
   if (standard.isMeshStandardMaterial && !standard.normalMap) {
     standard.normalMap = getSurfaceNormalTexture('fur', [2, 2], 73)
-    standard.normalScale.set(0.28, 0.28)
+    standard.normalScale.set(0.05, 0.05)
     standard.userData.surfaceDetail = 'fur'
   }
   return material
@@ -66,7 +73,13 @@ function gradientTexture(c1: string, c2: string, dir: 'v' | 'h'): THREE.Texture 
 /** a part material: solid color or vertical / horizontal gradient */
 function partMat(pc: PartColor, roughness = 0.85): THREE.MeshStandardMaterial {
   if (pc.mode === 'solid') return withFurDetail(mat(pc.c1, roughness))
-  return withFurDetail(new THREE.MeshStandardMaterial({ map: gradientTexture(pc.c1, pc.c2, pc.mode === 'vertical' ? 'v' : 'h'), roughness }))
+  return withFurDetail(new THREE.MeshPhysicalMaterial({
+    map: gradientTexture(pc.c1, pc.c2, pc.mode === 'vertical' ? 'v' : 'h'),
+    roughness,
+    sheen: 0.58,
+    sheenRoughness: 0.6,
+    sheenColor: new THREE.Color('#fff4e4'),
+  }))
 }
 
 function shadowTexture(): THREE.Texture {
@@ -142,6 +155,38 @@ export function layoutAccessoryOn(rig: Rig, pos: AccessoryPos) {
     const depth = rig.frame.depth
     const scale = rig.root.getWorldScale(V3(1, 1, 1)).x
     const center = rig.root.getWorldPosition(V3(0, 0, 0))
+    const isUpright = UPRIGHT_CROWN_HEADWEAR.has(rig.accessoryType as HeadwearAccessory)
+
+    // Collect primary head/body meshes so top-of-head hats perch cleanly on the crown between tall ears!
+    const bodyTargets: THREE.Object3D[] = []
+    rig.body.traverse(o => {
+      const m = o as THREE.Mesh
+      if (m.isMesh && !m.userData.isFurShell && m.userData.dyeZone === 'body') bodyTargets.push(m)
+    })
+    const rayTargets = (isUpright && bodyTargets.length > 0) ? bodyTargets : [rig.body]
+
+    if (isUpright) {
+      // Cast downward onto the top of the head dome so hats, crowns, flowers, halos, and sprouts sit upright!
+      const lx = pos.x * width * 0.30
+      const lz = (0.78 - pos.y) * depth * 0.42
+      const worldOffset = V3(lx * scale, (height + 0.8) * scale, lz * scale).applyQuaternion(rootRotation)
+      const downDir = V3(0, -1, 0).applyQuaternion(rootRotation).normalize()
+      const ray = new THREE.Raycaster(center.clone().add(worldOffset), downDir, 0, (height + 1.8) * scale)
+      const hit = ray.intersectObjects(rayTargets, true).find(item => item.face)
+      if (hit?.face) {
+        const point = rig.root.worldToLocal(hit.point.clone())
+        const seatOffset = rig.accessoryType === 'Flower crown' || rig.accessoryType === 'Pearl headband'
+          ? -0.04
+          : rig.accessoryType === 'Knit hat'
+            ? -0.03
+            : -0.01
+        rig.accessoryAnchor.position.set(point.x, point.y + seatOffset, point.z)
+        rig.accessoryAnchor.rotation.set((0.82 - pos.y) * 0.42, 0, -pos.x * 0.48)
+        rig.accessoryAnchor.scale.setScalar(rig.species === 'Bitsy' ? 0.72 : 1)
+        return
+      }
+    }
+
     const x = pos.x * width * (rig.species === 'Bitsy' ? 0.55 : 0.35) * scale
     const y = Math.max(height * 0.04, Math.min(height * 0.98, pos.y * height + height * 0.02)) * scale
     const rayDirection = V3(0, 0, -1)
@@ -149,14 +194,13 @@ export function layoutAccessoryOn(rig: Rig, pos: AccessoryPos) {
     for (const [dx, dy] of nearby) {
       const origin = center.clone().add(V3(x + dx * width * scale, y + dy * height * scale, depth * scale + 1))
       const ray = new THREE.Raycaster(origin, rayDirection, 0, depth * scale + 2)
-      const hit = ray.intersectObject(rig.body, true).find(item => item.face)
+      const hit = ray.intersectObjects(rayTargets, true).find(item => item.face)
       if (!hit?.face) continue
       const worldNormal = hit.face.normal.clone().applyMatrix3(new THREE.Matrix3().getNormalMatrix(hit.object.matrixWorld)).normalize()
       if (worldNormal.dot(rayDirection) > 0) worldNormal.negate()
       const localNormal = worldNormal.applyQuaternion(rootRotation.clone().invert()).normalize()
       const point = rig.root.worldToLocal(hit.point.clone())
-      const clearance = rig.accessoryType === 'Round glasses' ? 0.055 : 0.085
-      rig.accessoryAnchor.position.copy(point).addScaledVector(localNormal, clearance)
+      rig.accessoryAnchor.position.copy(point).addScaledVector(localNormal, 0.075)
       rig.accessoryAnchor.quaternion.setFromUnitVectors(V3(0, 0, 1), localNormal)
       return
     }
@@ -172,7 +216,11 @@ export function layoutAccessoryOn(rig: Rig, pos: AccessoryPos) {
   } : CHUBBY_SURF
   const { p, n } = rig.chubby ? surf(importedSurface, theta, v) : surf(onHead ? HEAD : BOD, theta, v)
   rig.accessoryAnchor.position.copy(p).addScaledVector(n, 0.08)
-  rig.accessoryAnchor.quaternion.setFromUnitVectors(V3(0, 0, 1), n)
+  if (UPRIGHT_CROWN_HEADWEAR.has(rig.accessoryType as HeadwearAccessory)) {
+    rig.accessoryAnchor.rotation.set(0.08, 0, -pos.x * 0.4)
+  } else {
+    rig.accessoryAnchor.quaternion.setFromUnitVectors(V3(0, 0, 1), n)
+  }
 }
 
 export function disposeRig(root: THREE.Object3D) {
@@ -392,14 +440,14 @@ function buildGlbRig(custom: PetCustom, spec: GlbSpec, options: PetRigOptions): 
       m.userData.dyeZone = zone
       const pc = resolvePart(custom, zone)
       if (spec.vertexColored) {
-        m.material = matFor(zone + pc.mode, () => new THREE.MeshStandardMaterial({ color: pc.mode === 'solid' ? pc.c1 : '#ffffff', map: pc.mode === 'solid' ? null : gradientTexture(pc.c1, pc.c2, pc.mode === 'vertical' ? 'v' : 'h'), vertexColors: true, roughness: 0.9 }))
+        m.material = matFor(zone + pc.mode, () => new THREE.MeshPhysicalMaterial({ color: pc.mode === 'solid' ? pc.c1 : '#ffffff', map: pc.mode === 'solid' ? null : gradientTexture(pc.c1, pc.c2, pc.mode === 'vertical' ? 'v' : 'h'), vertexColors: true, roughness: 0.84, sheen: 0.55, sheenRoughness: 0.6, sheenColor: new THREE.Color('#fff4e4') }))
       } else if (pc.mode === 'solid') {
         // keep the source shading: shift lightness by the mesh's original offset
         const delta = hexToHsl(m.userData.origColor as string).l - (model.zoneBaseL[zone] ?? 0)
         const hex = shiftL(pc.c1, delta)
-        m.material = matFor(zone + hex, () => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92 }))
+        m.material = matFor(zone + hex, () => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.86, sheen: 0.58, sheenRoughness: 0.6, sheenColor: new THREE.Color('#fff4e4') }))
       } else {
-        m.material = matFor(zone + pc.mode, () => partMat(pc, 0.92))
+        m.material = matFor(zone + pc.mode, () => partMat(pc, 0.86))
       }
     })
     if (removedHomeBase) {
@@ -474,6 +522,18 @@ function buildFishRig(custom: PetCustom): Rig {
 }
 
 export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig {
+  const rig = buildBaseRig(custom, options)
+  for (const item of custom.extraAccessories ?? []) {
+    const anchor = new THREE.Group()
+    if (custom.species === 'Fish' || custom.species === 'Bitsy') anchor.scale.copy(rig.accessoryAnchor.scale)
+    rig.root.add(anchor)
+    buildAccessoryRig(item.accessory, anchor, addMesh, item.accessoryColor)
+    layoutAccessoryOn({ ...rig, accessoryAnchor: anchor, accessoryType: item.accessory }, item.accessoryPos)
+  }
+  return rig
+}
+
+function buildBaseRig(custom: PetCustom, options: PetRigOptions): Rig {
   if (custom.species === 'Fish') {
     const rig = buildFishRig(custom)
     if (options.forWorld) rig.root.rotation.y = 0
@@ -504,6 +564,7 @@ export function buildPetRig(custom: PetCustom, options: PetRigOptions = {}): Rig
       frame: built.frame,
       defaultRotationY: 0.12,
     }
+    root.userData.furUniforms = built.furUniforms
     root.userData.onTick = (t: number, calm: number, anim: RigAnim) => {
       for (const u of built.furUniforms) {
         u.uTime.value = t
@@ -846,9 +907,9 @@ export function createRigAnim(): RigAnim {
   return { blinkAt: 1.6 + Math.random() * 3.2, blinkPhase: -1, hopT: -1, pointer: new THREE.Vector2(0, 0) }
 }
 
-export function tickRig(rig: Rig, anim: RigAnim, t: number, dt: number, mood: Mood, reduced: boolean) {
-  const calm = reduced ? 0 : 1
-  const excited = mood === 'excited'
+export function tickRig(rig: Rig, anim: RigAnim, t: number, dt: number, mood: Mood, reduced: boolean, restBlend = 0) {
+  const calm = reduced ? 0 : Math.max(0, 1 - restBlend)
+  const excited = mood === 'excited' && restBlend <= 0.001
 
   const rate = mood === 'sleepy' ? 0.9 : excited ? 3.2 : 1.7
   if (rig.chubby) {
@@ -863,7 +924,14 @@ export function tickRig(rig: Rig, anim: RigAnim, t: number, dt: number, mood: Mo
     rig.head.rotation.z = Math.sin(t * 0.6) * 0.02 * calm
   }
 
-  if (mood === 'sleepy') {
+  if (restBlend > 0.001) {
+    // Smooth continuous eye closure driven by restBlend (no 1-frame snap on sleep/wake)
+    const eyeScaleY = Math.max(0.08, 1 - restBlend * 0.92)
+    rig.eyes.forEach(e => {
+      e.scale.y = eyeScaleY
+      if (typeof e.userData.bx === 'number') e.position.x = e.userData.bx
+    })
+  } else if (mood === 'sleepy') {
     rig.eyes.forEach(e => { e.scale.y = 0.1 })
   } else {
     if (anim.blinkPhase < 0 && t > anim.blinkAt) anim.blinkPhase = 0
@@ -879,7 +947,7 @@ export function tickRig(rig: Rig, anim: RigAnim, t: number, dt: number, mood: Mo
 
   if (rig.tail) {
     const wag = excited ? 6 : 2
-    rig.tail.rotation.y = Math.sin(t * wag) * (excited ? 0.5 : 0.24) * (calm || excited ? 1 : 0)
+    rig.tail.rotation.y = Math.sin(t * wag) * (excited ? 0.5 : 0.24) * (excited ? 1 : calm)
   }
 
   if (excited) {
@@ -1002,12 +1070,14 @@ export class PetScene {
   private host: Window
   private meal: MealRig | null = null
   private mealStartedAt = 0
+  private lastWidth = 0
+  private lastHeight = 0
 
   constructor(canvas: HTMLCanvasElement, interactive = true, groundShadow = true) {
     this.canvas = canvas
     this.host = canvas.ownerDocument.defaultView ?? window
     this.clock.connect(canvas.ownerDocument)
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true })
     this.renderer.setPixelRatio(Math.min(this.host.devicePixelRatio, 2))
     // The standalone preview uses a textured contact shadow. Its meshes
     // do not receive shadow maps; the room has its own shadow-casting light.
@@ -1043,7 +1113,15 @@ export class PetScene {
     this.raf = this.host.requestAnimationFrame(this.loop)
   }
 
+  private appearanceKey = ''
   setCustom(custom: PetCustom) {
+    // Position changes use setAccessoryPosition without rebuilding the fur and meshes.
+    const key = JSON.stringify([custom.species, custom.color, custom.parts, custom.size, custom.accessory, custom.accessoryColor, custom.extraAccessories])
+    if (this.rig && key === this.appearanceKey) {
+      this.setAccessoryPosition(custom.accessoryPos)
+      return
+    }
+    this.appearanceKey = key
     const prevSpecies = this.rig?.root.userData.species as Species | undefined
     const prevRotation = this.rotTarget
     if (this.rig) {
@@ -1265,6 +1343,12 @@ export class PetScene {
     this.renderer.render(this.scene, this.camera)
   }
 
+  thumbnail(custom: PetCustom) {
+    this.setCustom(custom)
+    this.renderer.render(this.scene, this.camera)
+    return this.canvas.toDataURL()
+  }
+
   private frameCamera() {
     const frame = this.rig?.frame
     if (!frame) {
@@ -1280,10 +1364,16 @@ export class PetScene {
   }
 
   resize(w: number, h: number) {
+    if (w <= 0 || h <= 0) return
+    if (w === this.lastWidth && h === this.lastHeight) return
+    this.lastWidth = w
+    this.lastHeight = h
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     this.frameCamera()
+    // Render synchronously after buffer reallocation so the canvas never flashes blank for 1 frame.
+    this.renderer.render(this.scene, this.camera)
   }
 
   dispose() {

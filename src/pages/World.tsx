@@ -30,7 +30,7 @@ import {
   Send,
   Settings2,
   Shield,
-  Sparkles,
+  Sunset,
   Sun,
   Users,
   Volume2,
@@ -123,11 +123,11 @@ const INITIAL_ACTIVITY: WorldActivity = {
 }
 
 const WEATHER_ORDER: WeatherMode[] = ['day', 'sunset', 'rain', 'night']
-const WEATHER_ICONS = { day: Sun, sunset: Sparkles, rain: CloudRain, night: Moon } as const
+const WEATHER_ICONS = { day: Sun, sunset: Sunset, rain: CloudRain, night: Moon } as const
 const PET_TRAVEL_LABELS: Record<PetTravelMode, string> = {
-  companion: 'Close by',
+  companion: 'Nearby',
   exploring: 'Exploring',
-  returning: 'Coming back',
+  returning: 'Returning',
 }
 const WATER_AUDIO_SOURCES = [
   { x: 0, z: 0, range: 9 },
@@ -481,7 +481,7 @@ export default function World() {
         lockCompanion(interaction.targetId, interaction.ts + interaction.duration)
         worldRef.current?.triggerInteraction(interaction)
         if (interaction.targetId === selectedPetId) {
-          toast(`${interaction.fromName} is showering ${state.custom.name} with attention.`)
+          toast(`${interaction.fromName} gently petted ${state.custom.name}.`)
         }
       },
       onWeather: nextWeather => {
@@ -494,7 +494,7 @@ export default function World() {
             ? nextActivity
             : current
         ))
-        if (nextActivity.active) toast(`${nextActivity.startedBy} started a shared fetch challenge.`)
+        if (nextActivity.active) toast(`${nextActivity.startedBy} started a game of fetch!`)
       },
       onInteractionRejected: (reason, targetId, interactionId) => {
         setLocks(current => {
@@ -503,13 +503,13 @@ export default function World() {
           return next
         })
         setRejectedInteraction(interactionId ?? null)
-        toast(reason || 'The world server rejected that interaction.')
+        toast(reason || 'Could not complete that interaction.')
       },
       onMovementCorrection: (player, pet, zoneId, reason) => {
         worldRef.current?.correctLocalPosition(player, pet, zoneId)
         if (Date.now() - lastMovementCorrection.current > 6500) {
           lastMovementCorrection.current = Date.now()
-          toast(reason === 'collision' ? 'The world server moved you clear of an obstacle.' : 'The world server corrected an impossible movement.')
+          toast(reason === 'collision' ? 'Stepped around an obstacle.' : 'Position adjusted.')
         }
       },
       onModerationState: (sanctionType, reason) => {
@@ -547,15 +547,15 @@ export default function World() {
   const visiblePeers = remotePeers.filter(peer => !blockedNames.includes(peer.player.name))
   const onlineCount = BOT_PLAYERS.length + Math.max(1, worldMeta?.totalPlayers ?? 1 + remotePeers.length)
   const transportLabel = transport === 'websocket'
-    ? 'World server live'
+    ? 'Connected'
     : transport === 'auth-required'
-      ? 'Sign in to join the shared world server'
+      ? 'Sign in for online'
       : transport === 'connecting'
-        ? 'Connecting to world server'
+        ? 'Connecting'
         : transport === 'reconnecting'
-          ? 'Reconnecting to world server; browser fallback is active'
+          ? 'Reconnecting · Local'
           : transport === 'broadcast'
-            ? 'Browser live fallback'
+            ? 'Local Tab Sync'
             : 'Offline'
   const nearbyEntities = useMemo(() => snapshot.entities
     .filter(entity => entity.id !== sessionId && entity.id !== selectedPetId)
@@ -628,7 +628,7 @@ export default function World() {
     completeOnboardingStep('discovered')
     const zone = WORLD_ZONES.find(item => item.id === snapshot.zoneId)
     if (!zone) return
-    toast(`Field note added: ${zone.name}.`, { icon: '✦' })
+    toast(`Discovered · ${zone.name}`)
     queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(`A new field note was added for ${zone.name}.`)]))
   }, [completeOnboardingStep, entered, recordZone, snapshot.zoneId])
 
@@ -638,7 +638,7 @@ export default function World() {
       const next = advanceTrail(0)
       if (!next) return
       const message = 'Meadow Trail · Wildflower Rise logged. Next: a quiet seat beneath Great Oak.'
-      toast(message, { icon: '✦' })
+      toast(message)
       queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(message)]))
       return
     }
@@ -646,7 +646,7 @@ export default function World() {
       const next = advanceTrail(1)
       if (!next) return
       const message = 'Meadow Trail · Great Oak seat logged. Return to the Welcome Plaza map board.'
-      toast(message, { icon: '✦' })
+      toast(message)
       queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(message)]))
       return
     }
@@ -661,7 +661,7 @@ export default function World() {
       audioRef.current?.playCue('cheer', state.custom.species)
       worldRef.current?.triggerEmote('cheer')
       const message = 'Meadow Trail complete. A new memory waits in your journal.'
-      toast.success(message, { icon: '✦' })
+      toast.success(message)
       queueMicrotask(() => setMessages(current => [...current.slice(-49), systemMessage(message)]))
     }
   }, [addMemory, advanceTrail, entered, snapshot.player, snapshot.seatedSeat, snapshot.zoneId, state.custom.name, state.custom.species, trail.step])
@@ -790,7 +790,7 @@ export default function World() {
   function enterWorld() {
     const cleanName = cleanGuestName(draftName)
     if (!cleanName) {
-      toast('Please choose a nickname before entering.')
+      toast('Please choose a nickname first.')
       return
     }
     if (isReservedGuestName(cleanName)) {
@@ -827,19 +827,19 @@ export default function World() {
 
   function explorePet() {
     if (wellbeing.sleeping) {
-      toast(`${state.custom.name} is asleep. Let them rest before exploring.`)
+      toast(`${state.custom.name} is asleep right now.`)
       return
     }
     worldRef.current?.setPetTravelMode('exploring')
     setPetPanelOpen(false)
-    toast(`${state.custom.name} is off to explore. You can find or call them anytime.`)
+    toast(`${state.custom.name} trotted off to explore.`)
     setMessages(current => [...current.slice(-49), systemMessage(`${state.custom.name} set off to explore on their own.`)])
   }
 
   function callPet() {
     worldRef.current?.recallPet()
     setPetPanelOpen(false)
-    toast(`${state.custom.name} heard you and is running back.`)
+    toast(`${state.custom.name} is running back to you.`)
     setMessages(current => [...current.slice(-49), systemMessage(`You called ${state.custom.name} back to your side.`)])
   }
 
@@ -856,7 +856,7 @@ export default function World() {
     const id = poi?.id ?? null
     setWaypointId(id)
     worldRef.current?.setWaypoint(id)
-    if (poi) toast(`Destination set: ${poi.name}. Distance updates in the map.`)
+    if (poi) toast(`Next stop · ${poi.name}`)
   }
 
   function openLandmark(poi?: WorldPoi) {
@@ -881,7 +881,7 @@ export default function World() {
     if (!next) return
     setWaypointId(null)
     worldRef.current?.setWaypoint(null)
-    toast('Meadow Trail ready for another walk. Your saved memory is untouched.')
+    toast('Trail restarted — enjoy the walk!')
     setMessages(current => [...current.slice(-49), systemMessage('Meadow Trail restarted. Wildflower Rise is the first stop.')])
   }
 
@@ -890,7 +890,7 @@ export default function World() {
     mapTravelRef.current = { poiId: poi.id, expiresAt: Date.now() + 1200 }
     chooseWaypoint(null)
     closeLandmarkMap()
-    toast(`Arrived at ${poi.name}.`)
+    toast(`Arrived · ${poi.name}`)
   }
 
   function sendMessage(text = messageText) {
@@ -898,7 +898,7 @@ export default function World() {
     if (!clean) return
     const now = Date.now()
     if (now - lastChatSent.current < 800) {
-      toast('Give the chat a moment before sending again.')
+      toast('Wait a moment before sending again.')
       return
     }
     lastChatSent.current = now
@@ -921,11 +921,11 @@ export default function World() {
   function performInteraction(action: InteractionAction, activity?: CompanionActivity) {
     if (!selected) return null
     if (!canReach) {
-      toast('Move closer before interacting.')
+      toast('Move a little closer first.')
       return null
     }
     if (action === 'play' && !wellbeing.canPlay) {
-      toast(wellbeing.sleeping ? `${state.custom.name} is asleep. Pet them gently to wake them.` : `${state.custom.name} is too hungry or tired to play. Return Home to feed or rest.`)
+      toast(wellbeing.sleeping ? `${state.custom.name} is sleeping — try a gentle pet.` : `${state.custom.name} needs food or rest back home.`)
       return null
     }
     if (selected.type === 'pet' && !canTouchPet) {
@@ -933,7 +933,7 @@ export default function World() {
       return null
     }
     if (selectedBusy) {
-      toast('That companion is already sharing a moment with someone else.')
+      toast('Currently playing with a friend.')
       return null
     }
     const duration = action === 'wave' ? 1200 : 2100
@@ -955,7 +955,7 @@ export default function World() {
     sendInteraction(event)
     if (action === 'pet' && wellbeing.sleeping) {
       update(current => { current.sleeping = false; return current })
-      toast(`${state.custom.name} wakes up slowly and leans into the touch.`)
+      toast(`${state.custom.name} woke up!`)
     }
     if (action === 'play' && !activity) {
       update(current => {
@@ -1061,14 +1061,14 @@ export default function World() {
     })
     if (!user || !csrfToken) {
       setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}. Sign in to submit an account-backed report for review.`)])
-      toast('Report saved locally. Sign in to submit it for review.')
+      toast('Report saved locally. Sign in to submit for review.')
       return
     }
     try {
       const result = await submitPlayerReport({ targetName: name, targetSessionId, zoneId: snapshot.zoneId, reason: localReport.reason }, csrfToken)
       updateSafetyHistory(localReport.id, { serverReportId: result.reportId, status: 'submitted' })
       setMessages(current => [...current.slice(-49), systemMessage(`A report about ${name} was submitted for review. Track its status in Settings.`)])
-      toast('Report submitted for review.')
+      toast('Safety report submitted.')
     } catch {
       updateSafetyHistory(localReport.id, { status: 'failed' })
       setMessages(current => [...current.slice(-49), systemMessage(`A local report record was created for ${name}; the server report could not be submitted.`)])
@@ -1078,11 +1078,11 @@ export default function World() {
 
   function startFetchChallenge() {
     if (snapshot.zoneId !== 'play') {
-      toast('Walk to the Play Garden to start the fetch challenge.')
+      toast('Head to Play Meadow first.')
       return
     }
     if (!wellbeing.canFetch) {
-      toast(wellbeing.sleeping ? `${state.custom.name} is resting. Wake them gently first.` : `${state.custom.name} is too hungry or tired to fetch. Return Home to feed or rest.`)
+      toast(wellbeing.sleeping ? `${state.custom.name} is still sleeping.` : `${state.custom.name} needs a rest at home first.`)
       return
     }
     const next: WorldActivity = {
@@ -1101,7 +1101,7 @@ export default function World() {
   function throwSharedBall() {
     if (!activity.active) return
     if (!wellbeing.canFetch) {
-      toast('Your companion needs food or rest before fetching again.')
+      toast('Grab a snack and rest first.')
       return
     }
     audioRef.current?.playCue('throw', state.custom.species)
@@ -1125,7 +1125,7 @@ export default function World() {
     worldRef.current?.recallPet()
     sendWeather('day')
     setMessages(current => [...current.slice(-49), systemMessage('Demo world reset. Companions returned to the plaza.')])
-    toast('World reset to the plaza.')
+    toast('Returned to Welcome Plaza.')
   }
 
   const activeZoneSpec = interactiveZoneSpec(snapshot.zoneId)
@@ -1191,7 +1191,7 @@ export default function World() {
     link.href = data
     link.download = `virtual-pet-4k-${Date.now()}.png`
     link.click()
-    toast('4K snapshot saved to your downloads.')
+    toast('4K snapshot saved.')
   }
 
   if (!entered) {
@@ -1252,8 +1252,7 @@ export default function World() {
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-[radial-gradient(circle_at_50%_45%,rgba(255,250,239,.45),rgba(24,62,53,.24))]">
           <div className="rounded-2xl border border-white/35 bg-[#fbf7ed]/82 px-5 py-4 text-center shadow-xl backdrop-blur-xl">
             <span className="mx-auto block h-2 w-2 animate-pulse rounded-full bg-[#507d66]" />
-            <p className="font-display mt-2 text-[18px] italic text-[#24483f]">Opening Sunny Meadow…</p>
-            <p className="mt-1 text-[9px] uppercase tracking-[0.18em] text-[#6f7f76]">Placing residents and nearby players</p>
+            <p className="font-display mt-2 text-[18px] italic text-[#24483f]">Stepping into Sunny Meadow…</p>
           </div>
         </div>
       )}
@@ -1276,9 +1275,6 @@ export default function World() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h1 className="font-display truncate text-[16px] leading-none text-foreground md:text-[17px]">Sunny Meadow</h1>
-                  <span className="ui-accent-pill flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[8.5px] font-semibold uppercase tracking-[0.14em]" title={transportLabel}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${transport === 'websocket' ? 'animate-pulse bg-[#14b8a6]' : transport === 'broadcast' ? 'bg-primary' : transport === 'auth-required' ? 'bg-[#f59e0b]' : 'animate-pulse bg-[#94a3b8]'}`} /> {transport === 'websocket' ? 'server' : transport === 'reconnecting' ? 'syncing' : transport === 'broadcast' ? 'local' : transport === 'auth-required' ? 'sign in' : 'linking'}
-                  </span>
                 </div>
                 <p className="mt-1 flex items-center gap-1.5 truncate text-[10px] font-medium text-muted-foreground">
                   <Crosshair size={10} className="ui-accent-text shrink-0" />
@@ -1289,26 +1285,10 @@ export default function World() {
               </div>
             </div>
 
-            {/* Top-Center Anchor (Desktop): Companion Vitals Capsule */}
-            <div className="ui-hud-panel pointer-events-none hidden items-center gap-2.5 rounded-full px-4 py-2.5 text-[10px] text-foreground/85 xl:flex">
-              <span className="flex items-center gap-1.5 font-semibold"><Heart size={12} className="ui-accent-2-text" /> {wellbeing.mood === 'sleepy' ? 'Sleepy' : wellbeing.mood === 'excited' ? 'Excited' : 'Happy'}</span>
-              <span className="h-3 w-px bg-border" />
-              <span>Fullness <strong>{wellbeing.fullness}%</strong></span>
-              <span className="h-3 w-px bg-border" />
-              <span>Energy <strong>{wellbeing.energy}%</strong></span>
-              <span className="h-3 w-px bg-border" />
-              <span className={`flex items-center gap-1 ${snapshot.petMode === 'exploring' ? 'ui-accent-2-text font-semibold' : ''}`} data-testid="world-pet-mode"><PawPrint size={12} className="ui-accent-text" /> {PET_TRAVEL_LABELS[snapshot.petMode]}</span>
-              <span className="h-3 w-px bg-border" />
-              <span className="ui-accent-text flex items-center gap-1 font-semibold"><Compass size={12} /> {discovered.length}/{WORLD_ZONES.length} notes</span>
-            </div>
-
             {/* Top-Right Anchor: Focused Primary Actions + Tools Drawer */}
             <div className="pointer-events-auto flex items-center gap-2">
-              {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="ui-hud-panel ui-accent-2-text rounded-full px-3 py-2 text-[10px] font-semibold" data-testid="world-sign-in">Sign in to join</button>}
+              {transport === 'auth-required' && <button type="button" onClick={() => nav('/settings')} className="ui-hud-panel ui-accent-2-text rounded-full px-3 py-2 text-[10px] font-semibold" data-testid="world-sign-in">Sign in</button>}
               <div className="ui-hud-panel hidden items-center gap-1 rounded-full p-1.5 md:flex">
-                <div className="hidden items-center gap-1.5 rounded-full bg-white/60 px-2.5 py-1.5 text-[10px] font-semibold text-foreground/85 lg:flex" title={transportLabel}>
-                  <Users size={12} className="ui-accent-text" /> <span>{onlineCount} online</span>
-                </div>
                 <button className={`grid h-9 w-9 place-items-center rounded-full transition active:scale-95 ${petPanelOpen || snapshot.petMode === 'exploring' ? 'ui-gradient-cta' : 'text-foreground/80 hover:bg-white/85 hover:text-primary'}`} onClick={openPetPanel} title="Pet adventure controls (P)" aria-label="Pet adventure controls" data-testid="world-pet-button">
                   <PawPrint size={16} />
                 </button>
@@ -1331,7 +1311,6 @@ export default function World() {
           {coach.activeStep && !coach.skipped && !zoneStoryOpen && (
             <WorldCoach
               step={coach.activeStep}
-              completedCount={coach.completed.length}
               onDismiss={() => coach.complete(coach.activeStep!.id)}
               onSkip={coach.skip}
             />
@@ -1343,8 +1322,8 @@ export default function World() {
               <aside className="world-mobile-tools absolute right-4 top-[78px] z-40 w-[min(320px,calc(100%-32px))] rounded-[24px] border border-white/50 bg-[#fbf7ed]/96 p-3 shadow-[0_24px_70px_-20px_rgba(12,35,29,.8)] backdrop-blur-xl" data-testid="world-mobile-tools">
                 <div className="mb-2 flex items-center justify-between px-1">
                   <div>
-                    <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#74847b]">Sunny Meadow · {Math.round(snapshot.fps)} fps</p>
-                    <h2 className="font-display text-[19px] italic text-[#24483f]">World tools</h2>
+                    <p className="text-[8px] font-semibold uppercase tracking-[0.2em] text-[#74847b]">{transportLabel} · {Math.round(snapshot.fps)} FPS · {onlineCount} online</p>
+                    <h2 className="font-display text-[19px] italic text-[#24483f]">Meadow Tools</h2>
                   </div>
                   <button type="button" className="grid h-9 w-9 place-items-center rounded-full bg-[#e8e3d7] text-[#486156]" onClick={() => setMobileToolsOpen(false)} aria-label="Close world tools"><X size={15} /></button>
                 </div>
@@ -1354,16 +1333,26 @@ export default function World() {
                     <span className="truncate">Pet · {PET_TRAVEL_LABELS[snapshot.petMode]}</span>
                   </button>
                   {[
-                    { key: 'weather', label: WEATHER_LABELS[weather], icon: <WeatherIcon size={17} />, action: cycleWeather },
-                    { key: 'view', label: viewMode === 'first' ? 'Third person' : 'First person', icon: <Eye size={17} />, action: toggleView },
-                    { key: 'sound', label: state.quiet ? 'Sound on' : 'Sound off', icon: state.quiet ? <Volume2 size={17} /> : <VolumeX size={17} />, action: () => update(current => { current.quiet = !current.quiet; return current }) },
-                    { key: 'actions', label: 'Actions', icon: <Music2 size={17} />, action: () => setEmoteOpen(true) },
-                    { key: 'photo', label: 'Photo mode', icon: <Camera size={17} />, action: () => setPhotoMode(true) },
-                    { key: 'draw', label: 'Draw animal', icon: <PencilLine size={17} />, action: () => openLandmark(WORLD_POIS.find(poi => poi.zoneId === currentZone.id)) },
-                    { key: 'help', label: 'Help', icon: <HelpCircle size={17} />, action: () => setHelpOpen(true) },
-                    { key: 'debug', label: 'Debug', icon: <Settings2 size={17} />, action: () => setDebugOpen(open => !open) },
+                    { key: 'weather', label: WEATHER_LABELS[weather], icon: <WeatherIcon size={17} /> },
+                    { key: 'view', label: viewMode === 'first' ? 'Third Person' : 'First Person', icon: <Eye size={17} /> },
+                    { key: 'sound', label: state.quiet ? 'Unmute' : 'Mute', icon: state.quiet ? <Volume2 size={17} /> : <VolumeX size={17} /> },
+                    { key: 'actions', label: 'Emotes', icon: <Music2 size={17} /> },
+                    { key: 'photo', label: 'Photo', icon: <Camera size={17} /> },
+                    { key: 'draw', label: 'Draw Animal', icon: <PencilLine size={17} /> },
+                    { key: 'help', label: 'Guide', icon: <HelpCircle size={17} /> },
+                    { key: 'debug', label: 'Console', icon: <Settings2 size={17} /> },
                   ].map(item => (
-                    <button key={item.key} type="button" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#d8d0c2] bg-white/70 px-3 text-left text-[11px] font-semibold text-[#3f5a50] active:scale-[0.98]" data-testid={`world-tool-${item.key}`} onClick={() => { item.action(); setMobileToolsOpen(false) }}>
+                    <button key={item.key} type="button" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#d8d0c2] bg-white/70 px-3 text-left text-[11px] font-semibold text-[#3f5a50] active:scale-[0.98]" data-testid={`world-tool-${item.key}`} onClick={() => { switch (item.key) {
+                        case 'weather': cycleWeather(); break
+                        case 'view': toggleView(); break
+                        case 'sound': update(current => { current.quiet = !current.quiet; return current }); break
+                        case 'actions': setEmoteOpen(true); break
+                        case 'photo': setPhotoMode(true); break
+                        case 'draw': openLandmark(WORLD_POIS.find(poi => poi.zoneId === currentZone.id)); break
+                        case 'help': setHelpOpen(true); break
+                        case 'debug': setDebugOpen(open => !open); break
+                      }
+                      setMobileToolsOpen(false) }}>
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-[#e7ecdf] text-[#31574b]">{item.icon}</span>
                       <span className="truncate">{item.label}</span>
                     </button>
@@ -1373,18 +1362,6 @@ export default function World() {
             </>
           )}
 
-          {/* Compact mobile/tablet vitals bar when top-center capsule is hidden */}
-          <div className="pointer-events-none absolute left-1/2 top-[78px] z-20 w-max max-w-[calc(100%-24px)] -translate-x-1/2 md:left-auto md:right-4 md:translate-x-0 xl:hidden">
-            <div className="ui-hud-panel flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-[10px] text-foreground/85">
-              <span className="flex items-center gap-1 font-semibold"><Heart size={11} className="ui-accent-2-text" /> {wellbeing.mood === 'sleepy' ? 'Sleepy' : wellbeing.mood === 'excited' ? 'Excited' : 'Happy'}</span>
-              <span className="h-3 w-px bg-border" />
-              <span>Fullness <strong>{wellbeing.fullness}%</strong></span>
-              <span className="h-3 w-px bg-border" />
-              <span>Energy <strong>{wellbeing.energy}%</strong></span>
-              <span className="hidden h-3 w-px bg-border sm:block" />
-              <span className={`hidden items-center gap-1 sm:flex ${snapshot.petMode === 'exploring' ? 'ui-accent-2-text font-semibold' : ''}`}>{PET_TRAVEL_LABELS[snapshot.petMode]}</span>
-            </div>
-          </div>
 
           <MeadowTrailCard
             trail={trail}
@@ -1395,9 +1372,6 @@ export default function World() {
 
           <div className="pointer-events-none absolute bottom-6 left-6 z-20 hidden flex-col items-start gap-2.5 md:flex xl:w-[288px]">
             <WorldMiniMap snapshot={snapshot} blockedNames={blockedNames} discoveredZoneIds={discoveredIds} onClick={() => openLandmark()} />
-            <div className="ui-hud-panel hidden w-full rounded-2xl px-3.5 py-2 text-[9.5px] text-muted-foreground xl:block">
-              <span className="font-semibold text-foreground">WASD</span> walk · <span className="font-semibold text-foreground">Shift</span> run · <span className="font-semibold text-foreground">Space</span> jump · <span className="font-semibold text-foreground">V</span> view · <span className="font-semibold text-foreground">P</span> pet
-            </div>
           </div>
 
           <div className="pointer-events-none absolute bottom-6 right-5 z-20 hidden md:block xl:left-1/2 xl:right-auto xl:-translate-x-1/2">
@@ -1414,8 +1388,8 @@ export default function World() {
               <ActivityPanel activity={activity} countdown={activityCountdown} onThrow={throwSharedBall} />
             ) : snapshot.zoneId === 'play' ? (
               <button className="pointer-events-auto rounded-[20px] border border-white/50 bg-[#fbf7ed]/92 p-3 text-left shadow-xl backdrop-blur" onClick={startFetchChallenge}>
-                <span className="flex items-center gap-2 text-[12px] font-semibold"><CircleDot size={15} /> Start fetch challenge</span>
-                <span className="mt-1 block text-[10px] text-[#6c796f]">45 seconds · shared score · click to play</span>
+                <span className="flex items-center gap-2 text-[12px] font-semibold"><CircleDot size={15} /> Shared Fetch</span>
+                <span className="mt-1 block text-[10px] text-[#6c796f]">45 sec · Co-op</span>
               </button>
             ) : null}
           </div>
@@ -1487,7 +1461,7 @@ export default function World() {
               onFinishVisit={finishCompanionVisit}
               onSaveDiary={saveDiary}
               onViewMemories={() => nav('/memories')}
-              onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is running back to your side.`) }}
+              onRecall={() => { worldRef.current?.recallPet(); toast(`${state.custom.name} is back by your side.`) }}
               onBlock={() => blockPlayer(selected.ownerName ?? selected.name)}
               onReport={() => reportPlayer(selected.ownerName ?? selected.name, selected.type === 'pet' ? selected.ownerId : selected.id)}
             />
@@ -1632,37 +1606,18 @@ function EntryScreen({
       <div className="relative mx-auto grid min-h-dvh max-w-[1280px] items-center gap-10 px-6 py-12 lg:grid-cols-[1.05fr_.95fr] lg:px-12">
         <div className="max-w-[560px]">
           <button className="neu-btn-ghost mb-8 flex h-9 w-fit items-center gap-2 px-4 text-[11px]" onClick={onHome}>
-            <ArrowLeft size={14} /> Back to your quiet room
+            <ArrowLeft size={14} /> Back to Cottage
           </button>
-          <span className="ui-accent-text neu-inset inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.18em]">
-            <Globe2 size={13} /> Today&apos;s shared chapter
-          </span>
-          <h1 className="font-display mt-6 text-[50px] leading-[0.98] tracking-[-0.04em] text-foreground md:text-[68px]">Virtual Pet<br /><span className="ui-accent-text">Sunny Meadow.</span></h1>
-          <p className="mt-5 max-w-[480px] text-[14px] leading-relaxed text-muted-foreground">
-            This is where care becomes an adventure. Explore in first person with the same companion from Home, fill blank field notes, and turn one shared moment into a memory.
-          </p>
-          <div className="mt-8 grid max-w-[500px] grid-cols-3 gap-3">
-            <EntryStat value="1" label="shared world" />
-            <EntryStat value={String(WORLD_ZONES.length)} label="garden zones" />
-            <EntryStat value={String(BOT_PLAYERS.length)} label="resident pairs" />
-          </div>
-          <div className="neu-card mt-4 max-w-[500px] rounded-[24px] p-4 text-[11px] text-muted-foreground">
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-semibold uppercase tracking-[0.18em]">The same companion, carried from Home</span>
-              <span className={wellbeing.readiness >= 55 ? 'ui-accent-text font-semibold' : 'ui-accent-2-text font-semibold'}>{wellbeing.readiness}% ready · {discoveredCount}/{WORLD_ZONES.length} notes</span>
-            </div>
-            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
-              <span className="neu-inset rounded-xl px-3 py-2"><span className="block text-[8.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Fullness</span><strong className="text-[14px] text-foreground">{wellbeing.fullness}%</strong></span>
-              <span className="neu-inset rounded-xl px-3 py-2"><span className="block text-[8.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Energy</span><strong className="text-[14px] text-foreground">{wellbeing.energy}%</strong></span>
-            </div>
-            <p className="mt-2.5 leading-relaxed">
-              {wellbeing.canFetch ? 'Your companion is ready for play and fetch.' : 'Your companion may need food or rest before active play.'}
-              {nextZoneName && <span className="ui-accent-text mt-1 block font-medium">Next blank page: {nextZoneName}</span>}
-            </p>
-          </div>
+          <h1 className="font-display text-4xl md:text-5xl">Sunny Meadow</h1>
+          <p className="mt-4 text-sm">{wellbeing.canFetch ? `Take a walk with ${custom.name}.` : `${custom.name} could use a snack or a quiet rest first.`}</p>
+          <details className="mt-5 text-xs text-muted-foreground">
+            <summary className="cursor-pointer">Before heading out</summary>
+            <p className="mt-2">Fullness {wellbeing.fullness}% · Energy {wellbeing.energy}% · Explored {discoveredCount}/{WORLD_ZONES.length}</p>
+            {nextZoneName && <p>Next stop · {nextZoneName}</p>}
+          </details>
           <div className="neu-card mt-7 rounded-[26px] p-3 text-foreground sm:flex sm:items-center sm:gap-3">
             <label className="neu-inset flex-1 rounded-[18px] px-4 py-2">
-              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Your meadow name</span>
+              <span className="block text-[9px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Nickname</span>
               <input
                 value={name}
                 maxLength={18}
@@ -1670,44 +1625,19 @@ function EntryScreen({
                 onKeyDown={event => { if (event.key === 'Enter') onEnter() }}
                 className="mt-0.5 w-full bg-transparent text-[16px] font-semibold outline-none placeholder:text-muted-foreground/60"
                 placeholder="Choose a nickname"
-                aria-label="Your meadow name"
+                aria-label="Nickname"
               />
             </label>
             <button className="neu-btn-primary mt-2 flex h-12 w-full items-center justify-center gap-2 rounded-[18px] px-5 text-[12.5px] sm:mt-0 sm:w-auto" onClick={onEnter}>
-              Enter the meadow <ArrowUpRight size={15} />
+              Enter Meadow <ArrowUpRight size={15} />
             </button>
           </div>
-          <p className="mt-3.5 text-[10.5px] leading-relaxed text-muted-foreground">
-            <strong className="text-foreground">Guest preview: no account or password required.</strong> Your pet, outfit and care state stay in this browser. Run <strong className="text-foreground">npm run dev:world</strong> for server-synced multiplayer; the browser fallback keeps the demo usable without it.
-          </p>
         </div>
 
-        <div className="relative mx-auto hidden w-full max-w-[500px] lg:block">
-          <div className="neu-card relative overflow-hidden rounded-[36px] p-4">
-            <div className="neu-inset relative aspect-[4/4.4] overflow-hidden rounded-[28px] bg-[radial-gradient(100%_90%_at_50%_20%,rgba(255,255,255,0.95)_0%,rgba(255,255,255,0.45)_65%,rgba(255,255,255,0.18)_100%)]">
-              <div className="absolute inset-x-5 bottom-4 top-7"><PetCanvas custom={custom} mood="excited" mode="spin" className="h-full w-full" groundShadow={false} /></div>
-              <div className="ui-accent-text neu-card absolute left-5 top-5 rounded-full px-3.5 py-1.5 text-[10px] font-semibold">{custom.name} is ready</div>
-              <div className="neu-card absolute bottom-5 left-5 right-5 flex items-center justify-between rounded-2xl px-4 py-3">
-                <div><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Outfit + care synced</p><p className="mt-0.5 text-[13px] font-semibold text-foreground">{custom.species} · {custom.accessory === 'None' ? 'no accessory' : custom.accessory}</p></div>
-                <PawPrint size={21} className="ui-accent-2-text" />
-              </div>
-            </div>
-          </div>
-          <div className="neu-card mt-4 rounded-2xl px-4 py-3">
-            <p className="ui-accent-text text-[9px] font-semibold uppercase tracking-[0.18em]">A meadow note</p>
-            <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Companions have their own social battery. Some prefer a quiet hello before play.</p>
-          </div>
+        <div className="relative mx-auto aspect-square w-full max-w-[460px]">
+          <PetCanvas custom={custom} mood="excited" mode="pet" className="absolute inset-0" />
         </div>
       </div>
-    </div>
-  )
-}
-
-function EntryStat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="neu-card rounded-2xl px-3.5 py-3">
-      <strong className="ui-accent-text font-display block text-[24px]">{value}</strong>
-      <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.15em] text-muted-foreground">{label}</span>
     </div>
   )
 }
@@ -1744,8 +1674,8 @@ function PetAdventurePanel({
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#f0e1c5] text-[#8c6132]"><PawPrint size={19} /></span>
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">Companion adventure</p>
-            <h3 className="font-display text-[21px] italic leading-tight text-[#1c3b33]">{petName}&apos;s day out</h3>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">Walk</p>
+            <h3 className="font-display text-[21px] italic leading-tight text-[#1c3b33]">{petName}’s Walk</h3>
           </div>
         </div>
         <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e9e3d8]" onClick={onClose} aria-label="Close pet adventure controls"><X size={14} /></button>
@@ -1758,7 +1688,7 @@ function PetAdventurePanel({
         <button type="button" className={`selection-action ${mode === 'exploring' ? 'border-[#a56f36] bg-[#a56f36] text-white' : ''}`} aria-pressed={mode === 'exploring'} disabled={!canExplore} onClick={onExplore} data-testid="pet-mode-explore"><Compass size={14} /> Explore freely</button>
       </div>
 
-      {!canExplore && <p className="mt-2 text-[9.5px] text-[#8a6c4e]">Your companion needs to wake up before exploring.</p>}
+      {!canExplore && <p className="mt-2 text-[9.5px] text-[#8a6c4e]">Wake up before heading off to explore.</p>}
 
       <button type="button" className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#c9bda9] bg-[#f3e8d4] px-3 py-2.5 text-[10.5px] font-semibold text-[#75512e] transition hover:bg-[#edddc0]" onClick={onFind} data-testid="pet-find"><Crosshair size={14} /> Find {petName} on the map</button>
       <p className="mt-2 text-center text-[9px] text-[#7e8982]">Free exploration keeps your companion inside the shared world boundaries and away from solid objects.</p>
@@ -1840,9 +1770,9 @@ function SelectionPanel({
             {pet ? <PawPrint size={19} /> : <Users size={19} />}
           </span>
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">{pet ? 'Nearby companion' : 'Nearby player'}</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">{pet ? 'Nearby Companion' : 'Nearby Player'}</p>
             <h3 className="font-display text-[21px] italic leading-tight text-[#1c3b33]">{selected.name}</h3>
-            <p className="mt-0.5 text-[10px] text-[#728078]">{pet ? `with ${selected.ownerName}` : 'Meadow explorer'} · {selected.distance.toFixed(1)} m</p>
+            <p className="mt-0.5 text-[10px] text-[#728078]">{pet ? `with ${selected.ownerName}` : 'Strolling nearby'} · {selected.distance.toFixed(1)} m</p>
           </div>
         </div>
         <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e9e3d8]" onClick={onClose} aria-label="Close selection"><X size={14} /></button>
@@ -1863,8 +1793,8 @@ function SelectionPanel({
           )}
           {visit?.step === 'invitation' && !welcomed && (
             <>
-              <h4 className="text-[13px] font-semibold text-[#1c3b33]">Maybe in a moment</h4>
-              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} is a little shy on this first visit.</p>
+              <h4 className="text-[13px] font-semibold text-[#1c3b33]">Take it slow</h4>
+              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} is still a little shy.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button className="selection-action" disabled={!canOfferVisit} onClick={() => {
                   onOfferTreat()
@@ -1882,8 +1812,8 @@ function SelectionPanel({
           )}
           {visit?.step === 'invitation' && welcomed && (
             <>
-              <h4 className="text-[13px] font-semibold text-[#1c3b33]">Choose an activity</h4>
-              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} is ready to spend a moment together.</p>
+              <h4 className="text-[13px] font-semibold text-[#1c3b33]">What shall we play?</h4>
+              <p className="mt-1 text-[11px] text-[#53675d]">{selected.name} would love to play together.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {COMPANION_ACTIVITIES.map(activity => (
                   <button key={activity} className="selection-action" disabled={!canOfferVisit || !canPlay} onClick={() => {
@@ -1911,8 +1841,8 @@ function SelectionPanel({
           {visit?.step === 'played' && (
             <>
               <div role="status">
-                <h4 className="text-[13px] font-semibold text-[#1c3b33]">A moment to remember</h4>
-                <p className="mt-1 text-[11px] text-[#53675d]">The activity and friendship are saved.</p>
+                <h4 className="text-[13px] font-semibold text-[#1c3b33]">Keep this moment</h4>
+                <p className="mt-1 text-[11px] text-[#53675d]">Saved to your friendship log.</p>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button className="selection-action" onClick={() => {
@@ -1926,7 +1856,7 @@ function SelectionPanel({
           {visit?.step === 'diary' && (
             <>
               <label className="block text-[12px] font-semibold text-[#1c3b33]">
-                Your diary note
+                Diary note
                 <textarea className="mt-1 w-full rounded-xl border border-[#ddd5c7] bg-white p-2 text-[12px]" rows={3} maxLength={500} value={diaryNote} onChange={event => setDiaryNote(event.target.value)} />
               </label>
               <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1940,22 +1870,22 @@ function SelectionPanel({
           )}
           {visit?.step === 'saved' && (
             <>
-              <p className="text-[11px] text-[#53675d]" role="status">Your visit is in Memories.</p>
+              <p className="text-[11px] text-[#53675d]" role="status">Saved to your album.</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
-                <button className="selection-action" onClick={onViewMemories}>View memories</button>
+                <button className="selection-action" onClick={onViewMemories}>Open Album</button>
                 <button className="selection-action" onClick={() => setVisit(null)}>Back to the garden</button>
               </div>
             </>
           )}
           {(visit?.step === 'cancelled' || rejected) && (
             <>
-              <p className="text-[11px] text-[#53675d]" role="status">This activity was not saved. You can start another visit when ready.</p>
+              <p className="text-[11px] text-[#53675d]" role="status">Could not save — feel free to try again.</p>
               <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the garden</button>
             </>
           )}
           {visit?.step === 'space' && (
             <>
-              <p className="text-[11px] text-[#53675d]" role="status">You give {selected.name} some space. The companions carry on with their visit.</p>
+              <p className="text-[11px] text-[#53675d]" role="status">Giving {selected.name} a quiet moment.</p>
               <button className="selection-action mt-2" onClick={() => setVisit(null)}>Back to the garden</button>
             </>
           )}
@@ -1969,11 +1899,11 @@ function SelectionPanel({
         {pet && !showVisit && (
           <button className="selection-action" disabled={!canReach || busy || !canTouchPet || !canPlay} onClick={() => onAction('play')}><Play size={14} /> Play</button>
         )}
-        <button className="selection-action" disabled={!canReach || busy || playing} onClick={() => onAction('wave')}><Sparkles size={14} /> Wave</button>
+        <button className="selection-action" disabled={!canReach || busy || playing} onClick={() => onAction('wave')}><Hand size={14} /> Wave</button>
         {ownPet ? (
           <button className="selection-action" onClick={onRecall}><Footprints size={14} /> Recall</button>
         ) : ownPlayer ? (
-          <button className="selection-action" disabled><Heart size={14} /> Your pet is with you</button>
+          <button className="selection-action" disabled><Heart size={14} /> Staying close</button>
         ) : (
           <button className="selection-action" onClick={() => { onBlock(); onClose() }}><Ban size={14} /> Hide</button>
         )}
@@ -2022,7 +1952,7 @@ function ChatPanel({
       <header className="border-b border-[#e2dbcd] px-4 pt-3">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#7c877f]">Meadow conversation</p>
+            <p className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#7c877f]">Meadow Chat</p>
             <div className="mt-1 flex gap-1">
               <button className={`chat-tab ${tab === 'nearby' ? 'active' : ''}`} onClick={() => onTab('nearby')}>Nearby · {zone}</button>
               <button className={`chat-tab ${tab === 'world' ? 'active' : ''}`} onClick={() => onTab('world')}>World</button>
@@ -2032,7 +1962,7 @@ function ChatPanel({
         </div>
       </header>
       <div className="min-h-0 flex-1 space-y-2 overflow-auto px-3.5 py-3" role="log" aria-live="polite" aria-relevant="additions text" aria-label="Meadow chat messages">
-        {messages.length === 0 && <p className="mt-10 text-center text-[11px] text-[#8b938c]">No messages here yet. Say hello to the meadow.</p>}
+        {messages.length === 0 && <p className="mt-10 text-center text-[11px] text-[#8b938c]">No messages yet — say hello to the meadow.</p>}
         {messages.map(message => message.channel === 'system' ? (
           <div key={message.id} className="mx-auto w-fit max-w-[92%] rounded-full bg-[#e9e8de] px-3 py-1.5 text-center text-[9.5px] leading-relaxed text-[#727e77]">{message.text}</div>
         ) : (
@@ -2078,7 +2008,7 @@ function NearbyPanel({
   return (
     <aside className="absolute bottom-[82px] left-1/2 z-40 w-[min(340px,calc(100%-32px))] -translate-x-1/2 rounded-[22px] border border-white/55 bg-[#fbf7ed]/96 p-3 shadow-2xl backdrop-blur-xl md:bottom-[83px]">
       <div className="flex items-center justify-between px-1 pb-2">
-        <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Within 12 metres</p><h3 className="font-display text-[20px] italic">Nearby souls</h3></div>
+        <div><p className="text-[9px] uppercase tracking-[0.18em] text-[#7c877f]">Within 12 m</p><h3 className="font-display text-[20px] italic">Nearby</h3></div>
         <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose} aria-label="Close nearby list"><X size={14} /></button>
       </div>
       <div className="max-h-[260px] space-y-1.5 overflow-auto">
@@ -2105,19 +2035,19 @@ function EmotePanel({
   onClose: () => void
 }) {
   const actions: Array<{ action: EmoteAction; label: string; detail: string; icon: typeof Hand; shortcut: string }> = [
-    { action: 'wave', label: 'Wave', detail: 'A friendly hello', icon: Hand, shortcut: '1' },
-    { action: 'cheer', label: 'Cheer', detail: 'Celebrate together', icon: Sparkles, shortcut: '2' },
+    { action: 'wave', label: 'Wave', detail: 'Say hello', icon: Hand, shortcut: '1' },
+    { action: 'cheer', label: 'Cheer', detail: 'Celebrate together', icon: Heart, shortcut: '2' },
     { action: 'dance', label: 'Dance', detail: `Dance with ${petName}`, icon: Music2, shortcut: '3' },
     { action: 'point', label: 'Point', detail: 'Share a discovery', icon: Crosshair, shortcut: '4' },
-    { action: 'throw', label: 'Throw', detail: 'Wind up a playful toss', icon: Send, shortcut: '5' },
+    { action: 'throw', label: 'Toss', detail: 'Wind up a playful toss', icon: Send, shortcut: '5' },
     { action: 'trick', label: 'Pet trick', detail: `${petName} spins for you`, icon: PawPrint, shortcut: '6' },
   ]
   return (
     <aside className="absolute right-4 top-[94px] z-40 w-[min(330px,calc(100%-32px))] rounded-[24px] border border-white/65 bg-[#fbf7ed] p-4 shadow-[0_24px_70px_-20px_rgba(9,37,30,.65)] md:right-6 md:top-[100px]">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">Player + pet actions</p>
-          <h3 className="font-display text-[23px] italic leading-tight text-[#1c3b33]">Share a little moment.</h3>
+          <p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b857d]">Emotes</p>
+          <h3 className="font-display text-[23px] italic leading-tight text-[#1c3b33]">Play Together</h3>
         </div>
         <button className="grid h-8 w-8 place-items-center rounded-full text-[#65746d] hover:bg-[#e8e2d6]" onClick={onClose} aria-label="Close actions"><X size={14} /></button>
       </div>
@@ -2137,7 +2067,7 @@ function EmotePanel({
           </button>
         ))}
       </div>
-      <p className="mt-3 text-center text-[9.5px] leading-relaxed text-[#7d8780]">Every player and pet action is shared with nearby players through presence sync.</p>
+      <p className="mt-3 text-center text-[9.5px] leading-relaxed text-[#7d8780]">Nearby players can see your emotes.</p>
     </aside>
   )
 }
@@ -2145,9 +2075,9 @@ function EmotePanel({
 function ActivityPanel({ activity, countdown, onThrow }: { activity: WorldActivity; countdown: number; onThrow: () => void }) {
   return (
     <div className="pointer-events-auto w-[230px] rounded-[22px] border border-white/50 bg-[#fbf7ed]/94 p-3.5 shadow-xl backdrop-blur-xl">
-      <div className="flex items-center justify-between"><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b866f]">Shared activity</p><span className="rounded-full bg-[#eadfc8] px-2 py-1 text-[9px] font-semibold text-[#805f32]">{countdown}s</span></div>
-      <h3 className="font-display mt-1 text-[20px] italic text-[#263f36]">Fetch with friends</h3>
-      <p className="mt-1 text-[10px] text-[#6e7b73]">Started by {activity.startedBy} · score {activity.score}</p>
+      <div className="flex items-center justify-between"><p className="text-[9px] font-semibold uppercase tracking-[0.18em] text-[#7b866f]">Co-op</p><span className="rounded-full bg-[#eadfc8] px-2 py-1 text-[9px] font-semibold text-[#805f32]">{countdown}s</span></div>
+      <h3 className="font-display mt-1 text-[20px] italic text-[#263f36]">Shared Fetch</h3>
+      <p className="mt-1 text-[10px] text-[#6e7b73]">Started by {activity.startedBy} · Score {activity.score}</p>
       <button className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-[#214d43] px-3 py-2.5 text-[11px] font-semibold text-white hover:bg-[#173b34]" onClick={onThrow}><CircleDot size={14} /> Throw the shared ball</button>
     </div>
   )
@@ -2163,12 +2093,10 @@ function ActivityPill({ activity, countdown, onThrow }: { activity: WorldActivit
 
 function WorldCoach({
   step,
-  completedCount,
   onDismiss,
   onSkip,
 }: {
   step: WorldCoachStep
-  completedCount: number
   onDismiss: () => void
   onSkip: () => void
 }) {
@@ -2186,20 +2114,14 @@ function WorldCoach({
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="ui-accent-text text-[8.5px] font-semibold uppercase tracking-[0.2em]">Controls tour · {completedCount + 1}/{WORLD_COACH_STEPS.length}</p>
               <h2 className="font-display mt-0.5 text-[16px] leading-tight">{step.title}</h2>
             </div>
             <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground transition hover:bg-white/80 hover:text-foreground" onClick={onSkip} aria-label="Skip controls tour" title="Skip controls tour"><X size={13} /></button>
           </div>
           <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted-foreground">{step.body}</p>
           <div className="mt-2.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1" aria-hidden="true">
-              {WORLD_COACH_STEPS.map((candidate, index) => (
-                <span key={candidate.id} className={`h-1.5 rounded-full transition-all ${index === completedCount ? 'ui-bar-1 w-4' : index < completedCount ? 'ui-bar-2 w-1.5' : 'ui-track w-1.5'}`} />
-              ))}
-            </div>
             <div className="flex items-center gap-2">
-              <button type="button" className="px-1 text-[9.5px] font-semibold text-muted-foreground hover:text-foreground" onClick={onSkip}>Skip tour</button>
+              <button type="button" className="px-1 text-[9.5px] font-semibold text-muted-foreground hover:text-foreground" onClick={onSkip}>Skip</button>
               <button type="button" className="ui-gradient-cta rounded-full px-3.5 py-1.5 text-[10px] font-semibold transition hover:brightness-105 active:scale-[.98]" onClick={onDismiss}>{step.action}</button>
             </div>
           </div>
@@ -2231,25 +2153,23 @@ function HelpPanel({
   return (
     <aside className="absolute right-4 top-[94px] z-50 w-[min(340px,calc(100%-32px))] rounded-[24px] border border-white/55 bg-[#fbf7ed]/97 p-4 shadow-2xl backdrop-blur-xl">
       <div className="flex items-start justify-between">
-        <div><p className="text-[9px] uppercase tracking-[0.2em] text-[#7c877f]">A soft introduction</p><h3 className="font-display mt-1 text-[24px] italic">How this world works</h3></div>
+        <h3 className="font-display text-xl">Meadow Guide</h3>
         <button className="grid h-8 w-8 place-items-center rounded-full hover:bg-[#e9e2d6]" onClick={onClose} aria-label="Close help"><X size={14} /></button>
       </div>
       <div className="mt-4 space-y-2 text-[10.5px] leading-relaxed text-[#5f7067]">
-        <p><strong className="text-[#2d4a40]">Walk close.</strong> Click the 3D world to capture the mouse, then use WASD and the mouse to explore in first person. Press Space to jump, or use the mobile Jump button. Press V for third person. Petting and play unlock at 4.8 metres.</p>
-        <p><strong className="text-[#2d4a40]">Let your companion roam.</strong> Press P or open the paw button to choose Explore freely. Find opens the map and marks their location; Stay close calls them back on foot.</p>
-        <p><strong className="text-[#2d4a40]">Respect space.</strong> Some companions have interaction turned off.</p>
-        <p><strong className="text-[#2d4a40]">Stay in control.</strong> Select a nearby player or companion to hide or report them. The petting permission below can be changed at any time.</p>
-        <p><strong className="text-[#2d4a40]">One world.</strong> Nearby players and their pets share the same scene through the WebSocket server; actions like waves, dancing and pet tricks replicate automatically.</p>
+        <p>Use WASD to walk, Space to jump, and V to toggle camera view.</p>
+        <p>Press P to call your companion, or M to find them on the map.</p>
+        <p>Walk within 4.8 m to interact. Select nearby players to hide or report.</p>
       </div>
       <label className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-[#e0d8ca] bg-white/60 px-3 py-2.5">
-        <span><strong className="block text-[10.5px] text-[#334e44]">Allow other players to pet your companion</strong><span className="text-[9px] text-[#7e8982]">You can change this at any time.</span></span>
+        <span>Allow other players to pet your companion</span>
         <input type="checkbox" checked={allowPetting} onChange={event => onAllowPetting(event.target.checked)} className="h-4 w-4 accent-[#28594d]" />
       </label>
       <button type="button" className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2.5 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onRestartCoach} data-testid="world-coach-restart">
-        <Footprints size={13} /> {coachComplete ? 'Replay controls tour' : coachSkipped ? 'Resume controls tour' : 'Restart controls tour'}
+        <Footprints size={13} /> {coachComplete ? 'Replay tour' : coachSkipped ? 'Resume tour' : 'Restart tour'}
       </button>
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <button className="rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onOpenSecondWindow}><Globe2 size={12} className="mr-1 inline" /> Second window</button>
+        <button className="rounded-xl border border-[#d9d0c2] bg-white/70 px-3 py-2 text-[10px] font-semibold text-[#4d6158] hover:bg-[#eef0e7]" onClick={onOpenSecondWindow}><Globe2 size={12} className="mr-1 inline" /> Open 2nd Tab</button>
         <button className="rounded-xl bg-[#214d43] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#173b34]" onClick={onHome}><ArrowLeft size={12} className="mr-1 inline" /> Back Home</button>
       </div>
     </aside>
@@ -2278,7 +2198,7 @@ function DebugPanel({
   return (
     <aside className="absolute bottom-5 left-4 z-40 w-[min(330px,calc(100%-32px))] rounded-[22px] border border-[#43584f]/20 bg-[#173b34]/93 p-4 text-white shadow-2xl backdrop-blur-xl md:left-[190px] md:bottom-[78px]">
       <div className="flex items-center justify-between">
-        <div><p className="text-[8px] uppercase tracking-[0.2em] text-white/45">Course demo tools</p><h3 className="font-display text-[19px] italic">World console</h3></div>
+        <div><p className="text-[8px] uppercase tracking-[0.2em] text-white/45">Console</p><h3 className="font-display text-[19px] italic">Runtime Info</h3></div>
         <button className="grid h-7 w-7 place-items-center rounded-full bg-white/10 hover:bg-white/20" onClick={onClose} aria-label="Close world console"><X size={12} /></button>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-1.5 text-[9px] text-white/65">
@@ -2286,7 +2206,7 @@ function DebugPanel({
         <Metric label="Peers" value={peers} />
         <Metric label="Nearby" value={snapshot.nearbyCount} />
       </div>
-      <p className="mt-3 text-[8.5px] uppercase tracking-[0.16em] text-white/40">Travel</p>
+      <p className="mt-3 text-[8.5px] uppercase tracking-[0.16em] text-white/40">Fast Travel</p>
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
         <div className="max-h-28 overflow-auto">
           {WORLD_POIS.map(poi => (
@@ -2302,8 +2222,8 @@ function DebugPanel({
         })}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-1.5">
-        <button className="rounded-lg bg-white/10 px-2 py-2 text-[9px] text-white/75 hover:bg-white/18" onClick={onRecall}>Recall pet</button>
-        <button className="rounded-lg bg-[#c6735f] px-2 py-2 text-[9px] font-semibold text-white hover:bg-[#b46350]" onClick={onReset}>Reset demo</button>
+        <button className="rounded-lg bg-white/10 px-2 py-2 text-[9px] text-white/75 hover:bg-white/18" onClick={onRecall}>Call Companion</button>
+        <button className="rounded-lg bg-[#c6735f] px-2 py-2 text-[9px] font-semibold text-white hover:bg-[#b46350]" onClick={onReset}>Reset Demo</button>
       </div>
     </aside>
   )

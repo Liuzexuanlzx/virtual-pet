@@ -12,7 +12,81 @@ export const CUSTOMIZE_SPECIES: Species[] = [
   'MochiLopBunny', 'MochiSnowBunny', 'MochiCreamBunny',
   'Fish',
 ]
-export type Accessory = 'Knit hat' | 'Bow' | 'Round glasses' | 'Soft scarf' | 'Red scarf' | 'Star clip' | 'None'
+export type HeadwearAccessory =
+  | 'Beret'
+  | 'Knit hat'
+  | 'Straw hat'
+  | 'Chef hat'
+  | 'Wizard hat'
+  | 'Crown'
+  | 'Flower crown'
+  | 'Halo'
+  | 'Sprout'
+  | 'Bow'
+  | 'Star clip'
+  | 'Daisy clip'
+  | 'Cherry clip'
+  | 'Pearl headband'
+
+export type Accessory = HeadwearAccessory | 'None'
+export type HeadwearCategory = 'hat' | 'crown' | 'clip'
+
+export const HEADWEAR_CATALOG: Array<{
+  id: HeadwearAccessory
+  label: string
+  category: HeadwearCategory
+  slot: 'top' | 'clip'
+  defaultColor: string
+}> = [
+  { id: 'Beret', label: 'French Beret', category: 'hat', slot: 'top', defaultColor: '#c67c72' },
+  { id: 'Knit hat', label: 'Knit Beanie', category: 'hat', slot: 'top', defaultColor: '#7d9168' },
+  { id: 'Straw hat', label: 'Straw Sunhat', category: 'hat', slot: 'top', defaultColor: '#e5c98e' },
+  { id: 'Chef hat', label: 'Chef Toque', category: 'hat', slot: 'top', defaultColor: '#faf6ee' },
+  { id: 'Wizard hat', label: 'Star Wizard Hat', category: 'hat', slot: 'top', defaultColor: '#6d5e8a' },
+  { id: 'Crown', label: 'Mini Gold Crown', category: 'crown', slot: 'top', defaultColor: '#e8bd5a' },
+  { id: 'Flower crown', label: 'Wildflower Crown', category: 'crown', slot: 'top', defaultColor: '#f2a8b4' },
+  { id: 'Halo', label: 'Angel Halo', category: 'crown', slot: 'top', defaultColor: '#ffe082' },
+  { id: 'Sprout', label: 'Tiny Sprout', category: 'crown', slot: 'top', defaultColor: '#79a85d' },
+  { id: 'Bow', label: 'Satin Bow', category: 'clip', slot: 'clip', defaultColor: '#c96f4a' },
+  { id: 'Star clip', label: 'Star Hairpin', category: 'clip', slot: 'clip', defaultColor: '#e5ba56' },
+  { id: 'Daisy clip', label: 'Daisy Hairpin', category: 'clip', slot: 'clip', defaultColor: '#f6c4cf' },
+  { id: 'Cherry clip', label: 'Cherry Hairpin', category: 'clip', slot: 'clip', defaultColor: '#d9535c' },
+  { id: 'Pearl headband', label: 'Pearl Headband', category: 'clip', slot: 'top', defaultColor: '#f7efe2' },
+]
+
+export const ALL_HEADWEAR: HeadwearAccessory[] = HEADWEAR_CATALOG.map(item => item.id)
+
+export function isHeadwearAccessory(value: unknown): value is HeadwearAccessory {
+  return typeof value === 'string' && HEADWEAR_CATALOG.some(item => item.id === value)
+}
+
+export function normalizeLegacyAccessory(value: unknown): Accessory {
+  if (value === 'None') return 'None'
+  if (isHeadwearAccessory(value)) return value
+  if (value === 'Soft scarf') return 'Beret'
+  if (value === 'Red scarf') return 'Flower crown'
+  if (value === 'Round glasses') return 'Daisy clip'
+  if (value === 'Bell collar') return 'Star clip'
+  return 'None'
+}
+
+export function headwearLabel(accessory: Accessory): string {
+  if (accessory === 'None') return 'None'
+  return HEADWEAR_CATALOG.find(item => item.id === accessory)?.label ?? accessory
+}
+
+export const UPRIGHT_CROWN_HEADWEAR = new Set<HeadwearAccessory>([
+  'Beret',
+  'Knit hat',
+  'Straw hat',
+  'Chef hat',
+  'Wizard hat',
+  'Crown',
+  'Flower crown',
+  'Halo',
+  'Sprout',
+  'Pearl headband',
+])
 export type Pronouns = 'they / them' | 'she / her' | 'he / him' | 'use name only'
 
 export type PartId = 'head' | 'body' | 'belly' | 'ears' | 'muzzle' | 'tail' | 'cheeks' | 'pillow' | 'accent' | 'fish' | 'eyes'
@@ -57,6 +131,18 @@ export interface PartColor {
   c2: string
 }
 
+export type WornItem = { accessory: Exclude<Accessory, 'None'>; accessoryColor?: string; accessoryPos: AccessoryPos }
+export function accessorySlot(a: Accessory): 'top' | 'clip' {
+  const entry = HEADWEAR_CATALOG.find(item => item.id === a)
+  return entry?.slot ?? 'top'
+}
+
+// Keep the selected item in the legacy fields for older clients.
+export function wornItems(pet: PetCustom): WornItem[] {
+  if (pet.accessory === 'None') return []
+  return [{ accessory: pet.accessory, accessoryPos: pet.accessoryPos, accessoryColor: pet.accessoryColor }, ...pet.extraAccessories ?? []]
+}
+
 export interface AccessoryPos {
   /** -1..1, around the body */
   x: number
@@ -73,6 +159,7 @@ export interface PetCustom {
   /** custom tint for the accessory; falls back to each accessory's signature color */
   accessoryColor?: string
   accessoryPos: AccessoryPos
+  extraAccessories?: WornItem[]
   /** 0.7 – 1.4 */
   size: number
   pronouns: Pronouns
@@ -110,7 +197,7 @@ export interface DecorItem {
 
 export type OnboardingStep = 'fed' | 'enteredWorld' | 'discovered' | 'social'
 export type RenderQuality = 'auto' | 'detail' | 'performance'
-export type RoomTheme = 'cozy' | 'studio' | 'cottage'
+export type RoomTheme = 'dollhouse' | 'illustrated' | 'cozy' | 'studio' | 'cottage'
 export type UiTheme = 'ice-neo' | 'mochi-clay' | 'meadow-cream'
 export const DEFAULT_UI_THEME: UiTheme = 'meadow-cream'
 
@@ -123,21 +210,21 @@ export const UI_THEMES: Array<{
 }> = [
   {
     id: 'meadow-cream',
-    label: 'Meadow Cream',
+    label: 'Oat Cream',
     tagline: 'Signature warm linen, sage and soft storybook lighting.',
     badge: 'Signature',
-    swatches: ['#F2F4EA', '#4F9D7A', '#78B87E'],
+    swatches: ['#fbf6ec', '#ceb291', '#674f40'],
   },
   {
     id: 'mochi-clay',
-    label: 'Toy Box',
+    label: 'Dusty Rose',
     tagline: 'Alternate lavender, peach and mint palette with molded edges.',
     badge: 'Alternate',
-    swatches: ['#8054AE', '#F9DFD2', '#D7EDBF'],
+    swatches: ['#ae7672', '#f9dfd2', '#e9d2bb'],
   },
   {
     id: 'ice-neo',
-    label: 'Ice Neo',
+    label: 'Mist Blue',
     tagline: 'Alternate cool-mist palette for high-contrast previews.',
     badge: 'Alternate',
     swatches: ['#EEF2FA', '#5E8BFF', '#7D53FC'],
@@ -252,6 +339,7 @@ const SPECIES_LABELS: Partial<Record<Species, string>> = {
   MochiLopBunny: 'Strawberry Lop',
   MochiSnowBunny: 'Snow Bunny',
   MochiCreamBunny: 'Caramel Bunny',
+  Fish: 'Goldfish',
 }
 
 export function speciesLabel(species: Species): string {
@@ -259,80 +347,57 @@ export function speciesLabel(species: Species): string {
 }
 
 export const DEFAULT_ACCESSORY_POS: Record<Exclude<Accessory, 'None'>, AccessoryPos> = {
-  'Knit hat': { x: 0, y: 0.97 },
-  Bow: { x: 0.78, y: 0.97 },
-  'Round glasses': { x: 0, y: 0.62 },
-  'Soft scarf': { x: 0.35, y: 0.32 },
-  'Red scarf': { x: 0, y: 0.34 },
-  'Star clip': { x: 0.6, y: 0.85 },
+  Beret: { x: 0.14, y: 0.90 },
+  'Knit hat': { x: 0, y: 0.90 },
+  'Straw hat': { x: 0, y: 0.90 },
+  'Chef hat': { x: 0, y: 0.90 },
+  'Wizard hat': { x: 0, y: 0.90 },
+  Crown: { x: 0, y: 0.90 },
+  'Flower crown': { x: 0, y: 0.88 },
+  Halo: { x: 0, y: 0.94 },
+  Sprout: { x: 0, y: 0.90 },
+  'Pearl headband': { x: 0, y: 0.88 },
+  Bow: { x: 0.46, y: 0.82 },
+  'Star clip': { x: 0.44, y: 0.76 },
+  'Daisy clip': { x: -0.44, y: 0.78 },
+  'Cherry clip': { x: 0.42, y: 0.78 },
 }
 
-const MOCHI_HEAD_ACCESSORY_POS: Partial<Record<Species, Record<Exclude<Accessory, 'None'>, AccessoryPos>>> = {
-  MochiOrange: {
-    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
-    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCalico: {
-    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
-    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCocoa: {
-    'Knit hat': { x: 0, y: 0.90 }, Bow: { x: 0.56, y: 0.86 }, 'Star clip': { x: 0.48, y: 0.76 },
-    'Round glasses': { x: 0, y: 0.28 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiLopBunny: {
-    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
-    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiSamoyed: {
-    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
-    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCocoaPup: {
-    'Knit hat': { x: 0, y: 0.94 }, Bow: { x: 0.56, y: 0.88 }, 'Star clip': { x: 0.48, y: 0.78 },
-    'Round glasses': { x: 0, y: 0.30 }, 'Soft scarf': { x: 0.16, y: 0.10 }, 'Red scarf': { x: 0, y: 0.10 },
-  },
-  MochiCheeseMouse: {
-    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
-    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiSilverMouse: {
-    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
-    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiBerryMouse: {
-    'Knit hat': { x: 0, y: 0.82 }, Bow: { x: 0.54, y: 0.76 }, 'Star clip': { x: 0.46, y: 0.68 },
-    'Round glasses': { x: 0, y: 0.25 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiCorgi: {
-    'Knit hat': { x: 0, y: 0.80 }, Bow: { x: 0.52, y: 0.74 }, 'Star clip': { x: 0.46, y: 0.66 },
-    'Round glasses': { x: 0, y: 0.24 }, 'Soft scarf': { x: 0.16, y: 0.09 }, 'Red scarf': { x: 0, y: 0.09 },
-  },
-  MochiSnowBunny: {
-    'Knit hat': { x: 0, y: 0.70 }, Bow: { x: 0.44, y: 0.86 }, 'Star clip': { x: 0.42, y: 0.60 },
-    'Round glasses': { x: 0, y: 0.21 }, 'Soft scarf': { x: 0.16, y: 0.08 }, 'Red scarf': { x: 0, y: 0.08 },
-  },
-  MochiCreamBunny: {
-    'Knit hat': { x: 0, y: 0.70 }, Bow: { x: 0.44, y: 0.86 }, 'Star clip': { x: 0.42, y: 0.60 },
-    'Round glasses': { x: 0, y: 0.21 }, 'Soft scarf': { x: 0.16, y: 0.08 }, 'Red scarf': { x: 0, y: 0.08 },
-  },
+const MOCHI_CROWN_Y: Partial<Record<Species, { topY: number; clipX: number; clipY: number }>> = {
+  MochiOrange: { topY: 0.86, clipX: 0.48, clipY: 0.78 },
+  MochiCalico: { topY: 0.86, clipX: 0.48, clipY: 0.78 },
+  MochiCocoa: { topY: 0.86, clipX: 0.48, clipY: 0.78 },
+  MochiLopBunny: { topY: 0.90, clipX: 0.48, clipY: 0.80 },
+  MochiSamoyed: { topY: 0.90, clipX: 0.48, clipY: 0.80 },
+  MochiCocoaPup: { topY: 0.90, clipX: 0.48, clipY: 0.80 },
+  MochiCheeseMouse: { topY: 0.80, clipX: 0.46, clipY: 0.72 },
+  MochiSilverMouse: { topY: 0.80, clipX: 0.46, clipY: 0.72 },
+  MochiBerryMouse: { topY: 0.80, clipX: 0.46, clipY: 0.72 },
+  MochiCorgi: { topY: 0.78, clipX: 0.46, clipY: 0.70 },
+  MochiSnowBunny: { topY: 0.68, clipX: 0.62, clipY: 0.50 },
+  MochiCreamBunny: { topY: 0.68, clipX: 0.62, clipY: 0.50 },
 }
 
 export function accessoryPositionFor(species: Species, accessory: Exclude<Accessory, 'None'>): AccessoryPos {
   if (species === 'Bitsy' && accessory === 'Bow') return { x: 0.47, y: 0.64 }
   if (species === 'Bitsy' && accessory === 'Star clip') return { x: 0.47, y: 0.66 }
-  return MOCHI_HEAD_ACCESSORY_POS[species]?.[accessory] ?? DEFAULT_ACCESSORY_POS[accessory]
+  const mochi = MOCHI_CROWN_Y[species]
+  if (mochi) {
+    if (accessory === 'Daisy clip') return { x: -mochi.clipX, y: mochi.clipY }
+    if (accessory === 'Bow' || accessory === 'Star clip' || accessory === 'Cherry clip') {
+      return { x: mochi.clipX, y: mochi.clipY }
+    }
+    if (accessory === 'Beret') return { x: 0.14, y: mochi.topY }
+    if (accessory === 'Halo') return { x: 0, y: Math.min(0.96, mochi.topY + 0.04) }
+    return { x: 0, y: mochi.topY }
+  }
+  return DEFAULT_ACCESSORY_POS[accessory]
 }
 
 /** signature color per accessory (user can re-tint) */
-export const ACCESSORY_DEFAULT_COLOR: Record<Exclude<Accessory, 'None'>, string> = {
-  'Knit hat': '#57575e',
-  Bow: '#c96f4a',
-  'Round glasses': '#2e2e33',
-  'Soft scarf': '#7d9168',
-  'Red scarf': '#d4604e',
-  'Star clip': '#d9a94a',
-}
+export const ACCESSORY_DEFAULT_COLOR: Record<Exclude<Accessory, 'None'>, string> = Object.fromEntries(
+  HEADWEAR_CATALOG.map(item => [item.id, item.defaultColor]),
+) as Record<Exclude<Accessory, 'None'>, string>
 
 export const TRAITS: Array<{ key: string; low: string; high: string; stops: string[]; accent: string }> = [
   { key: 'Energy', low: 'Calm', high: 'Energetic', stops: ['Very calm', 'Soft-spoken', 'Easygoing', 'Balanced', 'Upbeat', 'Lively', 'Energetic'], accent: '#c96f4a' },
@@ -363,20 +428,20 @@ export const PRESET_COLORS: Array<{ name: string; hex: string }> = [
 ]
 
 export const FOODS: Array<{ type: 'fish' | 'apple' | 'biscuit'; name: string; gain: number }> = [
-  { type: 'fish', name: 'Fresh fish', gain: 60 },
-  { type: 'apple', name: 'Apple slices', gain: 20 },
-  { type: 'biscuit', name: 'Oat biscuit', gain: 15 },
+  { type: 'fish', name: 'Fresh Fish', gain: 60 },
+  { type: 'apple', name: 'Apple Slices', gain: 20 },
+  { type: 'biscuit', name: 'Oat Biscuit', gain: 15 },
 ]
 
 export const DECOR_CATALOG: Array<{ type: DecorType; name: string }> = [
-  { type: 'rug', name: 'Rug' },
+  { type: 'rug', name: 'Woven Rug' },
   { type: 'plant', name: 'Plant' },
-  { type: 'lamp', name: 'Lamp' },
-  { type: 'bed', name: 'Pet bed' },
+  { type: 'lamp', name: 'Floor Lamp' },
+  { type: 'bed', name: 'Pet Bed' },
   { type: 'shelf', name: 'Shelf' },
   { type: 'window', name: 'Window' },
-  { type: 'poster', name: 'Poster' },
-  { type: 'ball', name: 'Ball' },
+  { type: 'poster', name: 'Frame' },
+  { type: 'ball', name: 'Yarn Ball' },
   { type: 'bowl', name: 'Bowl' },
   { type: 'cushion', name: 'Cushion' },
 ]

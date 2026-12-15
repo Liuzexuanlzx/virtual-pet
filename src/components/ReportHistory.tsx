@@ -96,22 +96,21 @@ export default function ReportHistory() {
         <div className="flex items-start gap-4">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#f1e4e0] text-[#965b4d]"><Flag size={19} /></span>
           <div>
-            <p className="kicker">Safety history</p>
-            <h2 id="report-history-title" className="font-display mt-1 text-[24px] italic">Reports and their progress.</h2>
+            <h2 id="report-history-title" className="font-display mt-1 text-[24px] italic">Safety Reports</h2>
             <p className="mt-1 max-w-[680px] text-[11.5px] leading-relaxed text-muted-foreground">
-              Guest reports stay on this device. Signed-in reports enter the moderation queue and can be reviewed by an operator.
+              Guest reports are stored on this device. Reports submitted while signed in go to moderator review.
             </p>
           </div>
         </div>
         {user && (
           <button type="button" className="btn-ghost h-9 px-3 text-[10px]" onClick={() => void loadServer()} disabled={loading}>
-            {loading ? <LoaderCircle size={13} className="animate-spin" /> : <RefreshCw size={13} />} Refresh status
+            {loading ? <LoaderCircle size={13} className="animate-spin" /> : <RefreshCw size={13} />} Refresh
           </button>
         )}
       </div>
 
       {items.length === 0 ? (
-        <p className="mt-5 rounded-2xl border border-dashed border-border bg-secondary/25 px-4 py-4 text-[11.5px] text-muted-foreground">No reports have been created on this account or device.</p>
+        <p className="mt-5 rounded-2xl border border-dashed border-border bg-secondary/25 px-4 py-4 text-[11.5px] text-muted-foreground">No safety reports yet.</p>
       ) : (
         <ul className="mt-5 space-y-2" aria-label="Safety report history">
           {items.map(item => {
@@ -139,7 +138,7 @@ export default function ReportHistory() {
                   {appeal && <span className="inline-flex items-center gap-1"><MessageSquareWarning size={11} /> Appeal {appeal.status}</span>}
                   {canAppeal && (
                     <button type="button" className="font-semibold text-[#7c4b35] underline decoration-[#b58a72]/60 underline-offset-2" onClick={() => setAppealTarget(item.server)}>
-                      Appeal this report
+                      Appeal
                     </button>
                   )}
                 </div>
@@ -152,19 +151,19 @@ export default function ReportHistory() {
       <Dialog open={Boolean(appealTarget)} onOpenChange={open => { if (!open) setAppealTarget(null) }}>
         <DialogContent className="rounded-[1.5rem] border-border bg-card sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle className="font-display text-[22px] italic">Appeal this report</DialogTitle>
+            <DialogTitle className="font-display text-[22px] italic">Appeal</DialogTitle>
             <DialogDescription className="text-[12px] leading-relaxed text-muted-foreground">
-              Explain what happened. The moderation queue keeps this alongside the original evidence.
+              Your appeal will be reviewed alongside the original evidence.
             </DialogDescription>
           </DialogHeader>
-          <label className="mt-4 block text-[11px] font-semibold" htmlFor="appeal-message">Appeal message</label>
+          <label className="mt-4 block text-[11px] font-semibold" htmlFor="appeal-message">Appeal details</label>
           <textarea
             id="appeal-message"
             className="mt-2 min-h-28 w-full rounded-2xl border border-border bg-white/70 px-3 py-2.5 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-primary"
             value={appealText}
             maxLength={1000}
             onChange={event => setAppealText(event.target.value)}
-            placeholder="At least 10 characters. Include any context a moderator should know."
+            placeholder="Describe what happened (at least 10 characters)."
           />
           <div className="mt-5 flex justify-end gap-2.5">
             <button type="button" className="btn-ghost" onClick={() => setAppealTarget(null)}>Cancel</button>

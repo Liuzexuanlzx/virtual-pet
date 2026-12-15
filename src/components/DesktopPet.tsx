@@ -119,7 +119,10 @@ export default function DesktopPet({ floatingWindow, staticPreview = false }: { 
     if (floatingWindow) return
     const resize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
     window.addEventListener('resize', resize)
-    const observer = new ResizeObserver(entries => setPanelHeight(entries[0].target.getBoundingClientRect().height))
+    const observer = new ResizeObserver(entries => {
+      const next = Math.round(entries[0].target.getBoundingClientRect().height)
+      setPanelHeight(prev => (prev === next ? prev : next))
+    })
     if (panel.current) observer.observe(panel.current)
     return () => { observer.disconnect(); window.removeEventListener('resize', resize) }
   }, [floatingWindow])

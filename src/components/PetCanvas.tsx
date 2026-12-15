@@ -59,8 +59,13 @@ export default function PetCanvas({ custom, mood = 'happy', reduced = false, mod
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  useEffect(() => { scene.current?.setCustom(custom) }, [custom])
-  useEffect(() => { scene.current?.setAccessoryPosition(custom.accessoryPos) }, [custom.accessoryPos])
+  const customKey = JSON.stringify(custom)
+  const accessoryPosKey = JSON.stringify(custom.accessoryPos)
+  const latestCustom = useRef(custom)
+  latestCustom.current = custom
+
+  useEffect(() => { scene.current?.setCustom(latestCustom.current) }, [customKey])
+  useEffect(() => { scene.current?.setAccessoryPosition(latestCustom.current.accessoryPos) }, [accessoryPosKey])
   useEffect(() => { scene.current?.setMood(mood) }, [mood])
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')

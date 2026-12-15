@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js'
+import { mountSimReadyProp, type SimReadyPropName } from './simreadyProps'
 import { createGLTFLoader } from './gltfLoader'
 import { mergeStaticChildren } from './mergeStaticChildren'
 
@@ -602,6 +603,23 @@ export async function loadAndPlaceVillageBuildings(parent: THREE.Object3D): Prom
       wrapper.rotation.y = spec.rotY
       group.add(wrapper)
     }
+
+    // Scatter open-source NVIDIA SimReady Central (marso by M-XR, CC-BY-4.0) 3D props across the village & plaza
+    const simReadyWorldPlacements: Array<{ name: SimReadyPropName; x: number; z: number; height: number; rotY: number }> = [
+      { name: 'carved_wooden_chest', x: -16.8, z: -13.6, height: 0.72, rotY: 0.42 },
+      { name: 'carved_wooden_chest', x: 20.4, z: -16.8, height: 0.68, rotY: -0.55 },
+      { name: 'kabocha_squash', x: -15.2, z: -12.8, height: 0.44, rotY: 0.2 },
+      { name: 'kabocha_squash', x: -14.5, z: -13.3, height: 0.36, rotY: 1.4 },
+      { name: 'kabocha_squash', x: 18.6, z: -15.4, height: 0.48, rotY: -0.8 },
+      { name: 'potted_succulent', x: 5.4, z: 4.8, height: 0.56, rotY: 0.3 },
+      { name: 'potted_succulent', x: -5.6, z: 5.2, height: 0.54, rotY: -0.4 },
+      { name: 'ceramic_vase', x: 19.2, z: -17.2, height: 0.62, rotY: 0.6 },
+    ]
+    void Promise.all(
+      simReadyWorldPlacements.map(p =>
+        mountSimReadyProp(group, p.name, { pos: [p.x, 0, p.z], height: p.height, rotY: p.rotY }),
+      ),
+    )
 
     if (group.children.length === 0) return null
     parent.add(group)

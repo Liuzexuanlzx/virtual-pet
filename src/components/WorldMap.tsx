@@ -13,7 +13,6 @@ import {
   Navigation,
   Compass,
   Check,
-  Sparkles,
   Star,
   Sun,
   Trees,
@@ -40,7 +39,7 @@ import {
 
 const POI_ICONS = {
   map: MapPin,
-  sparkles: Sparkles,
+  sparkles: Leaf,
   ball: CircleDot,
   moon: Moon,
   water: Waves,
@@ -85,7 +84,7 @@ const MAP_LINKS: Array<[string, string]> = [
 
 const ZONE_ICONS = {
   plaza: MapPin,
-  meadow: Sparkles,
+  meadow: Leaf,
   play: CircleDot,
   rest: Moon,
   water: Waves,
@@ -98,7 +97,7 @@ const ZONE_ICONS = {
   'willow-creek': Waves,
   'moon-lake': Waves,
   'sunset-hill': Sun,
-  'market-lane': Sparkles,
+  'market-lane': Leaf,
   'moss-gate': Trees,
   'festival-green': Star,
   'lavender-farm': Flower2,
@@ -249,7 +248,7 @@ export default function WorldMap({
         <header className="meadow-paper flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4 md:px-7">
           <div>
             <h2 className="font-display flex items-center gap-2 text-[27px] leading-tight text-foreground">
-              <Compass aria-hidden="true" size={22} className="ui-accent-text" /> Sunny Meadow map
+              <Compass aria-hidden="true" size={22} className="ui-accent-text" /> Meadow Map
             </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#4e615a]">
@@ -350,12 +349,12 @@ export default function WorldMap({
                   style={{ left: `${worldToMap(WORLD_ZONES.find(zone => zone.id === 'play')?.center ?? { x: -11, y: 0, z: -2 }).x}%`, top: `${worldToMap(WORLD_ZONES.find(zone => zone.id === 'play')?.center ?? { x: -11, y: 0, z: -2 }).y}%` }}
                   title={`Shared fetch challenge: ${activity.score} successful throws`}
                 >
-                  Fetch live
+                  Fetch Live
                 </span>
               )}
               <div className="sr-only">
-                <h3>Map positions</h3>
-                <p>You are in {zoneName(snapshot.zoneId)}. Your companion is at {snapshot.pet.x.toFixed(1)}, {snapshot.pet.z.toFixed(1)}.</p>
+                <h3>Locations</h3>
+                <p>You are in {zoneName(snapshot.zoneId)}; companion at {snapshot.pet.x.toFixed(1)}, {snapshot.pet.z.toFixed(1)}.</p>
                 <ul>
                   {visibleEntities.map(entity => (
                     <li key={`sr-${entity.id}`}>{entity.type === 'player' ? 'Player' : 'Companion'} {entity.name} in {zoneName(entity.zoneId)} at {entity.position.x.toFixed(1)}, {entity.position.z.toFixed(1)}</li>
@@ -415,10 +414,10 @@ export default function WorldMap({
 
           <aside className="flex min-h-0 flex-col border-t border-[#d8d1c2] bg-[#fbf8f1] lg:border-l lg:border-t-0">
             <div className="border-b border-[#e2dbcf] p-5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a847d]">Now exploring</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#7a847d]">Current Location</p>
               <h3 className="font-display mt-1 text-[25px] italic text-[#213d36]">{zoneName(snapshot.zoneId)}</h3>
               <p className="mt-1 text-[11.5px] leading-relaxed text-[#627169]">
-                Click a pin to travel there. Choose a landmark from the list to preview it in 3D.
+                Click a pin to travel, or pick a landmark to preview.
               </p>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <Stat label="Online" value={onlineCount} />
@@ -426,7 +425,7 @@ export default function WorldMap({
               </div>
               <div className="mt-3 rounded-2xl border border-[#ded6c8] bg-white/65 p-3">
                 <div className="flex items-center justify-between text-[10px] text-[#67756d]">
-                  <span className="flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em]"><Compass size={12} /> Field notes</span>
+                  <span className="flex items-center gap-1.5 font-semibold uppercase tracking-[0.14em]"><Compass size={12} /> Footprints</span>
                   <span>{discovered.size}/{WORLD_ZONES.length}</span>
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#deddd4]">
@@ -475,7 +474,7 @@ export default function WorldMap({
                   </div>
                 </>
               ) : (
-                <p className="text-center text-[10.5px] leading-relaxed text-[#7a847e]">Click a map pin to travel.</p>
+                <p className="text-center text-[10.5px] leading-relaxed text-[#7a847e]">Click a pin to travel</p>
               )}
             </div>
           </aside>
@@ -484,7 +483,7 @@ export default function WorldMap({
       {preview && <section className="meadow-paper absolute inset-3 mx-auto my-auto h-fit max-h-[calc(100%-1.5rem)] max-w-3xl overflow-auto rounded-[26px] border p-4 shadow-2xl sm:inset-8 sm:p-6" aria-labelledby="landmark-preview-heading">
         <header className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <h3 id="landmark-preview-heading" tabIndex={-1} ref={drawing ? drawingHeading : previewHeading} className="font-display text-2xl">{drawing ? `Draw an animal · ${preview.name}` : preview.name}</h3>
+            <h3 id="landmark-preview-heading" tabIndex={-1} ref={drawing ? drawingHeading : previewHeading} className="font-display text-2xl">{drawing ? `Draw an Animal · ${preview.name}` : preview.name}</h3>
             {!drawing && <p className="text-sm text-muted-foreground">{preview.description}</p>}
           </div>
           <button type="button" className="btn-ghost shrink-0" onClick={() => {
@@ -554,7 +553,7 @@ export function WorldMiniMap({
       })}
       <span className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#194d43] shadow" style={{ left: `${playerPoint.x}%`, top: `${playerPoint.y}%` }} />
       <span className="absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white bg-[#e1a257]" style={{ left: `${petPoint.x}%`, top: `${petPoint.y}%` }} />
-      <span className="absolute bottom-2.5 left-3 rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#36564d]">Map · {discovered.size}/{WORLD_ZONES.length}</span>
+      <span className="absolute bottom-2.5 left-3 rounded-full bg-white/80 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#36564d]">Map</span>
     </button>
   )
 }

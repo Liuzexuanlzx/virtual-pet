@@ -54,7 +54,7 @@ export default function AiSwitchCard({
 
   const runTest = async (targetConfig: AiCompanionConfig) => {
     if (!targetConfig.apiKey.trim()) {
-      toast.error('Paste a DeepSeek or OpenAI API key first.')
+      toast.error('Please paste an API key first.')
       return
     }
     setTesting(true)
@@ -113,13 +113,9 @@ export default function AiSwitchCard({
             <Cpu size={19} />
           </span>
           <div>
-            <p className="kicker">CC-Switch Style AI Bridge</p>
             <h2 id="ai-switch-title" className="mt-1 text-[21px] font-semibold tracking-tight text-foreground">
-              DeepSeek &amp; OpenAI one-paste setup
+              Companion AI Chat
             </h2>
-            <p className="mt-1 max-w-[640px] text-[12px] leading-relaxed text-muted-foreground">
-              Paste your API key, `.env` line, or CC-Switch JSON snippet below. Endpoint, model and saved status update automatically so your companion can message you in the cottage.
-            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -181,7 +177,7 @@ export default function AiSwitchCard({
             data-testid="ai-test-button"
           >
             {testing ? <LoaderCircle size={13} className="animate-spin" /> : <Check size={13} />}
-            {testing ? 'Testing...' : 'Test connection'}
+            {testing ? 'Testing…' : 'Test connection'}
           </button>
           {config.apiKey && (
             <button
@@ -202,16 +198,16 @@ export default function AiSwitchCard({
           <span className="flex items-center justify-between gap-2 text-[11.5px] font-semibold text-foreground">
             <span className="flex items-center gap-1.5">
               <ClipboardPaste size={14} className="ui-accent-text" />
-              Paste API key or CC-Switch JSON
+              API Key
             </span>
-            <span className="text-[10.5px] font-normal text-muted-foreground">Auto-detects &amp; keeps the key for this tab</span>
+            <span className="text-[10.5px] font-normal text-muted-foreground">Stored in this tab only</span>
           </span>
           <textarea
             rows={2}
             value={pasteBox}
             spellCheck={false}
             data-testid="ai-smart-paste"
-            placeholder={`Paste sk-... key, DEEPSEEK_API_KEY=..., or { "apiKey": "...", "baseUrl": "...", "model": "..." }`}
+            placeholder="Paste DeepSeek or OpenAI key, .env snippet, or JSON config"
             onPaste={event => {
               const pasted = event.clipboardData.getData('text')
               if (pasted) {
@@ -227,7 +223,7 @@ export default function AiSwitchCard({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <KeyRound size={12} className="ui-accent-2-text" />
-            Active endpoint: <code className="rounded-lg bg-white/75 px-2 py-0.5 text-[10.5px] text-foreground">{config.baseUrl}</code>
+            Endpoint <code className="rounded-lg bg-white/75 px-2 py-0.5 text-[10.5px] text-foreground">{config.baseUrl}</code>
             <span>·</span>
             <code className="rounded-lg bg-white/75 px-2 py-0.5 text-[10.5px] text-foreground">{config.model}</code>
           </span>
@@ -236,7 +232,7 @@ export default function AiSwitchCard({
             onClick={() => setShowAdvanced(open => !open)}
             className="ui-accent-text text-[11px] font-semibold hover:underline"
           >
-            {showAdvanced ? 'Hide optional overrides' : 'Model & endpoint options'}
+            {showAdvanced ? 'Hide' : 'Model & Endpoint'}
           </button>
         </div>
 
@@ -249,7 +245,7 @@ export default function AiSwitchCard({
         {showAdvanced && (
           <div className="mt-3 grid gap-3 border-t border-white/70 pt-3 sm:grid-cols-2">
             <label className="block text-[11px] font-semibold text-foreground">
-              Base URL
+              Endpoint URL
               <input
                 type="url"
                 value={config.baseUrl}
@@ -277,7 +273,7 @@ export default function AiSwitchCard({
       {/* Proactive toggle & link to dedicated Personality settings in Customize */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/65 bg-white/35 px-4 py-3">
         <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-muted-foreground">
-          <span>Speaking style follows your pet&apos;s personality in Customize.</span>
+          <span>Tone and cadence follow your companion’s personality.</span>
           <Link
             to="/customize"
             onClick={() => onNavigateCustomize?.()}
@@ -287,7 +283,7 @@ export default function AiSwitchCard({
           </Link>
         </div>
         <label className="flex items-center gap-2.5 text-[11.5px] font-medium text-foreground">
-          <span>Proactive messages</span>
+          <span>Proactive speech</span>
           <Switch
             checked={config.proactiveEnabled}
             onCheckedChange={checked => {

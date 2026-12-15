@@ -51,10 +51,14 @@ export function mountCoastModel(canvas: HTMLCanvasElement, still: boolean, onLos
   }
   const redraw = () => render()
   controls.addEventListener('change', redraw)
+  let lastWidth = 0
+  let lastHeight = 0
   const resize = new ResizeObserver(() => {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
-    if (!width || !height) return
+    if (!width || !height || (width === lastWidth && height === lastHeight)) return
+    lastWidth = width
+    lastHeight = height
     const halfHeight = Math.max(6.63, 9.4 * height / width)
     const halfWidth = halfHeight * width / height
     Object.assign(camera, { left: -halfWidth, right: halfWidth, top: halfHeight, bottom: -halfHeight })

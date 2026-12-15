@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Flower2, Footprints, Globe2, Heart, Sparkles, X } from 'lucide-react'
+import { ArrowRight, Check, Flower2, Footprints, Globe2, Heart, X } from 'lucide-react'
 import { Link } from 'react-router'
 import type { OnboardingState } from '../types/pet'
 
@@ -10,7 +10,7 @@ const JOURNEY_STEPS = [
     label: 'Feed',
     title: 'Get ready together',
     detail: 'A snack keeps energy up for the meadow.',
-    icon: Sparkles,
+    icon: Heart,
   },
   {
     key: 'enteredWorld' as const,

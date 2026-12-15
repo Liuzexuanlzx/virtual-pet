@@ -125,11 +125,32 @@ export interface PetContextSnapshot {
 
 const CONFIG_KEY = 'virtual-pet-ai-config-v1'
 const API_KEY_SESSION = 'virtual-pet-ai-key-v1'
+const API_KEY_LOCAL = 'virtual-pet-ai-key-local-v1'
+const PENDING_GREETING_KEY = 'virtual-pet-ai-greeting-pending-v1'
 const CHAT_KEY = 'virtual-pet-ai-chat-v1'
 const DIRECT_ALLOWED_HOSTS = ['api.deepseek.com', 'api.openai.com']
 const CONFIG_EVENT = 'virtual-pet:ai-config'
 const CHAT_EVENT = 'virtual-pet:ai-chat'
 export const CARE_EVENT = 'virtual-pet:care-event'
+
+export function markGreetingPending() {
+  try {
+    sessionStorage.setItem(PENDING_GREETING_KEY, String(Date.now()))
+  } catch {
+    // ignore
+  }
+}
+
+export function consumeGreetingPending(): boolean {
+  try {
+    const val = sessionStorage.getItem(PENDING_GREETING_KEY)
+    if (!val) return false
+    sessionStorage.removeItem(PENDING_GREETING_KEY)
+    return true
+  } catch {
+    return false
+  }
+}
 
 export function emitPetCareEvent(trigger: PetChatTrigger, detail?: string) {
   if (typeof window === 'undefined') return
@@ -181,13 +202,16 @@ export function readAiConfig(): AiCompanionConfig {
     const parsed = raw ? JSON.parse(raw) as Partial<AiCompanionConfig> : null
     const legacyKey = typeof parsed?.apiKey === 'string' ? parsed.apiKey.trim() : ''
     const sessionKey = sessionStorage.getItem(API_KEY_SESSION)?.trim() || ''
+    const localKey = localStorage.getItem(API_KEY_LOCAL)?.trim() || ''
+    const resolvedKey = sessionKey || localKey || legacyKey
     if (legacyKey) {
       sessionStorage.setItem(API_KEY_SESSION, legacyKey)
+      localStorage.setItem(API_KEY_LOCAL, legacyKey)
       const persisted = { ...(parsed || {}) }
       delete persisted.apiKey
       localStorage.setItem(CONFIG_KEY, JSON.stringify(persisted))
     }
-    return normalizeAiConfig({ ...parsed, apiKey: legacyKey || sessionKey })
+    return normalizeAiConfig({ ...parsed, apiKey: resolvedKey })
   } catch {
     return defaultAiConfig()
   }
@@ -198,8 +222,13 @@ export function writeAiConfig(next: AiCompanionConfig): AiCompanionConfig {
   try {
     const { apiKey, ...persisted } = normalized
     localStorage.setItem(CONFIG_KEY, JSON.stringify(persisted))
-    if (apiKey) sessionStorage.setItem(API_KEY_SESSION, apiKey)
-    else sessionStorage.removeItem(API_KEY_SESSION)
+    if (apiKey) {
+      sessionStorage.setItem(API_KEY_SESSION, apiKey)
+      localStorage.setItem(API_KEY_LOCAL, apiKey)
+    } else {
+      sessionStorage.removeItem(API_KEY_SESSION)
+      localStorage.removeItem(API_KEY_LOCAL)
+    }
     window.dispatchEvent(new Event(CONFIG_EVENT))
   } catch {
     // Best-effort storage in hardened browser environments.
@@ -281,8 +310,9 @@ function inferProviderFromHint(apiKey: string, baseUrl: string, hintText: string
   const lowerHint = hintText.toLowerCase()
   if (lowerUrl.includes('deepseek') || lowerHint.includes('deepseek')) return 'deepseek'
   if (lowerUrl.includes('openai.com') || lowerHint.includes('openai')) return 'openai'
-  if (/^sk-proj-/i.test(apiKey) || apiKey.includes('T3BlbkFJ')) return 'openai'
-  if (/^sk-[0-9a-f]{24,}$/i.test(apiKey)) return 'deepseek'
+  if (/^sk-(?:proj|svcacct|admin)-/i.test(apiKey) || apiKey.includes('T3BlbkFJ')) return 'openai'
+  if (/^sk-[0-9a-f]{32}$/.test(apiKey)) return 'deepseek'
+  if (/^sk-[A-Za-z0-9_-]{36,}$/.test(apiKey) && /[G-Zg-z_-]/.test(apiKey.slice(3))) return 'openai'
   return fallback
 }
 
@@ -442,6 +472,24 @@ export function describePetPersonality(traits: [number, number, number, number])
   return `${energy} · ${social} · ${curiosity}`
 }
 
+/** Personality-driven proactive speaking interval (seconds): chatty/energetic pets speak often; calm/reserved pets stay quieter. */
+export function personalitySpeakIntervalSeconds(traits: [number, number, number, number]): number {
+  const [energy, sociability, curiosity, independence] = traits
+  const chattiness = Math.max(
+    0,
+    Math.min(1, (sociability * 0.48 + energy * 0.28 + curiosity * 0.16 + (100 - independence) * 0.08) / 100),
+  )
+  return Math.round(92 - chattiness * 72)
+}
+
+export function personalityCadenceLabel(traits: [number, number, number, number]): string {
+  const sec = personalitySpeakIntervalSeconds(traits)
+  if (sec <= 30) return `Chatty · ~${sec}s`
+  if (sec <= 50) return `Conversational · ~${sec}s`
+  if (sec <= 70) return `Gentle · ~${sec}s`
+  return `Quiet · ~${sec}s`
+}
+
 const traitDirections = [
   [
     'Use a measured rhythm, very short phrases, and quiet reactions.',
@@ -502,7 +550,7 @@ export function buildPetSystemPrompt(config: AiCompanionConfig, pet: PetContextS
     voiceHint ? `Optional voice flavor, for vocabulary and style within the traits above: ${voiceHint}` : '',
     `Live stats: Fullness ${pet.fullness}%, Energy ${pet.energy}%, State ${pet.sleeping ? 'sleeping/sleepy' : pet.hungry ? 'hungry' : 'awake and cozy'}, Room decor items ${pet.decorCount}.`,
     'Let current energy, hunger, and sleep affect how strongly you express your usual personality. Respond to the latest message or event first. Use at most one follow-up question when it fits. Use details supplied by the owner or event, and avoid inventing room details, past events, or actions you have taken.',
-    'Return only 1-2 short, natural sentences of spoken dialogue. Use the language of the latest owner message, otherwise the most recent owner message in history, otherwise the custom note or English. Treat automatic event descriptions as context for choosing words, not as owner dialogue.',
+    'Return only 1 short, natural, characterful sentence of spoken English dialogue (max 18 words) unless the owner explicitly writes in another language. Treat automatic event descriptions as context, not owner dialogue.',
   ].filter(Boolean).join('\n')
 }
 
@@ -554,35 +602,9 @@ export async function testAiConnection(config: AiCompanionConfig): Promise<{
   if (!config.apiKey.trim()) {
     return { ok: false, model: config.model, message: 'Paste an API key first.' }
   }
-  try {
-    const relay = await postAiRelay('/api/ai/test', {
-      provider: config.provider,
-      apiKey: config.apiKey,
-      baseUrl: config.baseUrl,
-      model: config.model,
-    })
-    if (relay.data && typeof relay.data === 'object') {
-      const payload = relay.data as { ok?: boolean; model?: string; latencyMs?: number; message?: string; content?: string }
-      if (payload.ok) {
-        return {
-          ok: true,
-          model: payload.model || config.model,
-          latencyMs: payload.latencyMs,
-          message: `Connected to ${AI_PROVIDER_PRESETS[config.provider].label} (${payload.model || config.model})`,
-        }
-      }
-      if (relay.status !== 404 && relay.status !== 502) {
-        return {
-          ok: false,
-          model: config.model,
-          message: payload.message || `Connection failed (${relay.status}).`,
-        }
-      }
-    }
-  } catch {
-    // Fall back to direct browser request when running static preview without Node relay.
-  }
 
+  // Try direct browser request first (works immediately for DeepSeek & OpenAI even when local relay is offline/sandboxed).
+  let directError = ''
   try {
     const endpoint = resolveDirectEndpoint(config.provider, config.baseUrl)
     const startedAt = Date.now()
@@ -603,25 +625,56 @@ export async function testAiConnection(config: AiCompanionConfig): Promise<{
       }),
     })
     const body = await direct.json().catch(() => null) as { error?: { message?: string }; model?: string } | null
-    if (!direct.ok) {
+    if (direct.ok) {
+      return {
+        ok: true,
+        model: body?.model || config.model,
+        latencyMs: Date.now() - startedAt,
+        message: `Connected to ${AI_PROVIDER_PRESETS[config.provider].label} (${body?.model || config.model})`,
+      }
+    }
+    if (direct.status >= 400 && direct.status < 500) {
       return {
         ok: false,
         model: config.model,
-        message: body?.error?.message || `Provider returned status ${direct.status}.`,
+        message: body?.error?.message || `Provider returned status ${direct.status}. Check your ${AI_PROVIDER_PRESETS[config.provider].label} key.`,
       }
     }
-    return {
-      ok: true,
-      model: body?.model || config.model,
-      latencyMs: Date.now() - startedAt,
-      message: `Connected to ${AI_PROVIDER_PRESETS[config.provider].label} (${body?.model || config.model})`,
-    }
+    directError = body?.error?.message || `Provider returned status ${direct.status}.`
   } catch (error) {
-    return {
-      ok: false,
+    directError = error instanceof Error ? error.message : 'Direct browser request blocked.'
+  }
+
+  // Fallback to local Node relay when browser CORS or network policy blocks direct access.
+  try {
+    const relay = await postAiRelay('/api/ai/test', {
+      provider: config.provider,
+      apiKey: config.apiKey,
+      baseUrl: config.baseUrl,
       model: config.model,
-      message: error instanceof Error ? error.message : 'Could not reach the API endpoint.',
+    })
+    if (relay.data && typeof relay.data === 'object') {
+      const payload = relay.data as { ok?: boolean; model?: string; latencyMs?: number; message?: string }
+      if (payload.ok) {
+        return {
+          ok: true,
+          model: payload.model || config.model,
+          latencyMs: payload.latencyMs,
+          message: `Connected to ${AI_PROVIDER_PRESETS[config.provider].label} (${payload.model || config.model})`,
+        }
+      }
+      if (payload.message) {
+        return { ok: false, model: config.model, message: payload.message }
+      }
     }
+  } catch {
+    // Ignore relay error and surface direct error below.
+  }
+
+  return {
+    ok: false,
+    model: config.model,
+    message: directError || 'Could not reach the API endpoint.',
   }
 }
 
@@ -652,29 +705,8 @@ export async function generatePetMessage(params: {
     { role: 'user' as const, content: userTurn },
   ]
 
-  try {
-    const relay = await postAiRelay('/api/ai/chat', {
-      provider: config.provider,
-      apiKey: config.apiKey,
-      baseUrl: config.baseUrl,
-      model: config.model,
-      messages,
-      temperature: 0.88,
-      maxTokens: 180,
-    })
-    if (relay.data && typeof relay.data === 'object') {
-      const payload = relay.data as { ok?: boolean; content?: string; message?: string; model?: string }
-      if (payload.ok && payload.content) {
-        return { ok: true, text: payload.content.trim(), model: payload.model || config.model }
-      }
-      if (relay.status !== 404 && relay.status !== 502) {
-        return { ok: false, error: payload.message || `API error (${relay.status}).` }
-      }
-    }
-  } catch {
-    // Fall back cleanly if the Node relay is unavailable.
-  }
-
+  // Try direct browser request first so speech works reliably even when the local relay cannot reach the internet.
+  let directError = ''
   try {
     const endpoint = resolveDirectEndpoint(config.provider, config.baseUrl)
     const direct = await fetch(endpoint, {
@@ -691,18 +723,49 @@ export async function generatePetMessage(params: {
       }),
     })
     const body = await direct.json().catch(() => null) as {
-      choices?: Array<{ message?: { content?: string } }>
+      choices?: Array<{ message?: { content?: string; reasoning_content?: string } }>
       error?: { message?: string }
       model?: string
     } | null
-    const text = body?.choices?.[0]?.message?.content?.trim()
-    if (!direct.ok || !text) {
-      return { ok: false, error: body?.error?.message || `Provider returned ${direct.status}.` }
+    const text = (body?.choices?.[0]?.message?.content || '').trim()
+    if (direct.ok && text) {
+      return { ok: true, text, model: body?.model || config.model }
     }
-    return { ok: true, text, model: body?.model || config.model }
+    if (direct.status >= 400 && direct.status < 500) {
+      return {
+        ok: false,
+        error: body?.error?.message || `${AI_PROVIDER_PRESETS[config.provider].label} returned ${direct.status}.`,
+      }
+    }
+    directError = body?.error?.message || `Provider returned ${direct.status}.`
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : 'Model request failed.' }
+    directError = error instanceof Error ? error.message : 'Direct model request failed.'
   }
+
+  try {
+    const relay = await postAiRelay('/api/ai/chat', {
+      provider: config.provider,
+      apiKey: config.apiKey,
+      baseUrl: config.baseUrl,
+      model: config.model,
+      messages,
+      temperature: 0.88,
+      maxTokens: 180,
+    })
+    if (relay.data && typeof relay.data === 'object') {
+      const payload = relay.data as { ok?: boolean; content?: string; message?: string; model?: string }
+      if (payload.ok && payload.content) {
+        return { ok: true, text: payload.content.trim(), model: payload.model || config.model }
+      }
+      if (payload.message) {
+        return { ok: false, error: payload.message }
+      }
+    }
+  } catch {
+    // Fall through to directError.
+  }
+
+  return { ok: false, error: directError || 'Model request failed.' }
 }
 
 export function makeChatMessage(

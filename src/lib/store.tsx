@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import type { AppState, DecorItem, DecorType, Memory, OnboardingState, OnboardingStep, PetCustom, RenderQuality, UiTheme } from '../types/pet'
-import { accessoryPositionFor, CUSTOMIZE_SPECIES, DEFAULT_ROOM, DEFAULT_UI_THEME } from '../types/pet'
+import { ACCESSORY_DEFAULT_COLOR, accessorySlot, type WornItem, accessoryPositionFor, CUSTOMIZE_SPECIES, DEFAULT_ROOM, DEFAULT_UI_THEME, normalizeLegacyAccessory } from '../types/pet'
 import { completedMeal, normalizeLastFedAt } from './hunger'
 import { advancePetState, createRetention, normalizeRetention, normalizeTimestamp } from './petTime'
 import { WORLD_ALLOW_PETTING_KEY, WORLD_BLOCKED_PLAYERS_KEY, WORLD_DISCOVERY_KEY, WORLD_MEADOW_TRAIL_KEY, WORLD_PLAYER_NAME_KEY } from '../world/storageKeys'
@@ -115,9 +115,30 @@ function normalizeState(raw: unknown): AppState {
   const rawCustom = saved.custom && typeof saved.custom === 'object' ? saved.custom as Record<string, unknown> : {}
   const rawTraits = Array.isArray(rawCustom.traits) ? rawCustom.traits : base.custom.traits
   const traits = [0, 1, 2, 3].map(index => clampPercent(rawTraits[index], base.custom.traits[index])) as PetCustom['traits']
-  const accessory = ['Knit hat', 'Bow', 'Round glasses', 'Soft scarf', 'Red scarf', 'Star clip', 'None'].includes(String(rawCustom.accessory))
-    ? rawCustom.accessory as PetCustom['accessory']
+  const accessory = rawCustom.accessory !== undefined
+    ? normalizeLegacyAccessory(rawCustom.accessory)
     : base.custom.accessory
+  const rawSpecies = savedSpecies(rawCustom.species)
+  const extraAccessories: WornItem[] = []
+  if (accessory !== 'None' && Array.isArray(rawCustom.extraAccessories)) {
+    const occupied = new Set([accessorySlot(accessory)])
+    for (const item of rawCustom.extraAccessories.slice(0, 2)) {
+      if (!item || typeof item.accessory !== 'string') continue
+      const migrated = normalizeLegacyAccessory(item.accessory)
+      if (migrated === 'None') continue
+      const kind = migrated as WornItem['accessory']
+      if (occupied.has(accessorySlot(kind))) continue
+      occupied.add(accessorySlot(kind))
+      const pos = item.accessoryPos
+      extraAccessories.push({
+        accessory: kind,
+        accessoryColor: item.accessoryColor ? hex(item.accessoryColor, ACCESSORY_DEFAULT_COLOR[kind]) : undefined,
+        accessoryPos: Number.isFinite(pos?.x) && Number.isFinite(pos?.y)
+          ? { x: Math.max(-1, Math.min(1, pos.x)), y: Math.max(0, Math.min(1, pos.y)) }
+          : accessoryPositionFor(rawSpecies, kind),
+      })
+    }
+  }
   const rawPos = rawCustom.accessoryPos && typeof rawCustom.accessoryPos === 'object' ? rawCustom.accessoryPos as Record<string, unknown> : {}
   const accessoryPos = {
     x: Number.isFinite(Number(rawPos.x)) ? Math.max(-1, Math.min(1, Number(rawPos.x))) : base.custom.accessoryPos.x,
@@ -164,27 +185,29 @@ function normalizeState(raw: unknown): AppState {
     wall: (item as DecorItem).wall === 'left' ? 'left' as const : undefined,
   })) : structuredClone(base.room)
   const rawOnboarding = saved.onboarding && typeof saved.onboarding === 'object' ? saved.onboarding as Record<string, unknown> : {}
-  const rawSpecies = savedSpecies(rawCustom.species)
   const rawColor = hex(rawCustom.color, base.custom.color)
   const isRealBrowser = typeof navigator === 'undefined' || navigator.webdriver !== true
   const rawName = typeof rawCustom.name === 'string' && rawCustom.name.trim() ? rawCustom.name.trim().slice(0, 24) : base.custom.name
   const upgradeLegacyDefault = isRealBrowser && rawSpecies === 'Chubby' && rawName === 'Momo' && rawColor.toLowerCase() === '#d8cfc4' && (!rawCustom.parts || Object.keys(rawCustom.parts).length === 0)
   const effectiveSpecies = upgradeLegacyDefault ? 'MochiCalico' : rawSpecies
-  const savedTheme: AppState['roomTheme'] = saved.roomTheme === 'studio' || saved.roomTheme === 'cottage' ? saved.roomTheme : 'cozy'
-  let upgradeCottageDefault = false
-  if (isRealBrowser && savedTheme !== 'cottage') {
+  const savedTheme: AppState['roomTheme'] =
+    saved.roomTheme === 'dollhouse' || saved.roomTheme === 'illustrated' || saved.roomTheme === 'studio' || saved.roomTheme === 'cottage'
+      ? saved.roomTheme
+      : 'cozy'
+  let upgradeDollhouseDefault = false
+  if (isRealBrowser && savedTheme !== 'dollhouse') {
     try {
-      if (!localStorage.getItem('virtual-pet:cottage-default-v2')) {
-        localStorage.setItem('virtual-pet:cottage-default-v2', '1')
-        upgradeCottageDefault = true
+      if (!localStorage.getItem('virtual-pet:dollhouse-default-v1')) {
+        localStorage.setItem('virtual-pet:dollhouse-default-v1', '1')
+        upgradeDollhouseDefault = true
       }
     } catch {
       // ignore storage access issues
     }
   }
-  const effectiveTheme: AppState['roomTheme'] = upgradeCottageDefault ? 'cottage' : savedTheme
+  const effectiveTheme: AppState['roomTheme'] = upgradeDollhouseDefault ? 'dollhouse' : savedTheme
   const rawWallColor = typeof saved.roomWallColor === 'string' && /^#[0-9a-f]{6}$/i.test(saved.roomWallColor) ? saved.roomWallColor : base.roomWallColor
-  const effectiveWallColor = upgradeCottageDefault && ['#f2efe8', '#e4eef6'].includes(rawWallColor.toLowerCase()) ? '#e6f2ec' : rawWallColor
+  const effectiveWallColor = rawWallColor
   let upgradeUiTheme = false
   if (isRealBrowser) {
     try {
@@ -215,6 +238,7 @@ function normalizeState(raw: unknown): AppState {
       species: effectiveSpecies,
       color: upgradeLegacyDefault ? '#ffffff' : rawColor,
       accessory,
+      ...(extraAccessories.length ? { extraAccessories } : {}),
       accessoryColor: rawCustom.accessoryColor === undefined ? undefined : hex(rawCustom.accessoryColor, base.custom.color),
       accessoryPos: upgradeLegacyDefault && accessory !== 'None' ? accessoryPositionFor('MochiCalico', accessory) : accessoryPos,
       size: Number.isFinite(Number(rawCustom.size)) ? Math.max(0.7, Math.min(1.4, Number(rawCustom.size))) : base.custom.size,
@@ -306,7 +330,7 @@ const initial = (): AppState => {
     welcomed: {},
     memories: [],
     room: structuredClone(DEFAULT_ROOM),
-    roomTheme: isWebDriver ? 'cozy' : 'cottage',
+    roomTheme: isWebDriver ? 'cozy' : 'dollhouse',
     roomWallColor: isWebDriver ? '#f2efe8' : '#e6f2ec',
     roomFloorTone: 0,
     desktop: false,
@@ -337,7 +361,7 @@ function load(): AppState {
       // migrate: traits 1..4 → 0..100; accessories renamed; add size / room / desktop
       const base = initial()
       const c = saved.custom ?? {}
-      const mapAcc = (a: string) => (a === 'Bell collar' ? 'Star clip' : a === 'Soft scarf' ? 'Soft scarf' : a === 'Knit hat' ? 'Knit hat' : 'None')
+      const mapAcc = (a: string) => normalizeLegacyAccessory(a)
       return advancePetState({
         ...base,
         fullness: saved.fullness ?? 30,
@@ -406,7 +430,10 @@ export function PetProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     stateRef.current = state
-    document.documentElement.dataset.uiTheme = state.uiTheme || DEFAULT_UI_THEME
+    const nextUiTheme = state.uiTheme || DEFAULT_UI_THEME
+    if (document.documentElement.dataset.uiTheme !== nextUiTheme) {
+      document.documentElement.dataset.uiTheme = nextUiTheme
+    }
     try { profileStorage().setItem(KEY, JSON.stringify(state)) } catch { /* ignore */ }
   }, [state])
 

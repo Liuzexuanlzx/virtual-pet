@@ -339,7 +339,7 @@ interface MotionCollisionAudit {
 }
 
 function petKey(custom: PetCustom) {
-  return JSON.stringify([custom.name, custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts])
+  return JSON.stringify([custom.name, custom.species, custom.color, custom.accessory, custom.accessoryColor, custom.size, custom.parts, custom.extraAccessories, custom.accessoryPos])
 }
 
 function disposeObject(root: THREE.Object3D) {
@@ -4666,13 +4666,18 @@ export class WorldScene {
     this.composer.setPixelRatio(pixelRatio)
     this.renderer.setSize(this.viewWidth, this.viewHeight, false)
     this.composer.setSize(this.viewWidth, this.viewHeight)
-    this.qualityReduced = this.mobileDevice || this.qualityMode === 'performance' || next < 0.75
+    this.sharpenPass.uniforms.resolution.value.set(this.viewWidth * pixelRatio, this.viewHeight * pixelRatio)
+    // Hysteresis prevents bloom/sharpening from toggling rapidly when FPS hovers near the threshold.
+    const nextReduced = this.mobileDevice || this.qualityMode === 'performance' || (this.qualityReduced ? next < 0.82 : next < 0.72)
+    this.qualityReduced = nextReduced
     this.bloom.enabled = !this.reduced && !this.qualityReduced && this.qualityMode !== 'performance'
     this.sharpenPass.enabled = !this.qualityReduced && this.qualityMode !== 'performance'
     this.lastResolutionChange = now
   }
 
   resize(width: number, height: number) {
+    if (width <= 0 || height <= 0) return
+    if (width === this.viewWidth && height === this.viewHeight) return
     this.viewWidth = width
     this.viewHeight = height
     this.camera.aspect = width / height
@@ -4683,6 +4688,8 @@ export class WorldScene {
     this.composer.setPixelRatio(pixelRatio)
     this.composer.setSize(width, height)
     this.sharpenPass.uniforms.resolution.value.set(width * pixelRatio, height * pixelRatio)
+    // Render synchronously after resizing so the reallocated WebGL buffer never flashes blank.
+    this.renderFrame()
   }
 
   dispose() {
