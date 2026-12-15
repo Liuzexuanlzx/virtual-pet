@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useTranslation } from '../lib/i18n'
-import { Ban, Check, Download, Gauge, Keyboard, Palette, ShieldCheck, Trash2, Upload } from 'lucide-react'
+import { Ban, Check, CircleHelp, Download, Gauge, Keyboard, Palette, ShieldCheck, Trash2, Upload, Volume2, VolumeX } from 'lucide-react'
 import { toast } from 'sonner'
 import { usePet } from '../lib/store'
 import { DEFAULT_UI_THEME, UI_THEMES } from '../types/pet'
@@ -15,7 +16,7 @@ import { FOODS } from '../types/pet'
 import { endTrial, startTrial, trialMode } from '../lib/profile-storage'
 import AiSwitchCard from '@/components/AiSwitchCard'
 
-export default function SettingsPage() {
+export default function SettingsPage({ desktopTrigger }: { desktopTrigger?: ReactNode }) {
   const tr = useTranslation()
   const { state, update, exportSave, validateSave, importSave, deleteSave } = usePet()
   const { user } = useAuth()
@@ -65,6 +66,43 @@ export default function SettingsPage() {
       <div className="px-1">
         <h1 className="font-display text-2xl">Settings</h1>
       </div>
+
+      <section className="card-soft divide-y divide-white/75 p-5" aria-label="Quick controls">
+        {desktopTrigger && (
+          <div className="flex items-center justify-between gap-4 pb-4">
+            <div>
+              <h2 className="text-[13.5px] font-semibold">Desktop companion</h2>
+              <p className="mt-0.5 text-[11.5px] text-muted-foreground">Float your companion in a small window over your screen.</p>
+            </div>
+            {desktopTrigger}
+          </div>
+        )}
+        <div className={`flex items-center justify-between gap-4 ${desktopTrigger ? 'py-4' : 'pb-4'}`}>
+          <div>
+            <h2 className="text-[13.5px] font-semibold">Sound</h2>
+            <p className="mt-0.5 text-[11.5px] text-muted-foreground">{state.quiet ? 'Muted (quiet mode is on).' : 'Enabled.'}</p>
+          </div>
+          <button
+            type="button"
+            className="glass-btn inline-grid h-10 w-10 place-items-center rounded-full"
+            aria-pressed={state.quiet}
+            aria-label={state.quiet ? 'Unmute sound' : 'Mute sound'}
+            title={state.quiet ? 'Unmute' : 'Mute'}
+            onClick={() => update(s => { s.quiet = !s.quiet; return s })}
+          >
+            {state.quiet ? <VolumeX size={16} strokeWidth={1.7} /> : <Volume2 size={16} strokeWidth={1.7} />}
+          </button>
+        </div>
+        <div className="flex items-center justify-between gap-4 pt-4">
+          <div>
+            <h2 className="text-[13.5px] font-semibold">Guide</h2>
+            <p className="mt-0.5 text-[11.5px] text-muted-foreground">Shortcuts, care tips, and companion help.</p>
+          </div>
+          <Link to="/help" className="glass-btn inline-grid h-10 w-10 place-items-center rounded-full" aria-label="Guide" title="Guide">
+            <CircleHelp size={16} strokeWidth={1.7} />
+          </Link>
+        </div>
+      </section>
 
       {!trialMode && <AccountPanel />}
       <section className="card-soft flex flex-wrap items-center justify-between gap-3 p-5">

@@ -3,10 +3,10 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useCarePreferences } from './lib/care-preferences'
 import { useTranslation } from './lib/i18n'
 import { Navigate, NavLink, Route, Routes, useLocation, useSearchParams } from 'react-router'
-import { BookOpen, CircleHelp, Home, LogOut, Palette, PawPrint, Settings, Trees, User, Volume2, VolumeX } from 'lucide-react'
+import { BookOpen, CircleHelp, Home, Palette, PawPrint, Settings, Trees } from 'lucide-react'
 import { Toaster } from 'sonner'
 import { PetProvider, usePet } from './lib/store'
-import { AuthProvider, useAuth } from './lib/auth'
+import { AuthProvider } from './lib/auth'
 import Care from './pages/Care'
 import Customize from './pages/Customize'
 import Memories from './pages/Memories'
@@ -14,7 +14,7 @@ import SettingsPage from './pages/Settings'
 import Help from './pages/Help'
 import FeedingReminder from './components/FeedingReminder'
 import FloatingCompanion from './components/FloatingCompanion'
-import { endTrial, trialMode } from './lib/profile-storage'
+import { trialMode } from './lib/profile-storage'
 import { doodleScenes } from './lib/doodle-scenes'
 
 const World = lazy(() => import('./pages/World'))
@@ -74,8 +74,7 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
   const tr = useTranslation()
   const { language } = useCarePreferences()
   useEffect(() => { document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en' }, [language])
-  const { state, update } = usePet()
-  const { user } = useAuth()
+  const { state } = usePet()
   return (
     <div className="flex min-h-dvh" data-color-safe={state.colorSafe ? 'true' : undefined}>
       <a href="#main-content" className="ui-gradient-cta sr-only z-[100] rounded-full px-4 py-3 text-[12px] font-semibold focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
@@ -101,6 +100,16 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
               <Icon size={18} strokeWidth={1.6} />
             </NavLink>
           ))}
+          <NavLink to="/settings" aria-label={tr("Preferences")} title="Settings"
+            className={({ isActive }) =>
+              `grid h-11 w-11 place-items-center rounded-full transition-all duration-200 md:hidden ${
+                isActive
+                  ? 'glass-btn-dark'
+                  : 'glass-btn text-muted-foreground hover:text-foreground'
+              }`
+            }>
+            <Settings size={18} strokeWidth={1.6} />
+          </NavLink>
         </nav>
         <div className="mt-auto hidden w-full flex-col items-center gap-2.5 md:flex">
           <NavLink to="/help" title="Guide" className={({ isActive }) => `icon-btn ${isActive ? 'ui-accent-text ring-2 ring-primary/40' : ''}`} aria-label={tr("Guide")}>
@@ -113,36 +122,10 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
       </aside>
 
       <div className="min-w-0 flex-1 pb-20 md:pb-0">
-        <header className="ui-shell-header sticky top-0 z-30 h-16 border-b border-white/75">
-          <div className="mx-auto flex h-full max-w-[1280px] items-center justify-between gap-3 px-4 md:px-7">
-            <div className="flex min-w-0 items-center gap-2 px-1 py-1">
-              <p className="min-w-0 truncate text-[12px] tracking-[0.12em] text-muted-foreground">
-                {trialMode && <span className="mr-2 text-clay">Guest ·</span>}
-                <span>Porchlight is on</span>
-              </p>
-            </div>
-            <div className="glass-pill flex items-center gap-1.5 rounded-full p-1">
-              {desktopTrigger}
-              {trialMode && (
-                <button className="glass-btn inline-grid h-8 w-8 place-items-center rounded-full" onClick={endTrial} aria-label="End guest trial" title="End guest trial">
-                  <LogOut size={14} strokeWidth={1.7} />
-                </button>
-              )}
-              <button className="glass-btn inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:text-foreground" aria-pressed={state.quiet} aria-label={state.quiet ? 'Unmute sound' : 'Mute sound'} title={state.quiet ? 'Unmute' : 'Mute'}
-                onClick={() => update(s => { s.quiet = !s.quiet; return s })}>
-                {state.quiet ? <VolumeX size={14} strokeWidth={1.8} /> : <Volume2 size={14} strokeWidth={1.8} />}
-              </button>
-              <NavLink to="/help" aria-label="Guide" title="Guide" className="glass-btn inline-grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:text-foreground md:hidden">
-                <CircleHelp size={14} strokeWidth={1.8} />
-              </NavLink>
-              <NavLink to="/settings" aria-label="Account and settings" title="Settings" className="glass-btn-dark grid h-8 w-8 place-items-center overflow-hidden rounded-full transition hover:scale-105">
-                {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : <User size={14} strokeWidth={1.7} />}
-              </NavLink>
-            </div>
-          </div>
-        </header>
-
-        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-8 pt-4 outline-none md:px-7">
+        <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 py-4 outline-none md:px-6">
+          {trialMode && (
+            <p className="mb-2 px-1 text-[11px] tracking-[0.12em] text-clay">Guest trial</p>
+          )}
           <Routes>
             <Route path="/" element={<Care />} />
             <Route path="/doodle-park" element={<Navigate replace to="/world?map=1" />} />
@@ -153,7 +136,7 @@ function Shell({ desktopTrigger }: { desktopTrigger: ReactNode }) {
             <Route path="/customize" element={<Customize />} />
             <Route path="/park" element={<Navigate to="/world" replace />} />
             <Route path="/memories" element={<Memories />} />
-            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings" element={<SettingsPage desktopTrigger={desktopTrigger} />} />
             <Route path="/help" element={<Help />} />
             <Route path="/scene-lab" element={<Suspense fallback={<SceneLoading />}><SceneLab /></Suspense>} />
             <Route path="/model-lab" element={<Suspense fallback={<LabLoading />}><ModelLab /></Suspense>} />
