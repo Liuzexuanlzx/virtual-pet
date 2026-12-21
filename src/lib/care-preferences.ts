@@ -12,7 +12,7 @@ const defaults = {
   remindedFor: 0,
   lastRestAt: 0,
   roomLight: 'day' as 'auto' | 'day' | 'dusk' | 'night',
-  interactionSounds: false,
+  interactionSounds: true,
   language: 'en' as 'en' | 'zh',
   foodNames: { fish: '', apple: '', biscuit: '' },
 }
